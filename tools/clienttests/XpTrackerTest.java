@@ -714,6 +714,13 @@ public class XpTrackerTest {
 		manager.setEnabled(entry, true);
 		tick();
 		check(rows().isEmpty(), "with it off they start empty");
+		// With nothing to load, a different account must still not inherit these.
+		gain(MINING, 20);
+		logout();
+		login("Tester Three", 7000);
+		check(rows().isEmpty(), "and another account logging in, with nothing saved to load, starts empty too");
+		logout();
+		login("Tester One", 0);
 		setting("saveState", "1");
 
 		// RESET ALL clears the saved copy too.
