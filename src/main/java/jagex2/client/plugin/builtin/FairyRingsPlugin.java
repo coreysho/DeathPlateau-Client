@@ -107,7 +107,9 @@ public final class FairyRingsPlugin extends Plugin {
 
 		public String action(int index) {
 			int i = this.code(index);
-			if (i < 0 || !FairyRingsPlugin.this.open || FairyRingsPlugin.this.current == null
+			// current is null whenever the dial is closed or unreadable (update), which is
+			// every case where there is nothing to turn.
+			if (i < 0 || FairyRingsPlugin.this.current == null
 				|| FairyRingCodes.CODE[i].equals(FairyRingsPlugin.this.current)) {
 				return null;
 			}

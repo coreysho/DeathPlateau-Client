@@ -188,7 +188,11 @@ public class FairyRingsTest {
 		check(FairyRingDial.search("EDGE").size() == 1, "without caring about case");
 		check(FairyRingDial.search("bks").size() == 1, "a code finds itself");
 		check(FairyRingDial.search("b k s").size() == 1, "with RuneLite's spaces taken out");
-		check(FairyRingDial.search("myreque").size() == 1, "what a code needs is searchable too");
+		// "in search", not "myreque": the place is "Myreque's cave" too, so that word would be
+		// found without the gate ever being read.
+		check(FairyRingDial.search("in search").size() == 1
+			&& FairyRingCodes.CODE[FairyRingDial.search("in search").get(0)].equals("DLS"),
+			"what a code needs is searchable too");
 		check(FairyRingDial.search("zzz").isEmpty(), "nothing finds nothing");
 		check(FairyRingDial.search("dl").size() == 3, "a partial code finds DLQ, DLR and DLS");
 	}
