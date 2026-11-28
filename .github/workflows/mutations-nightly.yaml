@@ -89,6 +89,7 @@ jobs:
           - configtest
           - displaysettings
           - dragtest
+          - fairyrings
           - farm
           - gamestate
           - groundtest
@@ -102,6 +103,7 @@ jobs:
           - mousetest
           - notifytest
           - npctest
+          - pestcontrol
           - questhelper
           - rooftest
           - skilltest

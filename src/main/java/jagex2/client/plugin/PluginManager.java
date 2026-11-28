@@ -75,7 +75,10 @@ public final class PluginManager {
 		"jagex2.client.plugin.builtin.CluePlugin",
 		"jagex2.client.plugin.builtin.QuestHelperPlugin",
 		"jagex2.client.plugin.builtin.CannonPlugin",
-		"jagex2.client.plugin.builtin.HiscorePlugin"
+		"jagex2.client.plugin.builtin.HiscorePlugin",
+		// Pest Control and Fairy rings
+		"jagex2.client.plugin.builtin.PestControlPlugin",
+		"jagex2.client.plugin.builtin.FairyRingsPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */
@@ -1351,6 +1354,9 @@ public final class PluginManager {
 		public final String searchHint;
 		public final String searchText;
 
+		/** Fairy rings (level 15): ConfigList.searchAsYouType, read on the game thread. */
+		public final boolean searchAsYouType;
+
 		private final ConfigList list;
 
 		PanelSnapshot(Entry entry, Plugin.Panel panel) {
@@ -1373,6 +1379,7 @@ public final class PluginManager {
 			String text = hint == null ? null : panel.list.searchText();
 			this.searchHint = hint;
 			this.searchText = text == null ? "" : text;
+			this.searchAsYouType = hint != null && panel.list.searchAsYouType();
 		}
 
 		/** Enter in the search box. CALL ON THE GAME THREAD. */

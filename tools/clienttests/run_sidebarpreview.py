@@ -39,7 +39,8 @@ PAGES = [('list', []), ('config', ['config']), ('ground', ['ground']),
          ('antidrag', ['antidrag']), ('xppanel', ['xppanel']), ('loot', ['loot']),
          ('clue', ['clue']), ('questhelper', ['questhelper']), ('questlist', ['questlist']),
          ('loottracker', ['loottracker']), ('hiscores', ['hiscores']),
-         ('hub', ['hub']), ('empty', [])]
+         ('hub', ['hub']), ('empty', []),
+         ('fairyrings', ['fairyrings'])]
 
 
 def run(*cmd, **kwargs):

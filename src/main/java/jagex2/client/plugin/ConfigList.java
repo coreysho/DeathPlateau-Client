@@ -228,6 +228,15 @@ public abstract class ConfigList {
 	public void onSearch(String text) {
 	}
 
+	/**
+	 * Fairy rings (level 15): true to have {@link #onSearch} called on every keystroke rather
+	 * than on Enter. For a filter over rows the plugin already holds; a page whose search goes to
+	 * the network (the hiscores) leaves this false, or every letter would be a request.
+	 */
+	public boolean searchAsYouType() {
+		return false;
+	}
+
 	/*
 	 * TABS, for a page with more rows than one screen and a natural way to divide them.
 	 *

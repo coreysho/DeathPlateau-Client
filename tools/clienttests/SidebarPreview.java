@@ -403,6 +403,36 @@ public class SidebarPreview {
 				Thread.sleep(300);
 			}
 		}
+		// The Fairy rings page, with a ring's dial open on AIP and "ar" typed in the search: the
+		// rows the search leaves, each with its Dial button. The dial and the search are set
+		// through the plugin's own update and search, the two things a tick and the box call.
+		if (args.length > 1 && args[1].equals("fairyrings")) {
+			client.ingame = true;
+			Client.localPlayer = new jagex2.dash3d.ClientPlayer();
+			for (PluginManager.Entry entry : manager.getPlugins()) {
+				if (!entry.key.equals("fairy-rings")) {
+					continue;
+				}
+				manager.setEnabled(entry, true);
+				java.lang.reflect.Field f = PluginManager.Entry.class.getDeclaredField("plugin");
+				f.setAccessible(true);
+				Object plugin = f.get(entry);
+				java.lang.reflect.Method update = plugin.getClass().getDeclaredMethod("update",
+					boolean.class, String.class, String.class, String.class);
+				update.setAccessible(true);
+				update.invoke(plugin, true, "A", "I", "P");
+				java.lang.reflect.Method search = plugin.getClass().getDeclaredMethod("search", String.class);
+				search.setAccessible(true);
+				search.invoke(plugin, "ar");
+				manager.onClientTick(0);
+				Thread.sleep(250);
+				if (!sidebar.openPanel(entry.key)) {
+					throw new IllegalStateException("no rail tab for fairy-rings");
+				}
+				manager.onClientTick(0);
+				Thread.sleep(700);
+			}
+		}
 		if (config) {
 			if (manager.getPlugins().isEmpty()) {
 				throw new IllegalStateException("no plugins to show a config page for");

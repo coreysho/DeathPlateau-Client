@@ -1225,8 +1225,11 @@ public final class PluginContext {
 			// The ID STAYS THE SHELL'S, which is what the server sent and what a plugin matches
 			// on; only the words come from the child.
 			NpcType shown = shown(npc.field1370);
+			// Pest Control (level 15): field1143/field1144 are the health bar's two bytes from
+			// the last hitsplat; field1144 is 0 until the first one arrives.
 			actors.add(new Actor(shown.field1455, shown.field1442,
-				(int) npc.field1370.field1431, npc.field1157, npc.field1158, npc.field1148, false));
+				(int) npc.field1370.field1431, npc.field1157, npc.field1158, npc.field1148, false,
+				npc.field1144 > 0 ? npc.field1143 : -1, npc.field1144 > 0 ? npc.field1144 : -1));
 		}
 		sortByDistanceFromPlayer(actors);
 		return actors;
@@ -1664,5 +1667,74 @@ public final class PluginContext {
 	/** True when the tile is inside the loaded scene and so can be projected at all. */
 	public boolean isInScene(int sceneTileX, int sceneTileZ) {
 		return sceneTileX >= 0 && sceneTileX < 104 && sceneTileZ >= 0 && sceneTileZ < 104;
+	}
+
+	// ------------------------------------------------------------------ Fairy rings (level 15)
+
+	/*
+	 * A COMPONENT OF THE WINDOW ON SCREEN: what it says, where it is, and one button press.
+	 *
+	 * Added for the fairy ring dial, whose letters are the only place the client learns the code:
+	 * %fairy_ring_dial is not transmit=yes, so the server writes each letter with if_settext and
+	 * that text is all there is. Kept general, as getInvCellBounds is - none of it is about rings.
+	 *
+	 * ALL THREE ANSWER ONLY FOR THE OPEN MAIN WINDOW. A component somewhere in the cache that is
+	 * not on screen has no position, and pressing one would be sending a click the player could
+	 * not have made - the server would drop it anyway (IfButtonHandler: isComponentVisible).
+	 */
+
+	/** The text a component of the open main window shows, or null when it is not in that window. */
+	public String getComponentText(int comId) {
+		if (this.locateInMainWindow(comId) == null) {
+			return null;
+		}
+		Component com = component(comId);
+		return com == null ? null : com.text;
+	}
+
+	/**
+	 * Where a component of the open main window is, as {x, y, width, height} in the coordinates
+	 * a {@link Overlay#LAYER_SCREEN} overlay draws in; null when it is not in that window.
+	 */
+	public int[] getComponentBounds(int comId) {
+		int[] at = this.locateInMainWindow(comId);
+		Component com = at == null ? null : component(comId);
+		return com == null ? null : new int[] { at[0], at[1], com.width, com.height };
+	}
+
+	/**
+	 * Presses a button of the open main window: the IF_BUTTON packet the client sends when the
+	 * player clicks it (Client menu action 352), and nothing else. True when it was sent.
+	 *
+	 * ONLY AN ORDINARY BUTTON (buttonType 1) with no client code behind it, in the window that
+	 * is open, while logged in. Those are the cases where a click is exactly one packet; a
+	 * client-coded button runs client logic first (handleInterfaceAction) and a pause, select or
+	 * toggle button is a different packet altogether, so none of those can be pressed from here.
+	 * The server still decides what the press does, exactly as it does for a mouse click.
+	 */
+	public boolean clickComponent(int comId) {
+		if (!this.isLoggedIn() || this.locateInMainWindow(comId) == null) {
+			return false;
+		}
+		Component com = component(comId);
+		if (com == null || com.buttonType != 1 || com.clientCode != 0) {
+			return false;
+		}
+		DevLog.log("PLUGIN", "a plugin pressed button " + comId);
+		// IF_BUTTON
+		this.client.out.p1isaac(79);
+		this.client.out.p2(comId);
+		return true;
+	}
+
+	/** Where a component lands in the open main window, or null when it is not in it. */
+	private int[] locateInMainWindow(int comId) {
+		int[] origin = this.client.mainInterfaceOrigin();
+		Component open = origin == null ? null : component(this.client.viewportInterfaceId);
+		if (open == null) {
+			return null;
+		}
+		int[] at = new int[2];
+		return locate(origin[1], origin[0], open, 0, comId, at) ? at : null;
 	}
 }

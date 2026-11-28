@@ -157,6 +157,15 @@ package jagex2.client.plugin;
  *     <li>{@code Plugin.openPanel}, {@code Plugin.readData/writeData} for a file of the
  *         plugin's own, and {@code ctx.getSiteUrl}.</li>
  *     </ul></dd>
+ * <dt>15</dt><dd>More of RuneLite's plugins:
+ *     <ul>
+ *     <li>Pest Control: {@code Actor.health} / {@code Actor.maxHealth}, an npc's hitpoints as its
+ *         health bar last showed them (-1 until a hitsplat says, and always -1 for a player).</li>
+ *     <li>Fairy rings: {@code ctx.getComponentText}, {@code ctx.getComponentBounds} and
+ *         {@code ctx.clickComponent} for the open main window - what a component says, where it
+ *         is, and one press of an ordinary button, sent as the IF_BUTTON a mouse click sends;
+ *         and {@code ConfigList.searchAsYouType}, a page search that runs on every keystroke.</li>
+ *     </ul></dd>
  * </dl>
  */
 public final class PluginApi {
@@ -165,7 +174,7 @@ public final class PluginApi {
 	 * The highest API level this client provides. Compared against
 	 * {@link PluginDescriptor#apiLevel()} before a plugin is constructed.
 	 */
-	public static final int LEVEL = 14;
+	public static final int LEVEL = 15;
 
 	private PluginApi() {
 	}
