@@ -109,6 +109,8 @@ jobs:
           - titlescreen
           - worldmap
           - xptest
+          - itemprices
+          - chatnotifications
     steps:
     - uses: actions/checkout@v7
       with:

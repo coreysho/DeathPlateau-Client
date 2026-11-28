@@ -157,6 +157,17 @@ package jagex2.client.plugin;
  *     <li>{@code Plugin.openPanel}, {@code Plugin.readData/writeData} for a file of the
  *         plugin's own, and {@code ctx.getSiteUrl}.</li>
  *     </ul></dd>
+ * <dt>15</dt><dd>
+ *     <ul>
+ *     <li>Item prices: {@code ctx.getHoveredItem} - the item under the cursor in any inventory
+ *         grid, from the client's own menu hit test, with the layer it is drawn in;
+ *         {@code ctx.getInvCounts} and {@code ctx.getInvShownSlots} (the bank tab on screen);
+ *         {@code ctx.getSidebarMouseX/Y}; and {@code Plugin.setTextSuffix}, words after a text
+ *         component's own (the bank title's value). After, never instead.</li>
+ *     <li>Chat notifications: {@code Plugin.chatLineColour}, a colour for a chat message's text
+ *         as it arrives, and {@code ctx.notifyDesktop}, a desktop notification without the chat
+ *         line {@code ctx.notify} adds - for a line that is already in the chatbox.</li>
+ *     </ul></dd>
  * </dl>
  */
 public final class PluginApi {
@@ -165,7 +176,7 @@ public final class PluginApi {
 	 * The highest API level this client provides. Compared against
 	 * {@link PluginDescriptor#apiLevel()} before a plugin is constructed.
 	 */
-	public static final int LEVEL = 14;
+	public static final int LEVEL = 15;
 
 	private PluginApi() {
 	}

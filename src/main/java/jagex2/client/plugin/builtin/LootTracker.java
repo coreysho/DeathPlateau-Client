@@ -255,6 +255,19 @@ public final class LootTracker {
 		boolean is(int objId);
 	}
 
+	/**
+	 * What high alchemy pays for one of an item with this store value: six tenths of it, and
+	 * never less than a coin for anything worth something - the content's own sum,
+	 * max(scale(6, 10, oc_cost($item)), 1) (skill_magic/scripts/spells/alchemy.rs2:32).
+	 *
+	 * ONE PLACE FOR IT, because two plugins show it: the loot tracker's totals and tooltips, and
+	 * Item prices' hover over the bag and the bank. Written twice it would be the same item worth
+	 * two different amounts depending on where the player looked.
+	 */
+	public static long highAlch(long value) {
+		return value <= 0 ? 0 : Math.max(value * 6 / 10, 1);
+	}
+
 	/** What a stack is worth: count times one of it. Twenty swords are worth twenty swords. */
 	public static long worth(Item item, Prices prices) {
 		return prices == null ? 0 : item.count * prices.value(item.id);
