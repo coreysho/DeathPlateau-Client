@@ -12669,6 +12669,11 @@ public class Client extends GameShell implements PixMap.Target {
 				var7 = -1;
 			}
 			int var8 = arg4.g1_alt3();
+			// custom (2026-11-28) - Timers: the local player's animation, as sent, for a plugin
+			// timing something the server confirms with nothing else (PluginManager.onLocalAnimation).
+			if (arg2 == localPlayer && this.plugins != null) {
+				this.plugins.onLocalAnimation(var7);
+			}
 			if (arg2.field1171 == var7 && var7 != -1) {
 				int var9 = SeqType.field775[var7].field789;
 				if (var9 == 1) {
@@ -12738,6 +12743,11 @@ public class Client extends GameShell implements PixMap.Target {
 			}
 			if (arg2.field1161 == 65535) {
 				arg2.field1161 = -1;
+			}
+			// custom (2026-11-28) - Timers: a graphic on the local player, the only sign the client
+			// gets of a freeze or a Vengeance cast (PluginManager.onLocalGraphic).
+			if (arg2 == localPlayer && this.plugins != null) {
+				this.plugins.onLocalGraphic(arg2.field1161, var10 & 0xFFFF);
 			}
 		}
 		if ((arg3 & 0x4) != 0) {
@@ -12818,6 +12828,13 @@ public class Client extends GameShell implements PixMap.Target {
 		for (int var4 = 0; var4 < this.entityRemovalCount; var4++) {
 			int var6 = this.entityRemovalIds[var4];
 			if (loopCycle != this.npcs[var6].cycle) {
+				// custom (2026-11-28) - Boss timers: an npc leaving the list, and whether its last
+				// health bar read 0, which is RuneLite's isDead (PluginManager.onNpcDespawned).
+				ClientNpc gone = this.npcs[var6];
+				if (this.plugins != null && gone.field1370 != null) {
+					this.plugins.onNpcDespawned((int) gone.field1370.field1431, gone.field1370.field1455,
+						gone.field1144 > 0 && gone.field1143 <= 0, gone.field1157 >> 7, gone.field1158 >> 7);
+				}
 				this.npcs[var6].field1370 = null;
 				this.npcs[var6] = null;
 			}

@@ -1665,4 +1665,31 @@ public final class PluginContext {
 	public boolean isInScene(int sceneTileX, int sceneTileZ) {
 		return sceneTileX >= 0 && sceneTileX < 104 && sceneTileZ >= 0 && sceneTileZ < 104;
 	}
+
+	// ---- Timers: a spell's own picture for an info box.
+
+	/**
+	 * The picture an interface component shows - a spell's button in a spellbook - or null when it
+	 * has none, is out of range, or the interfaces have not loaded.
+	 *
+	 * By component, not by sprite sheet, for the reason getSkillIcon gives: which sheet and index
+	 * holds a spell's icon is this cache's business (magic.if's [charge] reads "i474_322,0"), and
+	 * the component is what the content names. {@code active} picks the picture a castable spell
+	 * shows over the dimmed one.
+	 */
+	public Sprite getComponentSprite(int componentId, boolean active) {
+		try {
+			if (jagex2.config.Component.types == null || componentId < 0
+					|| componentId >= jagex2.config.Component.types.length) {
+				return null;
+			}
+			jagex2.config.Component com = jagex2.config.Component.types[componentId];
+			if (com == null) {
+				return null;
+			}
+			return Sprite.of(active && com.activeGraphic != null ? com.activeGraphic : com.graphic);
+		} catch (RuntimeException notLoaded) {
+			return null;
+		}
+	}
 }

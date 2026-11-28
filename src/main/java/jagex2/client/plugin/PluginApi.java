@@ -157,6 +157,20 @@ package jagex2.client.plugin;
  *     <li>{@code Plugin.openPanel}, {@code Plugin.readData/writeData} for a file of the
  *         plugin's own, and {@code ctx.getSiteUrl}.</li>
  *     </ul></dd>
+ * <dt>15</dt><dd>RuneLite's Timers and Boss Timers:
+ *     <ul>
+ *     <li>{@link InfoBox} and {@code Plugin.addInfoBox/removeInfoBox/hasInfoBox}: small squares
+ *         with a picture, a countdown and a tooltip, drawn by the client as ONE shared row that
+ *         moves with Alt-drag, so two plugins' boxes never land on each other.</li>
+ *     <li>{@code ctx.getComponentSprite}: the picture an interface component shows, which is how
+ *         a box gets a spell's own icon.</li>
+ *     <li>{@link jagex2.client.plugin.event.GraphicChanged} and
+ *         {@link jagex2.client.plugin.event.AnimationChanged}: a graphic or an animation sent for
+ *         YOUR player - the only sign the client gets of a freeze, a Vengeance cast or a
+ *         dragonfire shield blast. Nobody else's.</li>
+ *     <li>{@link jagex2.client.plugin.event.NpcDespawned}: an npc left the scene, with whether
+ *         its last health bar read zero.</li>
+ *     </ul></dd>
  * </dl>
  */
 public final class PluginApi {
@@ -165,7 +179,7 @@ public final class PluginApi {
 	 * The highest API level this client provides. Compared against
 	 * {@link PluginDescriptor#apiLevel()} before a plugin is constructed.
 	 */
-	public static final int LEVEL = 14;
+	public static final int LEVEL = 15;
 
 	private PluginApi() {
 	}

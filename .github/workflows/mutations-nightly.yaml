@@ -109,6 +109,8 @@ jobs:
           - titlescreen
           - worldmap
           - xptest
+          - timers
+          - bosstimers
     steps:
     - uses: actions/checkout@v7
       with:
