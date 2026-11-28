@@ -382,6 +382,11 @@ public final class SkillsPlugin extends Plugin {
 		if (level <= LAST_TABLED_LEVEL) {
 			return this.ctx.getExperienceForLevel(level);
 		}
+		return continuedExperience(level);
+	}
+
+	/** The formula alone, past the client's table. The XP tracker continues its levels with it too. */
+	static int continuedExperience(int level) {
 		long points = 0;
 		for (int i = 1; i < level; i++) {
 			points += (long) Math.floor(i + 300.0 * Math.pow(2.0, i / 7.0));

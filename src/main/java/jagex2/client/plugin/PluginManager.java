@@ -75,7 +75,9 @@ public final class PluginManager {
 		"jagex2.client.plugin.builtin.CluePlugin",
 		"jagex2.client.plugin.builtin.QuestHelperPlugin",
 		"jagex2.client.plugin.builtin.CannonPlugin",
-		"jagex2.client.plugin.builtin.HiscorePlugin"
+		"jagex2.client.plugin.builtin.HiscorePlugin",
+		// XP tracker round.
+		"jagex2.client.plugin.builtin.XpTrackerPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */
@@ -1398,6 +1400,11 @@ public final class PluginManager {
 		/** Presses a row's button. CALL ON THE GAME THREAD. */
 		public void act(int index) {
 			this.list.onAction(index);
+		}
+
+		/** XP tracker, level 15: a word of a row's right-click menu chosen. CALL ON THE GAME THREAD. */
+		public void menu(ConfigList.Row row, int option) {
+			this.list.onMenu(row, option);
 		}
 	}
 

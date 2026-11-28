@@ -319,7 +319,7 @@ public final class Icons {
 	 * client's furniture, and so the rail reads as one set of icons rather than as a row of
 	 * everybody's. Adding to the set is adding a case here.
 	 */
-	public static final String[] KNOWN = { "chart", "coins", "bag", "sprout", "skull", "scroll", "bell", "wrench", "download", "move", "refresh", "pin", "list", "trophy" };
+	public static final String[] KNOWN = { "chart", "coins", "bag", "sprout", "skull", "scroll", "bell", "wrench", "download", "move", "refresh", "pin", "list", "trophy", "trend" };
 
 	/**
 	 * Whether the set has an icon of this name, which is what stops two pages wearing the same
@@ -378,6 +378,9 @@ public final class Icons {
 		}
 		if ("trophy".equals(name)) {
 			return trophy(size, colour);
+		}
+		if ("trend".equals(name)) {
+			return trend(size, colour);
 		}
 		return list(size, colour);
 	}
@@ -531,6 +534,33 @@ public final class Icons {
 				head.lineTo(cx, cy - wing * 1.3);
 				head.closePath();
 				g.fill(head);
+			}
+		};
+	}
+	/**
+	 * A line climbing to an arrowhead: the XP tracker, whose page is experience going up. Not
+	 * the bars, which are the Skills page's - two pages wearing one icon cannot be told apart.
+	 */
+	public static Icon trend(int size, Color colour) {
+		return new Vector(size, colour) {
+
+			void draw(Graphics2D g, int s) {
+				g.setStroke(new BasicStroke(Math.max(1.5f, s * 0.11f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+				Path2D line = new Path2D.Double();
+				line.moveTo(s * 0.14, s * 0.80);
+				line.lineTo(s * 0.38, s * 0.54);
+				line.lineTo(s * 0.54, s * 0.66);
+				line.lineTo(s * 0.76, s * 0.34);
+				g.draw(line);
+				// A filled head, as refresh() has: two short strokes at this size read as a smudge.
+				Path2D head = new Path2D.Double();
+				head.moveTo(s * 0.88, s * 0.16);
+				head.lineTo(s * 0.86, s * 0.46);
+				head.lineTo(s * 0.62, s * 0.30);
+				head.closePath();
+				g.fill(head);
+				// The ground it climbs from.
+				g.fill(new java.awt.geom.Rectangle2D.Double(s * 0.10, s * 0.86, s * 0.80, Math.max(1.0, s * 0.07)));
 			}
 		};
 	}
