@@ -84,7 +84,7 @@ MUTS = [
     (RULES, 'a stack valued as one of it',
      '\t\t\tlong worth = game.objValue(item.id) * (long) item.count;',
      '\t\t\tlong worth = game.objValue(item.id);'),
-    (RULES, 'a casket\'s loot counted as a valuable drop',
+    (RULES, 'a player\'s loot counted as a valuable drop',
      '\t\tif (!LootReceived.NPC.equals(event.type) || !this.on(VALUABLE) || game == null) {',
      '\t\tif (!this.on(VALUABLE) || game == null) {'),
     (RULES, 'the threshold fixed rather than the setting\'s',
@@ -100,7 +100,7 @@ MUTS = [
      '\t\t\tboolean bad = c < 32 || c == \'<\' || c == \'>\' || c == \':\' || c == \'"\' || c == \'\\\\\''),
     (PLUGIN, 'a second picture in the same second overwriting the first',
      '\t\t\tfor (int n = 2; file.exists() && n < 100; n++) {',
-     '\t\t\tfor (int n = 2; false; n++) {'),
+     '\t\t\tfor (int n = 2; file.exists() && n < 2; n++) {'),
 
     # ---- THE PLUGIN.
     (PLUGIN, 'the hotkey also typed into the game',

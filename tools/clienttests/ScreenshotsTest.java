@@ -358,6 +358,8 @@ public class ScreenshotsTest {
 		check(drop(on, LootReceived.NPC, items(1149, 1, 892, 3)).equals("Valuable Drops/Valuable drop Dragon med helm"),
 			"two valuable items in one kill are one picture, named for the better");
 		check(drop(on, LootReceived.EVENT, items(1149, 1)).equals("0 shots"), "a casket's loot is a reward, not a drop");
+		check(drop(on, LootReceived.PLAYER, items(1149, 1)).equals("0 shots"),
+			"a player's loot is a PvP kill, not a drop, as RuneLite's valuable drops are an npc's");
 		Switches low = new Switches();
 		low.threshold = 80000;
 		check(drop(low, LootReceived.NPC, items(892, 2)).equals("Valuable Drops/Valuable drop 2 x Rune arrow"),
@@ -656,7 +658,9 @@ public class ScreenshotsTest {
 
 		// Written on the plugin's own thread; the chatbox line is said once it is finished.
 		boolean said = false;
-		for (int i = 0; i < 100 && !said; i++) {
+		// Up to twenty seconds: a mutation run shares the machine with others, and a slow writer is
+		// not a missing one.
+		for (int i = 0; i < 400 && !said; i++) {
 			Thread.sleep(50);
 			manager.onClientTick(100 + i);
 			for (int j = 0; j < 5; j++) {
