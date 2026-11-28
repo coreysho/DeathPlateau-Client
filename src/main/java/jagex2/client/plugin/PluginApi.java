@@ -157,6 +157,19 @@ package jagex2.client.plugin;
  *     <li>{@code Plugin.openPanel}, {@code Plugin.readData/writeData} for a file of the
  *         plugin's own, and {@code ctx.getSiteUrl}.</li>
  *     </ul></dd>
+ * <dt>15</dt><dd>RuneLite's Screenshot and Chat Commands:
+ *     <ul>
+ *     <li>{@code ctx.captureFrame}: a picture of the next frame drawn - the whole game in any layout,
+ *         overlays and all, optionally inside the window's own title bar and sidebar - handed to the
+ *         plugin to encode on a thread of its own. {@code ctx.getScreenshotDirectory} says where the
+ *         client keeps screenshots.</li>
+ *     <li>{@code ctx.getChatInterfaceId} and {@code ctx.getInterfaceText}: which box is open in the
+ *         chatbox, and the words the server put on a component - a level-up box, a quest scroll's
+ *         name. Reads; the server still writes the interfaces.</li>
+ *     <li>{@link jagex2.client.plugin.event.ChatMessage#id} and {@code ctx.editChatMessage}: a chat
+ *         line rewritten after it went in, by its number, as RuneLite answers "!lvl wc". On this
+ *         screen only - nothing is sent, and nobody else sees it.</li>
+ *     </ul></dd>
  * </dl>
  */
 public final class PluginApi {
@@ -165,7 +178,7 @@ public final class PluginApi {
 	 * The highest API level this client provides. Compared against
 	 * {@link PluginDescriptor#apiLevel()} before a plugin is constructed.
 	 */
-	public static final int LEVEL = 14;
+	public static final int LEVEL = 15;
 
 	private PluginApi() {
 	}

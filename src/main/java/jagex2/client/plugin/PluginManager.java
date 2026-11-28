@@ -75,7 +75,9 @@ public final class PluginManager {
 		"jagex2.client.plugin.builtin.CluePlugin",
 		"jagex2.client.plugin.builtin.QuestHelperPlugin",
 		"jagex2.client.plugin.builtin.CannonPlugin",
-		"jagex2.client.plugin.builtin.HiscorePlugin"
+		"jagex2.client.plugin.builtin.HiscorePlugin",
+		"jagex2.client.plugin.builtin.ScreenshotPlugin",
+		"jagex2.client.plugin.builtin.ChatCommandsPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */
@@ -954,7 +956,9 @@ public final class PluginManager {
 		}
 		this.postingChat = true;
 		try {
-			this.bus.post(new ChatMessage(sender == null ? "" : sender, message == null ? "" : message, type));
+			// The number addMessage gave this message, so a plugin can rewrite it later (level 15).
+			this.bus.post(new ChatMessage(sender == null ? "" : sender, message == null ? "" : message, type,
+				this.client.lastMessageId));
 		} finally {
 			this.postingChat = false;
 		}

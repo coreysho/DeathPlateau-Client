@@ -403,6 +403,19 @@ public class SidebarPreview {
 				Thread.sleep(300);
 			}
 		}
+		// Screenshot and Chat commands: settings pages, one a long list of switches with the
+		// folder's row under them, the other a short one.
+		if (args.length > 1 && (args[1].equals("screenshot") || args[1].equals("chatcommands"))) {
+			String key = args[1].equals("screenshot") ? "screenshot" : "chat-commands";
+			for (PluginManager.Entry entry : manager.getPlugins()) {
+				if (entry.key.equals(key)) {
+					manager.setEnabled(entry, true);
+					sidebar.showConfig(entry);
+					manager.onClientTick(0);
+					Thread.sleep(300);
+				}
+			}
+		}
 		if (config) {
 			if (manager.getPlugins().isEmpty()) {
 				throw new IllegalStateException("no plugins to show a config page for");
