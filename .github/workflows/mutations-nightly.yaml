@@ -104,6 +104,7 @@ jobs:
           - npctest
           - questhelper
           - rooftest
+          - skilling
           - skilltest
           - slayer
           - titlescreen

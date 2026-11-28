@@ -157,6 +157,12 @@ package jagex2.client.plugin;
  *     <li>{@code Plugin.openPanel}, {@code Plugin.readData/writeData} for a file of the
  *         plugin's own, and {@code ctx.getSiteUrl}.</li>
  *     </ul></dd>
+ * <dt>15</dt><dd>
+ *     <ul>
+ *     <li>{@code ctx.getPlayerAnimation}: the seq the local player is playing, or -1. What
+ *         RuneLite's Woodcutting, Fishing, Mining and Cooking plugins judge "is skilling" by.
+ *         A read; nothing here plays one.</li>
+ *     </ul></dd>
  * </dl>
  */
 public final class PluginApi {
@@ -165,7 +171,7 @@ public final class PluginApi {
 	 * The highest API level this client provides. Compared against
 	 * {@link PluginDescriptor#apiLevel()} before a plugin is constructed.
 	 */
-	public static final int LEVEL = 14;
+	public static final int LEVEL = 15;
 
 	private PluginApi() {
 	}

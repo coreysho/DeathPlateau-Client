@@ -75,7 +75,12 @@ public final class PluginManager {
 		"jagex2.client.plugin.builtin.CluePlugin",
 		"jagex2.client.plugin.builtin.QuestHelperPlugin",
 		"jagex2.client.plugin.builtin.CannonPlugin",
-		"jagex2.client.plugin.builtin.HiscorePlugin"
+		"jagex2.client.plugin.builtin.HiscorePlugin",
+		// RuneLite's skilling session plugins, each its own row so they switch on separately.
+		"jagex2.client.plugin.builtin.WoodcuttingPlugin",
+		"jagex2.client.plugin.builtin.FishingPlugin",
+		"jagex2.client.plugin.builtin.MiningPlugin",
+		"jagex2.client.plugin.builtin.CookingPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */

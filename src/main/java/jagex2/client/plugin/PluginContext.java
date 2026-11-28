@@ -1665,4 +1665,26 @@ public final class PluginContext {
 	public boolean isInScene(int sceneTileX, int sceneTileZ) {
 		return sceneTileX >= 0 && sceneTileX < 104 && sceneTileZ >= 0 && sceneTileZ < 104;
 	}
+
+	// ------------------------------------------------------------------ level 15: Woodcutting, Fishing, Mining, Cooking
+
+	/**
+	 * The animation the local player is playing now, as a seq id, or -1 for none.
+	 *
+	 * WHAT IT IS FOR. RuneLite's skilling plugins say "Woodcutting" or "NOT woodcutting" from the
+	 * player's animation, because the swing is the only thing on the client that says you are
+	 * still at it between one log and the next. Without this the best a plugin could do was wait
+	 * for the next chat line, which is late by a whole roll and wrong the moment you walk off.
+	 *
+	 * THE PRIMARY SEQ, as the server set it with the ANIM block of a player update and before the
+	 * client clears it: -1 once the animation has run its loops, or the moment a walk aborts one.
+	 * An id is a packed seq id from this content's pack/seq.pack - which one means what is the
+	 * plugin's to know, not this method's.
+	 *
+	 * A READ. There is no way through this to play an animation.
+	 */
+	public int getPlayerAnimation() {
+		ClientPlayer self = Client.localPlayer;
+		return self == null ? -1 : self.field1171;
+	}
 }
