@@ -237,10 +237,7 @@ public abstract class Plugin {
 			if (!dir.isDirectory() && !dir.mkdirs()) {
 				return false;
 			}
-			java.io.File temp = new java.io.File(dir, file.getName() + ".tmp");
-			java.nio.file.Files.write(temp.toPath(), (text == null ? "" : text).getBytes("UTF-8"));
-			java.nio.file.Files.move(temp.toPath(), file.toPath(),
-				java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+			lostcity.AtomicFile.write(file, (text == null ? "" : text).getBytes("UTF-8"), false);
 			return true;
 		} catch (Throwable error) {
 			jagex2.client.DevLog.log("PLUGIN", "could not write " + name, error);

@@ -123,6 +123,7 @@ jobs:
           - settingsprofiles
           - pickonly
           - seethrough
+          - atomicsave
     steps:
     - uses: actions/checkout@v7
       with:

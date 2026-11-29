@@ -3,7 +3,6 @@ package jagex2.client;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
-import java.io.FileWriter;
 import java.io.PrintWriter;
 
 /**
@@ -497,7 +496,8 @@ public final class GroundItemPrefs {
 	public static void save() {
 		PrintWriter writer = null;
 		try {
-			writer = new PrintWriter(new FileWriter(SettingsProfiles.file(FILE_NAME)));
+			java.io.StringWriter text = new java.io.StringWriter();
+			writer = new PrintWriter(text);
 			writer.println("version=" + FILE_VERSION);
 			writer.println("radius=" + radius);
 			writer.println("minvalue=" + minValue);
@@ -513,6 +513,11 @@ public final class GroundItemPrefs {
 					writer.println("colour=" + names[i] + "=" + hex(colours[i]));
 				}
 			}
+			writer.close();
+			writer = null;
+			// Built whole in memory, then put in place whole (lostcity.AtomicFile): written in
+			// place, a client closed mid-save left the file empty.
+			lostcity.AtomicFile.write(SettingsProfiles.file(FILE_NAME), text.toString().getBytes(java.nio.charset.Charset.defaultCharset()), false);
 		} catch (Exception ex) {
 			// Read-only cache dir or a full disk: the settings still apply this session, they just
 			// will not survive a restart. Not worth interrupting play over.

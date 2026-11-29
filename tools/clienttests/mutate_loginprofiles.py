@@ -29,7 +29,7 @@ RUNNER = os.path.join(HERE, 'run_loginprofilestest.py')
 
 MUTS = [
     (STORE, 'the file written in place again, so a client closed mid-save leaves it empty',
-     '\t\t\tFile tmp = new File(dir, FILE_NAME + ".tmp");', '\t\t\tFile tmp = f;'),
+     '\t\t\tlostcity.AtomicFile.write(f, bytes.toByteArray(), true);', '\t\t\tjava.nio.file.Files.write(f.toPath(), bytes.toByteArray());'),
     # ---- WHAT IS STORED. None of these are visible from the login screen.
     (STORE, 'the token written to disk in readable text',
      '\t\t\treturn Base64.getEncoder().encodeToString(all);',

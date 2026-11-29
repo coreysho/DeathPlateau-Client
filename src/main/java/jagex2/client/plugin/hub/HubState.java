@@ -3,7 +3,6 @@ package jagex2.client.plugin.hub;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
-import java.io.FileWriter;
 import java.io.PrintWriter;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -93,10 +92,16 @@ public final class HubState {
 	private void save() {
 		PrintWriter writer = null;
 		try {
-			writer = new PrintWriter(new FileWriter(this.file));
+			java.io.StringWriter text = new java.io.StringWriter();
+			writer = new PrintWriter(text);
 			for (Map.Entry<String, String> entry : this.versions.entrySet()) {
 				writer.println(entry.getKey() + "\t" + entry.getValue());
 			}
+			writer.close();
+			writer = null;
+			// Built whole in memory, then put in place whole (lostcity.AtomicFile): written in
+			// place, a client closed mid-save left the file empty.
+			lostcity.AtomicFile.write(this.file, text.toString().getBytes(java.nio.charset.Charset.defaultCharset()), false);
 		} catch (Exception ignored) {
 			// The plugin is installed either way - the jar is on disk. Only the record of which
 			// version it is would be lost, and the hub would offer the update again.

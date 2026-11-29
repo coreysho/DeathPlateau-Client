@@ -415,8 +415,13 @@ public final class Launcher {
         File oldJar = new File(oldDir, ASSET), oldVersion = new File(oldDir, "client.version");
         try {
             if (!jar.isFile() && oldJar.isFile() && oldVersion.isFile()) {
-                Files.copy(oldJar.toPath(), jar.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                Files.copy(oldVersion.toPath(), version.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                // Beside each file and then moved over it (AtomicFile): a launcher closed mid-copy
+                // left half a jar that looked installed, and nothing downloaded it again.
+                File jarPart = new File(dir, ASSET + ".part"), versionPart = new File(dir, "client.version.part");
+                Files.copy(oldJar.toPath(), jarPart.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                Files.copy(oldVersion.toPath(), versionPart.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                AtomicFile.replace(jarPart, jar);
+                AtomicFile.replace(versionPart, version);
                 log("moved the client over from " + oldDir);
             }
         } catch (IOException e) {
@@ -476,7 +481,9 @@ public final class Launcher {
                 }
             }
         }
-        Files.write(version.toPath(), tag.getBytes(StandardCharsets.UTF_8));
+        // Put in place whole, like every other file kept here (AtomicFile): written in place, a
+        // launcher closed mid-write left no version recorded and the same client downloaded again.
+        AtomicFile.write(version, tag.getBytes(StandardCharsets.UTF_8), false);
         log("updated to " + tag);
     }
 
