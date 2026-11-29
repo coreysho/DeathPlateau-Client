@@ -119,6 +119,7 @@ jobs:
           - bosstimers
           - screenshots
           - chatcommands
+          - friendmenu
     steps:
     - uses: actions/checkout@v7
       with:
