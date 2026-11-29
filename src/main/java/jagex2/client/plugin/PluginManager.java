@@ -82,7 +82,9 @@ public final class PluginManager {
 		"jagex2.client.plugin.builtin.PestControlPlugin",
 		"jagex2.client.plugin.builtin.FairyRingsPlugin",
 		"jagex2.client.plugin.builtin.ItemPricesPlugin",
-		"jagex2.client.plugin.builtin.ChatNotificationsPlugin"
+		"jagex2.client.plugin.builtin.ChatNotificationsPlugin",
+		"jagex2.client.plugin.builtin.TimersPlugin",
+		"jagex2.client.plugin.builtin.BossTimersPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */
@@ -785,6 +787,7 @@ public final class PluginManager {
 			DevLog.log("PLUGIN", entry.name + " threw on shutdown", error);
 		}
 		entry.plugin.clearOverlays();
+		entry.plugin.clearInfoBoxes();
 		this.rebuildOverlays();
 	}
 
@@ -858,6 +861,7 @@ public final class PluginManager {
 			}
 			this.overlays.addAll(own);
 		}
+		this.overlays.add(this.infoBoxOverlay());
 		Collections.sort(this.overlays, new Comparator<Overlay>() {
 
 			public int compare(Overlay a, Overlay b) {
@@ -1535,5 +1539,54 @@ public final class PluginManager {
 			}
 		}
 		return -1;
+	}
+
+	// ---- Timers / Boss timers: the shared info box row, and the three hooks that feed them.
+
+	private InfoBoxOverlay infoBoxRow;
+
+	/** The one row every plugin's info boxes are drawn in, made the first time it is wanted. */
+	private InfoBoxOverlay infoBoxOverlay() {
+		if (this.infoBoxRow == null) {
+			this.infoBoxRow = new InfoBoxOverlay(this, this.ctx);
+			this.infoBoxRow.positionKey = InfoBoxOverlay.POSITION_KEY;
+		}
+		return this.infoBoxRow;
+	}
+
+	/** Every running plugin's boxes, in plugin order and then each plugin's own order. */
+	List<InfoBox> visibleInfoBoxes() {
+		List<InfoBox> boxes = new ArrayList<InfoBox>();
+		for (int i = 0; i < this.entries.size(); i++) {
+			Entry entry = this.entries.get(i);
+			if (entry.enabled) {
+				boxes.addAll(entry.plugin.getInfoBoxes());
+			}
+		}
+		return boxes;
+	}
+
+	/** A graphic was put on the local player (Client, the player update's SPOTANIM block). */
+	public void onLocalGraphic(int graphic, int delay) {
+		if (this.idle()) {
+			return;
+		}
+		this.bus.post(new jagex2.client.plugin.event.GraphicChanged(graphic, delay));
+	}
+
+	/** The local player was sent an animation (Client, the player update's ANIM block). */
+	public void onLocalAnimation(int animation) {
+		if (this.idle()) {
+			return;
+		}
+		this.bus.post(new jagex2.client.plugin.event.AnimationChanged(animation));
+	}
+
+	/** An npc left the client's list (Client.getNpcPos), with whether its health bar read 0. */
+	public void onNpcDespawned(int npcId, String name, boolean dead, int sceneTileX, int sceneTileZ) {
+		if (this.idle()) {
+			return;
+		}
+		this.bus.post(new jagex2.client.plugin.event.NpcDespawned(npcId, name, dead, sceneTileX, sceneTileZ));
 	}
 }

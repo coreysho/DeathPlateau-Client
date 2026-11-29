@@ -347,4 +347,36 @@ public abstract class Plugin {
 	protected int chatLineColour(String sender, String message, int type) {
 		return -1;
 	}
+
+	// ---- Info boxes (Timers / Boss timers). The squares the manager draws as one shared row along
+	// the top of the game; see InfoBox. A plugin's boxes go when it is turned off, like its overlays.
+
+	private final List<InfoBox> infoBoxes = new ArrayList<InfoBox>();
+
+	/** Puts a box on the info box row, after this plugin's others. Adding one twice does nothing. */
+	protected final void addInfoBox(InfoBox box) {
+		if (box != null && !this.infoBoxes.contains(box)) {
+			this.infoBoxes.add(box);
+		}
+	}
+
+	/** Takes a box off the row. */
+	protected final void removeInfoBox(InfoBox box) {
+		if (box != null) {
+			this.infoBoxes.remove(box);
+		}
+	}
+
+	/** Whether a box is on the row now. */
+	protected final boolean hasInfoBox(InfoBox box) {
+		return box != null && this.infoBoxes.contains(box);
+	}
+
+	final List<InfoBox> getInfoBoxes() {
+		return this.infoBoxes;
+	}
+
+	final void clearInfoBoxes() {
+		this.infoBoxes.clear();
+	}
 }

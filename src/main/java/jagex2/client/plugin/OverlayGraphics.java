@@ -485,4 +485,15 @@ public final class OverlayGraphics {
 		}
 		return height;
 	}
+
+	// ---- Info boxes (Timers / Boss timers): where the row was dragged to, so the shared info box
+	// row can test the cursor - which is not offset - against boxes that are.
+
+	int offsetX() {
+		return this.offsetX;
+	}
+
+	int offsetY() {
+		return this.offsetY;
+	}
 }

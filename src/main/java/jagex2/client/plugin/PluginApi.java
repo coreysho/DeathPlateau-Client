@@ -177,6 +177,17 @@ package jagex2.client.plugin;
  *     <li>Chat notifications: {@code Plugin.chatLineColour}, a colour for a chat message's text
  *         as it arrives, and {@code ctx.notifyDesktop}, a desktop notification without the chat
  *         line {@code ctx.notify} adds - for a line that is already in the chatbox.</li>
+ *     <li>{@link InfoBox} and {@code Plugin.addInfoBox/removeInfoBox/hasInfoBox}: small squares
+ *         with a picture, a countdown and a tooltip, drawn by the client as ONE shared row that
+ *         moves with Alt-drag, so two plugins' boxes never land on each other.</li>
+ *     <li>{@code ctx.getComponentSprite}: the picture an interface component shows, which is how
+ *         a box gets a spell's own icon.</li>
+ *     <li>{@link jagex2.client.plugin.event.GraphicChanged} and
+ *         {@link jagex2.client.plugin.event.AnimationChanged}: a graphic or an animation sent for
+ *         YOUR player - the only sign the client gets of a freeze, a Vengeance cast or a
+ *         dragonfire shield blast. Nobody else's.</li>
+ *     <li>{@link jagex2.client.plugin.event.NpcDespawned}: an npc left the scene, with whether
+ *         its last health bar read zero.</li>
  *     </ul></dd>
  * </dl>
  */
