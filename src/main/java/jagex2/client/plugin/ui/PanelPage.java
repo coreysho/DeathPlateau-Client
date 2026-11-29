@@ -81,6 +81,27 @@ public final class PanelPage extends JPanel {
 				PanelPage.this.runSearch(PanelPage.this.search.getText());
 			}
 		});
+		// Fairy rings (level 15): a page that filters its own rows hears every keystroke.
+		this.search.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+
+			public void insertUpdate(javax.swing.event.DocumentEvent event) {
+				this.typed();
+			}
+
+			public void removeUpdate(javax.swing.event.DocumentEvent event) {
+				this.typed();
+			}
+
+			public void changedUpdate(javax.swing.event.DocumentEvent event) {
+			}
+
+			private void typed() {
+				PluginManager.PanelSnapshot shown = PanelPage.this.snapshot;
+				if (shown != null && shown.searchAsYouType) {
+					PanelPage.this.runSearch(PanelPage.this.search.getText());
+				}
+			}
+		});
 		JLabel magnifier = new JLabel(Icons.search(13, Theme.TEXT_DIM));
 		magnifier.setBorder(BorderFactory.createEmptyBorder(0, 4, 0, 2));
 		JPanel box = new JPanel(new BorderLayout());
@@ -152,7 +173,10 @@ public final class PanelPage extends JPanel {
 		this.search.hint = shown.searchHint;
 		if (!shown.searchText.equals(this.pluginSearchText)) {
 			this.pluginSearchText = shown.searchText;
-			if (!this.search.getText().equals(shown.searchText)) {
+			// A live search's text lags the box by a tick, so writing it back while the player
+			// is typing would eat the letters typed since (Fairy rings, level 15).
+			if (!this.search.getText().equals(shown.searchText)
+				&& !(shown.searchAsYouType && this.search.isFocusOwner())) {
 				this.search.setText(shown.searchText);
 			}
 		}

@@ -163,6 +163,12 @@ package jagex2.client.plugin;
  *         ({@code ConfigList.menu} / {@code ConfigList.onMenu}, carried as
  *         {@code ConfigList.Row.menu}) - the popup a picture's {@code iconAction} opens, for a
  *         whole row. RuneLite's xp boxes are reset, paused and put on the canvas from one.</li>
+ *     <li>Pest Control: {@code Actor.health} / {@code Actor.maxHealth}, an npc's hitpoints as its
+ *         health bar last showed them (-1 until a hitsplat says, and always -1 for a player).</li>
+ *     <li>Fairy rings: {@code ctx.getComponentText}, {@code ctx.getComponentBounds} and
+ *         {@code ctx.clickComponent} for the open main window - what a component says, where it
+ *         is, and one press of an ordinary button, sent as the IF_BUTTON a mouse click sends;
+ *         and {@code ConfigList.searchAsYouType}, a page search that runs on every keystroke.</li>
  *     </ul></dd>
  * </dl>
  */
