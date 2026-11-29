@@ -21,6 +21,46 @@ application {
     mainClass = "jagex2.client.Client"
 }
 
+// ---- THE GPU PLUGIN'S ONE DEPENDENCY: LWJGL (DeathPlateau-Bugs#131) ----
+//
+// Until this the client had no dependencies at all. The GPU plugin draws with OpenGL, and Java has
+// no OpenGL of its own, so LWJGL - the bindings RuneLite's GPU plugin uses too - comes in here,
+// with lwjgl3-awt for the OpenGL canvas that sits in the game window.
+//
+// BUNDLED, natives and all, for every desktop players use: the owner chose that over downloading
+// them on first use, so the jar works offline and there is no second download path to keep
+// working. It costs every player a bigger client.jar, GPU or not. The jar task below already
+// folds runtimeClasspath into the fat jar, and LWJGL finds its natives on the classpath and
+// extracts them itself at run time.
+//
+// Every file is pinned by checksum in gradle/verification-metadata.xml, so a changed jar on
+// Maven Central fails the build rather than shipping. After changing a version here, regenerate
+// it with: ./gradlew --write-verification-metadata sha256 build
+repositories {
+    mavenCentral()
+}
+
+def lwjglVersion = '3.4.2'
+def lwjglNatives = ['natives-linux', 'natives-linux-arm64', 'natives-windows', 'natives-macos', 'natives-macos-arm64']
+
+dependencies {
+    implementation "org.lwjgl:lwjgl:${lwjglVersion}"
+    implementation "org.lwjgl:lwjgl-opengl:${lwjglVersion}"
+    implementation "org.lwjgl:lwjgl-jawt:${lwjglVersion}"      // AWT's native window handle; no natives of its own
+    implementation 'org.lwjglx:lwjgl3-awt:0.2.5'                  // built against LWJGL 3.4.2
+    lwjglNatives.each { natives ->
+        runtimeOnly "org.lwjgl:lwjgl:${lwjglVersion}:${natives}"
+        runtimeOnly "org.lwjgl:lwjgl-opengl:${lwjglVersion}:${natives}"
+    }
+}
+
+// lwjgl3-awt's pom also asks for LWJGL's Vulkan and EGL bindings. The plugin uses neither, so
+// they stay out of the jar.
+configurations.all {
+    exclude group: 'org.lwjgl', module: 'lwjgl-vulkan'
+    exclude group: 'org.lwjgl', module: 'lwjgl-egl'
+}
+
 // The launcher is compiled into the client jar as well as into its own Death-Plateau-Launcher.jar, so a client
 // that is told "RuneScape has been updated!" can run it to fetch the new client and restart -
 // see Client.relaunchForUpdate. (release.yml still builds Death-Plateau-Launcher.jar on its own for new players.)
