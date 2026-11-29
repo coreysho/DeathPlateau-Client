@@ -129,12 +129,14 @@ jobs:
         repository: coreysho/DeathPlateau-Content
         ref: 377-wip
         path: DeathPlateau-Content
+        token: ${{ secrets.CROSS_REPO_READ }}
 
     - uses: actions/checkout@v7
       with:
         repository: coreysho/DeathPlateau-Engine
         ref: 377-wip
         path: Engine-TS
+        token: ${{ secrets.CROSS_REPO_READ }}
 
     # The engine compiles content from ../content whatever BUILD_SRC_DIR says.
     - name: Content beside the engine
