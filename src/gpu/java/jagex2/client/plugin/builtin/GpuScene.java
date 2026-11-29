@@ -220,6 +220,8 @@ final class GpuScene {
 	long lastCheckUs;
 	long lastMovingUs;
 	long lastDrawMs;
+	/** Tiles of fog at the edge of the draw distance; 0 is none. Set by the plugin's settings. */
+	volatile int fogTiles;
 
 	// OpenGL, made in init()
 	private int program;
@@ -618,6 +620,7 @@ final class GpuScene {
 		+ "flat out int tex;\n"
 		+ "out float alpha;\n"
 		+ "out float tooNear;\n"
+		+ "out float tiles;\n"                              // how far out, in tiles, for the fog
 		+ "void main() {\n"
 		// World3D.draw: only squares within the draw distance of the camera's tile, and on a level no
 		// higher than the top level - which is how a roof comes off indoors.
@@ -634,13 +637,17 @@ final class GpuScene {
 		+ "  float depth = rot.x * d.y + rot.y * z1;\n"
 		+ "  float cx = (x1 * view.z + centre.x * depth) * 2.0 / view.x - depth;\n"
 		+ "  float cy = depth - (y1 * view.z + centre.y * depth) * 2.0 / view.y;\n"
-		+ "  float nz = (depth - look.w - 50.0) / (12000.0 - 50.0) * 2.0 - 1.0;\n"
+		// FAR PLANE 16384: 52 tiles across a diagonal with the camera zoomed right out is past
+		// 12000, and what is past the far plane is cut off.
+		+ "  float nz = (depth - look.w - 50.0) / (16384.0 - 50.0) * 2.0 - 1.0;\n"
 		+ "  gl_Position = vec4(cx, cy, nz * depth, depth);\n"
 		+ "  shade = look.x;\n"
 		+ "  alpha = look.y;\n"
 		+ "  tex = int(look.z);\n"
 		+ "  uv = tuv;\n"
 		+ "  tooNear = depth < 50.0 ? 1.0 : 0.0;\n"
+		// Square, like the draw distance itself: the fog meets its edge at the same line everywhere.
+		+ "  tiles = max(abs(d.x), abs(d.z)) / 128.0;\n"
 		+ "}\n";
 
 	static final String FRAGMENT = "#version 330 core\n"
@@ -649,7 +656,9 @@ final class GpuScene {
 		+ "flat in int tex;\n"
 		+ "in float alpha;\n"
 		+ "in float tooNear;\n"
+		+ "in float tiles;\n"
 		+ "uniform int dropNear;\n"
+		+ "uniform vec2 fog;\n"                              // where it starts and where it is whole, in tiles"
 		+ "uniform sampler2D palette;\n"
 		+ "uniform usampler2DArray texels;\n"
 		+ "out vec4 colour;\n"
@@ -673,6 +682,9 @@ final class GpuScene {
 		+ "    c = c >> uint(s >> 6);\n"
 		+ "    colour = vec4(float((c >> 16) & 255u), float((c >> 8) & 255u), float(c & 255u), 255.0) / 255.0;\n"
 		+ "  }\n"
+		// FOG fades to black, the colour past the draw distance in every 2006 frame, so the world ends
+		// in a fade rather than a hard line. Off (start == end) unless the player turns it on.
+		+ "  if (fog.y > fog.x) colour.rgb *= 1.0 - clamp((tiles - fog.x) / (fog.y - fog.x), 0.0, 1.0);\n"
 		+ "  colour.a = alpha;\n"
 		+ "}\n";
 
@@ -778,6 +790,8 @@ final class GpuScene {
 		glUniform3f(glGetUniformLocation(this.program, "view"), this.vpW, this.vpH, this.zoom);
 		glUniform2f(glGetUniformLocation(this.program, "centre"), this.centreX, this.centreY);
 		glUniform4i(glGetUniformLocation(this.program, "reach"), this.camX >> 7, this.camZ >> 7, this.reach, this.topLevel);
+		int fogDepth = Math.max(0, Math.min(this.fogTiles, this.reach));
+		glUniform2f(glGetUniformLocation(this.program, "fog"), this.reach - fogDepth, this.reach);
 		glUniform1i(glGetUniformLocation(this.program, "palette"), 0);
 		glUniform1i(glGetUniformLocation(this.program, "texels"), 1);
 		glActiveTexture(GL_TEXTURE0);

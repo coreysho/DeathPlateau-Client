@@ -105,6 +105,8 @@ public class PickOnlyTest {
 			firstDiff == null ? "" : firstDiff);
 		check("and the points picked something: the cube at " + cubes + ", a tile at " + tiles, cubes > 0 && tiles > points / 4, "");
 
+		far(distance);
+
 		// TEXTURES: counted as used, never loaded.
 		if (Pix3D.textureCycle == null) {
 			Pix3D.textureCycle = new int[Pix3D.TEXTURE_COUNT];
@@ -140,6 +142,50 @@ public class PickOnlyTest {
 
 		System.out.println(ok + " ok, " + bad + " FAIL");
 		System.exit(bad == 0 ? 0 : 1);
+	}
+
+	/**
+	 * FAR MODELS (DeathPlateau-Bugs#131, phase 5). A cube 43 tiles out, with the camera on the horizon:
+	 * at the 25-tile draw distance it is out of reach, at 52 it is drawn and on the menu. Model had its
+	 * own far clip, 3500 (27 tiles), that did not move with the draw distance, so past 27 tiles the
+	 * ground was drawn and nothing standing on it - in software, and in the menu either way.
+	 */
+	static void far(int[] distances) {
+		World3D scene = new World3D(new int[4][105][105], 104, 4, 104);
+		for (int z = 40; z < 95; z++) {
+			for (int x = 44; x < 57; x++) {
+				scene.method279(0, x, z, 0, 0, -1, 0, 0, 0, 0, 8000, 8000, 8000, 8000, 0, 0, 0, 0, 0x00FF00, 0x00FF00);
+			}
+		}
+		final int farCode = 0x7A12;
+		scene.method287(0, 50, 88, 1, 1, 50 * 128 + 64, 88 * 128 + 64, 0, cube(), 0, false, farCode, (byte) 0);
+		int[] at = { 0, 0 };
+		for (int tiles : new int[] { 25, 52 }) {
+			World3D.drawDistance = tiles;
+			World3D.init(H, distances, 800, 500, W);
+			int picked = 0;
+			for (int my = 2; my < H; my += 4) {
+				for (int mx = 2; mx < W; mx += 4) {
+					Model.checkHover = true;
+					Model.pickedCount = 0;
+					Model.mouseX = mx;
+					Model.mouseY = my;
+					scene.draw(50 * 128 + 64, 3, -500, 45 * 128, 0, 128);
+					for (int i = 0; i < Model.pickedCount; i++) {
+						if (Model.field1256[i] == farCode) {
+							picked++;
+							break;
+						}
+					}
+				}
+			}
+			at[tiles == 25 ? 0 : 1] = picked;
+		}
+		World3D.drawDistance = 25;
+		World3D.init(H, distances, 800, 500, W);
+		check("at 25 tiles, a cube 43 tiles out is out of reach (" + at[0] + " mouse points on it)", at[0] == 0, "");
+		check("at 52 tiles it is drawn and on the menu, as far as the ground is (" + at[1] + " mouse points on it)", at[1] > 0,
+			"Model.farClip " + Model.farClip);
 	}
 
 	/** A 120-unit cube standing on the ground, lit flat grey, every face hit-testable. */

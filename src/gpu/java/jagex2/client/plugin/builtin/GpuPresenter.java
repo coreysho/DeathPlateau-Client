@@ -49,17 +49,33 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 	private java.awt.LayoutManager layoutBefore;
 	private volatile String renderer = "OpenGL";
 
-	private GpuPresenter(Container parent) {
+	/** What the context was asked for (phase 5's settings): samples per pixel, and whether to wait for the screen. */
+	final int samples;
+	final boolean vsync;
+
+	private GpuPresenter(Container parent, int samples, boolean vsync) {
 		this.parent = parent;
+		this.samples = samples;
+		this.vsync = vsync;
 		GLData data = new GLData();
 		data.majorVersion = 3;
 		data.minorVersion = 3;
 		data.profile = GLData.Profile.CORE;
+		// macOS gives a core context only to a forward-compatible request (it has 3.2 to 4.1 core and
+		// nothing else). Everywhere else it only drops what a core context has dropped already.
+		data.forwardCompatible = true;
 		data.doubleBuffer = true;
 		data.depthSize = 24;                                // the scene's depth test
-		// NO SWAP INTERVAL REQUESTED. Asking for one makes the context fail outright on a display
-		// without the GLX swap-control extension (Xvfb, some drivers), and the game paces its own
-		// frames anyway.
+		if (samples > 1) {
+			data.sampleBuffers = 1;
+			data.samples = samples;
+		}
+		// A SWAP INTERVAL ONLY WHEN ASKED FOR. Asking makes the context fail outright on a display
+		// without the swap-control extension (Xvfb, some drivers) - so it is the player's choice
+		// (GpuPlugin's V-sync), and the plugin starts again without it when the driver says no.
+		if (vsync) {
+			data.swapInterval = Integer.valueOf(1);
+		}
 		this.canvas = new Canvas(data);
 		this.follow = new ComponentAdapter() {
 
@@ -70,8 +86,8 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 	}
 
 	/** Puts the canvas in the game window and makes sure it has a working context. AWT thread work is done on it. */
-	static GpuPresenter attach(final Container parent) throws Exception {
-		final GpuPresenter p = new GpuPresenter(parent);
+	static GpuPresenter attach(final Container parent, int samples, boolean vsync) throws Exception {
+		final GpuPresenter p = new GpuPresenter(parent, samples, vsync);
 		final AtomicReference<Throwable> failed = new AtomicReference<Throwable>();
 		EventQueue.invokeAndWait(new Runnable() {
 
@@ -121,6 +137,16 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 
 	String renderer() {
 		return this.renderer;
+	}
+
+	/** Samples per pixel the driver actually gave, which can be fewer than asked for. */
+	int samplesGiven() {
+		return this.canvas.samplesGiven();
+	}
+
+	/** Tiles of fog at the far edge of the draw distance, 0 for none (phase 5). Any thread. */
+	void setFog(int tiles) {
+		this.canvas.scene.fogTiles = tiles;
 	}
 
 	/** Takes the canvas back out, on the AWT thread, and frees its context. */
@@ -257,6 +283,10 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 		private int dw;
 		private int dh;
 		private boolean smooth;
+
+		int samplesGiven() {
+			return this.effective == null ? 0 : this.effective.samples;
+		}
 
 		Canvas(GLData data) {
 			super(data);

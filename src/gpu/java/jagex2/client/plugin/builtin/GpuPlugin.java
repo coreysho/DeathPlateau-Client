@@ -1,33 +1,58 @@
 package jagex2.client.plugin.builtin;
 
 import jagex2.client.GpuHost;
+import jagex2.client.plugin.ConfigItem;
 import jagex2.client.plugin.Plugin;
 import jagex2.client.plugin.PluginDescriptor;
+import jagex2.client.plugin.Subscribe;
+import jagex2.client.plugin.event.ClientTick;
 
 /**
- * GPU (DeathPlateau-Bugs#131): the game drawn through OpenGL in the game window, RuneLite's way.
+ * GPU (DeathPlateau-Bugs#131): the game's 3D scene drawn by the graphics card through OpenGL, in the
+ * game window, RuneLite's way, with the interface the client draws laid over it.
  *
- * THIS IS PHASE 2 OF FIVE. Turned on, the game's finished frame - every pixel the client draws
- * today - is put on the screen by an OpenGL canvas instead of by Java2D, scaled on the graphics card
- * when the game is scaled or stretched. The 3D scene is still drawn by the client's own renderer;
- * drawing it on the GPU is the next phase. What this phase proves, on a player's machine, is the part
- * that can fail before any of that matters: that OpenGL loads, a window gets a context, and the
- * game is still played through it with nothing else changed.
+ * WHAT DOES WHAT. GpuPresenter owns the OpenGL canvas that covers the game's component and puts each
+ * finished frame on it; GpuScene draws the 3D scene into it from the client's own World3D. The client
+ * still runs World3D.draw every frame, pick-only (Pix3D.pickOnly), because menus and clicks come from
+ * it. The OpenGL code is all in src/gpu/java, so a client whose GPU classes do not load at all is just
+ * a client without this plugin.
  *
  * OFF BY DEFAULT, and everything that can fail here falls back to the software path the client has
  * always used: no OpenGL, no context, a driver that throws mid-frame, the browser build (which has no
- * natives to load). The OpenGL code is in GpuPresenter, in src/gpu/java with the rest of the LWJGL
- * code, so a client whose GPU classes do not load at all is just a client without this plugin.
+ * natives to load).
+ *
+ * SETTINGS (phase 5). Anti-aliasing and V-sync are properties of the OpenGL context, so changing one
+ * makes a new canvas - between frames, on the game thread, a moment's flicker. A driver that will not
+ * give one is told no once: the plugin carries on without it and says so in chat, and does not ask
+ * again until the setting is changed. Fog is the scene shader's and applies on the next frame.
  */
 @PluginDescriptor(
 	name = "GPU",
-	description = "Draws the game through your graphics card (OpenGL). Preview: the picture is the same, the 3D is still drawn in software for now",
+	description = "Draws the 3D world with your graphics card (OpenGL). Menus, clicks and the interface work as before",
 	key = "gpu",
 	enabledByDefault = false
 )
 public final class GpuPlugin extends Plugin {
 
+	@ConfigItem(keyName = "antiAliasing", name = "Anti-aliasing",
+		description = "Smooths the jagged edges of the 3D world. Higher asks more of your graphics card",
+		choices = { "Off", "2x", "4x", "8x" })
+	public String antiAliasing = "Off";
+
+	@ConfigItem(keyName = "vsync", name = "V-sync",
+		description = "Shows each frame when your screen refreshes, so there is no tearing. The game runs at 50 frames a"
+			+ " second and most screens at 60, so motion can look a little uneven with it on. Not every driver allows it")
+	public boolean vsync = false;
+
+	@ConfigItem(keyName = "fogDepth", name = "Fog depth",
+		description = "How many tiles at the edge of your draw distance fade to black, so the world does not end at a"
+			+ " hard line. 0 is off; most useful at long draw distances (F9)")
+	public int fogDepth = 0;
+
 	private GpuPresenter presenter;
+	/** The settings last asked for and refused by the driver, so they are not asked for every frame. */
+	private int refusedSamples = -1;
+	private boolean refusedVsync;
 
 	protected void startUp() {
 		if (GpuHost.isBrowser()) {
@@ -37,14 +62,14 @@ public final class GpuPlugin extends Plugin {
 		if (GpuHost.gameComponent() == null) {
 			throw new IllegalStateException("the game window is not ready");
 		}
-		try {
-			this.presenter = GpuPresenter.attach(GpuHost.gameComponent());
-		} catch (Throwable error) {
-			this.say("GPU: OpenGL could not start (" + reason(error) + ") - the game stays drawn in software.");
-			throw new IllegalStateException("OpenGL could not start", error);
+		this.refusedSamples = -1;
+		this.presenter = this.open(samples(this.antiAliasing), this.vsync);
+		if (this.presenter == null) {
+			throw new IllegalStateException("OpenGL could not start");
 		}
+		this.presenter.setFog(clampFog(this.fogDepth));
 		GpuHost.install(this.presenter);
-		this.say("GPU: on - " + this.presenter.renderer() + ".");
+		this.say("GPU: on - " + this.presenter.renderer() + describe(this.presenter) + ".");
 	}
 
 	protected void shutDown() {
@@ -56,6 +81,105 @@ public final class GpuPlugin extends Plugin {
 		}
 	}
 
+	/**
+	 * The settings, read every frame: the config panel writes these fields as the player edits them,
+	 * and there is no other word that one changed. Between frames, on the game thread.
+	 */
+	@Subscribe
+	public void onClientTick(ClientTick event) {
+		GpuPresenter p = this.presenter;
+		if (p == null) {
+			return;
+		}
+		p.setFog(clampFog(this.fogDepth));
+		int samples = samples(this.antiAliasing);
+		boolean sync = this.vsync;
+		if (samples == p.samples && sync == p.vsync) {
+			return;
+		}
+		if (samples == this.refusedSamples && sync == this.refusedVsync) {
+			return;                                         // asked already, and the driver said no
+		}
+		// A NEW CONTEXT FOR NEW SETTINGS: the old canvas goes, a new one comes, the frame after
+		// this one is drawn on it.
+		GpuHost.uninstall(p);
+		p.detach();
+		this.presenter = null;
+		GpuPresenter next = this.open(samples, sync);
+		if (next == null) {
+			this.say("GPU: OpenGL stopped working - the game is drawn in software. Switch the plugin off and on to try again.");
+			return;
+		}
+		next.setFog(clampFog(this.fogDepth));
+		this.presenter = next;
+		GpuHost.install(next);
+		if (next.samples == samples && next.vsync == sync) {
+			this.say("GPU: settings applied" + describe(next) + ".");
+		}
+	}
+
+	/**
+	 * A presenter with these settings, or - when the driver refuses them - with none, saying so. Null
+	 * only when OpenGL will not start at all.
+	 */
+	private GpuPresenter open(int samples, boolean sync) {
+		Throwable first;
+		try {
+			return GpuPresenter.attach(GpuHost.gameComponent(), samples, sync);
+		} catch (Throwable error) {
+			first = error;
+		}
+		if (samples > 1 || sync) {
+			try {
+				GpuPresenter plain = GpuPresenter.attach(GpuHost.gameComponent(), 0, false);
+				this.refusedSamples = samples;
+				this.refusedVsync = sync;
+				this.say("GPU: your graphics driver would not give " + wanted(samples, sync) + " (" + reason(first)
+					+ ") - carrying on without.");
+				return plain;
+			} catch (Throwable ignored) {
+				// no OpenGL at all: said below
+			}
+		}
+		this.say("GPU: OpenGL could not start (" + reason(first) + ") - the game stays drawn in software.");
+		return null;
+	}
+
+	/** "4x" -> 4; anything else, "Off" included, is 0. */
+	static int samples(String choice) {
+		if (choice != null && choice.endsWith("x")) {
+			try {
+				int n = Integer.parseInt(choice.substring(0, choice.length() - 1));
+				return n == 2 || n == 4 || n == 8 ? n : 0;
+			} catch (NumberFormatException notANumber) {
+				return 0;
+			}
+		}
+		return 0;
+	}
+
+	/** 0 to 20 tiles: past that the fog would swallow most of a 25-tile scene. */
+	static int clampFog(int tiles) {
+		return Math.max(0, Math.min(20, tiles));
+	}
+
+	private static String wanted(int samples, boolean sync) {
+		String aa = samples > 1 ? samples + "x anti-aliasing" : "";
+		return aa + (aa.length() > 0 && sync ? " and " : "") + (sync ? "V-sync" : "");
+	}
+
+	private static String describe(GpuPresenter p) {
+		StringBuilder b = new StringBuilder();
+		if (p.samples > 1) {
+			int given = p.samplesGiven();
+			b.append(", ").append(given > 1 ? given : p.samples).append("x anti-aliasing");
+		}
+		if (p.vsync) {
+			b.append(", V-sync");
+		}
+		return b.toString();
+	}
+
 	private void say(String line) {
 		if (this.ctx != null) {
 			this.ctx.addChatMessage(line);
@@ -63,7 +187,11 @@ public final class GpuPlugin extends Plugin {
 	}
 
 	private static String reason(Throwable error) {
-		String message = error.getMessage();
-		return message == null || message.isEmpty() ? error.getClass().getSimpleName() : message;
+		Throwable root = error;
+		while (root.getCause() != null && root.getCause() != root) {
+			root = root.getCause();
+		}
+		String message = root.getMessage();
+		return message == null || message.isEmpty() ? root.getClass().getSimpleName() : message;
 	}
 }

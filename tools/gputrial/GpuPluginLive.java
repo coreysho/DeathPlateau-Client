@@ -136,6 +136,87 @@ public class GpuPluginLive extends CourseCam {
 		}
 	}
 
+	/**
+	 * PHASE 5'S SETTINGS, set the way the config panel sets them - by writing the plugin's fields -
+	 * at 52 tiles with the camera on the horizon. Fog darkens the far edge; anti-aliasing makes a new
+	 * context and the scene is still drawn; V-sync, which this virtual display cannot do, is refused
+	 * and the plugin carries on without it.
+	 */
+	static void settings() throws Exception {
+		Object plugin = gpuPlugin();
+		double clear = farBrightness();
+		set(plugin, "fogDepth", Integer.valueOf(15));
+		waitFrames(10);
+		double fogged = farBrightness();
+		ImageIO.write(screen(), "png", new File(out, "far-fog-screen.png"));
+		check(String.format("fog darkens the far edge of the world (%.1f -> %.1f)", clear, fogged), fogged < clear * 0.8, "");
+		set(plugin, "fogDepth", Integer.valueOf(0));
+
+		set(plugin, "antiAliasing", "4x");
+		waitFrames(30);
+		Object p = field(plugin, "presenter");
+		boolean drawn = p != null && GpuHost.installed();
+		int samples = p == null ? -1 : (Integer) field(p, "samples");
+		Object refused = field(plugin, "refusedSamples");
+		check("anti-aliasing makes a new context and the GPU carries on (asked 4x, " + (samples == 4 ? "got it"
+			: "refused, " + refused + " noted") + ")", drawn && (samples == 4 || Integer.valueOf(4).equals(refused)), "");
+		compare("anti-aliased");
+		set(plugin, "antiAliasing", "Off");
+		waitFrames(30);
+
+		set(plugin, "vsync", Boolean.TRUE);
+		waitFrames(30);
+		p = field(plugin, "presenter");
+		boolean vsyncOn = p != null && (Boolean) field(p, "vsync");
+		check("V-sync on a display without it is refused and the GPU carries on (" + (vsyncOn ? "allowed here" : "refused") + ")",
+			p != null && GpuHost.installed(), "");
+		int frames0 = frames;
+		waitFrames(20);
+		check("and the game keeps drawing", frames > frames0, "");
+		set(plugin, "vsync", Boolean.FALSE);
+		waitFrames(30);
+	}
+
+	/** The mean brightness of the top fifth of the viewport: with the camera on the horizon, the far tiles. */
+	static double farBrightness() throws Exception {
+		BufferedImage shot = screen();
+		long sum = 0;
+		int n = 0;
+		for (int y = 8; y < 8 + 330 / 5; y++) {
+			for (int x = 8; x < 508; x += 2) {
+				int c = shot.getRGB(x, y);
+				sum += (c >> 16 & 255) + (c >> 8 & 255) + (c & 255);
+				n++;
+			}
+		}
+		return n == 0 ? 0 : sum / (double) n;
+	}
+
+	static Object gpuPlugin() throws Exception {
+		for (PluginManager.Entry e : ((PluginManager) get("plugins")).getPlugins()) {
+			if (e.key.equals("gpu")) {
+				java.lang.reflect.Field pf = PluginManager.Entry.class.getDeclaredField("plugin");
+				pf.setAccessible(true);
+				return pf.get(e);
+			}
+		}
+		return null;
+	}
+
+	static void set(Object on, String name, Object value) throws Exception {
+		java.lang.reflect.Field f = on.getClass().getDeclaredField(name);
+		f.setAccessible(true);
+		f.set(on, value);
+	}
+
+	/** The draw distance, set the way the F9 row sets it, between frames. */
+	static void distance(int tiles) throws Exception {
+		synchronized (LOCK) {
+			call("setDrawDistance", Integer.valueOf(tiles));
+		}
+		waitFrames(40);
+	}
+
 	/** Points over the viewport the menu and the tile pick are read at, both ways. */
 	static final int[][] POINTS = new int[30][];
 	static {
@@ -229,6 +310,24 @@ public class GpuPluginLive extends CourseCam {
 		}
 		ImageIO.write(reference, "png", new File(out, "fixed-software.png"));
 		double softMs = sceneMs(60);
+
+		// AND FAR (phase 5): the same spot at the longest draw distance, 52 tiles, with the camera
+		// tilted down to the horizon so the far tiles are on the screen at all.
+		int pitchWas = pinPitch, zoomWas = pinZoom;
+		pinPitch = 160;
+		pinZoom = -1800;                                    // pulled back, so the far tiles are on the screen
+		distance(52);
+		BufferedImage farReference;
+		synchronized (LOCK) {
+			farReference = new BufferedImage(canvas.getWidth(), canvas.getHeight(), BufferedImage.TYPE_INT_RGB);
+			farReference.getGraphics().drawImage(canvas, 0, 0, null);
+		}
+		ImageIO.write(farReference, "png", new File(out, "far-software.png"));
+		double softFarMs = sceneMs(60);
+		distance(25);
+		pinPitch = pitchWas;
+		pinZoom = zoomWas;
+		waitFrames(20);
 		Robot robot = new Robot();
 		String[] softSeen = menusAndPicks(robot);
 
@@ -309,6 +408,19 @@ public class GpuPluginLive extends CourseCam {
 		say(String.format("  the scene on the game thread: %.1f ms a frame in software, %.1f ms with the GPU plugin"
 			+ " (picking plus the GPU's prepare)", softMs, gpuMs));
 
+		pinPitch = 160;
+		pinZoom = -1800;
+		distance(52);
+		scene("far", farReference);
+		blocks("far", farReference);
+		double gpuFarMs = sceneMs(60);
+		say(String.format("  at 52 tiles: %.1f ms a frame in software, %.1f ms with the GPU plugin", softFarMs, gpuFarMs));
+		settings();
+		distance(25);
+		pinPitch = pitchWas;
+		pinZoom = zoomWas;
+		waitFrames(20);
+
 		// THE MOUSE STILL REACHES THE GAME, now that the canvas is what the pointer is over.
 		Point at = app.getLocationOnScreen();
 		robot.mouseMove(at.x + 301, at.y + 203);
@@ -386,8 +498,12 @@ public class GpuPluginLive extends CourseCam {
 		ImageIO.write(d, "png", new File(out, name + "-gpu-diff.png"));
 		check(name + ": the client hands the viewport to the GPU (" + holes + " pixels)", holes > 100000, "");
 		double pct = holes == 0 ? 0 : 100.0 * near / holes;
-		check(name + ": the GPU's scene matches the software one (" + String.format("%.1f%% within 8/255, %.1f%% exact", pct,
-			100.0 * same / Math.max(1, holes)) + ")", pct > 80.0, "");
+		String matched = String.format("%.1f%% within 8/255, %.1f%% exact", pct, 100.0 * same / Math.max(1, holes));
+		if (name.equals("far")) {
+			say("  " + name + ": pixel for pixel, " + matched + " (judged 4x4 at a time below)");
+		} else {
+			check(name + ": the GPU's scene matches the software one (" + matched + ")", pct > 80.0, "");
+		}
 		try {
 			Object plugin = null;
 			for (PluginManager.Entry e : ((PluginManager) get("plugins")).getPlugins()) {
@@ -441,6 +557,49 @@ public class GpuPluginLive extends CourseCam {
 		check(name + ": a translucent box over the scene leaves it showing through (" + partial + " pixels of 26400)", partial > 25000, "");
 		check(name + ": and the screen there is panel plus scene, not panel over black (" + brighter + " of " + partial
 			+ " brighter than the panel alone)", partial > 0 && brighter > partial * 0.6, "");
+	}
+
+	/**
+	 * THE FAR VIEW, 4x4 PIXELS AT A TIME. Fifty tiles out a wall or a tree is a few pixels across, and
+	 * the GPU's floating point and Pix3D's integer projection put its edges a pixel apart - so pixel for
+	 * pixel a far view agrees less than a near one even when it holds the same things in the same places.
+	 * Averaged over 4x4 blocks, an edge a pixel out costs little and a missing wall still costs a lot.
+	 */
+	static void blocks(String name, BufferedImage reference) throws Exception {
+		int[] frame;
+		synchronized (LOCK) {
+			frame = ((int[]) get("frameBuffer")).clone();
+		}
+		BufferedImage shown = screen();
+		int blocks = 0, near = 0;
+		for (int by = 0; by + 4 <= 503; by += 4) {
+			for (int bx = 0; bx + 4 <= 765; bx += 4) {
+				boolean all = true;
+				long[] a = new long[3], b = new long[3];
+				for (int y = by; y < by + 4 && all; y++) {
+					for (int x = bx; x < bx + 4; x++) {
+						if (frame[y * 765 + x] != GpuHost.HOLE) {
+							all = false;
+							break;
+						}
+						int p = shown.getRGB(x, y), q = reference.getRGB(x, y);
+						a[0] += p >> 16 & 255; a[1] += p >> 8 & 255; a[2] += p & 255;
+						b[0] += q >> 16 & 255; b[1] += q >> 8 & 255; b[2] += q & 255;
+					}
+				}
+				if (!all) {
+					continue;
+				}
+				blocks++;
+				long d = Math.max(Math.abs(a[0] - b[0]), Math.max(Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2]))) / 16;
+				if (d <= 16) {
+					near++;
+				}
+			}
+		}
+		double pct = blocks == 0 ? 0 : 100.0 * near / blocks;
+		check(name + ": 4x4 pixels at a time, the GPU's scene holds what the software one does (" + String.format("%.1f%%", pct)
+			+ " of " + blocks + " blocks within 16/255)", pct > 85.0, "");
 	}
 
 	/** The screen against the frame the client handed over, pixel for pixel. */

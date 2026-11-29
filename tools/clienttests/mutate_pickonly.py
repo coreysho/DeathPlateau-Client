@@ -30,6 +30,9 @@ MUTS = [
      '\t\t\t\ttextureCycle[arg18] = cycle++;\n\t\t\t}\n'),
     (PIX3D, 'a texture drawn pick-only no longer counted as used, so water stops moving on the GPU',
      '\t\t\t\ttextureCycle[arg18] = cycle++;\n', ''),
+    # FAR MODELS: the model far clip moves out with the draw distance.
+    (os.path.join(ROOT, 'src/main/java/jagex2/dash3d/World3D.java'), 'models clipped at 27 tiles whatever the draw distance',
+     '\t\tModel.farClip = 3500 + (r - MIN_DISTANCE) * 128;\n', '\t\tModel.farClip = 3500;\n'),
     # THE CLIENT: set from the plugin, around the one draw, reset whatever happens.
     (CLIENT, 'pick-only never set, so the software renderer paints under the GPU for nothing',
      '\t\tPix3D.pickOnly = GpuHost.installed() && GpuHost.drawsScene();\n',
