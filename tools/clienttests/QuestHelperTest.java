@@ -1986,6 +1986,22 @@ public class QuestHelperTest {
 		gameTicks(2);
 		check(followed() == null, "the values arriving just after login are not mistaken for progress");
 
+		// THE SETTLE ALSO PROTECTS A PIN. The check above cannot tell the settle from the ambiguity rule:
+		// two varps arriving at once abstain on their own (a move that names two quests names neither).
+		// What only the settle does is keep a pin saved last session on a quest that has finished since:
+		// its value arrives after login like everything else, and without the settle that looks like the
+		// quest ending under the player and the pin is dropped, so Track on a finished quest would stick
+		// for one session and not the next. Exactly ONE varp arrives, which is the case the ambiguity
+		// rule does not cover (DeathPlateau-Bugs#110).
+		wipeQuests();
+		setPin("restlessghost");
+		logOut();
+		logIn();
+		gameTicks(1);
+		client.varps[GHOST_VARP] = 5;
+		gameTicks(2);
+		check(GHOST.equals(followed()), "a pin on a quest finished since last session survives the login");
+
 		// A MOVE IS THE ANSWER. Doing anything at all in one of them says which one is being
 		// played, whatever else is half-finished.
 		gameTicks(8);
