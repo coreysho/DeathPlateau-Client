@@ -16,8 +16,8 @@
  *
  * THE CAMERA IS THE CLIENT'S MATH, run in the vertex shader: the same yaw then pitch rotation by
  * Model.sinTable/cosTable, the same divide by depth times Pix3D.zoom, the same screen centre. The
- * colour is interpolated as Pix3D.gouraudTriangle does it - the packed HSL value, linearly in
- * SCREEN space (noperspective) - and looked up in Pix3D.colourTable, uploaded as a texture. So
+ * colour is the packed HSL value Pix3D.gouraudTriangle interpolates, looked up in
+ * Pix3D.colourTable, uploaded as a texture (see Gpu() for how it is interpolated). So
  * where the two pictures differ, it is the rasteriser, not a second idea of what the ground is.
  *
  * KNOWN GAPS, which the report counts against the full job:
@@ -61,6 +61,7 @@ import jagex2.dash3d.CollisionMap;
 import jagex2.dash3d.Decor;
 import jagex2.dash3d.Ground;
 import jagex2.dash3d.GroundDecor;
+import jagex2.dash3d.GroundObject;
 import jagex2.dash3d.Model;
 import jagex2.dash3d.ModelSource;
 import jagex2.dash3d.QuickGround;
@@ -246,16 +247,16 @@ public class GpuTerrainTrial {
 	 * from the face's P, M, N triangle as Pix3D.textureTriangle does. Terrain comes first, then
 	 * solid scenery; see-through faces go in their own buffer, drawn last.
 	 */
-	static final class Mesh {
+	public static final class Mesh {
 		FloatBuffer data = BufferUtils.createFloatBuffer(9 << 21);
 		FloatBuffer alpha = BufferUtils.createFloatBuffer(9 << 19);
-		int count;
-		int alphaCount;
+		public int count;
+		public int alphaCount;
 		int terrainEnd;
 		int flat;
 		int shaped;
-		int models;
-		int skipped;
+		public int models;
+		public int skipped;
 		int textured;
 		/**
 		 * Which of two faces at the same depth shows, as the software renderer settles it: by draw
@@ -320,14 +321,31 @@ public class GpuTerrainTrial {
 	 * model on those tiles.
 	 */
 	static Mesh mesh(World3D scene, int camX, int camZ) {
+		return mesh(scene, camX, camZ, World3D.MIN_DISTANCE, 3);
+	}
+
+	/**
+	 * As World3D.draw sees it: the tiles within `reach` of the camera, and only squares whose
+	 * level is at most `topLevel` - the client lowers it indoors, which is what takes the roof off.
+	 */
+	public static Mesh mesh(World3D scene, int camX, int camZ, int reach, int topLevel) {
+		return mesh(scene, camX, camZ, reach, topLevel, null, 0);
+	}
+
+	/**
+	 * With `extra` too: sprites the client added for one frame only - players, NPCs, projectiles,
+	 * spot animations - which World3D.clearLocChanges takes back out of the squares the moment the
+	 * scene is drawn, so a caller that runs after the draw has to have kept them.
+	 */
+	public static Mesh mesh(World3D scene, int camX, int camZ, int reach, int topLevel, Sprite[] extra, int extraCount) {
 		Mesh m = new Mesh();
-		int cx = camX / 128, cz = camZ / 128, reach = World3D.MIN_DISTANCE;
+		int cx = camX / 128, cz = camZ / 128;
 		for (int level = 0; level < 4; level++) {
 			Square[][] squares = scene.field1018[level];
 			for (int x = Math.max(0, cx - reach); x < Math.min(SCENE, cx + reach); x++) {
 				for (int z = Math.max(0, cz - reach); z < Math.min(SCENE, cz + reach); z++) {
 					Square s = squares[x][z];
-					if (s == null) {
+					if (s == null || s.field1394 > topLevel) {
 						continue;
 					}
 					if (s.field1384 != null) {
@@ -346,9 +364,17 @@ public class GpuTerrainTrial {
 			for (int x = Math.max(0, cx - reach); x < Math.min(SCENE, cx + reach); x++) {
 				for (int z = Math.max(0, cz - reach); z < Math.min(SCENE, cz + reach); z++) {
 					for (Square s = squares[x][z]; s != null; s = s.field1402) {
-						scenery(m, s, seen, camX, camZ);
+						if (s.field1394 <= topLevel) {
+							scenery(m, s, seen, camX, camZ);
+						}
 					}
 				}
+			}
+		}
+		for (int i = 0; i < extraCount; i++) {
+			Sprite e = extra[i];
+			if (e != null && seen.add(e)) {
+				model(m, LAYER_WALL, e.field80, e.field81, e.field78, e.field77, e.field79);
 			}
 		}
 		m.data.flip();
@@ -356,7 +382,7 @@ public class GpuTerrainTrial {
 		return m;
 	}
 
-	/** What World3D.draw hands to Model.method381 for one square, minus the moving entities. */
+	/** What World3D.draw hands to Model.method381 for one square. */
 	static void scenery(Mesh m, Square s, java.util.Set<Object> seen, int camX, int camZ) {
 		Wall w = s.field1386;
 		if (w != null && seen.add(w)) {
@@ -381,6 +407,12 @@ public class GpuTerrainTrial {
 						d.field1408 + World3D.field1043[rot]);
 				}
 			}
+		}
+		GroundObject objs = s.field1389;
+		if (objs != null && seen.add(objs)) {                // a pile of dropped items, up to three models
+			model(m, LAYER_GROUND_DECOR, objs.field639, 0, objs.field637, objs.field636, objs.field638);
+			model(m, LAYER_GROUND_DECOR, objs.field640, 0, objs.field637, objs.field636, objs.field638);
+			model(m, LAYER_GROUND_DECOR, objs.field641, 0, objs.field637, objs.field636, objs.field638);
 		}
 		GroundDecor g = s.field1388;
 		if (g != null && seen.add(g)) {
@@ -504,10 +536,12 @@ public class GpuTerrainTrial {
 		+ "uniform ivec3 cam;\n"
 		+ "uniform vec4 rot;\n"                            // pitch sin, pitch cos, yaw sin, yaw cos
 		+ "uniform vec3 view;\n"                           // width, height, zoom
-		+ "noperspective out float shade;\n"               // Pix3D interpolates colour in screen space
+		+ "uniform vec2 centre;\n"                         // Pix3D.centerX, centerY
+		+ "SHADE_INTERP out float shade;\n"               // smooth by default; see Gpu()
 		+ "out vec2 uv;\n"                                 // ...and texture coordinates with perspective
 		+ "flat out int tex;\n"
 		+ "out float alpha;\n"
+		+ "out float tooNear;\n"                          // > 0 across a triangle with a corner nearer than 50
 		+ "void main() {\n"
 		+ "  vec3 d = pos.xyz - vec3(cam);\n"
 		// World3D.method315/316 and Model.method381: yaw about y, then pitch about x
@@ -515,28 +549,35 @@ public class GpuTerrainTrial {
 		+ "  float z1 = rot.w * d.z - rot.z * d.x;\n"
 		+ "  float y1 = rot.y * d.y - rot.x * z1;\n"
 		+ "  float depth = rot.x * d.y + rot.y * z1;\n"
-		+ "  float sx = x1 * view.z / depth + view.x * 0.5;\n"
-		+ "  float sy = y1 * view.z / depth + view.y * 0.5;\n"
-		+ "  float nx = sx / view.x * 2.0 - 1.0;\n"
-		+ "  float ny = 1.0 - sy / view.y * 2.0;\n"
+		// Screen x is x1 * zoom / depth + centre, as World3D has it. Written already multiplied
+		// by depth (GL divides by w = depth itself), so a vertex near or behind the camera does not
+		// go through a division by almost nothing first.
+		+ "  float cx = (x1 * view.z + centre.x * depth) * 2.0 / view.x - depth;\n"
+		+ "  float cy = depth - (y1 * view.z + centre.y * depth) * 2.0 / view.y;\n"
 		// The depth buffer is linear in depth here, about 0.0004 units a step.
 		+ "  float nz = (depth - bias - 50.0) / (6000.0 - 50.0) * 2.0 - 1.0;\n"
-		+ "  gl_Position = vec4(nx * depth, ny * depth, nz * depth, depth);\n"
+		+ "  gl_Position = vec4(cx, cy, nz * depth, depth);\n"
 		+ "  shade = pos.w;\n"
 		+ "  alpha = extra.x;\n"
 		+ "  tex = int(extra.y);\n"
 		+ "  uv = extra.zw;\n"
+		+ "  tooNear = depth < 50.0 ? 1.0 : 0.0;\n"
 		+ "}\n";
 
 	static final String FRAGMENT = "#version 330 core\n"
-		+ "noperspective in float shade;\n"
+		+ "SHADE_INTERP in float shade;\n"
 		+ "in vec2 uv;\n"
 		+ "flat in int tex;\n"
 		+ "in float alpha;\n"
+		+ "in float tooNear;\n"
+		+ "uniform int dropNear;\n"
 		+ "uniform sampler2D palette;\n"                   // Pix3D.colourTable, 256 x 256
 		+ "uniform usampler2DArray texels;\n"              // Pix3D.getTexels, 128 x 128 each, packed RGB
 		+ "out vec4 colour;\n"
 		+ "void main() {\n"
+		// World3D.method315/316 draw no part of a ground tile with a corner nearer than 50; the
+		// rest of the tile, clipped, would be coloured from a corner behind the camera.
+		+ "  if (dropNear == 1 && tooNear > 0.0) discard;\n"
 		+ "  if (tex < 0) {\n"
 		+ "    int i = clamp(int(shade), 0, 65535);\n"
 		+ "    colour = texelFetch(palette, ivec2(i & 255, i >> 8), 0);\n"
@@ -557,106 +598,143 @@ public class GpuTerrainTrial {
 		+ "  colour.a = alpha;\n"
 		+ "}\n";
 
-	/** Draws the mesh into an offscreen framebuffer and reads it back. Returns upload and frame time. */
-	static long[] gl(Mesh mesh, int camX, int camY, int camZ, int yaw, int pitch, int[] into) {
-		if (!glfwInit()) {
-			throw new IllegalStateException("glfwInit failed - no display? run under xvfb-run");
-		}
-		glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
-		glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-		glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
-		glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-		long window = glfwCreateWindow(W, H, "gpu trial", 0, 0);
-		if (window == 0) {
-			throw new IllegalStateException("no OpenGL 3.3 core context");
-		}
-		glfwMakeContextCurrent(window);
-		GL.createCapabilities();
-		System.setProperty("trial.renderer", glGetString(GL_RENDERER) + ", " + glGetString(GL_VERSION));
-		System.out.println("OpenGL: " + System.getProperty("trial.renderer"));
+	/**
+	 * An OpenGL renderer that lives across frames: a hidden GLFW window for the context, an
+	 * offscreen framebuffer the size of the viewport, the shaders, Pix3D's colour table and every
+	 * texture, uploaded once. Make it on the thread that will draw with it; the context is current
+	 * there only.
+	 */
+	public static final class Gpu {
 
-		long t0 = System.nanoTime();
-		int fbo = glGenFramebuffers();
-		glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-		int colourRb = glGenRenderbuffers();
-		glBindRenderbuffer(GL_RENDERBUFFER, colourRb);
-		glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, W, H);
-		glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, colourRb);
-		int depthRb = glGenRenderbuffers();
-		glBindRenderbuffer(GL_RENDERBUFFER, depthRb);
-		glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, W, H);
-		glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depthRb);
+		final int w;
+		final int h;
+		final long window;
+		final int program;
+		final int vbo;
+		final ByteBuffer pixels;
+		final IntBuffer texelsUploaded;
+		public long lastUploadNs;
+		public long lastDrawNs;
 
-		ByteBuffer palette = BufferUtils.createByteBuffer(65536 * 4);
-		for (int i = 0; i < 65536; i++) {
-			int rgb = Pix3D.colourTable[i];
-			palette.put((byte) (rgb >> 16)).put((byte) (rgb >> 8)).put((byte) rgb).put((byte) 255);
-		}
-		palette.flip();
-		int tex = glGenTextures();
-		glBindTexture(GL_TEXTURE_2D, tex);
-		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 256, 256, 0, GL_RGBA, GL_UNSIGNED_BYTE, palette);
-		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-
-		// Every texture at 128 x 128, its first brightness step as Pix3D.getTexels builds it.
-		IntBuffer texels = BufferUtils.createIntBuffer(128 * 128 * TEXTURES);
-		for (int t = 0; t < TEXTURES; t++) {
-			int[] from = Pix3D.getTexels(t);
-			for (int i = 0; i < 128 * 128; i++) {
-				texels.put(from.length >= 65536 ? from[i] : 0);
+		public Gpu(int w, int h) {
+			this.w = w;
+			this.h = h;
+			if (!glfwInit()) {
+				throw new IllegalStateException("glfwInit failed - no display? run under xvfb-run");
 			}
+			glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
+			glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+			glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+			glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+			this.window = glfwCreateWindow(w, h, "gpu trial", 0, 0);
+			if (this.window == 0) {
+				throw new IllegalStateException("no OpenGL 3.3 core context");
+			}
+			glfwMakeContextCurrent(this.window);
+			GL.createCapabilities();
+			System.setProperty("trial.renderer", glGetString(GL_RENDERER) + ", " + glGetString(GL_VERSION));
+
+			int fbo = glGenFramebuffers();
+			glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+			int colourRb = glGenRenderbuffers();
+			glBindRenderbuffer(GL_RENDERBUFFER, colourRb);
+			glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, w, h);
+			glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, colourRb);
+			int depthRb = glGenRenderbuffers();
+			glBindRenderbuffer(GL_RENDERBUFFER, depthRb);
+			glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, w, h);
+			glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depthRb);
+
+			ByteBuffer palette = BufferUtils.createByteBuffer(65536 * 4);
+			for (int i = 0; i < 65536; i++) {
+				int rgb = Pix3D.colourTable[i];
+				palette.put((byte) (rgb >> 16)).put((byte) (rgb >> 8)).put((byte) rgb).put((byte) 255);
+			}
+			palette.flip();
+			int tex = glGenTextures();
+			glBindTexture(GL_TEXTURE_2D, tex);
+			glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 256, 256, 0, GL_RGBA, GL_UNSIGNED_BYTE, palette);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+
+			// Every texture at 128 x 128, its first brightness step as Pix3D.getTexels builds it.
+			IntBuffer texels = BufferUtils.createIntBuffer(128 * 128 * TEXTURES);
+			for (int t = 0; t < TEXTURES; t++) {
+				int[] from = Pix3D.getTexels(t);
+				for (int i = 0; i < 128 * 128; i++) {
+					texels.put(from.length >= 65536 ? from[i] : 0);
+				}
+			}
+			texels.flip();
+			this.texelsUploaded = texels;
+			glActiveTexture(GL_TEXTURE1);
+			int array = glGenTextures();
+			glBindTexture(GL_TEXTURE_2D_ARRAY, array);
+			glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_R32UI, 128, 128, TEXTURES, 0, GL_RED_INTEGER, GL_UNSIGNED_INT, texels);
+			glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+			glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+			glActiveTexture(GL_TEXTURE0);
+
+			this.program = glCreateProgram();
+			// Pix3D interpolates colour linearly on the screen, which GLSL calls noperspective. On a
+			// triangle the GPU clips near the camera that came out black here (Mesa's llvmpipe), while
+			// perspective-correct interpolation scores the same over whole frames and has no such
+			// failure, so it is the default; -Dtrial.shadeinterp=noperspective brings back the other.
+			String interp = System.getProperty("trial.shadeinterp", "smooth");
+			glAttachShader(this.program, shader(GL_VERTEX_SHADER, VERTEX.replace("SHADE_INTERP", interp)));
+			glAttachShader(this.program, shader(GL_FRAGMENT_SHADER, FRAGMENT.replace("SHADE_INTERP", interp)));
+			glLinkProgram(this.program);
+			if (glGetProgrami(this.program, GL_LINK_STATUS) == 0) {
+				throw new IllegalStateException(glGetProgramInfoLog(this.program));
+			}
+			glUseProgram(this.program);
+			glUniform1i(glGetUniformLocation(this.program, "palette"), 0);
+			glUniform1i(glGetUniformLocation(this.program, "texels"), 1);
+
+			int vao = glGenVertexArrays();
+			glBindVertexArray(vao);
+			this.vbo = glGenBuffers();
+			glBindBuffer(GL_ARRAY_BUFFER, this.vbo);
+			glVertexAttribPointer(0, 4, GL_FLOAT, false, 36, 0L);
+			glEnableVertexAttribArray(0);
+			glVertexAttribPointer(1, 4, GL_FLOAT, false, 36, 16L);
+			glEnableVertexAttribArray(1);
+			glVertexAttribPointer(2, 1, GL_FLOAT, false, 36, 32L);
+			glEnableVertexAttribArray(2);
+			this.pixels = BufferUtils.createByteBuffer(w * h * 4);
 		}
-		texels.flip();
-		glActiveTexture(GL_TEXTURE1);
-		int array = glGenTextures();
-		glBindTexture(GL_TEXTURE_2D_ARRAY, array);
-		glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_R32UI, 128, 128, TEXTURES, 0, GL_RED_INTEGER, GL_UNSIGNED_INT, texels);
-		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-		glActiveTexture(GL_TEXTURE0);
 
-		int program = glCreateProgram();
-		glAttachShader(program, shader(GL_VERTEX_SHADER, VERTEX));
-		glAttachShader(program, shader(GL_FRAGMENT_SHADER, FRAGMENT));
-		glLinkProgram(program);
-		if (glGetProgrami(program, GL_LINK_STATUS) == 0) {
-			throw new IllegalStateException(glGetProgramInfoLog(program));
-		}
-		glUseProgram(program);
-		glUniform3i(glGetUniformLocation(program, "cam"), camX, camY, camZ);
-		glUniform4f(glGetUniformLocation(program, "rot"), Model.sinTable[pitch] / 65536f,
-			Model.cosTable[pitch] / 65536f, Model.sinTable[yaw] / 65536f, Model.cosTable[yaw] / 65536f);
-		glUniform3f(glGetUniformLocation(program, "view"), W, H, Pix3D.zoom);
-		glUniform1i(glGetUniformLocation(program, "palette"), 0);
-		glUniform1i(glGetUniformLocation(program, "texels"), 1);
+		/**
+		 * One frame: the mesh from this camera, with World3D's projection (zoom and the screen
+		 * centre as Pix3D has them), read back into `into` (w * h, 0 where nothing was drawn).
+		 */
+		public void render(Mesh mesh, int camX, int camY, int camZ, int yaw, int pitch, int zoom, int centreX,
+			int centreY, int[] into) {
+			long t0 = System.nanoTime();
+			FloatBuffer all = BufferUtils.createFloatBuffer((mesh.count + mesh.alphaCount) * 9);
+			mesh.data.rewind();
+			mesh.alpha.rewind();
+			all.put(mesh.data).put(backToFront(mesh.alpha, camX, camY, camZ, yaw, pitch)).flip();
+			glBufferData(GL_ARRAY_BUFFER, all, GL_STREAM_DRAW);
+			glUniform3i(glGetUniformLocation(this.program, "cam"), camX, camY, camZ);
+			glUniform4f(glGetUniformLocation(this.program, "rot"), Model.sinTable[pitch] / 65536f,
+				Model.cosTable[pitch] / 65536f, Model.sinTable[yaw] / 65536f, Model.cosTable[yaw] / 65536f);
+			glUniform3f(glGetUniformLocation(this.program, "view"), this.w, this.h, zoom);
+			glUniform2f(glGetUniformLocation(this.program, "centre"), centreX, centreY);
+			glFinish();
+			this.lastUploadNs = System.nanoTime() - t0;
 
-		int vao = glGenVertexArrays();
-		glBindVertexArray(vao);
-		int vbo = glGenBuffers();
-		glBindBuffer(GL_ARRAY_BUFFER, vbo);
-		FloatBuffer all = BufferUtils.createFloatBuffer((mesh.count + mesh.alphaCount) * 9);
-		all.put(mesh.data).put(backToFront(mesh.alpha, camX, camY, camZ, yaw, pitch)).flip();
-		glBufferData(GL_ARRAY_BUFFER, all, GL_STATIC_DRAW);
-		glVertexAttribPointer(0, 4, GL_FLOAT, false, 36, 0L);
-		glEnableVertexAttribArray(0);
-		glVertexAttribPointer(1, 4, GL_FLOAT, false, 36, 16L);
-		glEnableVertexAttribArray(1);
-		glVertexAttribPointer(2, 1, GL_FLOAT, false, 36, 32L);
-		glEnableVertexAttribArray(2);
-		glFinish();
-		long upload = System.nanoTime() - t0;
-
-		glViewport(0, 0, W, H);
-		glEnable(GL_DEPTH_TEST);
-		long frame = Long.MAX_VALUE;
-		for (int run = 0; run < 20; run++) {                // the best of 20: the first pays for compiling
 			long t1 = System.nanoTime();
+			glViewport(0, 0, this.w, this.h);
+			glEnable(GL_DEPTH_TEST);
 			glClearColor(0, 0, 0, 0);
 			glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-			// The ground, as step 1: no culling.
+			// The ground: no culling, and no tile with a corner nearer than 50, as World3D.
 			glDisable(GL_CULL_FACE);
+			glUniform1i(glGetUniformLocation(this.program, "dropNear"), 1);
 			glDrawArrays(GL_TRIANGLES, 0, mesh.terrainEnd);
+			// Models are clipped at the near plane instead, as Model.method384 does.
+			glUniform1i(glGetUniformLocation(this.program, "dropNear"), 0);
 			// Models: Model.method382 draws a face only when it winds one way on the screen. With
 			// this projection that is GL's counter-clockwise (found by trying both: the other way
 			// shows the insides of the walls and loses the roofs).
@@ -672,21 +750,45 @@ public class GpuTerrainTrial {
 			glDepthMask(true);
 			glDisable(GL_BLEND);
 			glFinish();
-			frame = Math.min(frame, System.nanoTime() - t1);
-		}
+			this.lastDrawNs = System.nanoTime() - t1;
 
-		ByteBuffer pixels = BufferUtils.createByteBuffer(W * H * 4);
-		glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
-		for (int y = 0; y < H; y++) {
-			for (int x = 0; x < W; x++) {
-				int at = ((H - 1 - y) * W + x) * 4;            // GL's rows run bottom to top
-				int a = pixels.get(at + 3) & 255;              // 0 only where nothing was drawn
-				into[y * W + x] = a == 0 ? 0
-					: (pixels.get(at) & 255) << 16 | (pixels.get(at + 1) & 255) << 8 | pixels.get(at + 2) & 255;
+			this.pixels.clear();
+			glReadPixels(0, 0, this.w, this.h, GL_RGBA, GL_UNSIGNED_BYTE, this.pixels);
+			for (int y = 0; y < this.h; y++) {
+				for (int x = 0; x < this.w; x++) {
+					int at = ((this.h - 1 - y) * this.w + x) * 4;   // GL's rows run bottom to top
+					int a = this.pixels.get(at + 3) & 255;          // 0 only where nothing was drawn
+					into[y * this.w + x] = a == 0 ? 0
+						: (this.pixels.get(at) & 255) << 16 | (this.pixels.get(at + 1) & 255) << 8 | this.pixels.get(at + 2) & 255;
+				}
 			}
 		}
-		glfwDestroyWindow(window);
-		glfwTerminate();
+
+		public int width() {
+			return this.w;
+		}
+
+		public int height() {
+			return this.h;
+		}
+
+		public void close() {
+			glfwDestroyWindow(this.window);
+			glfwTerminate();
+		}
+	}
+
+	/** The offline trial's frame: the best draw of 20, since the first pays for compiling. */
+	static long[] gl(Mesh mesh, int camX, int camY, int camZ, int yaw, int pitch, int[] into) {
+		Gpu gpu = new Gpu(W, H);
+		System.out.println("OpenGL: " + System.getProperty("trial.renderer"));
+		long upload = 0, frame = Long.MAX_VALUE;
+		for (int run = 0; run < 20; run++) {
+			gpu.render(mesh, camX, camY, camZ, yaw, pitch, Pix3D.zoom, W / 2, H / 2, into);
+			upload = run == 0 ? gpu.lastUploadNs : upload;
+			frame = Math.min(frame, gpu.lastDrawNs);
+		}
+		gpu.close();
 		return new long[] { upload, frame };
 	}
 
