@@ -1936,10 +1936,82 @@ public final class PluginContext {
 	 *
 	 * Call it from a handler, on the game thread. The image is the plugin's to keep.
 	 */
-	public void captureFrame(boolean includeWindow, java.util.function.Consumer<java.awt.image.BufferedImage> done) {
-		if (done != null) {
-			this.client.requestFrameCapture(includeWindow, done);
+	public void captureFrame(final boolean includeWindow, final java.util.function.Consumer<java.awt.image.BufferedImage> done) {
+		if (done == null) {
+			return;
 		}
+		// The client hands over plain pixels (Client.FrameReceiver); the image and the window are
+		// made here, on the plugin side, which the browser build leaves out.
+		this.client.requestFrameCapture(new Client.FrameReceiver() {
+
+			public void frame(int[] rgb, int width, int height) {
+				java.awt.image.BufferedImage image = null;
+				if (rgb != null && width > 0 && height > 0) {
+					image = new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_RGB);
+					image.setRGB(0, 0, width, height, rgb, 0, width);
+				}
+				if (includeWindow && image != null) {
+					captureWithWindow(PluginContext.this.client, image, done);
+				} else {
+					done.accept(image);
+				}
+			}
+		});
+	}
+
+	/**
+	 * The game's picture inside the window that holds it, as RuneLite's "include client frame":
+	 * the window's own Swing parts painted into an image on the Swing thread, where Swing has to
+	 * be painted, and the game laid over the space it occupies. Never invokeAndWait - the game
+	 * thread does not wait on Swing. Anything that goes wrong hands over the game's picture alone.
+	 */
+	private static void captureWithWindow(final java.awt.Component canvas, final java.awt.image.BufferedImage game,
+		final java.util.function.Consumer<java.awt.image.BufferedImage> done) {
+		javax.swing.SwingUtilities.invokeLater(new Runnable() {
+
+			public void run() {
+				java.awt.image.BufferedImage out = game;
+				try {
+					java.awt.Window window = javax.swing.SwingUtilities.getWindowAncestor(canvas);
+					if (window != null && window.isShowing() && window.getWidth() > 0 && window.getHeight() > 0) {
+						java.awt.image.BufferedImage whole = new java.awt.image.BufferedImage(window.getWidth(),
+							window.getHeight(), java.awt.image.BufferedImage.TYPE_INT_RGB);
+						java.awt.Graphics2D g = whole.createGraphics();
+						try {
+							if (window instanceof javax.swing.RootPaneContainer) {
+								javax.swing.JRootPane root = ((javax.swing.RootPaneContainer) window).getRootPane();
+								java.awt.Point rootAt = javax.swing.SwingUtilities.convertPoint(root, 0, 0, window);
+								java.awt.Graphics rg = g.create(rootAt.x, rootAt.y, root.getWidth(), root.getHeight());
+								try {
+									root.paint(rg);
+								} finally {
+									rg.dispose();
+								}
+							}
+							java.awt.Point at = javax.swing.SwingUtilities.convertPoint(canvas, 0, 0, window);
+							int cw = canvas.getWidth();
+							int ch = canvas.getHeight();
+							if (cw <= 0 || ch <= 0 || cw == game.getWidth() && ch == game.getHeight()) {
+								g.drawImage(game, at.x, at.y, null);
+							} else {
+								g.drawImage(game, at.x, at.y, cw, ch, null);
+							}
+						} finally {
+							g.dispose();
+						}
+						out = whole;
+					}
+				} catch (Throwable error) {
+					DevLog.log("SHOT", "the window could not be painted into a screenshot: " + error);
+					out = game;
+				}
+				try {
+					done.accept(out);
+				} catch (Throwable error) {
+					DevLog.log("SHOT", "a frame capture's receiver threw: " + error);
+				}
+			}
+		});
 	}
 
 	/**

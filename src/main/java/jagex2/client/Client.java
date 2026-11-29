@@ -19252,11 +19252,22 @@ public class Client extends GameShell implements PixMap.Target {
 	 * encoding a PNG, which takes tens of milliseconds - is the caller's, on its own thread.
 	 */
 
+	/**
+	 * Who wants the next frame's pixels. Plain pixels and no image type, so this file names
+	 * nothing the browser build's AWT stand-in lacks: the BufferedImage, the PNG and the window
+	 * around the game are the plugin side's (PluginContext.captureFrame), which that build leaves out.
+	 */
+	public interface FrameReceiver {
+
+		/** The frame as 0xRRGGBB, row by row, or null with zero sizes when no game was on screen. */
+		void frame(int[] rgb, int width, int height);
+	}
+
 	/** Asked for during this update, taken of the frame drawn at the end of it. Game thread only. */
-	private java.util.List<Object[]> frameCaptures;
+	private java.util.List<FrameReceiver> frameCaptures;
 
 	/** The captures this frame is being drawn for. */
-	private java.util.List<Object[]> capturing;
+	private java.util.List<FrameReceiver> capturing;
 
 	/** The fixed layout's frame, gathered as it is drawn, while a capture is under way. */
 	private int[] captureFixed;
@@ -19265,19 +19276,17 @@ public class Client extends GameShell implements PixMap.Target {
 	private PixMap.Target captureTarget;
 
 	/**
-	 * Asks for a picture of the next frame drawn. {@code done} is given it - or null when there is
-	 * no game on screen - on the game thread, or with {@code window} on the Swing thread, after the
-	 * window around the game (its title bar and the plugin sidebar) has been painted in as well.
-	 * The image is the caller's to keep and is never written to again.
+	 * Asks for the pixels of the next frame drawn, handed to {@code done} on the game thread at
+	 * the end of that frame. The array is the receiver's to keep and is never written to again.
 	 */
-	public void requestFrameCapture(boolean window, java.util.function.Consumer<java.awt.image.BufferedImage> done) {
+	public void requestFrameCapture(FrameReceiver done) {
 		if (done == null) {
 			return;
 		}
 		if (this.frameCaptures == null) {
-			this.frameCaptures = new java.util.ArrayList<Object[]>();
+			this.frameCaptures = new java.util.ArrayList<FrameReceiver>();
 		}
-		this.frameCaptures.add(new Object[] { window, done });
+		this.frameCaptures.add(done);
 	}
 
 	private void beginFrameCapture() {
@@ -19295,7 +19304,7 @@ public class Client extends GameShell implements PixMap.Target {
 	}
 
 	private void finishFrameCapture() {
-		java.util.List<Object[]> wanted = this.capturing;
+		java.util.List<FrameReceiver> wanted = this.capturing;
 		if (wanted == null) {
 			return;
 		}
@@ -19315,81 +19324,24 @@ public class Client extends GameShell implements PixMap.Target {
 			w = this.areaViewport.width;
 			h = this.areaViewport.height;
 		}
-		java.awt.image.BufferedImage image = null;
+		int[] rgb = null;
 		if (pixels != null && this.ingame && pixels.length >= w * h) {
-			image = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
-			int[] into = ((java.awt.image.DataBufferInt) image.getRaster().getDataBuffer()).getData();
+			rgb = new int[w * h];
 			for (int i = 0; i < w * h; i++) {
-				into[i] = pixels[i] & 0xFFFFFF;
+				rgb[i] = pixels[i] & 0xFFFFFF;
 			}
 		}
 		for (int i = 0; i < wanted.size(); i++) {
-			boolean window = (Boolean) wanted.get(i)[0];
-			@SuppressWarnings("unchecked")
-			java.util.function.Consumer<java.awt.image.BufferedImage> done =
-				(java.util.function.Consumer<java.awt.image.BufferedImage>) wanted.get(i)[1];
-			if (window && image != null) {
-				this.captureWithWindow(image, done);
-				continue;
-			}
 			try {
-				done.accept(image);
+				if (rgb == null) {
+					wanted.get(i).frame(null, 0, 0);
+				} else {
+					// Each receiver its own copy, so one cannot change what the next is given.
+					wanted.get(i).frame(i == 0 ? rgb : rgb.clone(), w, h);
+				}
 			} catch (Throwable error) {
 				DevLog.log("SHOT", "a frame capture's receiver threw: " + error);
 			}
 		}
-	}
-
-	/**
-	 * The game's picture inside the window that holds it, as RuneLite's "include client frame":
-	 * the window's own Swing parts painted into an image on the Swing thread, where Swing has to
-	 * be painted, and the game laid over the space it occupies. Never invokeAndWait - the game
-	 * thread does not wait on Swing. Anything that goes wrong hands over the game's picture alone.
-	 */
-	private void captureWithWindow(final java.awt.image.BufferedImage game,
-		final java.util.function.Consumer<java.awt.image.BufferedImage> done) {
-		final java.awt.Component canvas = this;
-		javax.swing.SwingUtilities.invokeLater(() -> {
-			java.awt.image.BufferedImage out = game;
-			try {
-				java.awt.Window window = javax.swing.SwingUtilities.getWindowAncestor(canvas);
-				if (window != null && window.isShowing() && window.getWidth() > 0 && window.getHeight() > 0) {
-					java.awt.image.BufferedImage whole = new java.awt.image.BufferedImage(window.getWidth(),
-						window.getHeight(), java.awt.image.BufferedImage.TYPE_INT_RGB);
-					java.awt.Graphics2D g = whole.createGraphics();
-					try {
-						if (window instanceof javax.swing.RootPaneContainer) {
-							javax.swing.JRootPane root = ((javax.swing.RootPaneContainer) window).getRootPane();
-							java.awt.Point rootAt = javax.swing.SwingUtilities.convertPoint(root, 0, 0, window);
-							java.awt.Graphics rg = g.create(rootAt.x, rootAt.y, root.getWidth(), root.getHeight());
-							try {
-								root.paint(rg);
-							} finally {
-								rg.dispose();
-							}
-						}
-						java.awt.Point at = javax.swing.SwingUtilities.convertPoint(canvas, 0, 0, window);
-						int cw = canvas.getWidth();
-						int ch = canvas.getHeight();
-						if (cw <= 0 || ch <= 0 || cw == game.getWidth() && ch == game.getHeight()) {
-							g.drawImage(game, at.x, at.y, null);
-						} else {
-							g.drawImage(game, at.x, at.y, cw, ch, null);
-						}
-					} finally {
-						g.dispose();
-					}
-					out = whole;
-				}
-			} catch (Throwable error) {
-				DevLog.log("SHOT", "the window could not be painted into a screenshot: " + error);
-				out = game;
-			}
-			try {
-				done.accept(out);
-			} catch (Throwable error) {
-				DevLog.log("SHOT", "a frame capture's receiver threw: " + error);
-			}
-		});
 	}
 }
