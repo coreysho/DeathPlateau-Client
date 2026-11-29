@@ -293,6 +293,7 @@ public abstract class Plugin {
 		this.panels.clear();
 		this.playerMenuOptions.clear();
 		this.textSuffixes = null; // Item prices: the bank title goes back to its own words
+		this.clearItemOverlays(); // Item identification, charges and tags
 	}
 
 	public final boolean isRunning() {
@@ -378,5 +379,52 @@ public abstract class Plugin {
 
 	final void clearInfoBoxes() {
 		this.infoBoxes.clear();
+	}
+
+	// ---- Item identification, Item charges and Inventory tags (API 16): drawing on an item in an
+	// inventory grid, from inside the client's own item loop. See ItemOverlay.
+
+	private final List<ItemOverlay> itemOverlays = new ArrayList<ItemOverlay>();
+
+	/**
+	 * Adds something drawn on every item in the grids it names, for as long as the plugin is on.
+	 * Call it from startUp(); it goes when the plugin stops, like an overlay.
+	 */
+	protected final void addItemOverlay(ItemOverlay overlay) {
+		if (overlay != null && !this.itemOverlays.contains(overlay)) {
+			overlay.owner = this;
+			this.itemOverlays.add(overlay);
+			if (this.ctx != null) {
+				this.ctx.requestSidebarRedraw();
+			}
+		}
+	}
+
+	/** Takes one off again early. Stopping the plugin takes them all. */
+	protected final void removeItemOverlay(ItemOverlay overlay) {
+		if (overlay != null && this.itemOverlays.remove(overlay)) {
+			overlay.owner = null;
+			if (this.ctx != null) {
+				this.ctx.requestSidebarRedraw();
+			}
+		}
+	}
+
+	final List<ItemOverlay> getItemOverlays() {
+		return this.itemOverlays;
+	}
+
+	final void clearItemOverlays() {
+		if (this.itemOverlays.isEmpty()) {
+			return;
+		}
+		for (int i = 0; i < this.itemOverlays.size(); i++) {
+			this.itemOverlays.get(i).owner = null;
+		}
+		this.itemOverlays.clear();
+		// the marks are part of the cached sidebar's picture, so it is painted once more without them
+		if (this.ctx != null) {
+			this.ctx.requestSidebarRedraw();
+		}
 	}
 }

@@ -5964,6 +5964,8 @@ public class Client extends GameShell implements PixMap.Target {
 		this.menuAction[0] = 1016;
 		this.menuSize = 1;
 		this.pluginMenuNames.clear();
+		this.pluginItemRows.clear(); // Inventory tags
+		this.pluginItemWords.clear();
 		// The overrides go with the rows they belonged to. Kept, they would colour whatever ends
 		// up at the same index in the next menu - which is a different thing entirely.
 		for (int row = 0; row < this.menuColour.length; row++) {
@@ -13213,6 +13215,14 @@ public class Client extends GameShell implements PixMap.Target {
 		if (var5 >= 2000) {
 			var5 -= 2000;
 		}
+		if (var5 == PLUGIN_ITEM_ACTION) { // Inventory tags: a plugin's row on an item, as Lookup is on a name
+			int[] item = var6 >= 0 && var6 < this.pluginItemRows.size() ? this.pluginItemRows.get(var6) : null;
+			String[] words = var6 >= 0 && var6 < this.pluginItemWords.size() ? this.pluginItemWords.get(var6) : null;
+			if (item != null && words != null && this.plugins != null) {
+				this.plugins.onItemMenuOption(words[0], words[1], item[0], item[1], item[2], item[3]);
+			}
+			return;
+		}
 		// A plugin's own row ("Lookup"): nothing is sent and nobody moves - the plugins are told,
 		// and that is the whole of what the row does.
 		if (var5 == PLUGIN_NAME_ACTION) {
@@ -14475,6 +14485,10 @@ public class Client extends GameShell implements PixMap.Target {
 											this.fontPlain11.drawString(var20 + 1 + var22, 0, var21 + 10 + var23, formatObjCount(var29));
 											this.fontPlain11.drawString(var20 + var22, objCountColour(var29), var21 + 9 + var23, formatObjCount(var29));
 										}
+										// Item identification, charges and tags: drawn on the item, in its clip, as it is drawn
+										if (this.plugins != null && this.plugins.hasItemOverlays()) {
+											this.plugins.renderItemSlot(var14.id, invSlot, var24, var14.invSlotObjCount[invSlot], var20 + var22, var21 + var23, var26);
+										}
 									}
 								}
 							} else if (var14.invSlotGraphic != null && invSlot >= 0 && var17 < 20) {
@@ -15496,6 +15510,7 @@ public class Client extends GameShell implements PixMap.Target {
 												}
 											}
 										}
+										this.addPluginItemOptions(var13.id, realSlot, var13.invSlotObjId[realSlot] - 1, var13.invSlotObjCount[realSlot]); // Inventory tags
 										this.menuOption[this.menuSize] = "Examine @lre@" + var23.field811;
 										this.menuAction[this.menuSize] = 1094;
 										this.menuParamA[this.menuSize] = var23.field845;
@@ -19356,6 +19371,41 @@ public class Client extends GameShell implements PixMap.Target {
 			} catch (Throwable error) {
 				DevLog.log("SHOT", "a frame capture's receiver threw: " + error);
 			}
+		}
+	}
+
+	// ---- Inventory tags (API 16): rows of a plugin's own on an item's right-click menu.
+
+	/**
+	 * The menu action of a row a plugin put on an item ("Mark"). Unused by the game, and over 1000
+	 * so handleInput's sort keeps it below the item's own options, beside Examine, where RuneLite
+	 * puts its rows - it is never the left click.
+	 */
+	public static final int PLUGIN_ITEM_ACTION = 1778;
+
+	/** The item each plugin row in the menu being built is on, {component, slot, obj, count}; paramA indexes it. */
+	private final java.util.ArrayList<int[]> pluginItemRows = new java.util.ArrayList<int[]>();
+
+	/** And the row's words, {option, target}, as the plugin gave them. */
+	private final java.util.ArrayList<String[]> pluginItemWords = new java.util.ArrayList<String[]>();
+
+	/** One row per {option, target} the running plugins asked for on this item. */
+	private void addPluginItemOptions(int comId, int slot, int obj, int count) {
+		if (this.plugins == null || obj < 0) {
+			return;
+		}
+		java.util.List<String[]> rows = this.plugins.itemMenuOptions(comId, slot, obj, count);
+		// the menu is stored bottom-to-top, so the first row the plugin asked for goes in last
+		for (int i = rows.size() - 1; i >= 0 && this.menuSize < 400; i--) {
+			String[] row = rows.get(i);
+			this.menuOption[this.menuSize] = row[1].length() == 0 ? row[0] : row[0] + " " + row[1];
+			this.menuAction[this.menuSize] = PLUGIN_ITEM_ACTION;
+			this.menuParamA[this.menuSize] = this.pluginItemRows.size();
+			this.menuParamB[this.menuSize] = slot;
+			this.menuParamC[this.menuSize] = comId;
+			this.pluginItemRows.add(new int[] { comId, slot, obj, count });
+			this.pluginItemWords.add(row);
+			this.menuSize++;
 		}
 	}
 }

@@ -91,7 +91,11 @@ public final class PluginManager {
 		"jagex2.client.plugin.builtin.WoodcuttingPlugin",
 		"jagex2.client.plugin.builtin.FishingPlugin",
 		"jagex2.client.plugin.builtin.MiningPlugin",
-		"jagex2.client.plugin.builtin.CookingPlugin"
+		"jagex2.client.plugin.builtin.CookingPlugin",
+		// Item identification, Item charges and Inventory tags round.
+		"jagex2.client.plugin.builtin.ItemIdentificationPlugin",
+		"jagex2.client.plugin.builtin.ItemChargesPlugin",
+		"jagex2.client.plugin.builtin.InventoryTagsPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */
@@ -1073,12 +1077,17 @@ public final class PluginManager {
 	/** Runs whatever the UI asked for, on the game thread, one frame's worth at a time. */
 	private void drainTasks() {
 		Runnable task;
+		boolean ran = false;
 		while ((task = this.clientThreadTasks.poll()) != null) {
+			ran = true;
 			try {
 				task.run();
 			} catch (Throwable error) {
 				DevLog.log("PLUGIN", "a queued plugin task threw", error);
 			}
+		}
+		if (ran) {
+			this.itemSettingsMayHaveChanged(); // Item identification, charges and tags
 		}
 	}
 
@@ -1724,5 +1733,103 @@ public final class PluginManager {
 			return;
 		}
 		this.bus.post(new jagex2.client.plugin.event.NpcDespawned(npcId, name, dead, sceneTileX, sceneTileZ));
+	}
+
+	// ---- Item identification, Item charges and Inventory tags (API 16): drawing on the items in an
+	// inventory grid (ItemOverlay), and rows of a plugin's own on an item's right-click menu.
+
+	/** Handed to every item overlay in turn, refilled for each item. See ItemSlot. */
+	private final ItemSlot itemSlot = new ItemSlot();
+
+	/**
+	 * Whether any running plugin draws on items. The client asks before it does anything else per
+	 * item, so a client with none of these plugins on pays one loop over the plugin list per slot.
+	 */
+	public boolean hasItemOverlays() {
+		if (this.idle()) {
+			return false;
+		}
+		for (int i = 0; i < this.entries.size(); i++) {
+			Entry entry = this.entries.get(i);
+			if (entry.enabled && !entry.plugin.getItemOverlays().isEmpty()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The client has just drawn an item in an inventory grid, picture and stack number: every
+	 * running item overlay that shows on that grid draws on it now, into the same raster and inside
+	 * the same clip. Called from Client.drawInterfaceLayer's item loop, per item, per frame the grid
+	 * is drawn.
+	 *
+	 * {@code x, y} are where the picture was drawn, in the raster's coordinates, drag offset and
+	 * all; {@code icon} is the picture itself, for the outline and the fill.
+	 */
+	public void renderItemSlot(int componentId, int slot, int itemId, int quantity, int x, int y, jagex2.graphics.Pix32 icon) {
+		if (this.idle() || itemId < 0) {
+			return;
+		}
+		ItemSlot item = this.itemSlot;
+		item.set(componentId, slot, itemId, quantity, x, y, icon);
+		for (int i = 0; i < this.entries.size(); i++) {
+			Entry entry = this.entries.get(i);
+			if (!entry.enabled) {
+				continue;
+			}
+			List<ItemOverlay> own = entry.plugin.getItemOverlays();
+			for (int j = 0; j < own.size(); j++) {
+				ItemOverlay overlay = own.get(j);
+				try {
+					if ((overlay.shownOn() & item.where) == 0) {
+						continue;
+					}
+					this.graphics.reset(jagex2.graphics.Pix2D.width2d, jagex2.graphics.Pix2D.height2d, null, entry.plugin, 0, 0);
+					overlay.render(this.graphics, item);
+				} catch (Throwable error) {
+					DevLog.log("PLUGIN", entry.name + " threw while drawing on an item", error);
+					if (++entry.renderErrors >= MAX_RENDER_ERRORS) {
+						this.disableFaulty(entry.plugin, "it kept throwing while drawing");
+						return;                        // disabling edits the lists being walked
+					}
+				}
+			}
+		}
+	}
+
+	/**
+	 * A setting may have been changed from the sidebar (every edit there runs as a queued task),
+	 * so the cached game sidebar is repainted while anything draws on items: a tag's new colour or a
+	 * category switched off shows at once, not when the mouse next crosses the inventory.
+	 */
+	private void itemSettingsMayHaveChanged() {
+		if (this.client != null && this.hasItemOverlays()) {
+			this.client.redrawSidebar = true;
+		}
+	}
+
+	/**
+	 * The rows the running plugins want on this item's menu, as {option, target} pairs, top first:
+	 * an {@link jagex2.client.plugin.event.ItemMenuOpening} is posted and whatever was added to it
+	 * is handed back. Asked by the client while it builds the menu over an item.
+	 */
+	public List<String[]> itemMenuOptions(int componentId, int slot, int itemId, int quantity) {
+		if (this.idle() || itemId < 0) {
+			return Collections.<String[]>emptyList();
+		}
+		jagex2.client.plugin.event.ItemMenuOpening event = new jagex2.client.plugin.event.ItemMenuOpening(
+			componentId, slot, itemId, quantity, ItemSlot.whereIs(componentId));
+		this.bus.post(event);
+		return event.rows();
+	}
+
+	/** One of those rows was chosen, on this item. */
+	public void onItemMenuOption(String option, String target, int componentId, int slot, int itemId, int quantity) {
+		if (this.idle()) {
+			return;
+		}
+		this.bus.post(new jagex2.client.plugin.event.ItemMenuOptionClicked(option, target, componentId, slot, itemId,
+			quantity, ItemSlot.whereIs(componentId)));
 	}
 }
