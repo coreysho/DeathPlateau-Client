@@ -91,6 +91,14 @@ public abstract class ConfigList {
 		/** Whether the grid under this row is folded away. */
 		public final boolean collapsed;
 
+		/**
+		 * What right-clicking the row offers, in order, or null for nothing. XP tracker, level 15.
+		 *
+		 * Not final, and set by {@link ConfigList#snapshot()} after the row is built, so the
+		 * constructors every other row kind goes through stay exactly as they were.
+		 */
+		public String[] menu;
+
 		Row(int index, String label, String detail, String action, boolean removable,
 			String value, int progress) {
 			this(index, label, detail, action, removable, value, progress, null, null);
@@ -228,6 +236,15 @@ public abstract class ConfigList {
 	public void onSearch(String text) {
 	}
 
+	/**
+	 * Fairy rings (level 15): true to have {@link #onSearch} called on every keystroke rather
+	 * than on Enter. For a filter over rows the plugin already holds; a page whose search goes to
+	 * the network (the hiscores) leaves this false, or every letter would be a request.
+	 */
+	public boolean searchAsYouType() {
+		return false;
+	}
+
 	/*
 	 * TABS, for a page with more rows than one screen and a natural way to divide them.
 	 *
@@ -337,14 +354,41 @@ public abstract class ConfigList {
 				if (label == null) {
 					continue;
 				}
-				rows.add(new Row(i, label, this.detail(i), this.action(i), this.removable(i),
+				Row row = new Row(i, label, this.detail(i), this.action(i), this.removable(i),
 					this.value(i), this.progress(i), this.icon(i), this.icons(i),
 					this.iconCaptions(i), this.iconTips(i), this.iconFaded(i), this.iconAction(i),
-					this.clickable(i), this.collapsed(i)));
+					this.clickable(i), this.collapsed(i));
+				String[] menu = this.menu(i);
+				row.menu = menu == null || menu.length == 0 ? null : menu.clone();
+				rows.add(row);
 			} catch (Throwable ignored) {
 				// One bad row, not a blank page.
 			}
 		}
 		return rows;
+	}
+
+	/*
+	 * A RIGHT-CLICK MENU ON THE ROW ITSELF, added for the XP tracker (level 15), whose boxes are
+	 * RuneLite's: right-click one for Reset, Reset others, Reset/hr, Pause and Add to canvas.
+	 *
+	 * The same popup the pictures' iconAction opens, with more than one word in it. The words are
+	 * read with the rest of the row, on the game thread, so one that says where something is now -
+	 * "Pause" or "Unpause" - is right when the menu opens.
+	 *
+	 * THE CHOICE COMES BACK WITH THE ROW IT WAS MADE ON, not just an index. A page whose rows
+	 * reorder themselves - the most recently trained skill moves to the top - can have moved
+	 * between the right-click and the choice, and "Reset" acting on whatever row is at that
+	 * index now would reset the wrong skill. The row says which one the player was looking at,
+	 * and row.menu[option] is the word they read.
+	 */
+
+	/** The words right-clicking the row offers, in order, or null for none. */
+	public String[] menu(int index) {
+		return null;
+	}
+
+	/** Word {@code option} of the row's menu was chosen, on the row as it was drawn. On the game thread. */
+	public void onMenu(Row row, int option) {
 	}
 }

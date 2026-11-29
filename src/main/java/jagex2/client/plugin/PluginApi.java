@@ -157,6 +157,51 @@ package jagex2.client.plugin;
  *     <li>{@code Plugin.openPanel}, {@code Plugin.readData/writeData} for a file of the
  *         plugin's own, and {@code ctx.getSiteUrl}.</li>
  *     </ul></dd>
+ * <dt>15</dt><dd>RuneLite plugins ported in one round:
+ *     <ul>
+ *     <li>XP tracker: a right-click menu on a page's row, several words long
+ *         ({@code ConfigList.menu} / {@code ConfigList.onMenu}, carried as
+ *         {@code ConfigList.Row.menu}) - the popup a picture's {@code iconAction} opens, for a
+ *         whole row. RuneLite's xp boxes are reset, paused and put on the canvas from one.</li>
+ *     <li>Pest Control: {@code Actor.health} / {@code Actor.maxHealth}, an npc's hitpoints as its
+ *         health bar last showed them (-1 until a hitsplat says, and always -1 for a player).</li>
+ *     <li>Fairy rings: {@code ctx.getComponentText}, {@code ctx.getComponentBounds} and
+ *         {@code ctx.clickComponent} for the open main window - what a component says, where it
+ *         is, and one press of an ordinary button, sent as the IF_BUTTON a mouse click sends;
+ *         and {@code ConfigList.searchAsYouType}, a page search that runs on every keystroke.</li>
+ *     <li>Item prices: {@code ctx.getHoveredItem} - the item under the cursor in any inventory
+ *         grid, from the client's own menu hit test, with the layer it is drawn in;
+ *         {@code ctx.getInvCounts} and {@code ctx.getInvShownSlots} (the bank tab on screen);
+ *         {@code ctx.getSidebarMouseX/Y}; and {@code Plugin.setTextSuffix}, words after a text
+ *         component's own (the bank title's value). After, never instead.</li>
+ *     <li>Chat notifications: {@code Plugin.chatLineColour}, a colour for a chat message's text
+ *         as it arrives, and {@code ctx.notifyDesktop}, a desktop notification without the chat
+ *         line {@code ctx.notify} adds - for a line that is already in the chatbox.</li>
+ *     <li>{@link InfoBox} and {@code Plugin.addInfoBox/removeInfoBox/hasInfoBox}: small squares
+ *         with a picture, a countdown and a tooltip, drawn by the client as ONE shared row that
+ *         moves with Alt-drag, so two plugins' boxes never land on each other.</li>
+ *     <li>{@code ctx.getComponentSprite}: the picture an interface component shows, which is how
+ *         a box gets a spell's own icon.</li>
+ *     <li>{@link jagex2.client.plugin.event.GraphicChanged} and
+ *         {@link jagex2.client.plugin.event.AnimationChanged}: a graphic or an animation sent for
+ *         YOUR player - the only sign the client gets of a freeze, a Vengeance cast or a
+ *         dragonfire shield blast. Nobody else's.</li>
+ *     <li>{@link jagex2.client.plugin.event.NpcDespawned}: an npc left the scene, with whether
+ *         its last health bar read zero.</li>
+ *     <li>{@code ctx.captureFrame}: a picture of the next frame drawn - the whole game in any layout,
+ *         overlays and all, optionally inside the window's own title bar and sidebar - handed to the
+ *         plugin to encode on a thread of its own. {@code ctx.getScreenshotDirectory} says where the
+ *         client keeps screenshots.</li>
+ *     <li>{@code ctx.getChatInterfaceId} and {@code ctx.getInterfaceText}: which box is open in the
+ *         chatbox, and the words the server put on a component - a level-up box, a quest scroll's
+ *         name. Reads; the server still writes the interfaces.</li>
+ *     <li>{@link jagex2.client.plugin.event.ChatMessage#id} and {@code ctx.editChatMessage}: a chat
+ *         line rewritten after it went in, by its number, as RuneLite answers "!lvl wc". On this
+ *         screen only - nothing is sent, and nobody else sees it.</li>
+ *     <li>{@code ctx.getPlayerAnimation}: the seq the local player is playing, or -1. What
+ *         RuneLite's Woodcutting, Fishing, Mining and Cooking plugins judge "is skilling" by.
+ *         A read; nothing here plays one.</li>
+ *     </ul></dd>
  * </dl>
  */
 public final class PluginApi {
@@ -165,7 +210,7 @@ public final class PluginApi {
 	 * The highest API level this client provides. Compared against
 	 * {@link PluginDescriptor#apiLevel()} before a plugin is constructed.
 	 */
-	public static final int LEVEL = 14;
+	public static final int LEVEL = 15;
 
 	private PluginApi() {
 	}

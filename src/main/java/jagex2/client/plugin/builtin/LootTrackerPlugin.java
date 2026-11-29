@@ -332,7 +332,7 @@ public final class LootTrackerPlugin extends Plugin {
 		return new LootTracker.Prices() {
 			public long value(int objId) {
 				long value = LootTrackerPlugin.this.ctx == null ? 0 : LootTrackerPlugin.this.ctx.getObjValue(objId);
-				return alch ? value * 6 / 10 : value;
+				return alch ? LootTracker.highAlch(value) : value;
 			}
 		};
 	}
@@ -457,7 +457,7 @@ public final class LootTrackerPlugin extends Plugin {
 		}
 		String name = this.ctx.getObjName(item.id);
 		long each = this.ctx.getObjValue(item.id);
-		long alch = each * 6 / 10;
+		long alch = LootTracker.highAlch(each);
 		StringBuilder out = new StringBuilder("<html>");
 		out.append(escape(name)).append(" x ").append(LootTracker.commas(item.count));
 		if (!PRICE_ALCH.equals(this.priceType)) {

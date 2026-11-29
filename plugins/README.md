@@ -280,6 +280,8 @@ public class MyToolPlugin extends Plugin {
 | 10 | What the server told the client: `ctx.getVarp`, `ctx.getVarbit` (with the count and `hasVarbit`), and the inventory - `ctx.getInventorySize`, `getInventoryObjId`, `getInventoryObjCount`, `countObj`, `hasObj`, `ctx.getObjName`. |
 | 11 | What a loc looks like right now: `ctx.resolveLoc`, `ctx.getLocName`, `getLocDesc`, `getLocOp`, `getLocVarbit`, `getLocVarp`, `getLocCount`. |
 | 12 | The dialogue on screen: `ctx.getDialogueOptions`, `ctx.getDialogueOptionBounds`, `ctx.requestChatRedraw`, and `Overlay.LAYER_CHAT`. |
+| 15 | The info box row (`InfoBox`, `Plugin.addInfoBox` / `removeInfoBox` / `hasInfoBox`), `ctx.getComponentSprite`, and three events about you and the scene: `GraphicChanged`, `AnimationChanged`, `NpcDespawned`. |
+| 15 | Screenshot and Chat commands: `ctx.captureFrame` (a picture of the next frame, optionally inside the window), `ctx.getScreenshotDirectory`, `ctx.getChatInterfaceId`, `ctx.getInterfaceText`, `ChatMessage.id` and `ctx.editChatMessage` (a chat line rewritten on this screen only). |
 
 Note what did **not** move the level: Alt-drag arrived between 1 and 2 and a plugin calls nothing
 for it - overlays became movable underneath them. A level only goes up when there is something new
@@ -781,6 +783,32 @@ that account's life. The level-up check also reads the level from *before* the c
 packet handler posts `StatChanged` before it recomputes `skillBaseLevel` - which is what lets the
 plugin compare without keeping a copy of the experience curve.
 
+### Timers and Boss timers, in detail
+
+Both are RuneLite's plugins of the same name, and both draw on the **info box row**: small squares
+with a picture, a countdown along the bottom and a tooltip, which the client draws as one row for
+every plugin that has boxes - so two plugins' boxes never land on each other, and Alt-drag moves
+the whole row. A plugin puts one up with `addInfoBox(new InfoBox("Name").setObjIcon(id))` and
+changes its text as the countdown moves; turning the plugin off takes its boxes away. Four in a row,
+35 pixels each, RuneLite's layout and background.
+
+**Timers** shows the effects this game actually has, each from the server's own words or pictures:
+antifire, the antipoisons and anti-venoms (one box - the server keeps one poison counter), Charge,
+Vengeance and Vengeance active, every freeze (Bind, Snare, Entangle, the four ice spells, a jade
+bolt), the imbued heart, home teleport, Magic Imbue, Spellbook Swap, the God Wars altars, a
+pickpocket stun, the dragonfire shield and the cannon. One switch for each, as RuneLite has. The
+rules - how long, what a second sip does, what survives a logout - are in `EffectTimers`, with the
+content line each number came from. Three of them are counted by the server in whole real minutes,
+so their end is worked out to the turn of the minute, not as "about N minutes".
+
+Left out, because the game does not have them: teleblock, stamina, overloads, divine potions,
+super antifire, prayer enhance. Left out because the client is told too little: Vengeance Other's
+cooldown on the caster, and the Abyssal tentacle's bind.
+
+**Boss timers** starts a box when a boss you can see dies, counting down to its return. The table
+is generated from the content by `tools/bosstimers/make_bosses.py` - the content's own boss list
+and each npc's `respawnrate` - so it is this server's times, not Old School's.
+
 ## Restyling the right-click menu
 
 Level 6. From a `MenuBuilt` handler, a plugin can draw one row in another colour and move one row
@@ -992,6 +1020,10 @@ are small enough that a jar of their own would be more ceremony than code:
 | Mouse highlight | no | What a left click would do, next to the cursor - its colour, size, outline and box, and it stands aside for a menu. |
 | Tile indicators | no | Outlines and optionally fills the cursor's tile, your own, and the one the server has you on, at a thickness you choose. |
 | Npc indicators | no | Marks the npcs you name - tiles, name tags, a colour per name, their menu options - and shift-right-click to tag one. |
+| Timers | no | Countdown boxes for potions, spells, freezes and cooldowns running on you. |
+| Boss timers | no | A countdown box to a boss's return, after you see it die. |
+| Screenshot | no | RuneLite's: saves a picture on level ups, quests, caskets and Barrows chests, pets, boss kills, valuable drops, deaths, PvP kills, duels won, collection log entries and a hotkey, into `screenshots/<name>/<folder>/`. |
+| Chat commands | yes | RuneLite's: `!lvl`, `!total`, `!qp`, `!kc`, `!cl` and `!cmb` in chat are answered from the sender's hiscores, in your own chatbox. |
 
 The first five were client features and are on because turning them off would change what
 existing players see. The other six are additions and start off: an addition that turns itself
@@ -1029,6 +1061,7 @@ Two things RuneLite has that this deliberately does not:
 | What | Where |
 | --- | --- |
 | Plugin jars | `~/.deathplateau/plugins` |
+| The Screenshot plugin's pictures | `~/.deathplateau/screenshots/<display name>/<folder>/`, beside the camera button's |
 | Where overlays have been dragged to | `plugins.dat`, as `overlay.<key>#<n>.at` |
 | What the hub installed, and at which version | `installed.txt`, in the plugins folder |
 | Which plugins are on, and their settings | `plugins.dat` in the client's cache folder, beside `qol_settings.dat` |

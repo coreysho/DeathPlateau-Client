@@ -65,12 +65,40 @@ public final class Actor {
 	public final boolean self;
 
 	/**
+	 * Pest Control (level 15): the npc's hitpoints as its health bar last showed them, and the
+	 * most it can have. Both -1 when the client has never been told - nothing has hit it since
+	 * it came into view - and always -1 for a player.
+	 *
+	 * WHAT THE CLIENT IS TOLD, and no more. 377 sends these two bytes with every hitsplat (the
+	 * DAMAGE and DAMAGE2 masks), and the bar over the npc's head is drawn from them, so this is
+	 * what the player can already see in the world, kept after the bar fades. An npc regaining
+	 * hitpoints between hits is not sent, so the number is the last hit's, not a live reading.
+	 *
+	 * NEVER FILLED FOR A PLAYER. This server does not put a player's vitals in front of anyone -
+	 * see the README's "What is not here" - and a health number on an Actor is one getPlayers
+	 * call away from being a panel of them.
+	 */
+	public final int health;
+
+	/** The most hitpoints the npc can have, or -1 when it has not been hit in view. See {@link #health}. */
+	public final int maxHealth;
+
+	/**
 	 * Public for the same reason {@link GroundItemPile}'s is: a plugin that filters or reshapes
 	 * what it was handed has to be able to build one, and a test has to be able to build the actor
 	 * a rule is being checked against without a running client.
 	 */
 	public Actor(String name, int combatLevel, int npcId, int sceneX, int sceneZ, int size,
 			boolean self) {
+		this(name, combatLevel, npcId, sceneX, sceneZ, size, self, -1, -1);
+	}
+
+	/** Pest Control (level 15): an actor with its last-shown health. See {@link #health}. */
+	public Actor(String name, int combatLevel, int npcId, int sceneX, int sceneZ, int size,
+			boolean self, int health, int maxHealth) {
+		boolean known = npcId >= 0 && maxHealth > 0 && health >= 0;
+		this.health = known ? Math.min(health, maxHealth) : -1;
+		this.maxHealth = known ? maxHealth : -1;
 		this.name = name == null ? "?" : name;
 		this.combatLevel = combatLevel;
 		this.npcId = npcId;

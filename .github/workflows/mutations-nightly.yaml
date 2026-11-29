@@ -89,6 +89,7 @@ jobs:
           - configtest
           - displaysettings
           - dragtest
+          - fairyrings
           - farm
           - gamestate
           - groundtest
@@ -102,13 +103,22 @@ jobs:
           - mousetest
           - notifytest
           - npctest
+          - pestcontrol
           - questhelper
           - rooftest
+          - skilling
           - skilltest
           - slayer
           - titlescreen
           - worldmap
           - xptest
+          - xptracker
+          - itemprices
+          - chatnotifications
+          - timers
+          - bosstimers
+          - screenshots
+          - chatcommands
     steps:
     - uses: actions/checkout@v7
       with:

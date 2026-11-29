@@ -42395,6 +42395,10 @@
        ]
       },
       {
+       "kind": "note",
+       "text": "The bow comes off."
+      },
+      {
        "text": "Go to Lucien.",
        "kind": "walk",
        "at": [

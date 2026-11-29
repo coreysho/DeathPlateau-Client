@@ -1225,8 +1225,11 @@ public final class PluginContext {
 			// The ID STAYS THE SHELL'S, which is what the server sent and what a plugin matches
 			// on; only the words come from the child.
 			NpcType shown = shown(npc.field1370);
+			// Pest Control (level 15): field1143/field1144 are the health bar's two bytes from
+			// the last hitsplat; field1144 is 0 until the first one arrives.
 			actors.add(new Actor(shown.field1455, shown.field1442,
-				(int) npc.field1370.field1431, npc.field1157, npc.field1158, npc.field1148, false));
+				(int) npc.field1370.field1431, npc.field1157, npc.field1158, npc.field1148, false,
+				npc.field1144 > 0 ? npc.field1143 : -1, npc.field1144 > 0 ? npc.field1144 : -1));
 		}
 		sortByDistanceFromPlayer(actors);
 		return actors;
@@ -1664,5 +1667,396 @@ public final class PluginContext {
 	/** True when the tile is inside the loaded scene and so can be projected at all. */
 	public boolean isInScene(int sceneTileX, int sceneTileZ) {
 		return sceneTileX >= 0 && sceneTileX < 104 && sceneTileZ >= 0 && sceneTileZ < 104;
+	}
+
+	// ------------------------------------------------------------------ Fairy rings (level 15)
+
+	/*
+	 * A COMPONENT OF THE WINDOW ON SCREEN: what it says, where it is, and one button press.
+	 *
+	 * Added for the fairy ring dial, whose letters are the only place the client learns the code:
+	 * %fairy_ring_dial is not transmit=yes, so the server writes each letter with if_settext and
+	 * that text is all there is. Kept general, as getInvCellBounds is - none of it is about rings.
+	 *
+	 * ALL THREE ANSWER ONLY FOR THE OPEN MAIN WINDOW. A component somewhere in the cache that is
+	 * not on screen has no position, and pressing one would be sending a click the player could
+	 * not have made - the server would drop it anyway (IfButtonHandler: isComponentVisible).
+	 */
+
+	/** The text a component of the open main window shows, or null when it is not in that window. */
+	public String getComponentText(int comId) {
+		if (this.locateInMainWindow(comId) == null) {
+			return null;
+		}
+		Component com = component(comId);
+		return com == null ? null : com.text;
+	}
+
+	/**
+	 * Where a component of the open main window is, as {x, y, width, height} in the coordinates
+	 * a {@link Overlay#LAYER_SCREEN} overlay draws in; null when it is not in that window.
+	 */
+	public int[] getComponentBounds(int comId) {
+		int[] at = this.locateInMainWindow(comId);
+		Component com = at == null ? null : component(comId);
+		return com == null ? null : new int[] { at[0], at[1], com.width, com.height };
+	}
+
+	/**
+	 * Presses a button of the open main window: the IF_BUTTON packet the client sends when the
+	 * player clicks it (Client menu action 352), and nothing else. True when it was sent.
+	 *
+	 * ONLY AN ORDINARY BUTTON (buttonType 1) with no client code behind it, in the window that
+	 * is open, while logged in. Those are the cases where a click is exactly one packet; a
+	 * client-coded button runs client logic first (handleInterfaceAction) and a pause, select or
+	 * toggle button is a different packet altogether, so none of those can be pressed from here.
+	 * The server still decides what the press does, exactly as it does for a mouse click.
+	 */
+	public boolean clickComponent(int comId) {
+		if (!this.isLoggedIn() || this.locateInMainWindow(comId) == null) {
+			return false;
+		}
+		Component com = component(comId);
+		if (com == null || com.buttonType != 1 || com.clientCode != 0) {
+			return false;
+		}
+		DevLog.log("PLUGIN", "a plugin pressed button " + comId);
+		// IF_BUTTON
+		this.client.out.p1isaac(79);
+		this.client.out.p2(comId);
+		return true;
+	}
+
+	/** Where a component lands in the open main window, or null when it is not in it. */
+	private int[] locateInMainWindow(int comId) {
+		int[] origin = this.client.mainInterfaceOrigin();
+		Component open = origin == null ? null : component(this.client.viewportInterfaceId);
+		if (open == null) {
+			return null;
+		}
+		int[] at = new int[2];
+		return locate(origin[1], origin[0], open, 0, comId, at) ? at : null;
+	}
+
+	// ------------------------------------------------------------------ Item prices and Chat notifications (API 15)
+
+	/**
+	 * The item under the cursor in an inventory grid - the bag, the bank, the worn equipment, a
+	 * shop - as {component, slot, obj, count, layer}, or null when the cursor is over none.
+	 *
+	 * THE CLIENT'S OWN HIT TEST, not a second one. The menu build walks the grids every frame to
+	 * decide what a click there would do, and records the cell it found; this reads that record.
+	 * So it agrees with the right-click menu about which item is under the cursor, including in a
+	 * bank tab, where a cell is not its slot: the slot here is the REAL slot, through the bank's
+	 * cell map, as getInvSlots and getInvCounts index it.
+	 *
+	 * {@code layer} says where the grid is drawn: {@link Overlay#LAYER_SIDEBAR} for the bag and
+	 * the worn tab, {@link Overlay#LAYER_SCREEN} for a window over the game such as the bank, so
+	 * an overlay knows which layer to draw beside it in. Null while a menu is open is NOT
+	 * promised - the record is from the last frame the menu was built - so ask
+	 * {@link #isMenuOpen()} too.
+	 */
+	public int[] getHoveredItem() {
+		int comId = this.client.hoveredItemCom;
+		int slot = this.client.hoveredItemSlot;
+		Component com = comId < 0 ? null : component(comId);
+		if (!Component.holdsInv(com) || slot < 0 || slot >= com.invSlotObjId.length || slot >= com.invSlotObjCount.length) {
+			return null;
+		}
+		int obj = decodeSlotObj(com.invSlotObjId[slot]);
+		if (obj < 0) {
+			return null;
+		}
+		int area = this.client.hoveredItemArea;
+		int layer = area == 1 ? Overlay.LAYER_SIDEBAR : area == 2 || area == 3 ? Overlay.LAYER_CHAT : Overlay.LAYER_SCREEN;
+		return new int[] { comId, slot, obj, com.invSlotObjCount[slot], layer };
+	}
+
+	/**
+	 * How many are in each slot of an inventory component, or null when it is not one. 0 for an
+	 * empty slot - and for a bank placeholder, which holds an item and none of it. A copy, as
+	 * {@link #getInvSlots} is.
+	 */
+	public int[] getInvCounts(int comId) {
+		Component com = component(comId);
+		if (!Component.holdsInv(com)) {
+			return null;
+		}
+		int[] out = new int[com.invSlotObjId.length];
+		for (int slot = 0; slot < out.length && slot < com.invSlotObjCount.length; slot++) {
+			out[slot] = decodeSlotObj(com.invSlotObjId[slot]) < 0 ? 0 : com.invSlotObjCount[slot];
+		}
+		return out;
+	}
+
+	/**
+	 * The slots an inventory grid is SHOWING right now, in the order it draws them, or null when
+	 * it is not a grid.
+	 *
+	 * Every slot, in order, for an ordinary grid. The bank is the exception: a tab, a search or
+	 * the all-items view each show a different set through its cell map, and this is that map
+	 * with the blank cells left out - so "what is in front of the player" is the bank tab they
+	 * are looking at, which is what RuneLite's bank value adds up.
+	 */
+	public int[] getInvShownSlots(int comId) {
+		Component com = component(comId);
+		if (!Component.holdsInv(com)) {
+			return null;
+		}
+		int[] map = com.invCellSlot;
+		int n = 0;
+		int[] out;
+		if (map == null) {
+			int cells = com.width * com.height;
+			out = new int[Math.min(cells > 0 ? cells : com.invSlotObjId.length, com.invSlotObjId.length)];
+			for (int slot = 0; slot < out.length; slot++) {
+				out[n++] = slot;
+			}
+		} else {
+			out = new int[map.length];
+			for (int cell = 0; cell < map.length; cell++) {
+				if (map[cell] >= 0 && map[cell] < com.invSlotObjId.length) {
+					out[n++] = map[cell];
+				}
+			}
+		}
+		return n == out.length ? out : java.util.Arrays.copyOf(out, n);
+	}
+
+	/** The sidebar's left and top in the client's mouse coordinates (Client.SIDE_X, and 205). */
+	private static final int SIDEBAR_X = 547;
+	private static final int SIDEBAR_Y = 205;
+	private static final int SIDEBAR_W = 190;
+	private static final int SIDEBAR_H = 261;
+
+	/**
+	 * Where the cursor is in the SIDEBAR's own coordinates - the ones an
+	 * {@link Overlay#LAYER_SIDEBAR} overlay draws in - or -1 when it is not over the sidebar.
+	 * {@link #getMouseX()} is the game view's, and reads -1 over the sidebar.
+	 */
+	public int getSidebarMouseX() {
+		return this.mouseInSidebar() ? this.client.mouseX - SIDEBAR_X : -1;
+	}
+
+	public int getSidebarMouseY() {
+		return this.mouseInSidebar() ? this.client.mouseY - SIDEBAR_Y : -1;
+	}
+
+	private boolean mouseInSidebar() {
+		int x = this.client.mouseX - SIDEBAR_X;
+		int y = this.client.mouseY - SIDEBAR_Y;
+		return x >= 0 && y >= 0 && x < SIDEBAR_W && y < SIDEBAR_H;
+	}
+
+	/**
+	 * A desktop notification and nothing else: no line in the chatbox.
+	 *
+	 * FOR A LINE THAT IS ALREADY IN THE CHATBOX. {@link #notify} puts its message in chat as well,
+	 * which is right for something the plugin noticed and wrong for a chat line it is pointing at -
+	 * a trade request notified that way arrives twice. Same rules otherwise: only while the window
+	 * is not focused, only with desktop notifications on, and the same shared rate limit.
+	 */
+	public void notifyDesktop(String title, String message) {
+		if (message != null && message.length() > 0 && this.notifyDue()) {
+			boolean focused = this.client.hasFocus;
+			jagex2.client.Notifier.desktop(title, message, focused);
+		}
+	}
+
+	/** The shared rate limit, as notify applies it: true, with the clock restarted, when one may go. */
+	private boolean notifyDue() {
+		long now = System.currentTimeMillis();
+		if (now - this.lastNotify < NOTIFY_EVERY_MS) {
+			return false;
+		}
+		this.lastNotify = now;
+		return true;
+	}
+
+	// ---- Timers: a spell's own picture for an info box.
+
+	/**
+	 * The picture an interface component shows - a spell's button in a spellbook - or null when it
+	 * has none, is out of range, or the interfaces have not loaded.
+	 *
+	 * By component, not by sprite sheet, for the reason getSkillIcon gives: which sheet and index
+	 * holds a spell's icon is this cache's business (magic.if's [charge] reads "i474_322,0"), and
+	 * the component is what the content names. {@code active} picks the picture a castable spell
+	 * shows over the dimmed one.
+	 */
+	public Sprite getComponentSprite(int componentId, boolean active) {
+		try {
+			if (jagex2.config.Component.types == null || componentId < 0
+					|| componentId >= jagex2.config.Component.types.length) {
+				return null;
+			}
+			jagex2.config.Component com = jagex2.config.Component.types[componentId];
+			if (com == null) {
+				return null;
+			}
+			return Sprite.of(active && com.activeGraphic != null ? com.activeGraphic : com.graphic);
+		} catch (RuntimeException notLoaded) {
+			return null;
+		}
+	}
+
+	// ------------------------------------------------------------------ level 15: Screenshot and Chat Commands
+
+	/**
+	 * Which interface is open in the chatbox - a level-up box, a conversation - or -1 when the
+	 * chatbox is showing chat. The chatbox's counterpart of {@link #getOpenInterfaceId()}.
+	 */
+	public int getChatInterfaceId() {
+		return this.client.chatInterfaceId;
+	}
+
+	/**
+	 * The words on one interface component as the server last set them, or "" for a component
+	 * with none or an id this cache does not have. Colour tags and the game's two-character
+	 * "\n" line breaks are left in: what the text MEANS is the plugin's to work out.
+	 *
+	 * A READ. A plugin cannot set a component's text; the server writes the interfaces.
+	 */
+	public String getInterfaceText(int comId) {
+		Component com = component(comId);
+		return com == null || com.text == null ? "" : com.text;
+	}
+
+	/**
+	 * A picture of the next frame the client draws, handed to {@code done}: the whole game as it
+	 * is on screen - the view, the chatbox, the sidebar and the minimap, in whichever layout is
+	 * in use - with every overlay on it. With {@code includeWindow} the window around the game is
+	 * painted in too, its title bar and the plugin sidebar, as RuneLite's "include client frame".
+	 *
+	 * WHEN IT ARRIVES. The copy is made at the end of the next draw, so whatever opened during the
+	 * tick this was asked in is in it. {@code done} runs on the game thread, or on the Swing thread
+	 * when the window is included; it is given null when there is no game on screen to copy.
+	 * Either way it must hand slow work - encoding an image, writing a file - to a thread of its
+	 * own, because the frame waits for it.
+	 *
+	 * Call it from a handler, on the game thread. The image is the plugin's to keep.
+	 */
+	public void captureFrame(final boolean includeWindow, final java.util.function.Consumer<java.awt.image.BufferedImage> done) {
+		if (done == null) {
+			return;
+		}
+		// The client hands over plain pixels (Client.FrameReceiver); the image and the window are
+		// made here, on the plugin side, which the browser build leaves out.
+		this.client.requestFrameCapture(new Client.FrameReceiver() {
+
+			public void frame(int[] rgb, int width, int height) {
+				java.awt.image.BufferedImage image = null;
+				if (rgb != null && width > 0 && height > 0) {
+					image = new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_RGB);
+					image.setRGB(0, 0, width, height, rgb, 0, width);
+				}
+				if (includeWindow && image != null) {
+					captureWithWindow(PluginContext.this.client, image, done);
+				} else {
+					done.accept(image);
+				}
+			}
+		});
+	}
+
+	/**
+	 * The game's picture inside the window that holds it, as RuneLite's "include client frame":
+	 * the window's own Swing parts painted into an image on the Swing thread, where Swing has to
+	 * be painted, and the game laid over the space it occupies. Never invokeAndWait - the game
+	 * thread does not wait on Swing. Anything that goes wrong hands over the game's picture alone.
+	 */
+	private static void captureWithWindow(final java.awt.Component canvas, final java.awt.image.BufferedImage game,
+		final java.util.function.Consumer<java.awt.image.BufferedImage> done) {
+		javax.swing.SwingUtilities.invokeLater(new Runnable() {
+
+			public void run() {
+				java.awt.image.BufferedImage out = game;
+				try {
+					java.awt.Window window = javax.swing.SwingUtilities.getWindowAncestor(canvas);
+					if (window != null && window.isShowing() && window.getWidth() > 0 && window.getHeight() > 0) {
+						java.awt.image.BufferedImage whole = new java.awt.image.BufferedImage(window.getWidth(),
+							window.getHeight(), java.awt.image.BufferedImage.TYPE_INT_RGB);
+						java.awt.Graphics2D g = whole.createGraphics();
+						try {
+							if (window instanceof javax.swing.RootPaneContainer) {
+								javax.swing.JRootPane root = ((javax.swing.RootPaneContainer) window).getRootPane();
+								java.awt.Point rootAt = javax.swing.SwingUtilities.convertPoint(root, 0, 0, window);
+								java.awt.Graphics rg = g.create(rootAt.x, rootAt.y, root.getWidth(), root.getHeight());
+								try {
+									root.paint(rg);
+								} finally {
+									rg.dispose();
+								}
+							}
+							java.awt.Point at = javax.swing.SwingUtilities.convertPoint(canvas, 0, 0, window);
+							int cw = canvas.getWidth();
+							int ch = canvas.getHeight();
+							if (cw <= 0 || ch <= 0 || cw == game.getWidth() && ch == game.getHeight()) {
+								g.drawImage(game, at.x, at.y, null);
+							} else {
+								g.drawImage(game, at.x, at.y, cw, ch, null);
+							}
+						} finally {
+							g.dispose();
+						}
+						out = whole;
+					}
+				} catch (Throwable error) {
+					DevLog.log("SHOT", "the window could not be painted into a screenshot: " + error);
+					out = game;
+				}
+				try {
+					done.accept(out);
+				} catch (Throwable error) {
+					DevLog.log("SHOT", "a frame capture's receiver threw: " + error);
+				}
+			}
+		});
+	}
+
+	/**
+	 * Where screenshots go: the "screenshots" folder in the client's own folder in the player's
+	 * home, beside the plugins folder - the folder the camera button already saves into. Not made
+	 * here; a plugin writing into it makes what it needs.
+	 */
+	public java.io.File getScreenshotDirectory() {
+		java.io.File data = PluginManager.dataDirectory().getAbsoluteFile();
+		java.io.File parent = data.getParentFile();
+		return new java.io.File(parent == null ? data : parent, "screenshots");
+	}
+
+	/**
+	 * Rewrites a line already in the chatbox, by the {@link jagex2.client.plugin.event.ChatMessage#id}
+	 * it arrived with: RuneLite's chat commands, where "!lvl wc" becomes the level it asked for.
+	 * Who said it and where it sits stay as they were; the line is wrapped again for the new text.
+	 * Returns false when the line has already scrolled out of the chatbox's hundred.
+	 *
+	 * ON THIS SCREEN ONLY. Nothing is sent and nobody else sees it; it is the plugin changing what
+	 * this client shows, the way RuneLite's own command answers are local to each player running it.
+	 */
+	public boolean editChatMessage(int id, String text) {
+		return text != null && this.client.replaceMessage(id, text);
+	}
+
+	// ------------------------------------------------------------------ level 15: Woodcutting, Fishing, Mining, Cooking
+
+	/**
+	 * The animation the local player is playing now, as a seq id, or -1 for none.
+	 *
+	 * WHAT IT IS FOR. RuneLite's skilling plugins say "Woodcutting" or "NOT woodcutting" from the
+	 * player's animation, because the swing is the only thing on the client that says you are
+	 * still at it between one log and the next. Without this the best a plugin could do was wait
+	 * for the next chat line, which is late by a whole roll and wrong the moment you walk off.
+	 *
+	 * THE PRIMARY SEQ, as the server set it with the ANIM block of a player update and before the
+	 * client clears it: -1 once the animation has run its loops, or the moment a walk aborts one.
+	 * An id is a packed seq id from this content's pack/seq.pack - which one means what is the
+	 * plugin's to know, not this method's.
+	 *
+	 * A READ. There is no way through this to play an animation.
+	 */
+	public int getPlayerAnimation() {
+		ClientPlayer self = Client.localPlayer;
+		return self == null ? -1 : self.field1171;
 	}
 }

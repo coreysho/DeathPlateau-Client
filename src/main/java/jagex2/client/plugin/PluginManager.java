@@ -75,7 +75,23 @@ public final class PluginManager {
 		"jagex2.client.plugin.builtin.CluePlugin",
 		"jagex2.client.plugin.builtin.QuestHelperPlugin",
 		"jagex2.client.plugin.builtin.CannonPlugin",
-		"jagex2.client.plugin.builtin.HiscorePlugin"
+		"jagex2.client.plugin.builtin.HiscorePlugin",
+		// XP tracker round.
+		"jagex2.client.plugin.builtin.XpTrackerPlugin",
+		// Pest Control and Fairy rings
+		"jagex2.client.plugin.builtin.PestControlPlugin",
+		"jagex2.client.plugin.builtin.FairyRingsPlugin",
+		"jagex2.client.plugin.builtin.ItemPricesPlugin",
+		"jagex2.client.plugin.builtin.ChatNotificationsPlugin",
+		"jagex2.client.plugin.builtin.TimersPlugin",
+		"jagex2.client.plugin.builtin.BossTimersPlugin",
+		"jagex2.client.plugin.builtin.ScreenshotPlugin",
+		"jagex2.client.plugin.builtin.ChatCommandsPlugin",
+		// RuneLite's skilling session plugins, each its own row so they switch on separately.
+		"jagex2.client.plugin.builtin.WoodcuttingPlugin",
+		"jagex2.client.plugin.builtin.FishingPlugin",
+		"jagex2.client.plugin.builtin.MiningPlugin",
+		"jagex2.client.plugin.builtin.CookingPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */
@@ -778,6 +794,7 @@ public final class PluginManager {
 			DevLog.log("PLUGIN", entry.name + " threw on shutdown", error);
 		}
 		entry.plugin.clearOverlays();
+		entry.plugin.clearInfoBoxes();
 		this.rebuildOverlays();
 	}
 
@@ -851,6 +868,7 @@ public final class PluginManager {
 			}
 			this.overlays.addAll(own);
 		}
+		this.overlays.add(this.infoBoxOverlay());
 		Collections.sort(this.overlays, new Comparator<Overlay>() {
 
 			public int compare(Overlay a, Overlay b) {
@@ -954,7 +972,9 @@ public final class PluginManager {
 		}
 		this.postingChat = true;
 		try {
-			this.bus.post(new ChatMessage(sender == null ? "" : sender, message == null ? "" : message, type));
+			// The number addMessage gave this message, so a plugin can rewrite it later (level 15).
+			this.bus.post(new ChatMessage(sender == null ? "" : sender, message == null ? "" : message, type,
+				this.client.lastMessageId));
 		} finally {
 			this.postingChat = false;
 		}
@@ -1351,6 +1371,9 @@ public final class PluginManager {
 		public final String searchHint;
 		public final String searchText;
 
+		/** Fairy rings (level 15): ConfigList.searchAsYouType, read on the game thread. */
+		public final boolean searchAsYouType;
+
 		private final ConfigList list;
 
 		PanelSnapshot(Entry entry, Plugin.Panel panel) {
@@ -1373,6 +1396,7 @@ public final class PluginManager {
 			String text = hint == null ? null : panel.list.searchText();
 			this.searchHint = hint;
 			this.searchText = text == null ? "" : text;
+			this.searchAsYouType = hint != null && panel.list.searchAsYouType();
 		}
 
 		/** Enter in the search box. CALL ON THE GAME THREAD. */
@@ -1398,6 +1422,11 @@ public final class PluginManager {
 		/** Presses a row's button. CALL ON THE GAME THREAD. */
 		public void act(int index) {
 			this.list.onAction(index);
+		}
+
+		/** XP tracker, level 15: a word of a row's right-click menu chosen. CALL ON THE GAME THREAD. */
+		public void menu(ConfigList.Row row, int option) {
+			this.list.onMenu(row, option);
 		}
 	}
 
@@ -1468,5 +1497,105 @@ public final class PluginManager {
 				this.reload();
 			}
 		}
+	}
+
+	// ------------------------------------------------------------------ Item prices and Chat notifications (API 15)
+
+	/**
+	 * A text component's words as they should be drawn: its own, then whatever running plugins
+	 * have put after them (Plugin.setTextSuffix). Asked by the client for every text component it
+	 * draws, so it is a loop and a null check per plugin when nobody has set anything.
+	 */
+	public String componentText(int comId, String text) {
+		if (this.running == 0 || text == null) {
+			return text;
+		}
+		String out = text;
+		for (int i = 0; i < this.entries.size(); i++) {
+			Entry entry = this.entries.get(i);
+			if (!entry.enabled) {
+				continue;
+			}
+			String suffix = entry.plugin.getTextSuffix(comId);
+			if (suffix != null) {
+				out = out + suffix;
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * The colour a chat message's lines should be drawn in, or -1 for their usual one: the first
+	 * running plugin that answers (Plugin.chatLineColour). One that throws is logged and skipped -
+	 * a broken highlighter must not cost anybody a line of chat.
+	 */
+	public int chatLineColour(String sender, String message, int type) {
+		if (this.idle()) {
+			return -1;
+		}
+		for (int i = 0; i < this.entries.size(); i++) {
+			Entry entry = this.entries.get(i);
+			if (!entry.enabled) {
+				continue;
+			}
+			try {
+				int colour = entry.plugin.chatLineColour(sender == null ? "" : sender, message == null ? "" : message, type);
+				if (colour >= 0) {
+					return colour & 0xFFFFFF;
+				}
+			} catch (Throwable error) {
+				DevLog.log("PLUGIN", entry.name + " threw colouring a chat line", error);
+			}
+		}
+		return -1;
+	}
+
+	// ---- Timers / Boss timers: the shared info box row, and the three hooks that feed them.
+
+	private InfoBoxOverlay infoBoxRow;
+
+	/** The one row every plugin's info boxes are drawn in, made the first time it is wanted. */
+	private InfoBoxOverlay infoBoxOverlay() {
+		if (this.infoBoxRow == null) {
+			this.infoBoxRow = new InfoBoxOverlay(this, this.ctx);
+			this.infoBoxRow.positionKey = InfoBoxOverlay.POSITION_KEY;
+		}
+		return this.infoBoxRow;
+	}
+
+	/** Every running plugin's boxes, in plugin order and then each plugin's own order. */
+	List<InfoBox> visibleInfoBoxes() {
+		List<InfoBox> boxes = new ArrayList<InfoBox>();
+		for (int i = 0; i < this.entries.size(); i++) {
+			Entry entry = this.entries.get(i);
+			if (entry.enabled) {
+				boxes.addAll(entry.plugin.getInfoBoxes());
+			}
+		}
+		return boxes;
+	}
+
+	/** A graphic was put on the local player (Client, the player update's SPOTANIM block). */
+	public void onLocalGraphic(int graphic, int delay) {
+		if (this.idle()) {
+			return;
+		}
+		this.bus.post(new jagex2.client.plugin.event.GraphicChanged(graphic, delay));
+	}
+
+	/** The local player was sent an animation (Client, the player update's ANIM block). */
+	public void onLocalAnimation(int animation) {
+		if (this.idle()) {
+			return;
+		}
+		this.bus.post(new jagex2.client.plugin.event.AnimationChanged(animation));
+	}
+
+	/** An npc left the client's list (Client.getNpcPos), with whether its health bar read 0. */
+	public void onNpcDespawned(int npcId, String name, boolean dead, int sceneTileX, int sceneTileZ) {
+		if (this.idle()) {
+			return;
+		}
+		this.bus.post(new jagex2.client.plugin.event.NpcDespawned(npcId, name, dead, sceneTileX, sceneTileZ));
 	}
 }

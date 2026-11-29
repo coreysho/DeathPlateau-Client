@@ -762,8 +762,8 @@ public class Client extends GameShell implements PixMap.Target {
 	// the same @col@ tags an interface text can - @dre@, @dbl@, @red@, @gre@ and the rest of
 	// PixFont.evaluateTag - and the server can colour part of a line. Black stays the default. The
 	// width was already measured with stringWidTag, which skips tags, so the crown lands where it did.
-	private void drawGameMessage(PixFont font, int y, String text) {
-		ChatIcons.draw(font, this.imageModIcons, 4, y, 0, text);
+	private void drawGameMessage(PixFont font, int y, String text, int colour) {
+		ChatIcons.draw(font, this.imageModIcons, 4, y, colour, text);
 	}
 
 
@@ -3692,11 +3692,15 @@ public class Client extends GameShell implements PixMap.Target {
 			this.prepareResizableFrame();
 		}
 
+		this.beginFrameCapture();
+
 		if (this.ingame) {
 			this.drawGame();
 		} else {
 			this.drawTitle();
 		}
+
+		this.finishFrameCapture();
 
 		if (this.screenshotWanted) {
 			this.screenshotWanted = false;
@@ -4547,6 +4551,8 @@ public class Client extends GameShell implements PixMap.Target {
 				LoginProfiles.remember(arg0);
 				this.out.pos = 0;
 				this.sendLootFeedHello();
+				// A new login starts the xp drop guard over: the stats that follow are this account's, not gains.
+				java.util.Arrays.fill(this.xpDropStatSeen, false);
 				this.in.pos = 0;
 				this.ptype = -1;
 				this.ptype0 = -1;
@@ -4729,6 +4735,8 @@ public class Client extends GameShell implements PixMap.Target {
 				LoginProfiles.remember(arg0);
 				this.out.pos = 0;
 				this.sendLootFeedHello();
+				// A new login starts the xp drop guard over: the stats that follow are this account's, not gains.
+				java.util.Arrays.fill(this.xpDropStatSeen, false);
 				this.in.pos = 0;
 				this.ptype = -1;
 				this.ptype0 = -1;
@@ -5929,6 +5937,7 @@ public class Client extends GameShell implements PixMap.Target {
 
 	@ObfuscatedName("client.w(I)V")
 	public void handleInput() {
+		this.hoveredItemCom = -1; // Item prices: rebuilt with the menu below
 		if (this.objDragArea != 0) {
 			return;
 		}
@@ -12669,6 +12678,11 @@ public class Client extends GameShell implements PixMap.Target {
 				var7 = -1;
 			}
 			int var8 = arg4.g1_alt3();
+			// custom (2026-11-28) - Timers: the local player's animation, as sent, for a plugin
+			// timing something the server confirms with nothing else (PluginManager.onLocalAnimation).
+			if (arg2 == localPlayer && this.plugins != null) {
+				this.plugins.onLocalAnimation(var7);
+			}
 			if (arg2.field1171 == var7 && var7 != -1) {
 				int var9 = SeqType.field775[var7].field789;
 				if (var9 == 1) {
@@ -12738,6 +12752,11 @@ public class Client extends GameShell implements PixMap.Target {
 			}
 			if (arg2.field1161 == 65535) {
 				arg2.field1161 = -1;
+			}
+			// custom (2026-11-28) - Timers: a graphic on the local player, the only sign the client
+			// gets of a freeze or a Vengeance cast (PluginManager.onLocalGraphic).
+			if (arg2 == localPlayer && this.plugins != null) {
+				this.plugins.onLocalGraphic(arg2.field1161, var10 & 0xFFFF);
 			}
 		}
 		if ((arg3 & 0x4) != 0) {
@@ -12818,6 +12837,13 @@ public class Client extends GameShell implements PixMap.Target {
 		for (int var4 = 0; var4 < this.entityRemovalCount; var4++) {
 			int var6 = this.entityRemovalIds[var4];
 			if (loopCycle != this.npcs[var6].cycle) {
+				// custom (2026-11-28) - Boss timers: an npc leaving the list, and whether its last
+				// health bar read 0, which is RuneLite's isDead (PluginManager.onNpcDespawned).
+				ClientNpc gone = this.npcs[var6];
+				if (this.plugins != null && gone.field1370 != null) {
+					this.plugins.onNpcDespawned((int) gone.field1370.field1431, gone.field1370.field1455,
+						gone.field1144 > 0 && gone.field1143 <= 0, gone.field1157 >> 7, gone.field1158 >> 7);
+				}
 				this.npcs[var6].field1370 = null;
 				this.npcs[var6] = null;
 			}
@@ -14502,6 +14528,9 @@ public class Client extends GameShell implements PixMap.Target {
 							var36 = var14.overColour;
 						}
 					}
+					if (this.plugins != null) {
+						var34 = this.plugins.componentText(var14.id, var34); // Item prices: the bank title's value
+					}
 					if (var14.buttonType == 6 && this.pressedContinueOption) {
 						var34 = "Please wait...";
 						var36 = var14.colour;
@@ -15313,6 +15342,9 @@ public class Client extends GameShell implements PixMap.Target {
 									this.hoveredSlotPad = realSlot < 0;
 								this.hoveredSlotInterfaceId = var13.id;
 								if (realSlot >= 0 && var13.invSlotObjId[realSlot] > 0) {
+									this.hoveredItemCom = var13.id; // Item prices
+									this.hoveredItemSlot = realSlot;
+									this.hoveredItemArea = arg2;
 									ObjType var23 = ObjType.get(var13.invSlotObjId[realSlot] - 1);
 									if (this.objSelected == 1 && var13.interactable) {
 										if (this.objSelectedInterface != var13.id || this.objSelectedSlot != realSlot) {
@@ -16240,13 +16272,13 @@ public class Client extends GameShell implements PixMap.Target {
 					}
 					if (var9 == 0) {
 						if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
-							this.drawGameMessage(var5, var10, this.messageText[var7]);
+							this.drawGameMessage(var5, var10, this.messageText[var7], this.chatColour(var7, 0));
 						}
 						var6++;
 					}
 					if ((var9 == 1 || var9 == 2) && (var9 == 1 || this.chatPublicMode == 0 || this.chatPublicMode == 1 && this.isFriend(var11))) {
 						if (var10 > 0 && var10 < CHAT_LOG_H + 33 && this.messageCont[var7]) {
-							var5.drawString(4 + this.messageIndent[var7], 255, var10, this.messageText[var7]);
+							var5.drawString(4 + this.messageIndent[var7], this.chatColour(var7, 255), var10, this.messageText[var7]);
 						} else if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
 							int var13 = 4;
 							if (var12.length() > 0) {
@@ -16255,13 +16287,13 @@ public class Client extends GameShell implements PixMap.Target {
 							}
 							var5.drawString(var13, 0, var10, var11 + ":");
 							int var14 = var13 + var5.stringWidTag(var11) + 8;
-							var5.drawString(var14, 255, var10, this.messageText[var7]);
+							var5.drawString(var14, this.chatColour(var7, 255), var10, this.messageText[var7]);
 						}
 						var6++;
 					}
 					if ((var9 == 3 || var9 == 7) && this.splitPrivateChat == 0 && (var9 == 7 || this.chatPrivateMode == 0 || this.chatPrivateMode == 1 && this.isFriend(var11))) {
 						if (var10 > 0 && var10 < CHAT_LOG_H + 33 && this.messageCont[var7]) {
-							var5.drawString(4 + this.messageIndent[var7], 8388608, var10, this.messageText[var7]);
+							var5.drawString(4 + this.messageIndent[var7], this.chatColour(var7, 8388608), var10, this.messageText[var7]);
 						} else if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
 							byte var15 = 4;
 							var5.drawString(var15, 0, var10, "From");
@@ -16272,34 +16304,34 @@ public class Client extends GameShell implements PixMap.Target {
 							}
 							var5.drawString(var16, 0, var10, var11 + ":");
 							int var17 = var16 + var5.stringWidTag(var11) + 8;
-							var5.drawString(var17, 8388608, var10, this.messageText[var7]);
+							var5.drawString(var17, this.chatColour(var7, 8388608), var10, this.messageText[var7]);
 						}
 						var6++;
 					}
 					if (var9 == 4 && (this.chatTradeMode == 0 || this.chatTradeMode == 1 && this.isFriend(var11))) {
 						if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
-							var5.drawString(4, 8388736, var10, this.messageCont[var7] ? this.messageText[var7] : var11 + " " + this.messageText[var7]);
+							var5.drawString(4, this.chatColour(var7, 8388736), var10, this.messageCont[var7] ? this.messageText[var7] : var11 + " " + this.messageText[var7]);
 						}
 						var6++;
 					}
 					if (var9 == 5 && this.splitPrivateChat == 0 && this.chatPrivateMode < 2) {
 						if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
-							var5.drawString(4, 8388608, var10, this.messageText[var7]);
+							var5.drawString(4, this.chatColour(var7, 8388608), var10, this.messageText[var7]);
 						}
 						var6++;
 					}
 					if (var9 == 6 && this.splitPrivateChat == 0 && this.chatPrivateMode < 2) {
 						if (var10 > 0 && var10 < CHAT_LOG_H + 33 && this.messageCont[var7]) {
-							var5.drawString(4 + this.messageIndent[var7], 8388608, var10, this.messageText[var7]);
+							var5.drawString(4 + this.messageIndent[var7], this.chatColour(var7, 8388608), var10, this.messageText[var7]);
 						} else if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
 							var5.drawString(4, 0, var10, "To " + var11 + ":");
-							var5.drawString(var5.stringWidTag("To " + var11) + 12, 8388608, var10, this.messageText[var7]);
+							var5.drawString(var5.stringWidTag("To " + var11) + 12, this.chatColour(var7, 8388608), var10, this.messageText[var7]);
 						}
 						var6++;
 					}
 					if (var9 == 11 && this.showClanLine(var11)) {
 						if (var10 > 0 && var10 < CHAT_LOG_H + 33 && this.messageCont[var7]) {
-							var5.drawString(4 + this.messageIndent[var7], 0x7F0000, var10, this.messageText[var7]);
+							var5.drawString(4 + this.messageIndent[var7], this.chatColour(var7, 0x7F0000), var10, this.messageText[var7]);
 						} else if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
 							int x = 4;
 							String chan = "[" + this.messageChannel[var7] + "] ";
@@ -16310,13 +16342,13 @@ public class Client extends GameShell implements PixMap.Target {
 								x += ChatIcons.width(var5, var12);
 							}
 							var5.drawString(x, 0, var10, var11 + ":");
-							var5.drawString(x + var5.stringWidTag(var11) + 8, 0x7F0000, var10, this.messageText[var7]);
+							var5.drawString(x + var5.stringWidTag(var11) + 8, this.chatColour(var7, 0x7F0000), var10, this.messageText[var7]);
 						}
 						var6++;
 					}
 					if (var9 == 8 && (this.chatTradeMode == 0 || this.chatTradeMode == 1 && this.isFriend(var11))) {
 						if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
-							var5.drawString(4, 8270336, var10, this.messageCont[var7] ? this.messageText[var7] : var11 + " " + this.messageText[var7]);
+							var5.drawString(4, this.chatColour(var7, 8270336), var10, this.messageCont[var7] ? this.messageText[var7] : var11 + " " + this.messageText[var7]);
 						}
 						var6++;
 					}
@@ -16625,8 +16657,14 @@ public class Client extends GameShell implements PixMap.Target {
 		// running off the edge - whatever sent it, game message or chat. See wrapChat.
 		java.util.List<String> lines = this.wrapChat(arg0, arg2, arg3);
 		int indent = lines.size() > 1 ? this.chatPrefixWidth(arg0, arg2, arg3) : 0;
+		// Chat notifications: a plugin may give the line a colour of its own (PluginManager.chatLineColour).
+		int highlight = this.plugins == null ? -1 : this.plugins.chatLineColour(arg0, arg2, arg3);
+		// Every line of one message carries the same number, so a plugin can rewrite it later
+		// (Chat Commands, replaceMessage below).
+		this.pushingMessageId = ++this.lastMessageId;
 		for (int i = 0; i < lines.size(); i++) {
 			this.pushMessage(arg0, lines.get(i), arg3, i > 0, arg3 == 0 || arg3 == 4 || arg3 == 5 || arg3 == 8 ? 0 : indent);
+			this.messageColour[0] = highlight;
 		}
 		// Plugins see the message as it was sent, not the wrapped lines - a handler matching on
 		// text should not have to care how wide the chatbox happens to be. Posted after the lines
@@ -16758,13 +16796,17 @@ public class Client extends GameShell implements PixMap.Target {
 			this.messageCont[var5] = this.messageCont[var5 - 1];
 			this.messageIndent[var5] = this.messageIndent[var5 - 1];
 			this.messageChannel[var5] = this.messageChannel[var5 - 1];
+			this.messageColour[var5] = this.messageColour[var5 - 1];
+			this.messageId[var5] = this.messageId[var5 - 1];
 		}
+		this.messageId[0] = this.pushingMessageId;
 		this.messageType[0] = type;
 		this.messageSender[0] = sender;
 		this.messageText[0] = text;
 		this.messageCont[0] = cont;
 		this.messageIndent[0] = indent;
 		this.messageChannel[0] = type == 11 ? this.nextMessageChannel : null;
+		this.messageColour[0] = -1;
 	}
 
 	// A clan line: "[channel] name: text". The channel rides beside the sender (messageChannel).
@@ -18338,6 +18380,10 @@ public class Client extends GameShell implements PixMap.Target {
 
 	/** PixMap.target: see the top of this section. */
 	public boolean draw(PixMap area, int x, int y, java.awt.Graphics g) {
+		if (this.captureFixed != null) {
+			// The Screenshot plugin's frame (beginFrameCapture): copied, and still drawn as usual.
+			copyRect(area.data, area.width, 0, 0, area.width, area.height, this.captureFixed, Layout.FIXED_W, Layout.FIXED_H, x, y);
+		}
 		if (this.scaled) {
 			// EVERY area, the viewport and the whole-screen one included: the frame is assembled
 			// in one piece and put on the window once, at the end of draw(). Anything that went
@@ -19063,6 +19109,238 @@ public class Client extends GameShell implements PixMap.Target {
 					filled[i].width = fw[i];
 					filled[i].height = fh[i];
 				}
+			}
+		}
+	}
+
+	// ------------------------------------------------------------------ Item prices and Chat notifications (API 15)
+
+	/**
+	 * Item prices: the inventory cell under the cursor that holds an item, as the menu build found
+	 * it this frame - its component, its real slot (the bank's cell map already applied) and the
+	 * area it was found in (0 the game view, 1 the sidebar, 2 and 3 the chatbox). -1 when none.
+	 * Read by PluginContext.getHoveredItem; reset at the top of handleInput.
+	 */
+	public int hoveredItemCom = -1;
+	public int hoveredItemSlot = -1;
+	public int hoveredItemArea = -1;
+
+	/** Chat notifications: each chat line's highlight colour, or -1 for its usual one. */
+	private final int[] messageColour = new int[100];
+
+	{
+		java.util.Arrays.fill(this.messageColour, -1);
+	}
+
+	/** A chat line's text colour: the plugin's highlight when it has one, otherwise the usual. */
+	private int chatColour(int line, int normal) {
+		int colour = line >= 0 && line < this.messageColour.length ? this.messageColour[line] : -1;
+		return colour >= 0 ? colour : normal;
+	}
+
+	// ------------------------------------------------------------------ plugin hooks: Screenshot, Chat Commands
+
+	/*
+	 * CHAT LINES BY NUMBER, for the Chat Commands plugin. RuneLite answers "!lvl wc" by editing the
+	 * line in place once the hiscores reply, which is seconds after the line went in - by then it
+	 * is wrapped, other lines have pushed it up, and its index means nothing. So every message gets
+	 * a number when addMessage takes it, every line it was wrapped into carries that number, and a
+	 * rewrite finds its lines by the number rather than by where they were.
+	 */
+
+	/** The number on each line of the chat buffer, shifted with it in pushMessage. */
+	private final int[] messageId = new int[100];
+
+	/** The number pushMessage writes onto the lines it is adding. */
+	private int pushingMessageId;
+
+	/** The number given to the message addMessage is posting right now. Read by PluginManager. */
+	public int lastMessageId;
+
+	/**
+	 * Replaces the text of a message already in the chatbox, keeping who said it, its type and its
+	 * place. Wrapped again for the new text, so a longer answer takes another line rather than
+	 * running off the edge. Returns false when the message has gone - scrolled out of the hundred
+	 * lines the client keeps, or cleared by a logout.
+	 */
+	public boolean replaceMessage(int id, String text) {
+		if (id <= 0 || text == null) {
+			return false;
+		}
+		int low = -1;
+		int high = -1;
+		for (int i = 0; i < 100; i++) {
+			if (this.messageText[i] != null && this.messageId[i] == id) {
+				if (low < 0) {
+					low = i;
+				}
+				high = i;
+			}
+		}
+		if (low < 0) {
+			return false;
+		}
+		// The first line is the oldest of them, so the highest index, and it holds the sender.
+		String sender = this.messageSender[high];
+		int type = this.messageType[high];
+		String channel = this.messageChannel[high];
+		String saved = this.nextMessageChannel;
+		java.util.List<String> lines;
+		int indent;
+		this.nextMessageChannel = channel;
+		try {
+			lines = this.wrapChat(sender, text, type);
+			indent = lines.size() > 1 ? this.chatPrefixWidth(sender, text, type) : 0;
+		} finally {
+			this.nextMessageChannel = saved;
+		}
+		int[] oldType = this.messageType.clone();
+		String[] oldSender = this.messageSender.clone();
+		String[] oldText = this.messageText.clone();
+		boolean[] oldCont = this.messageCont.clone();
+		int[] oldIndent = this.messageIndent.clone();
+		String[] oldChannel = this.messageChannel.clone();
+		int[] oldId = this.messageId.clone();
+		// Chat notifications: the rewritten message keeps the highlight its first line had.
+		int[] oldColour = this.messageColour.clone();
+		int colour = this.messageColour[high];
+		int n = lines.size();
+		int lineIndent = type == 0 || type == 4 || type == 5 || type == 8 ? 0 : indent;
+		// Newest first, as the buffer is: the lines above this message stay where they are, then
+		// this message's lines (its last line lowest), then everything older, cut at a hundred.
+		for (int i = 0; i < n && low + i < 100; i++) {
+			int line = n - 1 - i;
+			int at = low + i;
+			this.messageType[at] = type;
+			this.messageSender[at] = sender;
+			this.messageText[at] = lines.get(line);
+			this.messageCont[at] = line > 0;
+			this.messageIndent[at] = lineIndent;
+			this.messageChannel[at] = channel;
+			this.messageId[at] = id;
+			this.messageColour[at] = colour;
+		}
+		for (int from = high + 1, at = low + n; at < 100; from++, at++) {
+			boolean have = from < 100;
+			this.messageType[at] = have ? oldType[from] : 0;
+			this.messageSender[at] = have ? oldSender[from] : null;
+			this.messageText[at] = have ? oldText[from] : null;
+			this.messageCont[at] = have && oldCont[from];
+			this.messageIndent[at] = have ? oldIndent[from] : 0;
+			this.messageChannel[at] = have ? oldChannel[from] : null;
+			this.messageId[at] = have ? oldId[from] : 0;
+			this.messageColour[at] = have ? oldColour[from] : -1;
+		}
+		this.redrawChatback = true;
+		return true;
+	}
+
+	/*
+	 * A PICTURE OF THE NEXT FRAME, for the Screenshot plugin. The camera button above copies only
+	 * areaViewport, which in the fixed layout is the 3D view and nothing else - and a level-up box
+	 * is in the chatbox. A screenshot of a level up without the level up in it is not one.
+	 *
+	 * WHERE THE WHOLE FRAME IS. Resizable mode composes everything into areaViewport already, and
+	 * the small-window scaling composes it into frameBuffer. The fixed layout composes it nowhere:
+	 * each area goes to the screen on its own, and the stone around them only when redrawFrame
+	 * says so. So for one frame PixMap.target is pointed here, every area is copied into a 765x503
+	 * buffer on its way to the screen as well, and redrawFrame is set so the stone is drawn into
+	 * it too. That is the one frame that costs anything; every other frame pays a null check.
+	 *
+	 * THE COPY IS MADE ON THE GAME THREAD, at the end of draw(), when the frame is finished and
+	 * nothing is writing to it - the camera button's reasoning. What is done with the picture -
+	 * encoding a PNG, which takes tens of milliseconds - is the caller's, on its own thread.
+	 */
+
+	/**
+	 * Who wants the next frame's pixels. Plain pixels and no image type, so this file names
+	 * nothing the browser build's AWT stand-in lacks: the BufferedImage, the PNG and the window
+	 * around the game are the plugin side's (PluginContext.captureFrame), which that build leaves out.
+	 */
+	public interface FrameReceiver {
+
+		/** The frame as 0xRRGGBB, row by row, or null with zero sizes when no game was on screen. */
+		void frame(int[] rgb, int width, int height);
+	}
+
+	/** Asked for during this update, taken of the frame drawn at the end of it. Game thread only. */
+	private java.util.List<FrameReceiver> frameCaptures;
+
+	/** The captures this frame is being drawn for. */
+	private java.util.List<FrameReceiver> capturing;
+
+	/** The fixed layout's frame, gathered as it is drawn, while a capture is under way. */
+	private int[] captureFixed;
+
+	/** PixMap.target as it was before a fixed-layout capture borrowed it. */
+	private PixMap.Target captureTarget;
+
+	/**
+	 * Asks for the pixels of the next frame drawn, handed to {@code done} on the game thread at
+	 * the end of that frame. The array is the receiver's to keep and is never written to again.
+	 */
+	public void requestFrameCapture(FrameReceiver done) {
+		if (done == null) {
+			return;
+		}
+		if (this.frameCaptures == null) {
+			this.frameCaptures = new java.util.ArrayList<FrameReceiver>();
+		}
+		this.frameCaptures.add(done);
+	}
+
+	private void beginFrameCapture() {
+		if (this.frameCaptures == null || this.frameCaptures.isEmpty()) {
+			return;
+		}
+		this.capturing = this.frameCaptures;
+		this.frameCaptures = null;
+		if (this.ingame && !this.layout.resizable && !this.scaled) {
+			this.captureFixed = new int[Layout.FIXED_W * Layout.FIXED_H];
+			this.redrawFrame = true;
+			this.captureTarget = PixMap.target;
+			PixMap.target = this;
+		}
+	}
+
+	private void finishFrameCapture() {
+		java.util.List<FrameReceiver> wanted = this.capturing;
+		if (wanted == null) {
+			return;
+		}
+		this.capturing = null;
+		int[] pixels = null;
+		int w = Layout.FIXED_W;
+		int h = Layout.FIXED_H;
+		if (this.captureFixed != null) {
+			pixels = this.captureFixed;
+			this.captureFixed = null;
+			PixMap.target = this.captureTarget;
+			this.captureTarget = null;
+		} else if (this.ingame && this.scaled && this.frameBuffer != null) {
+			pixels = this.frameBuffer;
+		} else if (this.ingame && this.areaViewport != null && this.areaViewport.data != null) {
+			pixels = this.areaViewport.data;
+			w = this.areaViewport.width;
+			h = this.areaViewport.height;
+		}
+		int[] rgb = null;
+		if (pixels != null && this.ingame && pixels.length >= w * h) {
+			rgb = new int[w * h];
+			for (int i = 0; i < w * h; i++) {
+				rgb[i] = pixels[i] & 0xFFFFFF;
+			}
+		}
+		for (int i = 0; i < wanted.size(); i++) {
+			try {
+				if (rgb == null) {
+					wanted.get(i).frame(null, 0, 0);
+				} else {
+					// Each receiver its own copy, so one cannot change what the next is given.
+					wanted.get(i).frame(i == 0 ? rgb : rgb.clone(), w, h);
+				}
+			} catch (Throwable error) {
+				DevLog.log("SHOT", "a frame capture's receiver threw: " + error);
 			}
 		}
 	}
