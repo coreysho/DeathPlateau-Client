@@ -9023,6 +9023,15 @@ public class Client extends GameShell implements PixMap.Target {
 		// fixed scale - at 512.
 		Pix3D.zoom = this.layout.zoom;
 		this.scene.draw(this.cameraX, var4, this.cameraY, this.cameraZ, this.cameraYaw, this.cameraPitch);
+		// THE GPU PLUGIN'S SCENE (DeathPlateau-Bugs#131). Before clearLocChanges, which takes this
+		// frame's players and NPCs back out of the scene. When the plugin draws the scene, the
+		// viewport becomes HOLE and everything drawn over it from here on lands on top of the GPU's
+		// picture. The software draw above still runs: menus and clicks come from it (for now).
+		if (GpuHost.installed() && GpuHost.sceneDrawn(this.scene, this.cameraX, this.cameraY, this.cameraZ, this.cameraYaw,
+			this.cameraPitch, var4, World3D.drawDistance, Pix3D.zoom, Pix3D.centerX, Pix3D.centerY,
+			this.layout.resizable ? 0 : this.layout.vpX, this.layout.resizable ? 0 : this.layout.vpY, Pix2D.width2d, Pix2D.height2d)) {
+			java.util.Arrays.fill(Pix2D.data, 0, Pix2D.width2d * Pix2D.height2d, GpuHost.HOLE);
+		}
 		this.scene.clearLocChanges();
 		// Plugin overlays on the scene layer - ground item names among them. Here and not in
 		// draw3DEntityElements() so they sit under player names, hitsplats and headicons rather

@@ -41,7 +41,7 @@ import jagex2.client.GpuHost;
  * OpenGL context is a crash, so those requests are ignored - the next game frame, a few milliseconds
  * away, repaints it.
  */
-final class GpuPresenter implements GpuHost.Presenter {
+final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 
 	private final Container parent;
 	private final Canvas canvas;
@@ -56,6 +56,7 @@ final class GpuPresenter implements GpuHost.Presenter {
 		data.minorVersion = 3;
 		data.profile = GLData.Profile.CORE;
 		data.doubleBuffer = true;
+		data.depthSize = 24;                                // the scene's depth test
 		// NO SWAP INTERVAL REQUESTED. Asking for one makes the context fail outright on a display
 		// without the GLX swap-control extension (Xvfb, some drivers), and the game paces its own
 		// frames anyway.
@@ -175,6 +176,20 @@ final class GpuPresenter implements GpuHost.Presenter {
 		return true;
 	}
 
+	/**
+	 * The 3D scene, straight after World3D.draw (phase 3). Built here, on the game thread; drawn in
+	 * render(). Refused - the client keeps its own picture of the scene - while the canvas is not
+	 * what is on the screen.
+	 */
+	public boolean sceneDrawn(jagex2.dash3d.World3D scene, int camX, int camY, int camZ, int yaw, int pitch, int topLevel,
+		int reach, int zoom, int centreX, int centreY, int vpX, int vpY, int vpW, int vpH) {
+		if (!GpuHost.ingame() || !this.canvas.isVisible() || !this.canvas.isDisplayable()) {
+			return false;
+		}
+		this.canvas.scene.prepare(scene, camX, camY, camZ, yaw, pitch, topLevel, reach, zoom, centreX, centreY, vpX, vpY, vpW, vpH);
+		return true;
+	}
+
 	/** Every listener the game put on its component, put on the canvas as well. */
 	private static void forwardInput(Component from, Component to) {
 		for (MouseListener l : from.getMouseListeners()) {
@@ -213,8 +228,14 @@ final class GpuPresenter implements GpuHost.Presenter {
 			+ "in vec2 uv;\n"
 			+ "out vec4 colour;\n"
 			+ "void main() {\n"
-			+ "  colour = vec4(texture(frame, uv).bgr, 1.0);\n"   // the client's 0xRRGGBB ints, read as BGRA bytes
+			+ "  vec4 t = texture(frame, uv);\n"             // the client's 0xRRGGBB ints, read as BGRA bytes
+			// GpuHost.HOLE, 0xFF000000, is the one pixel with its top byte set: the viewport the
+			// client left for the GPU's scene. Nothing is drawn there, and the scene shows through.
+			+ "  if (t.a > 0.5) discard;\n"
+			+ "  colour = vec4(t.bgr, 1.0);\n"
 			+ "}\n";
+
+		final GpuScene scene = new GpuScene();
 
 		private int program;
 		private int texture;
@@ -249,15 +270,21 @@ final class GpuPresenter implements GpuHost.Presenter {
 
 		public void initGL() {
 			GL.createCapabilities();
-			this.program = glCreateProgram();
-			glAttachShader(this.program, shader(GL_VERTEX_SHADER, VERTEX));
-			glAttachShader(this.program, shader(GL_FRAGMENT_SHADER, FRAGMENT));
-			glLinkProgram(this.program);
-			if (glGetProgrami(this.program, GL_LINK_STATUS) == 0) {
-				throw new IllegalStateException(glGetProgramInfoLog(this.program));
-			}
+			this.program = program(VERTEX, FRAGMENT);
 			this.texture = glGenTextures();
 			this.vao = glGenVertexArrays();                // core profile draws nothing without one bound
+			this.scene.init();
+		}
+
+		static int program(String vertex, String fragment) {
+			int p = glCreateProgram();
+			glAttachShader(p, shader(GL_VERTEX_SHADER, vertex));
+			glAttachShader(p, shader(GL_FRAGMENT_SHADER, fragment));
+			glLinkProgram(p);
+			if (glGetProgrami(p, GL_LINK_STATUS) == 0) {
+				throw new IllegalStateException(glGetProgramInfoLog(p));
+			}
+			return p;
 		}
 
 		public void paintGL() {
@@ -267,7 +294,26 @@ final class GpuPresenter implements GpuHost.Presenter {
 			glClearColor(0f, 0f, 0f, 1f);
 			glClear(GL_COLOR_BUFFER_BIT);
 			int[] px = this.pixels;
+			// The window may be drawn at a different size than AWT reports it (HiDPI), so the
+			// rectangle is scaled from AWT's size to the framebuffer's.
+			float sx = fw / (float) Math.max(1, this.getWidth());
+			float sy = fh / (float) Math.max(1, this.getHeight());
+			// THE SCENE FIRST, where the viewport lands on the screen: the frame is drawn at (dx, dy)
+			// scaled by dw / width, and the viewport sits at (vpX, vpY) inside the frame.
+			GpuScene sc = this.scene;
+			if (sc.fresh && px != null && this.width > 0 && this.height > 0) {
+				sc.fresh = false;
+				float kx = this.dw / (float) this.width;
+				float ky = this.dh / (float) this.height;
+				int x = Math.round((this.dx + sc.vpX * kx) * sx);
+				int y = Math.round((this.dy + sc.vpY * ky) * sy);
+				int w = Math.round(sc.vpW * kx * sx);
+				int h = Math.round(sc.vpH * ky * sy);
+				sc.draw(x, y, w, h, fh);
+				glViewport(0, 0, fw, fh);
+			}
 			if (px != null && this.width > 0 && this.height > 0) {
+				glActiveTexture(GL_TEXTURE0);
 				glBindTexture(GL_TEXTURE_2D, this.texture);
 				int n = this.width * this.height;
 				if (this.upload == null || this.upload.capacity() < n) {
@@ -288,10 +334,6 @@ final class GpuPresenter implements GpuHost.Presenter {
 				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
 				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 				glUseProgram(this.program);
-				// The window may be drawn at a different size than AWT reports it (HiDPI), so the
-				// rectangle is scaled from AWT's size to the framebuffer's.
-				float sx = fw / (float) Math.max(1, this.getWidth());
-				float sy = fh / (float) Math.max(1, this.getHeight());
 				glUniform4f(glGetUniformLocation(this.program, "rect"), this.dx * sx, this.dy * sy, this.dw * sx, this.dh * sy);
 				glUniform2f(glGetUniformLocation(this.program, "window"), fw, fh);
 				glUniform1i(glGetUniformLocation(this.program, "frame"), 0);
@@ -308,7 +350,7 @@ final class GpuPresenter implements GpuHost.Presenter {
 		public void update(Graphics g) {
 		}
 
-		private static int shader(int type, String source) {
+		static int shader(int type, String source) {
 			int s = glCreateShader(type);
 			glShaderSource(s, source);
 			glCompileShader(s);

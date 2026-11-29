@@ -9,7 +9,10 @@ package jagex2.client;
  * runner that compiles it with plain javac, and a client whose GPU plugin failed to load all work
  * exactly as before.
  *
- * WHAT IT DOES TODAY: hands the finished frame to a presenter instead of drawing it on the window.
+ * WHAT IT DOES: hands the finished frame to a presenter instead of drawing it on the window, and -
+ * when the presenter is also a SceneHook - hands it the 3D scene as World3D.draw left it, after
+ * which the client fills the viewport with HOLE so the GPU's picture shows through everything the
+ * client then draws over the scene (names, hitsplats, the interface).
  * With no presenter installed - the default, and every frame of every session unless a player turns
  * the GPU plugin on - every method here is a no-op and the client draws as it always has.
  */
@@ -27,6 +30,28 @@ public final class GpuHost {
 		boolean present(int[] pixels, int width, int height, int dx, int dy, int dw, int dh, int windowW, int windowH,
 			boolean smooth);
 	}
+
+	/**
+	 * Takes the 3D scene each frame (phase 3). Called on the game thread straight after World3D.draw,
+	 * before World3D.clearLocChanges takes the frame's players, NPCs and projectiles back out, so
+	 * scene.field1021[0 .. field1020) still lists them. Returns whether it will draw the scene this
+	 * frame; true and the client fills the viewport buffer with HOLE.
+	 */
+	public interface SceneHook {
+
+		/**
+		 * The viewport is vpW x vpH and sits at (vpX, vpY) in the frame the presenter is handed;
+		 * zoom, centreX and centreY are Pix3D's for it. topLevel is World3D.draw's own argument.
+		 */
+		boolean sceneDrawn(jagex2.dash3d.World3D scene, int camX, int camY, int camZ, int yaw, int pitch, int topLevel,
+			int reach, int zoom, int centreX, int centreY, int vpX, int vpY, int vpW, int vpH);
+	}
+
+	/**
+	 * A pixel the client never draws itself: every colour it writes has a zero top byte. Where the
+	 * presenter finds this, it shows the GPU's scene instead.
+	 */
+	public static final int HOLE = 0xFF000000;
 
 	static volatile Presenter presenter;
 	static volatile Client client;
@@ -71,6 +96,23 @@ public final class GpuHost {
 	 */
 	public static boolean isBrowser() {
 		return System.getProperty("lostcity.cachedir") != null || System.getProperty("lostcity.ws") != null;
+	}
+
+	/** Called after World3D.draw; true when the viewport is to be filled with HOLE. */
+	static boolean sceneDrawn(jagex2.dash3d.World3D scene, int camX, int camY, int camZ, int yaw, int pitch, int topLevel,
+		int reach, int zoom, int centreX, int centreY, int vpX, int vpY, int vpW, int vpH) {
+		Presenter p = presenter;
+		if (!(p instanceof SceneHook) || scene == null) {
+			return false;
+		}
+		try {
+			return ((SceneHook) p).sceneDrawn(scene, camX, camY, camZ, yaw, pitch, topLevel, reach, zoom, centreX, centreY,
+				vpX, vpY, vpW, vpH);
+		} catch (Throwable error) {
+			presenter = null;
+			DevLog.log("GPU", "the GPU scene failed, back to software drawing", error);
+			return false;
+		}
 	}
 
 	/** Called from the presenting paths; false when there is nobody to hand the frame to. */

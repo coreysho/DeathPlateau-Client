@@ -80,6 +80,17 @@ public class GpuPluginLive extends CourseCam {
 		command("::tele " + teleArg(3213, 3428, 0));
 		waitFrames(80);
 
+		// THE SOFTWARE PICTURE FIRST, for the GPU's scene to be compared with: the camera is pinned,
+		// so the same view comes back once the plugin is on (less whatever walked in the meantime).
+		pinCamera = true;
+		waitFrames(30);
+		BufferedImage reference;
+		synchronized (LOCK) {
+			reference = new BufferedImage(canvas.getWidth(), canvas.getHeight(), BufferedImage.TYPE_INT_RGB);
+			reference.getGraphics().drawImage(canvas, 0, 0, null);
+		}
+		ImageIO.write(reference, "png", new File(out, "fixed-software.png"));
+
 		// ON. The way the sidebar's switch does it: on the game thread.
 		final PluginManager pm = (PluginManager) get("plugins");
 		PluginManager.Entry gpu = null;
@@ -106,6 +117,7 @@ public class GpuPluginLive extends CourseCam {
 			+ ", presenter " + GpuHost.installed());
 
 		compare("fixed");
+		scene("fixed", reference);
 
 		// THE MOUSE STILL REACHES THE GAME, now that the canvas is what the pointer is over.
 		Point at = app.getLocationOnScreen();
@@ -143,6 +155,65 @@ public class GpuPluginLive extends CourseCam {
 		log.close();
 	}
 
+	/**
+	 * Phase 3: the client left the viewport to the GPU (HOLE), and the GPU's scene on the screen there
+	 * is close to the software renderer's picture of the same view.
+	 */
+	static void scene(String name, BufferedImage reference) throws Exception {
+		waitFrames(5);
+		int[] frame;
+		synchronized (LOCK) {
+			frame = ((int[]) get("frameBuffer")).clone();
+		}
+		BufferedImage shown = screen();
+		ImageIO.write(shown, "png", new File(out, name + "-gpu-screen.png"));
+		int holes = 0, near = 0, same = 0;
+		int[] diff = new int[765 * 503];
+		for (int y = 0; y < 503; y++) {
+			for (int x = 0; x < 765; x++) {
+				if (frame[y * 765 + x] != jagex2.client.GpuHost.HOLE) {
+					continue;
+				}
+				holes++;
+				int a = shown.getRGB(x, y) & 0xFFFFFF, b = reference.getRGB(x, y) & 0xFFFFFF;
+				int d = Math.max(Math.abs((a >> 16 & 255) - (b >> 16 & 255)),
+					Math.max(Math.abs((a >> 8 & 255) - (b >> 8 & 255)), Math.abs((a & 255) - (b & 255))));
+				if (d == 0) {
+					same++;
+				}
+				if (d <= 8) {
+					near++;
+				} else {
+					diff[y * 765 + x] = 0xFFFF00;
+				}
+			}
+		}
+		BufferedImage d = new BufferedImage(765, 503, BufferedImage.TYPE_INT_RGB);
+		d.setRGB(0, 0, 765, 503, diff, 0, 765);
+		ImageIO.write(d, "png", new File(out, name + "-gpu-diff.png"));
+		check(name + ": the client hands the viewport to the GPU (" + holes + " pixels)", holes > 100000, "");
+		double pct = holes == 0 ? 0 : 100.0 * near / holes;
+		check(name + ": the GPU's scene matches the software one (" + String.format("%.1f%% within 8/255, %.1f%% exact", pct,
+			100.0 * same / Math.max(1, holes)) + ")", pct > 80.0, "");
+		try {
+			Object plugin = null;
+			for (PluginManager.Entry e : ((PluginManager) get("plugins")).getPlugins()) {
+				if (e.key.equals("gpu")) {
+					java.lang.reflect.Field pf = PluginManager.Entry.class.getDeclaredField("plugin");
+					pf.setAccessible(true);
+					plugin = pf.get(e);
+				}
+			}
+			Object presenter = field(plugin, "presenter");
+			Object canvas = field(presenter, "canvas");
+			Object scene = field(canvas, "scene");
+			say("  scene: " + field(scene, "rebuilt") + " chunks built again on the last frame, prepare " + field(scene, "lastPrepareMs")
+				+ " ms, draw " + field(scene, "lastDrawMs") + " ms");
+		} catch (Throwable ignored) {
+			say("  (no scene timings: " + ignored + ")");
+		}
+	}
+
 	/** The screen against the frame the client handed over, pixel for pixel. */
 	static void compare(String name) throws Exception {
 		waitFrames(5);
@@ -177,6 +248,9 @@ public class GpuPluginLive extends CourseCam {
 		int same = 0, total = 0;
 		for (int y = 0; y < fh && y + oy < shown.getHeight(); y++) {
 			for (int x = 0; x < fw && x + ox < shown.getWidth(); x++) {
+				if (frame[y * fw + x] == jagex2.client.GpuHost.HOLE) {
+					continue;                               // the GPU's scene, checked by scene()
+				}
 				total++;
 				if ((shown.getRGB(x + ox, y + oy) & 0xFFFFFF) == (frame[y * fw + x] & 0xFFFFFF)) {
 					same++;
@@ -186,7 +260,7 @@ public class GpuPluginLive extends CourseCam {
 		// THE SAME FRAME, A FRAME LATE AT MOST. The screen is captured a moment after the frame was
 		// copied; anything animating moves in between, so this asks for nearly all, not all.
 		double pct = total == 0 ? 0 : 100.0 * same / total;
-		check(name + ": the screen shows the client's own frame (" + String.format("%.1f", pct) + "% of pixels exact)",
+		check(name + ": the screen shows the client's own frame around the scene (" + String.format("%.1f", pct) + "% of pixels exact)",
 			pct > 90.0, "");
 	}
 

@@ -1,0 +1,825 @@
+package jagex2.client.plugin.builtin;
+
+import static org.lwjgl.opengl.GL33C.*;
+
+import java.nio.FloatBuffer;
+import java.nio.IntBuffer;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Set;
+
+import org.lwjgl.BufferUtils;
+
+import jagex2.dash3d.Decor;
+import jagex2.dash3d.Ground;
+import jagex2.dash3d.GroundDecor;
+import jagex2.dash3d.GroundObject;
+import jagex2.dash3d.Model;
+import jagex2.dash3d.ModelSource;
+import jagex2.dash3d.QuickGround;
+import jagex2.dash3d.Sprite;
+import jagex2.dash3d.Square;
+import jagex2.dash3d.Wall;
+import jagex2.dash3d.World3D;
+import jagex2.graphics.Pix3D;
+
+/**
+ * The client's 3D scene on the GPU (DeathPlateau-Bugs#131, phase 3) - the renderer the trial on
+ * DeathPlateau-Bugs#130 proved, moved into the plugin and made to keep up with a game in progress.
+ *
+ * WHAT IS DRAWN is exactly what World3D.draw is handed: every ground tile (QuickGround, Ground) and
+ * every model on the scene's squares - walls, wall decorations, ground decorations, piles of items,
+ * locs - plus the frame's own players, NPCs, projectiles and spot animations, each turned and placed
+ * as the client places it, coloured with the client's lighting and textured with its own texels. The
+ * camera is World3D's maths in the vertex shader. How each of those was matched to the software
+ * renderer, and how closely, is written up on DeathPlateau-Bugs#130.
+ *
+ * WHAT IS KEPT. The scene is cut into 8 x 8 tile chunks. A chunk's ground and plain models go to the
+ * GPU once and stay there; every frame each chunk is fingerprinted - the identity of everything on
+ * its squares - and only a chunk whose fingerprint moved (a door opened, an item dropped, a new
+ * region) is built again. Anything that changes by itself from one frame to the next is built every
+ * frame instead: the frame's players and NPCs, and any model that is not a plain Model (an animated
+ * loc, a pile of items, which the client poses or chooses as it draws).
+ *
+ * WHAT THE SHADER DECIDES. Every vertex carries the tile and level of the square it belongs to, so
+ * the draw distance and the roofs that come off indoors are the vertex shader's decision, made
+ * the way World3D.draw makes them, and a chunk never has to be built again because the camera moved.
+ *
+ * THREADS. prepare() runs on the game thread straight after World3D.draw and touches no OpenGL;
+ * draw() runs inside the canvas's render(), also on the game thread, with the context current.
+ */
+final class GpuScene {
+
+	static final int TILES = 104;                          // World3D's scene, as MapSquare.SCENE
+	static final int CHUNK = 8;
+	static final int CHUNKS = TILES / CHUNK;
+	static final int FLOATS = 12;                          // see Mesh
+
+	static final int LAYER_GROUND = 0;
+	static final int LAYER_WALL = 1;                       // walls and locs
+	static final int LAYER_GROUND_DECOR = 2;
+	static final int LAYER_DECOR = 3;                      // wall decorations
+	/**
+	 * How far each layer is moved towards the camera for the depth test, in world units, standing in
+	 * for World3D's paint order: a wall decoration painted after its wall shows even where it is set a
+	 * little into it, and a ground decoration beats the ground under it. Model's face priority adds
+	 * 0.01 a step. Both far smaller than any real gap between two things.
+	 */
+	static final float[] NUDGE = { 0f, 0f, 1f, 32f };
+
+	/**
+	 * Twelve floats a vertex: x, y, z, colour, opacity, texture, u, v, nudge, tile x, tile z, level.
+	 * Colour is a Pix3D.colourTable index (HSL) for a plain face, the shade (0 bright, 127 dark) for a
+	 * textured one; texture is -1 for a plain face.
+	 */
+	static final class Mesh {
+
+		float[] v = new float[FLOATS * 3 * 64];
+		int n;                                              // floats used
+
+		void reset() {
+			this.n = 0;
+		}
+
+		int vertices() {
+			return this.n / FLOATS;
+		}
+
+		void put(int[] p, float colour, float opacity, int tex, float u, float w, float nudge, int tileX, int tileZ, int level) {
+			if (this.n + FLOATS > this.v.length) {
+				this.v = Arrays.copyOf(this.v, this.v.length * 2);
+			}
+			float[] a = this.v;
+			int i = this.n;
+			a[i] = p[0];
+			a[i + 1] = p[1];
+			a[i + 2] = p[2];
+			a[i + 3] = colour;
+			a[i + 4] = opacity;
+			a[i + 5] = tex;
+			a[i + 6] = u;
+			a[i + 7] = w;
+			a[i + 8] = nudge;
+			a[i + 9] = tileX;
+			a[i + 10] = tileZ;
+			a[i + 11] = level;
+			this.n = i + FLOATS;
+		}
+	}
+
+	/** Where faces go while a chunk or the frame's moving things are built. */
+	static final class Target {
+
+		final Mesh ground = new Mesh();
+		final Mesh solid = new Mesh();
+		final Mesh alpha = new Mesh();
+		int tileX;
+		int tileZ;
+		int level;
+		float nudge;
+
+		void reset() {
+			this.ground.reset();
+			this.solid.reset();
+			this.alpha.reset();
+		}
+
+		/** One triangle; p, m, n are the texture's P, M, N points when tex >= 0. */
+		void tri(Mesh to, int[] a, int[] b, int[] c, float ca, float cb, float cc, float opacity, int tex, int[] p, int[] m,
+			int[] n) {
+			float ua = 0, wa = 0, ub = 0, wb = 0, uc = 0, wc = 0;
+			if (tex >= 0) {
+				float[] t = UV;
+				uv(p, m, n, a, t);
+				ua = t[0];
+				wa = t[1];
+				uv(p, m, n, b, t);
+				ub = t[0];
+				wb = t[1];
+				uv(p, m, n, c, t);
+				uc = t[0];
+				wc = t[1];
+			}
+			to.put(a, ca, opacity, tex, ua, wa, this.nudge, this.tileX, this.tileZ, this.level);
+			to.put(b, cb, opacity, tex, ub, wb, this.nudge, this.tileX, this.tileZ, this.level);
+			to.put(c, cc, opacity, tex, uc, wc, this.nudge, this.tileX, this.tileZ, this.level);
+		}
+	}
+
+	static final float[] UV = new float[2];
+
+	/** A model that changes by itself, kept so it can be built again every frame. */
+	static final class Moving {
+
+		final ModelSource source;
+		final int layer;
+		final int yaw;
+		final int x;
+		final int y;
+		final int z;
+		final int tileX;
+		final int tileZ;
+		final int level;
+
+		Moving(ModelSource source, int layer, int yaw, int x, int y, int z, int tileX, int tileZ, int level) {
+			this.source = source;
+			this.layer = layer;
+			this.yaw = yaw;
+			this.x = x;
+			this.y = y;
+			this.z = z;
+			this.tileX = tileX;
+			this.tileZ = tileZ;
+			this.level = level;
+		}
+	}
+
+	static final class Chunk {
+
+		int fingerprint = Integer.MIN_VALUE;
+		final Target built = new Target();
+		final List<Moving> moving = new ArrayList<Moving>();
+		boolean upload;
+		int vbo;
+		int groundVertices;
+		int solidVertices;
+	}
+
+	private final Chunk[] chunks = new Chunk[CHUNKS * CHUNKS];
+	private World3D last;
+	private final Target frame = new Target();
+	private final Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+	private final Set<Object> temporaries = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+
+	// this frame's camera and viewport, from prepare()
+	int camX;
+	int camY;
+	int camZ;
+	int yaw;
+	int pitch;
+	int topLevel;
+	int reach;
+	int zoom;
+	int centreX;
+	int centreY;
+	int vpX;
+	int vpY;
+	int vpW;
+	int vpH;
+	volatile boolean ready;
+	/** Set by prepare(), taken by the frame that presents it: no scene is drawn for a frame without one. */
+	volatile boolean fresh;
+	int rebuilt;                                           // chunks built again this frame, for the log
+	long lastPrepareMs;
+	long lastDrawMs;
+
+	// OpenGL, made in init()
+	private int program;
+	private int vao;
+	private int frameVbo;
+	private int alphaVbo;
+	private int palette;
+	private int texels;
+	private FloatBuffer upload;
+	private float[] sortScratch;
+
+	GpuScene() {
+		for (int i = 0; i < this.chunks.length; i++) {
+			this.chunks[i] = new Chunk();
+		}
+	}
+
+	// ----------------------------------------------------------------------- game thread, no OpenGL
+
+	/** Everything the next draw() needs, read off the scene as World3D.draw left it. */
+	void prepare(World3D scene, int camX, int camY, int camZ, int yaw, int pitch, int topLevel, int reach, int zoom,
+		int centreX, int centreY, int vpX, int vpY, int vpW, int vpH) {
+		long t0 = System.nanoTime();
+		this.camX = camX;
+		this.camY = camY;
+		this.camZ = camZ;
+		this.yaw = yaw & 0x7FF;
+		this.pitch = pitch & 0x7FF;
+		this.topLevel = topLevel;
+		this.reach = reach;
+		this.zoom = zoom;
+		this.centreX = centreX;
+		this.centreY = centreY;
+		this.vpX = vpX;
+		this.vpY = vpY;
+		this.vpW = vpW;
+		this.vpH = vpH;
+
+		if (scene != this.last) {
+			this.last = scene;
+			for (Chunk c : this.chunks) {
+				c.fingerprint = Integer.MIN_VALUE;
+			}
+		}
+		this.temporaries.clear();
+		for (int i = 0; i < scene.field1020; i++) {
+			if (scene.field1021[i] != null) {
+				this.temporaries.add(scene.field1021[i]);
+			}
+		}
+
+		this.rebuilt = 0;
+		for (int cx = 0; cx < CHUNKS; cx++) {
+			for (int cz = 0; cz < CHUNKS; cz++) {
+				Chunk c = this.chunks[cx * CHUNKS + cz];
+				int fp = this.fingerprint(scene, cx, cz);
+				if (fp != c.fingerprint) {
+					c.fingerprint = fp;
+					this.build(scene, cx, cz, c);
+					c.upload = true;
+					this.rebuilt++;
+				}
+			}
+		}
+
+		// THE THINGS THAT CHANGE BY THEMSELVES: the frame's players and NPCs, and every model the
+		// chunks set aside as not plain.
+		Target f = this.frame;
+		f.reset();
+		for (Chunk c : this.chunks) {
+			for (int i = 0; i < c.moving.size(); i++) {
+				Moving m = c.moving.get(i);
+				f.tileX = m.tileX;
+				f.tileZ = m.tileZ;
+				f.level = m.level;
+				model(f, m.layer, m.source, m.yaw, m.x, m.y, m.z);
+			}
+		}
+		for (int i = 0; i < scene.field1020; i++) {
+			Sprite e = scene.field1021[i];
+			if (e != null) {
+				f.tileX = e.field82;
+				f.tileZ = e.field84;
+				f.level = e.field76;
+				model(f, LAYER_WALL, e.field80, e.field81, e.field78, e.field77, e.field79);
+			}
+		}
+		this.ready = true;
+		this.fresh = true;
+		this.lastPrepareMs = (System.nanoTime() - t0) / 1000000;
+	}
+
+	/** The identity of everything on a chunk's squares, apart from this frame's moving things. */
+	private int fingerprint(World3D scene, int cx, int cz) {
+		int h = 1;
+		for (int level = 0; level < 4; level++) {
+			Square[][] squares = scene.field1018[level];
+			for (int x = cx * CHUNK; x < cx * CHUNK + CHUNK; x++) {
+				for (int z = cz * CHUNK; z < cz * CHUNK + CHUNK; z++) {
+					for (Square s = squares[x][z]; s != null; s = s.field1402) {
+						h = h * 31 + System.identityHashCode(s);
+						h = h * 31 + System.identityHashCode(s.field1384);
+						h = h * 31 + System.identityHashCode(s.field1385);
+						h = h * 31 + System.identityHashCode(s.field1386);
+						h = h * 31 + System.identityHashCode(s.field1387);
+						h = h * 31 + System.identityHashCode(s.field1388);
+						h = h * 31 + System.identityHashCode(s.field1389);
+						h = h * 31 + s.field1394;
+						for (int i = 0; i < s.field1390; i++) {
+							Sprite sp = s.field1391[i];
+							if (sp != null && !this.temporaries.contains(sp)) {
+								h = h * 31 + System.identityHashCode(sp);
+							}
+						}
+					}
+				}
+			}
+		}
+		return h;
+	}
+
+	/** One chunk's ground and plain models, into its own meshes; the rest into its moving list. */
+	private void build(World3D scene, int cx, int cz, Chunk c) {
+		Target t = c.built;
+		t.reset();
+		c.moving.clear();
+		this.seen.clear();
+		for (int level = 0; level < 4; level++) {
+			Square[][] squares = scene.field1018[level];
+			for (int x = cx * CHUNK; x < cx * CHUNK + CHUNK; x++) {
+				for (int z = cz * CHUNK; z < cz * CHUNK + CHUNK; z++) {
+					for (Square s = squares[x][z]; s != null; s = s.field1402) {
+						t.tileX = x;
+						t.tileZ = z;
+						t.level = s.field1394;
+						t.nudge = 0f;
+						if (s.field1384 != null) {
+							// A bridge's square (field1402) is drawn on level 0's heights, as
+							// World3D.method315 is called for it.
+							flat(scene, t, s.field1384, s == squares[x][z] ? level : 0, x, z);
+						}
+						if (s.field1385 != null) {
+							shaped(t, s.field1385);
+						}
+						this.scenery(t, c, s, x, z);
+					}
+				}
+			}
+		}
+	}
+
+	/** What World3D.draw hands to Model.method381 for one square. */
+	private void scenery(Target t, Chunk c, Square s, int x, int z) {
+		Wall w = s.field1386;
+		if (w != null && this.seen.add(w)) {
+			this.place(t, c, LAYER_WALL, w.field1537, 0, w.field1533, w.field1532, w.field1534);
+			this.place(t, c, LAYER_WALL, w.field1538, 0, w.field1533, w.field1532, w.field1534);
+		}
+		Decor d = s.field1387;
+		if (d != null && this.seen.add(d)) {
+			if ((d.field1409 & 0xFF) != 0) {
+				this.place(t, c, LAYER_DECOR, d.field1411, d.field1410, d.field1407, d.field1406, d.field1408);
+			} else if ((d.field1409 & 0x300) != 0) {
+				// A decoration on a diagonal wall has a face for each side it is flagged for. World3D
+				// picks one by where the camera is; both are drawn here and culling keeps the near one.
+				int rot = d.field1410;
+				if ((d.field1409 & 0x100) != 0) {
+					this.place(t, c, LAYER_DECOR, d.field1411, rot * 512 + 256, d.field1407 + World3D.field1040[rot], d.field1406,
+						d.field1408 + World3D.field1041[rot]);
+				}
+				if ((d.field1409 & 0x200) != 0) {
+					this.place(t, c, LAYER_DECOR, d.field1411, rot * 512 + 1280 & 0x7FF, d.field1407 + World3D.field1042[rot],
+						d.field1406, d.field1408 + World3D.field1043[rot]);
+				}
+			}
+		}
+		GroundObject objs = s.field1389;
+		if (objs != null && this.seen.add(objs)) {
+			this.place(t, c, LAYER_GROUND_DECOR, objs.field639, 0, objs.field637, objs.field636, objs.field638);
+			this.place(t, c, LAYER_GROUND_DECOR, objs.field640, 0, objs.field637, objs.field636, objs.field638);
+			this.place(t, c, LAYER_GROUND_DECOR, objs.field641, 0, objs.field637, objs.field636, objs.field638);
+		}
+		GroundDecor g = s.field1388;
+		if (g != null && this.seen.add(g)) {
+			this.place(t, c, LAYER_GROUND_DECOR, g.field1313, 0, g.field1311, g.field1310, g.field1312);
+		}
+		for (int i = 0; i < s.field1390; i++) {
+			Sprite loc = s.field1391[i];
+			// A big loc is listed on every square it covers; it belongs to the chunk of its corner.
+			if (loc == null || this.temporaries.contains(loc) || loc.field82 != x || loc.field84 != z || !this.seen.add(loc)) {
+				continue;
+			}
+			this.place(t, c, LAYER_WALL, loc.field80, loc.field81, loc.field78, loc.field77, loc.field79);
+		}
+	}
+
+	/** A plain Model is built into the chunk; anything else is posed by the client each frame. */
+	private void place(Target t, Chunk c, int layer, ModelSource source, int yaw, int x, int y, int z) {
+		if (source == null) {
+			return;
+		}
+		if (source instanceof Model) {
+			model(t, layer, source, yaw, x, y, z);
+		} else {
+			c.moving.add(new Moving(source, layer, yaw, x, y, z, t.tileX, t.tileZ, t.level));
+		}
+	}
+
+	/** One Model.method381: turned by yaw about its origin, moved to x, y, z, faces as the client lit them. */
+	static void model(Target t, int layer, ModelSource source, int yaw, int x, int y, int z) {
+		Model model;
+		try {
+			model = source instanceof Model ? (Model) source : source.method239();
+		} catch (RuntimeException notReady) {
+			return;                                         // a model whose data has not arrived yet
+		}
+		if (model == null || model.field1195 == 0) {
+			return;
+		}
+		int sin = yaw == 0 ? 0 : Model.sinTable[yaw & 0x7FF];
+		int cos = yaw == 0 ? 65536 : Model.cosTable[yaw & 0x7FF];
+		int[][] v = new int[model.field1195][];
+		for (int i = 0; i < model.field1195; i++) {
+			int px = model.field1196[i], pz = model.field1198[i];
+			if (yaw != 0) {
+				int turned = sin * pz + cos * px >> 16;
+				pz = cos * pz - sin * px >> 16;
+				px = turned;
+			}
+			v[i] = new int[] { x + px, y + model.field1197[i], z + pz };
+		}
+		for (int f = 0; f < model.field1199; f++) {
+			int info = model.field1206 == null ? 0 : model.field1206[f];
+			if (info == -1) {
+				continue;                                   // Model.method382 skips these
+			}
+			float opacity = model.field1208 == null ? 1f : (256 - (model.field1208[f] & 0xFF)) / 256f;
+			t.nudge = NUDGE[layer] + 0.01f * (model.field1207 == null ? 0 : model.field1207[f]);
+			Mesh to = opacity < 1f ? t.alpha : t.solid;
+			int type = info & 3;
+			int[] a = v[model.field1200[f]], b = v[model.field1201[f]], c = v[model.field1202[f]];
+			if (type == 0) {
+				t.tri(to, a, b, c, model.field1203[f], model.field1204[f], model.field1205[f], opacity, -1, null, null, null);
+			} else if (type == 1) {
+				float flat = model.field1203[f];
+				t.tri(to, a, b, c, flat, flat, flat, opacity, -1, null, null, null);
+			} else {
+				int tf = info >> 2;
+				int[] p = v[model.field1212[tf]], m = v[model.field1213[tf]], n = v[model.field1214[tf]];
+				float sa = model.field1203[f];
+				float sb = type == 2 ? model.field1204[f] : sa;
+				float sc = type == 2 ? model.field1205[f] : sa;
+				t.tri(to, a, b, c, sa, sb, sc, opacity, model.faceColour[f], p, m, n);
+			}
+		}
+		t.nudge = 0f;
+	}
+
+	/** World3D.method315's two triangles: NE, NW, SE then SW, SE, NW, with its texture points. */
+	static void flat(World3D scene, Target t, QuickGround g, int level, int x, int z) {
+		int[][] h = scene.field1017[level];
+		int x0 = x << 7, z0 = z << 7, x1 = x0 + 128, z1 = z0 + 128;
+		int[] sw = { x0, h[x][z], z0 }, se = { x1, h[x + 1][z], z0 };
+		int[] ne = { x1, h[x + 1][z + 1], z1 }, nw = { x0, h[x][z + 1], z1 };
+		int tex = g.field62;
+		if (tex == -1 && g.field60 == 12345678 && g.field58 == 12345678) {
+			return;
+		}
+		if (tex != -1 || g.field60 != 12345678) {
+			if (tex == -1) {
+				t.tri(t.ground, ne, nw, se, g.field60, g.field61, g.field59, 1f, -1, null, null, null);
+			} else if (g.field63) {
+				t.tri(t.ground, ne, nw, se, g.field60, g.field61, g.field59, 1f, tex, sw, se, nw);
+			} else {
+				t.tri(t.ground, ne, nw, se, g.field60, g.field61, g.field59, 1f, tex, ne, nw, se);
+			}
+		}
+		if (tex != -1 || g.field58 != 12345678) {
+			t.tri(t.ground, sw, se, nw, g.field58, g.field59, g.field61, 1f, tex, sw, se, nw);
+		}
+	}
+
+	/** World3D.method316's triangles, from the Ground's own world-space vertices. */
+	static void shaped(Target t, Ground g) {
+		for (int i = 0; i < g.field908.length; i++) {
+			int tex = g.field911 == null ? -1 : g.field911[i];
+			if (tex == -1 && g.field905[i] == 12345678) {
+				continue;
+			}
+			int a = g.field908[i], b = g.field909[i], c = g.field910[i];
+			int[] pa = { g.field902[a], g.field903[a], g.field904[a] };
+			int[] pb = { g.field902[b], g.field903[b], g.field904[b] };
+			int[] pc = { g.field902[c], g.field903[c], g.field904[c] };
+			if (tex == -1) {
+				t.tri(t.ground, pa, pb, pc, g.field905[i], g.field906[i], g.field907[i], 1f, -1, null, null, null);
+			} else if (g.field912) {
+				t.tri(t.ground, pa, pb, pc, g.field905[i], g.field906[i], g.field907[i], 1f, tex,
+					new int[] { g.field902[0], g.field903[0], g.field904[0] }, new int[] { g.field902[1], g.field903[1], g.field904[1] },
+					new int[] { g.field902[3], g.field903[3], g.field904[3] });
+			} else {
+				t.tri(t.ground, pa, pb, pc, g.field905[i], g.field906[i], g.field907[i], 1f, tex, pa, pb, pc);
+			}
+		}
+	}
+
+	/** Where v falls on the texture laid across P (0,0), M (1,0) and N (0,1). */
+	static void uv(int[] p, int[] m, int[] n, int[] v, float[] out) {
+		double fx = m[0] - p[0], fy = m[1] - p[1], fz = m[2] - p[2];
+		double gx = n[0] - p[0], gy = n[1] - p[1], gz = n[2] - p[2];
+		double nx = fy * gz - fz * gy, ny = fz * gx - fx * gz, nz = fx * gy - fy * gx;
+		double ax = gy * nz - gz * ny, ay = gz * nx - gx * nz, az = gx * ny - gy * nx;
+		double bx = ny * fz - nz * fy, by = nz * fx - nx * fz, bz = nx * fy - ny * fx;
+		double dx = v[0] - p[0], dy = v[1] - p[1], dz = v[2] - p[2];
+		double du = fx * ax + fy * ay + fz * az, dw = gx * bx + gy * by + gz * bz;
+		if (du == 0 || dw == 0) {
+			out[0] = 0;
+			out[1] = 0;
+			return;
+		}
+		out[0] = (float) ((dx * ax + dy * ay + dz * az) / du);
+		out[1] = (float) ((dx * bx + dy * by + dz * bz) / dw);
+	}
+
+	// ----------------------------------------------------------------------- OpenGL, context current
+
+	static final String VERTEX = "#version 330 core\n"
+		+ "layout(location = 0) in vec3 pos;\n"
+		+ "layout(location = 1) in vec4 look;\n"           // colour, opacity, texture, nudge
+		+ "layout(location = 2) in vec2 tuv;\n"
+		+ "layout(location = 3) in vec3 square;\n"         // tile x, tile z, level
+		+ "uniform ivec3 cam;\n"
+		+ "uniform vec4 rot;\n"                            // pitch sin, pitch cos, yaw sin, yaw cos
+		+ "uniform vec3 view;\n"                           // viewport width, height, zoom
+		+ "uniform vec2 centre;\n"
+		+ "uniform ivec4 reach;\n"                         // camera tile x, z, draw distance, top level
+		+ "out float shade;\n"
+		+ "out vec2 uv;\n"
+		+ "flat out int tex;\n"
+		+ "out float alpha;\n"
+		+ "out float tooNear;\n"
+		+ "void main() {\n"
+		// World3D.draw: only squares within the draw distance of the camera's tile, and on a level no
+		// higher than the top level - which is how a roof comes off indoors.
+		+ "  ivec2 t = ivec2(square.xy);\n"
+		+ "  if (t.x < max(0, reach.x - reach.z) || t.x >= min(104, reach.x + reach.z)\n"
+		+ "      || t.y < max(0, reach.y - reach.z) || t.y >= min(104, reach.y + reach.z) || int(square.z) > reach.w) {\n"
+		+ "    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);\n"   // outside the clip volume: the triangle goes
+		+ "    return;\n"
+		+ "  }\n"
+		+ "  vec3 d = pos - vec3(cam);\n"
+		+ "  float x1 = rot.w * d.x + rot.z * d.z;\n"
+		+ "  float z1 = rot.w * d.z - rot.z * d.x;\n"
+		+ "  float y1 = rot.y * d.y - rot.x * z1;\n"
+		+ "  float depth = rot.x * d.y + rot.y * z1;\n"
+		+ "  float cx = (x1 * view.z + centre.x * depth) * 2.0 / view.x - depth;\n"
+		+ "  float cy = depth - (y1 * view.z + centre.y * depth) * 2.0 / view.y;\n"
+		+ "  float nz = (depth - look.w - 50.0) / (12000.0 - 50.0) * 2.0 - 1.0;\n"
+		+ "  gl_Position = vec4(cx, cy, nz * depth, depth);\n"
+		+ "  shade = look.x;\n"
+		+ "  alpha = look.y;\n"
+		+ "  tex = int(look.z);\n"
+		+ "  uv = tuv;\n"
+		+ "  tooNear = depth < 50.0 ? 1.0 : 0.0;\n"
+		+ "}\n";
+
+	static final String FRAGMENT = "#version 330 core\n"
+		+ "in float shade;\n"
+		+ "in vec2 uv;\n"
+		+ "flat in int tex;\n"
+		+ "in float alpha;\n"
+		+ "in float tooNear;\n"
+		+ "uniform int dropNear;\n"
+		+ "uniform sampler2D palette;\n"
+		+ "uniform usampler2DArray texels;\n"
+		+ "out vec4 colour;\n"
+		+ "void main() {\n"
+		// World3D draws no part of a ground tile with a corner nearer than 50; models are clipped.
+		+ "  if (dropNear == 1 && tooNear > 0.0) discard;\n"
+		+ "  if (tex < 0) {\n"
+		+ "    int i = clamp(int(shade), 0, 65535);\n"
+		+ "    colour = texelFetch(palette, ivec2(i & 255, i >> 8), 0);\n"
+		+ "  } else {\n"
+		// Pix3D.textureRaster clamps rather than wraps, and a texel of 0 is a hole
+		+ "    ivec2 p = clamp(ivec2(floor(uv * 128.0)), ivec2(0), ivec2(127));\n"
+		+ "    uint c = texelFetch(texels, ivec3(p, tex), 0).r;\n"
+		+ "    if (c == 0u) discard;\n"
+		// Pix3D.getTexels' four brightness steps, picked by bits 4-5 of the shade, halved by bit 6
+		+ "    int s = clamp(int(shade), 0, 127);\n"
+		+ "    int step = (s >> 4) & 3;\n"
+		+ "    if (step == 1) c = (c - (c >> 3)) & 0xF8F8FFu;\n"
+		+ "    else if (step == 2) c = (c - (c >> 2)) & 0xF8F8FFu;\n"
+		+ "    else if (step == 3) c = (c - (c >> 2) - (c >> 3)) & 0xF8F8FFu;\n"
+		+ "    c = c >> uint(s >> 6);\n"
+		+ "    colour = vec4(float((c >> 16) & 255u), float((c >> 8) & 255u), float(c & 255u), 255.0) / 255.0;\n"
+		+ "  }\n"
+		+ "  colour.a = alpha;\n"
+		+ "}\n";
+
+	void init() {
+		this.program = GpuPresenter.Canvas.program(VERTEX, FRAGMENT);
+		this.vao = glGenVertexArrays();
+		this.frameVbo = glGenBuffers();
+		this.alphaVbo = glGenBuffers();
+
+		{
+			java.nio.ByteBuffer pal = BufferUtils.createByteBuffer(65536 * 4);
+			for (int i = 0; i < 65536; i++) {
+				int rgb = Pix3D.colourTable[i];
+				pal.put((byte) (rgb >> 16)).put((byte) (rgb >> 8)).put((byte) rgb).put((byte) 255);
+			}
+			pal.flip();
+			this.palette = glGenTextures();
+			glBindTexture(GL_TEXTURE_2D, this.palette);
+			glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 256, 256, 0, GL_RGBA, GL_UNSIGNED_BYTE, pal);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+		}
+		this.texels = glGenTextures();
+		this.uploadTextures();
+	}
+
+	/**
+	 * Every texture at 128 x 128, its first brightness step as Pix3D.getTexels builds it. In low
+	 * detail getTexels makes them 64 x 64, and each texel is then drawn as a 2 x 2 block.
+	 */
+	void uploadTextures() {
+		int count = Pix3D.TEXTURE_COUNT;
+		IntBuffer all = BufferUtils.createIntBuffer(128 * 128 * count);
+		for (int t = 0; t < count; t++) {
+			int[] from = Pix3D.getTexels(t);
+			boolean small = from.length < 65536;
+			for (int y = 0; y < 128; y++) {
+				for (int x = 0; x < 128; x++) {
+					all.put(small ? from[(y >> 1) * 64 + (x >> 1)] : from[y * 128 + x]);
+				}
+			}
+		}
+		all.flip();
+		glBindTexture(GL_TEXTURE_2D_ARRAY, this.texels);
+		glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_R32UI, 128, 128, count, 0, GL_RED_INTEGER, GL_UNSIGNED_INT, all);
+		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	}
+
+	/**
+	 * Draws the prepared scene into the window rectangle (x, y, w, h) - framebuffer pixels, y from
+	 * the top - that the viewport covers on the screen.
+	 */
+	void draw(int x, int y, int w, int h, int framebufferH) {
+		if (!this.ready || w <= 0 || h <= 0) {
+			return;
+		}
+		long t0 = System.nanoTime();
+		glEnable(GL_SCISSOR_TEST);
+		glViewport(x, framebufferH - y - h, w, h);
+		glScissor(x, framebufferH - y - h, w, h);
+		glClearColor(0f, 0f, 0f, 1f);
+		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+		glEnable(GL_DEPTH_TEST);
+		glDepthFunc(GL_LESS);
+		glUseProgram(this.program);
+		glUniform3i(glGetUniformLocation(this.program, "cam"), this.camX, this.camY, this.camZ);
+		glUniform4f(glGetUniformLocation(this.program, "rot"), Model.sinTable[this.pitch] / 65536f,
+			Model.cosTable[this.pitch] / 65536f, Model.sinTable[this.yaw] / 65536f, Model.cosTable[this.yaw] / 65536f);
+		glUniform3f(glGetUniformLocation(this.program, "view"), this.vpW, this.vpH, this.zoom);
+		glUniform2f(glGetUniformLocation(this.program, "centre"), this.centreX, this.centreY);
+		glUniform4i(glGetUniformLocation(this.program, "reach"), this.camX >> 7, this.camZ >> 7, this.reach, this.topLevel);
+		glUniform1i(glGetUniformLocation(this.program, "palette"), 0);
+		glUniform1i(glGetUniformLocation(this.program, "texels"), 1);
+		glActiveTexture(GL_TEXTURE0);
+		glBindTexture(GL_TEXTURE_2D, this.palette);
+		glActiveTexture(GL_TEXTURE1);
+		glBindTexture(GL_TEXTURE_2D_ARRAY, this.texels);
+		glActiveTexture(GL_TEXTURE0);
+		glBindVertexArray(this.vao);
+		int dropNear = glGetUniformLocation(this.program, "dropNear");
+
+		// The kept chunks: ground without culling and with near tiles dropped, then models culled as
+		// Model.method382 culls them (counter-clockwise is the face it draws, with this projection).
+		glFrontFace(GL_CCW);
+		glCullFace(GL_BACK);
+		for (Chunk c : this.chunks) {
+			if (c.upload) {
+				this.uploadChunk(c);
+			}
+			if (c.groundVertices + c.solidVertices == 0) {
+				continue;
+			}
+			glBindBuffer(GL_ARRAY_BUFFER, c.vbo);
+			attributes();
+			glDisable(GL_CULL_FACE);
+			glUniform1i(dropNear, 1);
+			glDrawArrays(GL_TRIANGLES, 0, c.groundVertices);
+			glEnable(GL_CULL_FACE);
+			glUniform1i(dropNear, 0);
+			glDrawArrays(GL_TRIANGLES, c.groundVertices, c.solidVertices);
+		}
+
+		// This frame's moving things.
+		Target f = this.frame;
+		if (f.solid.n > 0) {
+			glBindBuffer(GL_ARRAY_BUFFER, this.frameVbo);
+			glBufferData(GL_ARRAY_BUFFER, this.buffer(f.solid.v, f.solid.n), GL_STREAM_DRAW);
+			attributes();
+			glDrawArrays(GL_TRIANGLES, 0, f.solid.vertices());
+		}
+
+		// See-through faces last, farthest first, blended, without writing depth.
+		int alphaFloats = f.alpha.n;
+		for (Chunk c : this.chunks) {
+			alphaFloats += c.built.alpha.n;
+		}
+		if (alphaFloats > 0) {
+			float[] all = this.sortScratch == null || this.sortScratch.length < alphaFloats ? new float[alphaFloats] : this.sortScratch;
+			this.sortScratch = all;
+			int at = 0;
+			for (Chunk c : this.chunks) {
+				System.arraycopy(c.built.alpha.v, 0, all, at, c.built.alpha.n);
+				at += c.built.alpha.n;
+			}
+			System.arraycopy(f.alpha.v, 0, all, at, f.alpha.n);
+			at += f.alpha.n;
+			glBindBuffer(GL_ARRAY_BUFFER, this.alphaVbo);
+			glBufferData(GL_ARRAY_BUFFER, this.backToFront(all, at), GL_STREAM_DRAW);
+			attributes();
+			glEnable(GL_BLEND);
+			glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+			glDepthMask(false);
+			glDrawArrays(GL_TRIANGLES, 0, at / FLOATS);
+			glDepthMask(true);
+			glDisable(GL_BLEND);
+		}
+		glDisable(GL_CULL_FACE);
+		glDisable(GL_DEPTH_TEST);
+		glDisable(GL_SCISSOR_TEST);
+		this.lastDrawMs = (System.nanoTime() - t0) / 1000000;
+	}
+
+	private void uploadChunk(Chunk c) {
+		c.upload = false;
+		Target t = c.built;
+		c.groundVertices = t.ground.vertices();
+		c.solidVertices = t.solid.vertices();
+		if (c.vbo == 0) {
+			c.vbo = glGenBuffers();
+		}
+		int n = t.ground.n + t.solid.n;
+		FloatBuffer fb = BufferUtils.createFloatBuffer(Math.max(1, n));
+		fb.put(t.ground.v, 0, t.ground.n).put(t.solid.v, 0, t.solid.n).flip();
+		glBindBuffer(GL_ARRAY_BUFFER, c.vbo);
+		glBufferData(GL_ARRAY_BUFFER, fb, GL_STATIC_DRAW);
+	}
+
+	private FloatBuffer buffer(float[] v, int n) {
+		if (this.upload == null || this.upload.capacity() < n) {
+			this.upload = BufferUtils.createFloatBuffer(Math.max(n, 1024) * 2);
+		}
+		this.upload.clear();
+		this.upload.put(v, 0, n).flip();
+		return this.upload;
+	}
+
+	private static void attributes() {
+		int stride = FLOATS * 4;
+		glVertexAttribPointer(0, 3, GL_FLOAT, false, stride, 0L);
+		glEnableVertexAttribArray(0);
+		glVertexAttribPointer(1, 4, GL_FLOAT, false, stride, 12L);
+		glEnableVertexAttribArray(1);
+		glVertexAttribPointer(2, 2, GL_FLOAT, false, stride, 24L);
+		glEnableVertexAttribArray(2);
+		glVertexAttribPointer(3, 3, GL_FLOAT, false, stride, 36L);
+		glEnableVertexAttribArray(3);
+	}
+
+	/** See-through triangles, farthest first by the depth of their middle - Model.method382's order. */
+	private FloatBuffer backToFront(float[] all, int n) {
+		final int per = FLOATS * 3;
+		int tris = n / per;
+		Integer[] order = new Integer[tris];
+		final float[] depth = new float[tris];
+		float ps = Model.sinTable[this.pitch] / 65536f, pc = Model.cosTable[this.pitch] / 65536f;
+		float ys = Model.sinTable[this.yaw] / 65536f, yc = Model.cosTable[this.yaw] / 65536f;
+		for (int t = 0; t < tris; t++) {
+			order[t] = t;
+			float dx = 0, dy = 0, dz = 0;
+			for (int v = 0; v < 3; v++) {
+				dx += all[t * per + v * FLOATS] - this.camX;
+				dy += all[t * per + v * FLOATS + 1] - this.camY;
+				dz += all[t * per + v * FLOATS + 2] - this.camZ;
+			}
+			depth[t] = ps * dy + pc * (yc * dz - ys * dx);
+		}
+		Arrays.sort(order, new java.util.Comparator<Integer>() {
+
+			public int compare(Integer a, Integer b) {
+				return Float.compare(depth[b], depth[a]);
+			}
+		});
+		FloatBuffer out = n <= (this.upload == null ? 0 : this.upload.capacity()) ? this.upload : BufferUtils.createFloatBuffer(n * 2);
+		this.upload = out;
+		out.clear();
+		for (int t = 0; t < tris; t++) {
+			out.put(all, order[t] * per, per);
+		}
+		out.flip();
+		return out;
+	}
+}
