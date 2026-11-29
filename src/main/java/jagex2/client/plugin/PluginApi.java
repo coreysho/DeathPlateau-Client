@@ -202,6 +202,14 @@ package jagex2.client.plugin;
  *         RuneLite's Woodcutting, Fishing, Mining and Cooking plugins judge "is skilling" by.
  *         A read; nothing here plays one.</li>
  *     </ul></dd>
+ * <dt>16</dt><dd>RuneLite plugins ported in one round:
+ *     <ul>
+ *     <li>Attack Styles: {@code ctx.getTabInterfaceId}, which interface a side tab shows - tab 0
+ *         is the combat tab the server picks for the weapon - and
+ *         {@code Plugin.setHiddenComponents}, components the client neither draws nor lets the
+ *         player click while the plugin runs (RuneLite's "Remove warned styles"). Hiding is not
+ *         pressing: nothing is sent, and they come back when the plugin stops.</li>
+ *     </ul></dd>
  * </dl>
  */
 public final class PluginApi {
@@ -210,7 +218,7 @@ public final class PluginApi {
 	 * The highest API level this client provides. Compared against
 	 * {@link PluginDescriptor#apiLevel()} before a plugin is constructed.
 	 */
-	public static final int LEVEL = 15;
+	public static final int LEVEL = 16;
 
 	private PluginApi() {
 	}

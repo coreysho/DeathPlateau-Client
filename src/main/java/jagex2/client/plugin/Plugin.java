@@ -293,6 +293,7 @@ public abstract class Plugin {
 		this.panels.clear();
 		this.playerMenuOptions.clear();
 		this.textSuffixes = null; // Item prices: the bank title goes back to its own words
+		this.clearHiddenComponents(); // Attack Styles: the combat tab's buttons come back
 	}
 
 	public final boolean isRunning() {
@@ -378,5 +379,51 @@ public abstract class Plugin {
 
 	final void clearInfoBoxes() {
 		this.infoBoxes.clear();
+	}
+
+	// ---- Attack Styles (API 16): components this plugin asks the client not to draw or offer.
+
+	/** Sorted component ids, or null for none. */
+	private int[] hiddenComponents;
+
+	/**
+	 * Components the client should neither draw nor let the player click while this plugin runs -
+	 * RuneLite's Attack Styles taking a style the player never wants to train off the combat tab.
+	 * Replaces whatever this plugin hid before; null or empty puts everything back.
+	 *
+	 * HIDING IS NOT PRESSING. A hidden button is simply not there for the mouse: no menu row, no
+	 * click, nothing sent. It cannot make the server do anything it would not do anyway, and the
+	 * server's own state is untouched - a style already chosen stays chosen. The components come
+	 * back the moment the plugin stops.
+	 */
+	protected final void setHiddenComponents(int[] comIds) {
+		int[] next = null;
+		if (comIds != null && comIds.length > 0) {
+			next = comIds.clone();
+			java.util.Arrays.sort(next);
+		}
+		if (java.util.Arrays.equals(next, this.hiddenComponents)) {
+			return;
+		}
+		this.hiddenComponents = next;
+		if (this.ctx != null) {
+			// The combat tab is on the sidebar, which the client only repaints when told.
+			this.ctx.requestSidebarRedraw();
+		}
+	}
+
+	/** Whether this plugin has hidden a component. */
+	final boolean hidesComponent(int comId) {
+		int[] hidden = this.hiddenComponents;
+		return hidden != null && java.util.Arrays.binarySearch(hidden, comId) >= 0;
+	}
+
+	final void clearHiddenComponents() {
+		if (this.hiddenComponents != null) {
+			this.hiddenComponents = null;
+			if (this.ctx != null) {
+				this.ctx.requestSidebarRedraw();
+			}
+		}
 	}
 }

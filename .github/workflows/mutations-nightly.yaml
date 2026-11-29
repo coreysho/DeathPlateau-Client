@@ -121,6 +121,8 @@ jobs:
           - chatcommands
           - friendmenu
           - settingsprofiles
+          - attackstyles
+          - ammo
     steps:
     - uses: actions/checkout@v7
       with:
