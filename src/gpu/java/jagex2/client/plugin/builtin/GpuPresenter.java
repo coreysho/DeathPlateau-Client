@@ -1,0 +1,321 @@
+package jagex2.client.plugin.builtin;
+
+import static org.lwjgl.opengl.GL33C.*;
+
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.EventQueue;
+import java.awt.Graphics;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.awt.event.FocusListener;
+import java.awt.event.KeyListener;
+import java.awt.event.MouseListener;
+import java.awt.event.MouseMotionListener;
+import java.awt.event.MouseWheelListener;
+import java.nio.IntBuffer;
+import java.util.concurrent.atomic.AtomicReference;
+
+import org.lwjgl.BufferUtils;
+import org.lwjgl.opengl.GL;
+import org.lwjgl.opengl.awt.AWTGLCanvas;
+import org.lwjgl.opengl.awt.GLData;
+
+import jagex2.client.GpuHost;
+
+/**
+ * The OpenGL canvas in the game window, and the frame drawn on it (DeathPlateau-Bugs#131, phase 2).
+ *
+ * WHERE IT SITS. On top of the game's own component, the same size, as its child: a heavyweight AWT
+ * canvas covers its parent's drawing, so the game's Java2D blits no longer reach the screen and this
+ * is what the player sees. The mouse and the keyboard land on the canvas now, so every listener the
+ * game registered on its component is registered on the canvas too, and the events arrive at the same
+ * coordinates because the canvas is at the component's origin.
+ *
+ * ONLY WHILE LOGGED IN. The title screen in the resizable layouts draws straight to the window, past
+ * the one assembled frame this takes, so the canvas hides on the title screen and the game draws it
+ * as it always has.
+ *
+ * ONE THREAD DRAWS. The game thread calls present() once a frame and renders inside it. AWT also asks
+ * a canvas to repaint itself, on its own thread, whenever the window is exposed; two threads in one
+ * OpenGL context is a crash, so those requests are ignored - the next game frame, a few milliseconds
+ * away, repaints it.
+ */
+final class GpuPresenter implements GpuHost.Presenter {
+
+	private final Container parent;
+	private final Canvas canvas;
+	private final ComponentAdapter follow;
+	private java.awt.LayoutManager layoutBefore;
+	private volatile String renderer = "OpenGL";
+
+	private GpuPresenter(Container parent) {
+		this.parent = parent;
+		GLData data = new GLData();
+		data.majorVersion = 3;
+		data.minorVersion = 3;
+		data.profile = GLData.Profile.CORE;
+		data.doubleBuffer = true;
+		// NO SWAP INTERVAL REQUESTED. Asking for one makes the context fail outright on a display
+		// without the GLX swap-control extension (Xvfb, some drivers), and the game paces its own
+		// frames anyway.
+		this.canvas = new Canvas(data);
+		this.follow = new ComponentAdapter() {
+
+			public void componentResized(ComponentEvent e) {
+				GpuPresenter.this.canvas.setBounds(0, 0, GpuPresenter.this.parent.getWidth(), GpuPresenter.this.parent.getHeight());
+			}
+		};
+	}
+
+	/** Puts the canvas in the game window and makes sure it has a working context. AWT thread work is done on it. */
+	static GpuPresenter attach(final Container parent) throws Exception {
+		final GpuPresenter p = new GpuPresenter(parent);
+		final AtomicReference<Throwable> failed = new AtomicReference<Throwable>();
+		EventQueue.invokeAndWait(new Runnable() {
+
+			public void run() {
+				try {
+					// NO LAYOUT MANAGER while the canvas is in. The game's component is an Applet, whose
+					// FlowLayout puts children 5 pixels in, so the whole picture sat 5 pixels low and
+					// every click landed 5 pixels above what it was drawn on. Put back on detach.
+					p.layoutBefore = parent.getLayout();
+					parent.setLayout(null);
+					p.canvas.setBounds(0, 0, parent.getWidth(), parent.getHeight());
+					p.canvas.setFocusTraversalKeysEnabled(false);
+					forwardInput(parent, p.canvas);
+					parent.add(p.canvas, 0);
+					parent.addComponentListener(p.follow);
+					parent.validate();
+					p.canvas.setVisible(GpuHost.ingame());
+				} catch (Throwable error) {
+					failed.set(error);
+				}
+			}
+		});
+		if (failed.get() != null) {
+			p.detach();
+			throw new IllegalStateException(failed.get());
+		}
+		// A context now, not at the first frame: a machine with no OpenGL 3.3 says so here, while
+		// the plugin can still refuse to start, rather than mid-game.
+		try {
+			p.renderer = p.canvas.executeInContext(new java.util.concurrent.Callable<String>() {
+
+				public String call() {
+					// LWJGL's function table is per thread, and a GL call on a thread without one
+					// does not throw - LWJGL aborts the JVM. This runs on the game thread, which is
+					// the thread every frame is drawn on after it, so the table made here is the one
+					// they use (Canvas.initGL makes it again, harmlessly, on the first frame).
+					GL.createCapabilities();
+					return glGetString(GL_RENDERER) + ", OpenGL " + glGetString(GL_VERSION);
+				}
+			});
+		} catch (Throwable error) {
+			p.detach();
+			throw new IllegalStateException("no OpenGL 3.3 context: " + error, error);
+		}
+		return p;
+	}
+
+	String renderer() {
+		return this.renderer;
+	}
+
+	/** Takes the canvas back out, on the AWT thread, and frees its context. */
+	void detach() {
+		Runnable remove = new Runnable() {
+
+			public void run() {
+				GpuPresenter.this.parent.removeComponentListener(GpuPresenter.this.follow);
+				GpuPresenter.this.parent.remove(GpuPresenter.this.canvas);
+				GpuPresenter.this.parent.setLayout(GpuPresenter.this.layoutBefore);
+				GpuPresenter.this.parent.validate();
+				GpuPresenter.this.parent.repaint();
+				GpuPresenter.this.parent.requestFocus();
+			}
+		};
+		try {
+			if (EventQueue.isDispatchThread()) {
+				remove.run();
+			} else {
+				EventQueue.invokeAndWait(remove);
+			}
+		} catch (Throwable ignored) {
+			// A window already closing: nothing left to take the canvas out of.
+		}
+		try {
+			this.canvas.disposeCanvas();
+		} catch (Throwable ignored) {
+			// Never had a context, or the window is already gone with it.
+		}
+	}
+
+	public boolean present(int[] pixels, int width, int height, int dx, int dy, int dw, int dh, int windowW, int windowH,
+		boolean smooth) {
+		boolean ingame = GpuHost.ingame();
+		if (ingame != this.canvas.isVisible()) {
+			final boolean show = ingame;
+			EventQueue.invokeLater(new Runnable() {
+
+				public void run() {
+					GpuPresenter.this.canvas.setVisible(show);
+					if (show) {
+						GpuPresenter.this.canvas.requestFocus();
+					}
+				}
+			});
+			return false;                                   // this frame still goes the old way
+		}
+		if (!ingame || !this.canvas.isDisplayable() || this.canvas.getWidth() <= 0) {
+			return false;
+		}
+		this.canvas.frame(pixels, width, height, dx, dy, dw, dh, smooth);
+		this.canvas.render();
+		return true;
+	}
+
+	/** Every listener the game put on its component, put on the canvas as well. */
+	private static void forwardInput(Component from, Component to) {
+		for (MouseListener l : from.getMouseListeners()) {
+			to.addMouseListener(l);
+		}
+		for (MouseMotionListener l : from.getMouseMotionListeners()) {
+			to.addMouseMotionListener(l);
+		}
+		for (MouseWheelListener l : from.getMouseWheelListeners()) {
+			to.addMouseWheelListener(l);
+		}
+		for (KeyListener l : from.getKeyListeners()) {
+			to.addKeyListener(l);
+		}
+		for (FocusListener l : from.getFocusListeners()) {
+			to.addFocusListener(l);
+		}
+	}
+
+	/** The canvas: one texture the frame goes into, and one quad it is drawn on. */
+	static final class Canvas extends AWTGLCanvas {
+
+		private static final String VERTEX = "#version 330 core\n"
+			+ "uniform vec4 rect;\n"                       // x, y, w, h in window pixels, y down
+			+ "uniform vec2 window;\n"
+			+ "out vec2 uv;\n"
+			+ "void main() {\n"
+			+ "  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);\n"
+			+ "  vec2 at = rect.xy + corner * rect.zw;\n"
+			+ "  gl_Position = vec4(at.x / window.x * 2.0 - 1.0, 1.0 - at.y / window.y * 2.0, 0.0, 1.0);\n"
+			+ "  uv = corner;\n"
+			+ "}\n";
+
+		private static final String FRAGMENT = "#version 330 core\n"
+			+ "uniform sampler2D frame;\n"
+			+ "in vec2 uv;\n"
+			+ "out vec4 colour;\n"
+			+ "void main() {\n"
+			+ "  colour = vec4(texture(frame, uv).bgr, 1.0);\n"   // the client's 0xRRGGBB ints, read as BGRA bytes
+			+ "}\n";
+
+		private int program;
+		private int texture;
+		private int vao;
+		private int texW;
+		private int texH;
+		private IntBuffer upload;
+		private int[] pixels;
+		private int width;
+		private int height;
+		private int dx;
+		private int dy;
+		private int dw;
+		private int dh;
+		private boolean smooth;
+
+		Canvas(GLData data) {
+			super(data);
+		}
+
+		/** What the next render() draws. Game thread. */
+		void frame(int[] pixels, int width, int height, int dx, int dy, int dw, int dh, boolean smooth) {
+			this.pixels = pixels;
+			this.width = width;
+			this.height = height;
+			this.dx = dx;
+			this.dy = dy;
+			this.dw = dw;
+			this.dh = dh;
+			this.smooth = smooth;
+		}
+
+		public void initGL() {
+			GL.createCapabilities();
+			this.program = glCreateProgram();
+			glAttachShader(this.program, shader(GL_VERTEX_SHADER, VERTEX));
+			glAttachShader(this.program, shader(GL_FRAGMENT_SHADER, FRAGMENT));
+			glLinkProgram(this.program);
+			if (glGetProgrami(this.program, GL_LINK_STATUS) == 0) {
+				throw new IllegalStateException(glGetProgramInfoLog(this.program));
+			}
+			this.texture = glGenTextures();
+			this.vao = glGenVertexArrays();                // core profile draws nothing without one bound
+		}
+
+		public void paintGL() {
+			int fw = this.getFramebufferWidth();
+			int fh = this.getFramebufferHeight();
+			glViewport(0, 0, fw, fh);
+			glClearColor(0f, 0f, 0f, 1f);
+			glClear(GL_COLOR_BUFFER_BIT);
+			int[] px = this.pixels;
+			if (px != null && this.width > 0 && this.height > 0) {
+				glBindTexture(GL_TEXTURE_2D, this.texture);
+				int n = this.width * this.height;
+				if (this.upload == null || this.upload.capacity() < n) {
+					this.upload = BufferUtils.createIntBuffer(n);
+				}
+				this.upload.clear();
+				this.upload.put(px, 0, n).flip();
+				if (this.texW != this.width || this.texH != this.height) {
+					this.texW = this.width;
+					this.texH = this.height;
+					glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, this.width, this.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, this.upload);
+				} else {
+					glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, this.width, this.height, GL_RGBA, GL_UNSIGNED_BYTE, this.upload);
+				}
+				int filter = this.smooth && (this.dw != this.width || this.dh != this.height) ? GL_LINEAR : GL_NEAREST;
+				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+				glUseProgram(this.program);
+				// The window may be drawn at a different size than AWT reports it (HiDPI), so the
+				// rectangle is scaled from AWT's size to the framebuffer's.
+				float sx = fw / (float) Math.max(1, this.getWidth());
+				float sy = fh / (float) Math.max(1, this.getHeight());
+				glUniform4f(glGetUniformLocation(this.program, "rect"), this.dx * sx, this.dy * sy, this.dw * sx, this.dh * sy);
+				glUniform2f(glGetUniformLocation(this.program, "window"), fw, fh);
+				glUniform1i(glGetUniformLocation(this.program, "frame"), 0);
+				glBindVertexArray(this.vao);
+				glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+			}
+			this.swapBuffers();
+		}
+
+		/** AWT's repaints are the game thread's job; see the class note. */
+		public void paint(Graphics g) {
+		}
+
+		public void update(Graphics g) {
+		}
+
+		private static int shader(int type, String source) {
+			int s = glCreateShader(type);
+			glShaderSource(s, source);
+			glCompileShader(s);
+			if (glGetShaderi(s, GL_COMPILE_STATUS) == 0) {
+				throw new IllegalStateException(glGetShaderInfoLog(s));
+			}
+			return s;
+		}
+	}
+}

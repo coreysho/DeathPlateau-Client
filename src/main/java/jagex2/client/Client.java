@@ -3093,6 +3093,8 @@ public class Client extends GameShell implements PixMap.Target {
 			// manager to hand out until they exist. Anything that goes wrong reading the plugins
 			// folder is swallowed by the manager; a throw escaping it would be a bug in the
 			// manager itself, and even then the client still starts - just without plugins.
+			// The GPU plugin's seam needs the client before any plugin can start (DeathPlateau-Bugs#131).
+			GpuHost.client = this;
 			try {
 				this.plugins = new PluginManager(this, this.fontPlain11, this.fontPlain12, this.fontBold12);
 				this.plugins.reload();
@@ -18496,7 +18498,13 @@ public class Client extends GameShell implements PixMap.Target {
 			Pix3D.lineOffset = this.areaViewportOffset;
 			this.drawMenu();
 		}
-		if (this.screenGraphics != null) {
+		java.awt.Component window = this.getBaseComponent();
+		boolean handedOver = this.stretching
+			? GpuHost.present(this.areaViewport.data, this.areaViewport.width, this.areaViewport.height, this.stretchX,
+				this.stretchY, this.stretchW, this.stretchH, window.getWidth(), window.getHeight())
+			: GpuHost.present(this.areaViewport.data, this.areaViewport.width, this.areaViewport.height, this.layout.vpScreenX,
+				this.layout.vpScreenY, this.areaViewport.width, this.areaViewport.height, window.getWidth(), window.getHeight());
+		if (!handedOver && this.screenGraphics != null) {
 			if (this.stretching) {
 				this.drawStretched(this.areaViewport, this.screenGraphics);
 			} else {
@@ -18696,7 +18704,8 @@ public class Client extends GameShell implements PixMap.Target {
 		return (DisplaySettings.stretched() ? 1 : 0)
 			| (DisplaySettings.stretchAspect() ? 2 : 0)
 			| (DisplaySettings.stretchInteger() ? 4 : 0)
-			| (this.wantMode == Layout.FIXED ? 8 : 0);
+			| (this.wantMode == Layout.FIXED ? 8 : 0)
+			| (GpuHost.installed() ? 16 : 0);
 	}
 
 	private void applyScale(int w, int h) {
@@ -18705,7 +18714,11 @@ public class Client extends GameShell implements PixMap.Target {
 		// already use the whole window, and what they want instead is the game scale.
 		boolean phone = w < Layout.FIXED_W || h < Layout.FIXED_H;
 		boolean stretch = DisplaySettings.stretched() && this.wantMode == Layout.FIXED;
-		boolean want = phone || stretch;
+		// OR HANDED TO THE GPU PLUGIN (DeathPlateau-Bugs#131). Its window takes one finished frame,
+		// and this is the path that assembles the fixed layout into one: every area copied into
+		// frameBuffer, then presentScaled hands that over instead of drawing it.
+		boolean gpu = GpuHost.installed() && this.wantMode == Layout.FIXED;
+		boolean want = phone || stretch || gpu;
 		int options = this.scaleOptions();
 		if (want == this.scaled && w == this.scaleForW && h == this.scaleForH && options == this.scaleForOptions) {
 			return;
@@ -18726,7 +18739,11 @@ public class Client extends GameShell implements PixMap.Target {
 		// How big, and what shape. See the note on this method for why the order is this one.
 		int sw;
 		int sh;
-		if (!phone && DisplaySettings.stretchInteger()) {
+		if (gpu && !phone && !stretch) {
+			// The frame at its own size, centred, as fixed mode puts it without the GPU.
+			sw = Layout.FIXED_W;
+			sh = Layout.FIXED_H;
+		} else if (!phone && DisplaySettings.stretchInteger()) {
 			// Whole multiples only. Never below 1: a window that cannot hold the frame once has no
 			// whole multiple to offer, and that window is the phone, which is handled above.
 			int k = Math.min(w / Layout.FIXED_W, h / Layout.FIXED_H);
@@ -18822,6 +18839,10 @@ public class Client extends GameShell implements PixMap.Target {
 			// yet - and in fixed mode it is asked for nowhere else, so without this it would stay
 			// null for the rest of the session and nothing would ever reach the window.
 			this.screenGraphics = this.acquireGraphics();
+		}
+		if (this.frameBuffer != null && this.scaleW > 0 && GpuHost.present(this.frameBuffer, Layout.FIXED_W, Layout.FIXED_H,
+			this.scalePadX, this.scalePadY, this.scaleW, this.scaleH, this.scaleForW, this.scaleForH)) {
+			return;
 		}
 		if (this.scaledArea == null || this.frameBuffer == null || this.screenGraphics == null || this.scaleCols == null) {
 			return;

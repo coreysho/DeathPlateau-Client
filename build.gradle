@@ -67,7 +67,9 @@ configurations.all {
 sourceSets {
     main {
         java {
-            srcDirs = ['src/main/java', 'launcher/src']
+            // src/gpu/java is the GPU plugin, the only code that uses LWJGL. Apart from the rest so
+            // that the test runners, which compile src/main/java with plain javac, never need it.
+            srcDirs = ['src/main/java', 'launcher/src', 'src/gpu/java']
         }
     }
 }

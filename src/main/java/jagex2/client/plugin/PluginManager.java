@@ -91,7 +91,10 @@ public final class PluginManager {
 		"jagex2.client.plugin.builtin.WoodcuttingPlugin",
 		"jagex2.client.plugin.builtin.FishingPlugin",
 		"jagex2.client.plugin.builtin.MiningPlugin",
-		"jagex2.client.plugin.builtin.CookingPlugin"
+		"jagex2.client.plugin.builtin.CookingPlugin",
+		// In src/gpu/java with LWJGL (DeathPlateau-Bugs#131). Loaded by name like the rest, so a build
+		// without it - every test runner that compiles src/main/java alone - just has no GPU row.
+		"jagex2.client.plugin.builtin.GpuPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */
