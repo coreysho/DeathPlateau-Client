@@ -94,6 +94,26 @@ public class FuturePlugin extends Plugin {
 }
 '''
 
+# A hub plugin a built-in has replaced (DeathPlateau-Bugs#127): the old "XP tracker", key xptracker.
+# Must be refused before it is constructed, and reported with the reason. Writes a witness next to
+# FuturePlugin's, for the same reason that one does.
+RETIRED = '''package api;
+
+import jagex2.client.plugin.Plugin;
+import jagex2.client.plugin.PluginDescriptor;
+
+@PluginDescriptor(name = "XP tracker", key = "xptracker")
+public class RetiredPlugin extends Plugin {
+
+    public RetiredPlugin() {
+        try {
+            new java.io.File(System.getProperty("api.future.witness") + ".retired").createNewFile();
+        } catch (Throwable ignored) {
+        }
+    }
+}
+'''
+
 # Asks for exactly level 1, which this client has. Must load like any other plugin.
 CURRENT = '''package api;
 
@@ -202,6 +222,7 @@ def api_jars(javac, work, classes, target):
     os.makedirs(src)
     write(os.path.join(src, 'FuturePlugin.java'), FUTURE)
     write(os.path.join(src, 'CurrentPlugin.java'), CURRENT)
+    write(os.path.join(src, 'RetiredPlugin.java'), RETIRED)
     write(os.path.join(src, 'LinkagePlugin.java'), LINKAGE)
     write(os.path.join(src, 'Helper.java'), HELPER_NEW)
 
@@ -228,6 +249,8 @@ def api_jars(javac, work, classes, target):
     os.makedirs(target)
     pack(os.path.join(target, 'future.jar'), 'api.FuturePlugin',
          [(os.path.join(out, 'api/FuturePlugin.class'), 'api/FuturePlugin.class')])
+    pack(os.path.join(target, 'retired.jar'), 'api.RetiredPlugin',
+         [(os.path.join(out, 'api/RetiredPlugin.class'), 'api/RetiredPlugin.class')])
     pack(os.path.join(target, 'current.jar'), 'api.CurrentPlugin',
          [(os.path.join(out, 'api/CurrentPlugin.class'), 'api/CurrentPlugin.class')])
     pack(os.path.join(target, 'linkage.jar'), 'api.LinkagePlugin',

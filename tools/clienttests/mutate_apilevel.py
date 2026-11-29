@@ -97,6 +97,17 @@ MUTS = [
 		this.refused.clear();''',
      '		this.entries.clear();'),
 
+    # --- a hub plugin a built-in replaced (DeathPlateau-Bugs#127) -----------------------------
+    (MANAGER, PLUGIN_RUNNER, 'the hub XP tracker no longer retired, so players get two trackers again',
+     '\t\tif ("xptracker".equals(key)) {\n\t\t\treturn "the built-in XP Tracker";',
+     '\t\tif ("never-a-key".equals(key)) {\n\t\t\treturn "the built-in XP Tracker";'),
+    (MANAGER, PLUGIN_RUNNER, 'the retirement looked up but never acted on',
+     '\t\tif (replacement != null) {\n\t\t\tthis.refuse(name, found, "replaced by "',
+     '\t\tif (false) {\n\t\t\tthis.refuse(name, found, "replaced by "'),
+    (MANAGER, PLUGIN_RUNNER, 'the built-in retired as well, so the XP Tracker refuses itself',
+     '\t\tString replacement = BUILT_IN_SOURCE.equals(found.source) ? null : replacedByBuiltIn(key);',
+     '\t\tString replacement = replacedByBuiltIn(key.equals("xp-tracker") ? "xptracker" : key);'),
+
     # --- the net under an undeclared jar ----------------------------------------------------
     # The case every pre-levels jar is in: it declares nothing and breaks on startUp.
     (MANAGER, PLUGIN_RUNNER, 'a plugin left enabled after its startUp hit a missing method',

@@ -106,6 +106,18 @@ public final class PluginManager {
 
 	private static final String STORE_FILE = "plugins.dat";
 
+	/**
+	 * What replaced a retired hub plugin, by the plugin's key, or null for a plugin nothing has
+	 * replaced. The hub's "XP tracker" (key xptracker) did what the built-in "XP Tracker" now does
+	 * and more, and players who had both saw two trackers (DeathPlateau-Bugs#127).
+	 */
+	public static String replacedByBuiltIn(String key) {
+		if ("xptracker".equals(key)) {
+			return "the built-in XP Tracker";
+		}
+		return null;
+	}
+
 	/** Renders a plugin gets before it is turned off for throwing. */
 	private static final int MAX_RENDER_ERRORS = 5;
 
@@ -593,6 +605,15 @@ public final class PluginManager {
 		// Checked BEFORE the plugin is constructed. A constructor is already plugin code running,
 		// and a jar built against a newer client can throw out of it - at which point the reason
 		// is a LinkageError with no plugin name attached, rather than this sentence.
+		// A hub plugin a built-in now does the job of. Refused rather than loaded beside it, so a
+		// player does not get two trackers, and refused rather than deleted, so the jar stays on
+		// the Hub tab with its Remove button. Checked before construction, like the level below.
+		String replacement = BUILT_IN_SOURCE.equals(found.source) ? null : replacedByBuiltIn(key);
+		if (replacement != null) {
+			this.refuse(name, found, "replaced by " + replacement + " - remove it on the Hub tab");
+			return;
+		}
+
 		int needs = descriptor == null ? 0 : descriptor.apiLevel();
 		if (!PluginApi.supports(needs)) {
 			this.refuse(name, found, "built for a newer client - it needs plugin API "

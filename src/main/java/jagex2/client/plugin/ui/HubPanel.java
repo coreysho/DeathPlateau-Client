@@ -276,11 +276,18 @@ final class HubPanel extends JPanel {
 				+ "; this client has " + PluginApi.LEVEL + ")", Theme.ACCENT, Theme.FONT_SMALL, 150));
 		}
 
+		// A plugin a built-in replaced: listed so a player who has it can see why it no longer runs
+		// and still press Remove, but never offered to install or update.
+		String replaced = jagex2.client.plugin.PluginManager.replacedByBuiltIn(entry.id);
+		if (replaced != null) {
+			text.add(Sidebar.wrappedLabel("replaced by " + replaced, Theme.ACCENT, Theme.FONT_SMALL, 150));
+		}
+
 		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
 		buttons.setOpaque(false);
 		// Nothing that would put this jar on disk, which covers the update case too: a plugin
 		// that works today must not be replaced by a build that cannot run here.
-		if (tooNew) {
+		if (tooNew || replaced != null) {
 			// Nothing to offer but removal, below.
 		} else if (update) {
 			buttons.add(this.actionButton("Update", entry, true));
