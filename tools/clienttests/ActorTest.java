@@ -98,13 +98,19 @@ public class ActorTest {
 		check(a.centreX() == 704 && a.centreZ() == 1216,
 			"a size-1 npc's centre is its own position");
 
-		// A bigger one is anchored at its south-west tile. Centre is half a tile per extra tile:
-		// a 3x3 is one whole tile (128) further along each axis.
-		Actor boss = npc("Boss", 200, 500, 704, 1216, 3);
-		check(boss.centreX() == 704 + 128 && boss.centreZ() == 1216 + 128,
-			"a 3x3 npc's centre is a tile further on, not its anchor corner");
-		Actor two = npc("Big", 50, 400, 704, 1216, 2);
-		check(two.centreX() == 704 + 64, "and a 2x2's is half a tile");
+		// A bigger one: the client keeps its fine position at its MIDDLE (routeTileX * 128 +
+		// size * 64), so a 3x3 whose south-west tile is (5, 9) is at 5*128+192, 9*128+192.
+		Actor boss = npc("Boss", 200, 500, 832, 1344, 3);
+		check(boss.sceneTileX == 5 && boss.sceneTileZ == 9,
+			"a 3x3's tile is its south-west corner, not the middle tile its fine position is on");
+		check(boss.centreX() == 832 && boss.centreZ() == 1344,
+			"a 3x3's centre is its fine position, with nothing added on");
+		Actor two = npc("Big", 50, 400, 768, 1280, 2);
+		check(two.sceneTileX == 5 && two.sceneTileZ == 9,
+			"a 2x2 at 5*128+128 is on tile 5, not 6");
+		check(two.centreX() == 768, "and a 2x2's centre is its fine position too");
+		Actor bossWalking = npc("Boss", 200, 500, 832 + 40, 1344, 3);
+		check(bossWalking.sceneTileX == 5, "a big npc mid-step is still on the tile it is crossing");
 
 		// Defences, because this is handed straight to projection arithmetic.
 		// "?".equals(...) and not the other way round: with the fallback removed, name is null
@@ -114,6 +120,8 @@ public class ActorTest {
 			"a missing name reads ? rather than crashing a plugin that matches on it");
 		check(npc("X", 0, 1, 0, 0, 0).size == 1, "a size of 0 is treated as 1");
 		check(npc("X", 0, 1, 0, 0, -5).size == 1, "...and so is a negative one");
+		check(npc("X", 0, 1, 704, 704, -5).sceneTileX == 5,
+			"a negative size does not push the tile forward");
 
 		check(a.isNpc(), "an npc id makes it an npc");
 		Actor person = new Actor("Zezima", 126, -1, 704, 1216, 1, false);
@@ -431,17 +439,16 @@ public class ActorTest {
 		check(Actor.compareByDistance(far, near, 704, 704) > 0, "...and the farther one last");
 		check(Actor.compareByDistance(near, near, 704, 704) == 0, "equal distances tie");
 
-		// Distance is from the CENTRE, so a big npc standing on you is not sorted as if it were
-		// a tile away. Its anchor is further off than the small one's; its centre is nearer.
+		// Distance is from the CENTRE, not from the south-west tile. A 3x3 whose corner tile is
+		// nearer than the small npc's tile still sorts farther when its middle is farther:
+		// dx 192, dz 128 -> 53248, against 200, 0 -> 40000. Measured from the corners it would be
+		// 128, 0 -> 16384 against 256, 0 -> 65536, and the big one would come first.
 		Actor smallFar = npc("Small", 1, 1, 704 + 200, 704, 1);
-		Actor bigOnTop = npc("Big", 1, 2, 704 + 64, 704, 3);
-		// The offset applies on BOTH axes, which is the part that is easy to miss: the big npc's
-		// anchor is nearer than the small one's tile along x, and it still sorts farther, because
-		// its centre has moved diagonally away. dx 192, dz 128 -> 53248, against 200, 0 -> 40000.
-		check(bigOnTop.centreX() == 704 + 64 + 128 && bigOnTop.centreZ() == 704 + 128,
-			"a 3x3's centre is offset on both axes, not just the one it was moved along");
-		check(bigOnTop.sceneX < smallFar.sceneX,
-			"the big npc's anchor is the nearer of the two along x");
+		Actor bigOnTop = npc("Big", 1, 2, 704 + 192, 704 + 128, 3);
+		check(bigOnTop.sceneTileX == 6 && bigOnTop.sceneTileZ == 5,
+			"a 3x3 at 896, 832 stands on tile 6, 5 at its south-west corner");
+		check(bigOnTop.sceneTileX < smallFar.sceneTileX,
+			"the big npc's corner tile is the nearer of the two along x");
 		check(Actor.compareByDistance(smallFar, bigOnTop, 704, 704) < 0,
 			"...yet the small one sorts first, because distance is measured from centres");
 

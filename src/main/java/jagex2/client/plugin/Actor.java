@@ -13,11 +13,13 @@ package jagex2.client.plugin;
  * projection methods take. There are two pairs, and the difference matters:
  *
  *   - sceneX/sceneZ are FINE coordinates, 128 to a tile, and are where the actor actually is
- *     mid-step. PluginContext.project takes these. A label drawn from them follows a walking npc
- *     smoothly.
- *   - sceneTileX/sceneTileZ are the tile it is standing on. PluginContext.projectTile takes
- *     these. A label drawn from them snaps from tile to tile as the npc walks, which is right for
- *     a tile outline and wrong for a name tag.
+ *     mid-step: the MIDDLE of what it covers, because that is where the client keeps it
+ *     (routeTileX * 128 + size * 64, Client.java). PluginContext.project takes these. A label
+ *     drawn from them follows a walking npc smoothly.
+ *   - sceneTileX/sceneTileZ are the SOUTH-WEST tile it stands on, the corner a big npc's
+ *     size counts up from. PluginContext.projectTile takes these. A label drawn from them
+ *     snaps from tile to tile as the npc walks, which is right for a tile outline and wrong for
+ *     a name tag.
  *
  * Use PluginContext.sceneToWorldX/Z to get absolute world coordinates when a plugin needs to
  * compare against somewhere it remembered.
@@ -46,16 +48,16 @@ public final class Actor {
 	/** The npc's config id, or -1 when this is a player. Also the "is this an npc" question. */
 	public final int npcId;
 
-	/** Fine scene x, 128 to a tile. What PluginContext.project wants. */
+	/** Fine scene x of its middle, 128 to a tile. What PluginContext.project wants. */
 	public final int sceneX;
 
-	/** Fine scene z, 128 to a tile. What PluginContext.project wants. */
+	/** Fine scene z of its middle, 128 to a tile. What PluginContext.project wants. */
 	public final int sceneZ;
 
-	/** The tile it stands on, 0 to 103. What PluginContext.projectTile wants. */
+	/** Its south-west tile, 0 to 103. What PluginContext.projectTile wants. */
 	public final int sceneTileX;
 
-	/** The tile it stands on, 0 to 103. What PluginContext.projectTile wants. */
+	/** Its south-west tile, 0 to 103. What PluginContext.projectTile wants. */
 	public final int sceneTileZ;
 
 	/** Width in tiles: 1 for a player and most npcs, more for a big one. */
@@ -104,10 +106,13 @@ public final class Actor {
 		this.npcId = npcId;
 		this.sceneX = sceneX;
 		this.sceneZ = sceneZ;
-		// Derived rather than passed, so the tile and the fine position can never disagree.
-		this.sceneTileX = sceneX >> 7;
-		this.sceneTileZ = sceneZ >> 7;
 		this.size = size < 1 ? 1 : size;
+		// Derived rather than passed, so the tile and the fine position can never disagree. The
+		// fine position is the middle, half a tile in from the corner for every tile past the
+		// first, so that comes off before the shift: a 3x3 on tile 5 is at 5*128+192 = 832, and
+		// 832 >> 7 is 6, the tile north-east of it - an outline a tile out on both axes.
+		this.sceneTileX = (sceneX - (this.size - 1) * 64) >> 7;
+		this.sceneTileZ = (sceneZ - (this.size - 1) * 64) >> 7;
 		this.self = self;
 	}
 
@@ -117,19 +122,19 @@ public final class Actor {
 	}
 
 	/**
-	 * The fine scene x of the middle of what this actor occupies.
+	 * The fine scene x of the middle of what this actor occupies, which is sceneX.
 	 *
-	 * A size-1 npc stands in the middle of its tile and this is just sceneX. A bigger one is
-	 * anchored at its south-west tile, so a label drawn at sceneX sits on that corner rather than
-	 * over the thing - which is the bug every first attempt at a boss overlay has.
+	 * The client already keeps every npc at its middle, big or small, so nothing is added here.
+	 * Adding half a tile per extra tile, as if sceneX were the south-west corner, put a 3x3 boss's
+	 * tag a tile north-east of it. Kept as a method so a plugin says which point it means.
 	 */
 	public int centreX() {
-		return this.sceneX + (this.size - 1) * 64;
+		return this.sceneX;
 	}
 
 	/** The fine scene z of the middle of what this actor occupies. See {@link #centreX()}. */
 	public int centreZ() {
-		return this.sceneZ + (this.size - 1) * 64;
+		return this.sceneZ;
 	}
 
 	/**
