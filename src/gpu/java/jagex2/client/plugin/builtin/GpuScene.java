@@ -180,6 +180,8 @@ final class GpuScene {
 	static final class Chunk {
 
 		int fingerprint = Integer.MIN_VALUE;
+		/** Whether any of its tiles is within the draw distance this frame; only those are checked and drawn. */
+		boolean near;
 		final Target built = new Target();
 		final List<Moving> moving = new ArrayList<Moving>();
 		boolean upload;
@@ -214,6 +216,9 @@ final class GpuScene {
 	volatile boolean fresh;
 	int rebuilt;                                           // chunks built again this frame, for the log
 	long lastPrepareMs;
+	/** Of lastPrepareMs, microseconds: checking the chunks, and posing this frame's moving things. */
+	long lastCheckUs;
+	long lastMovingUs;
 	long lastDrawMs;
 
 	// OpenGL, made in init()
@@ -269,10 +274,23 @@ final class GpuScene {
 			}
 		}
 
+		// ONLY WHAT IS IN REACH. The vertex shader drops every tile outside World3D.draw's own
+		// square - [camera tile - reach, camera tile + reach) - so a chunk wholly outside it is neither
+		// checked nor drawn this frame, and a moving thing outside it is not posed. A chunk is checked
+		// again the frame it comes into reach, so it is never drawn stale.
+		int ctx = camX >> 7, ctz = camZ >> 7;
+		this.loX = Math.max(0, ctx - reach);
+		this.hiX = Math.min(TILES, ctx + reach);
+		this.loZ = Math.max(0, ctz - reach);
+		this.hiZ = Math.min(TILES, ctz + reach);
 		this.rebuilt = 0;
 		for (int cx = 0; cx < CHUNKS; cx++) {
 			for (int cz = 0; cz < CHUNKS; cz++) {
 				Chunk c = this.chunks[cx * CHUNKS + cz];
+				c.near = cx * CHUNK < this.hiX && cx * CHUNK + CHUNK > this.loX && cz * CHUNK < this.hiZ && cz * CHUNK + CHUNK > this.loZ;
+				if (!c.near) {
+					continue;
+				}
 				int fp = this.fingerprint(scene, cx, cz);
 				if (fp != c.fingerprint) {
 					c.fingerprint = fp;
@@ -283,13 +301,20 @@ final class GpuScene {
 			}
 		}
 
+		long t1 = System.nanoTime();
 		// THE THINGS THAT CHANGE BY THEMSELVES: the frame's players and NPCs, and every model the
 		// chunks set aside as not plain.
 		Target f = this.frame;
 		f.reset();
 		for (Chunk c : this.chunks) {
+			if (!c.near) {
+				continue;
+			}
 			for (int i = 0; i < c.moving.size(); i++) {
 				Moving m = c.moving.get(i);
+				if (!this.inReach(m.tileX, m.tileZ)) {
+					continue;
+				}
 				f.tileX = m.tileX;
 				f.tileZ = m.tileZ;
 				f.level = m.level;
@@ -298,7 +323,7 @@ final class GpuScene {
 		}
 		for (int i = 0; i < scene.field1020; i++) {
 			Sprite e = scene.field1021[i];
-			if (e != null) {
+			if (e != null && this.inReach(e.field82, e.field84)) {
 				f.tileX = e.field82;
 				f.tileZ = e.field84;
 				f.level = e.field76;
@@ -307,7 +332,20 @@ final class GpuScene {
 		}
 		this.ready = true;
 		this.fresh = true;
-		this.lastPrepareMs = (System.nanoTime() - t0) / 1000000;
+		long t2 = System.nanoTime();
+		this.lastPrepareMs = (t2 - t0) / 1000000;
+		this.lastCheckUs = (t1 - t0) / 1000;
+		this.lastMovingUs = (t2 - t1) / 1000;
+	}
+
+	// this frame's reach, in tiles: [lo, hi) on each axis
+	private int loX;
+	private int hiX;
+	private int loZ;
+	private int hiZ;
+
+	private boolean inReach(int tileX, int tileZ) {
+		return tileX >= this.loX && tileX < this.hiX && tileZ >= this.loZ && tileZ < this.hiZ;
 	}
 
 	/** The identity of everything on a chunk's squares, apart from this frame's moving things. */
@@ -439,7 +477,7 @@ final class GpuScene {
 		}
 		int sin = yaw == 0 ? 0 : Model.sinTable[yaw & 0x7FF];
 		int cos = yaw == 0 ? 65536 : Model.cosTable[yaw & 0x7FF];
-		int[][] v = new int[model.field1195][];
+		int[][] v = vertices(model.field1195);
 		for (int i = 0; i < model.field1195; i++) {
 			int px = model.field1196[i], pz = model.field1198[i];
 			if (yaw != 0) {
@@ -447,7 +485,10 @@ final class GpuScene {
 				pz = cos * pz - sin * px >> 16;
 				px = turned;
 			}
-			v[i] = new int[] { x + px, y + model.field1197[i], z + pz };
+			int[] at = v[i];
+			at[0] = x + px;
+			at[1] = y + model.field1197[i];
+			at[2] = z + pz;
 		}
 		for (int f = 0; f < model.field1199; f++) {
 			int info = model.field1206 == null ? 0 : model.field1206[f];
@@ -474,6 +515,25 @@ final class GpuScene {
 			}
 		}
 		t.nudge = 0f;
+	}
+
+	/**
+	 * Scratch for one model's placed vertices, kept between calls: every moving thing is posed again
+	 * each frame, and a fresh int[3] per vertex was most of what that allocated. Game thread only;
+	 * Target.tri copies the numbers out, so nothing holds on to these.
+	 */
+	private static int[][] scratch = new int[0][];
+
+	private static int[][] vertices(int n) {
+		if (scratch.length < n) {
+			int[][] grown = new int[Math.max(n, scratch.length * 2)][];
+			System.arraycopy(scratch, 0, grown, 0, scratch.length);
+			for (int i = scratch.length; i < grown.length; i++) {
+				grown[i] = new int[3];
+			}
+			scratch = grown;
+		}
+		return scratch;
 	}
 
 	/** World3D.method315's two triangles: NE, NW, SE then SW, SE, NW, with its texture points. */
@@ -733,6 +793,9 @@ final class GpuScene {
 		glFrontFace(GL_CCW);
 		glCullFace(GL_BACK);
 		for (Chunk c : this.chunks) {
+			if (!c.near) {
+				continue;
+			}
 			if (c.upload) {
 				this.uploadChunk(c);
 			}
@@ -761,13 +824,16 @@ final class GpuScene {
 		// See-through faces last, farthest first, blended, without writing depth.
 		int alphaFloats = f.alpha.n;
 		for (Chunk c : this.chunks) {
-			alphaFloats += c.built.alpha.n;
+			alphaFloats += c.near ? c.built.alpha.n : 0;
 		}
 		if (alphaFloats > 0) {
 			float[] all = this.sortScratch == null || this.sortScratch.length < alphaFloats ? new float[alphaFloats] : this.sortScratch;
 			this.sortScratch = all;
 			int at = 0;
 			for (Chunk c : this.chunks) {
+				if (!c.near) {
+					continue;
+				}
 				System.arraycopy(c.built.alpha.v, 0, all, at, c.built.alpha.n);
 				at += c.built.alpha.n;
 			}
