@@ -31,10 +31,11 @@ import jagex2.client.plugin.event.StatChanged;
  *
  * THE FIRST STAT PACKET OF EACH SKILL AFTER A LOGIN IS NOT A GAIN. The server sends every skill on
  * login (Engine-TS/src/engine/entity/NetworkPlayer.ts:371, updateStats), and the client's own
- * guard against reading that as experience gained (Client.xpDropStatSeen) is only reset when the
- * client starts - so logging out and into a different account in the same client reports the
- * difference between the two accounts as a gain. This plugin keeps its own per-login flag, which
- * is the one piece of bookkeeping it does not leave to the event.
+ * guard against reading that as experience gained (Client.xpDropStatSeen) was once reset only when
+ * the client started, so logging into a different account in the same client reported the
+ * difference between the two accounts as a gain. The client now resets it at each login; this
+ * plugin still keeps its own per-login flag, the one piece of bookkeeping it does not leave to the
+ * event, so it never depends on that.
  *
  * KEPT BETWEEN SESSIONS, as RuneLite keeps it: in memory across logouts while the client runs, and
  * per account in a file of the plugin's own when "Save between sessions" is on, which is RuneLite's

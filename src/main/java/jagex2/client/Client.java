@@ -4551,6 +4551,8 @@ public class Client extends GameShell implements PixMap.Target {
 				LoginProfiles.remember(arg0);
 				this.out.pos = 0;
 				this.sendLootFeedHello();
+				// A new login starts the xp drop guard over: the stats that follow are this account's, not gains.
+				java.util.Arrays.fill(this.xpDropStatSeen, false);
 				this.in.pos = 0;
 				this.ptype = -1;
 				this.ptype0 = -1;
@@ -4733,6 +4735,8 @@ public class Client extends GameShell implements PixMap.Target {
 				LoginProfiles.remember(arg0);
 				this.out.pos = 0;
 				this.sendLootFeedHello();
+				// A new login starts the xp drop guard over: the stats that follow are this account's, not gains.
+				java.util.Arrays.fill(this.xpDropStatSeen, false);
 				this.in.pos = 0;
 				this.ptype = -1;
 				this.ptype0 = -1;
@@ -19197,6 +19201,9 @@ public class Client extends GameShell implements PixMap.Target {
 		int[] oldIndent = this.messageIndent.clone();
 		String[] oldChannel = this.messageChannel.clone();
 		int[] oldId = this.messageId.clone();
+		// Chat notifications: the rewritten message keeps the highlight its first line had.
+		int[] oldColour = this.messageColour.clone();
+		int colour = this.messageColour[high];
 		int n = lines.size();
 		int lineIndent = type == 0 || type == 4 || type == 5 || type == 8 ? 0 : indent;
 		// Newest first, as the buffer is: the lines above this message stay where they are, then
@@ -19211,6 +19218,7 @@ public class Client extends GameShell implements PixMap.Target {
 			this.messageIndent[at] = lineIndent;
 			this.messageChannel[at] = channel;
 			this.messageId[at] = id;
+			this.messageColour[at] = colour;
 		}
 		for (int from = high + 1, at = low + n; at < 100; from++, at++) {
 			boolean have = from < 100;
@@ -19221,6 +19229,7 @@ public class Client extends GameShell implements PixMap.Target {
 			this.messageIndent[at] = have ? oldIndent[from] : 0;
 			this.messageChannel[at] = have ? oldChannel[from] : null;
 			this.messageId[at] = have ? oldId[from] : 0;
+			this.messageColour[at] = have ? oldColour[from] : -1;
 		}
 		this.redrawChatback = true;
 		return true;
