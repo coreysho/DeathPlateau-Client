@@ -325,9 +325,11 @@ public class ItemChargesTest {
 		ItemSlotTesting.fill(ItemSlotTesting.WORN, new int[] { -1, -1, GLORY_4 }, null);
 		p.read(ItemChargesPlugin.FORGING_USED);
 		check(p.charges(forging) == 139, "an iron bar smelted with no ring on spends nothing");
+		ItemSlotTesting.fill(ItemSlotTesting.WORN, new int[] { -1, -1, binding }, null);
 		p.read(ItemChargesPlugin.BINDING_BREAK);
 		p.read("You bind the temple's power into Mist rune.");
-		ItemSlotTesting.fill(ItemSlotTesting.WORN, new int[] { -1, -1, binding }, null);
+		check(p.charges(binding) == 16,
+			"a binding necklace worn disintegrates (16), and the Mist runes bound on that click were the old one's last, not the new one's");
 		p.read("You bind the temple's power into Lava rune.");
 		check(p.charges(binding) == 15, "a binding necklace worn: Lava runes bound spend one: 15");
 		p.read("You bind the temple's power into Air Runes.");
