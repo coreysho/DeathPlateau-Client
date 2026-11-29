@@ -121,6 +121,9 @@ jobs:
           - chatcommands
           - friendmenu
           - settingsprofiles
+          - itemidentification
+          - itemcharges
+          - inventorytags
     steps:
     - uses: actions/checkout@v7
       with:

@@ -282,6 +282,7 @@ public class MyToolPlugin extends Plugin {
 | 12 | The dialogue on screen: `ctx.getDialogueOptions`, `ctx.getDialogueOptionBounds`, `ctx.requestChatRedraw`, and `Overlay.LAYER_CHAT`. |
 | 15 | The info box row (`InfoBox`, `Plugin.addInfoBox` / `removeInfoBox` / `hasInfoBox`), `ctx.getComponentSprite`, and three events about you and the scene: `GraphicChanged`, `AnimationChanged`, `NpcDespawned`. |
 | 15 | Screenshot and Chat commands: `ctx.captureFrame` (a picture of the next frame, optionally inside the window), `ctx.getScreenshotDirectory`, `ctx.getChatInterfaceId`, `ctx.getInterfaceText`, `ChatMessage.id` and `ctx.editChatMessage` (a chat line rewritten on this screen only). |
+| 16 | Drawing on items (`ItemOverlay`, `ItemSlot`, `Plugin.addItemOverlay` / `removeItemOverlay`, `OverlayGraphics.itemOutline` / `itemFill`) and rows of your own on an item's menu (`ItemMenuOpening`, `ItemMenuOptionClicked`). |
 
 Note what did **not** move the level: Alt-drag arrived between 1 and 2 and a plugin calls nothing
 for it - overlays became movable underneath them. A level only goes up when there is something new
@@ -1002,6 +1003,37 @@ Alt is also what Ground items reveals hidden piles with, and the two do not coll
 key held with no button, and its own controls are on the right button, while dragging needs a
 left press on something a screen overlay drew.
 
+## Drawing on items
+
+Item identification, Item charges and Inventory tags draw on the items in the bag, the bank and the
+worn tab - RuneLite's `WidgetItemOverlay`. An `ItemOverlay` is handed each item as the client draws
+it, from inside the client's own item loop, with an `ItemSlot`: the grid, the real slot, the obj, how
+many, and where its 32x32 square is.
+
+```java
+this.addItemOverlay(new ItemOverlay() {
+    public int shownOn() { return ItemSlot.IN_INVENTORY | ItemSlot.IN_BANK; }
+    public void render(OverlayGraphics g, ItemSlot item) {
+        if (item.itemId() == 207) {
+            g.setFont(OverlayGraphics.FONT_SMALL);
+            g.text(item.x() - 1, item.y() + 31, "R", 0xFFFFFF);
+        }
+    }
+});
+```
+
+Because the client draws it, a bank tab (where a cell shows some other slot), a scrolled or clipped
+grid and an item being dragged are all right without the plugin knowing about them. The sidebar is
+cached between frames and the marks are part of its picture, so a plugin whose marks change while
+nothing in the game does calls `ctx.requestSidebarRedraw()`; a setting changed on its page repaints
+it without being asked. `g.itemOutline(item, colour)` draws a one-pixel line round the item's own
+picture and `g.itemFill(item, colour, alpha)` tints it.
+
+A plugin can also put rows of its own on an item's right-click menu: subscribe to `ItemMenuOpening`
+and `add(option, target)`, and choosing one posts `ItemMenuOptionClicked`. The rows go below the
+item's options, beside Examine, so they are never the left click, and like level 14's player rows
+they do nothing in the client - nothing is sent and nothing moves.
+
 ## What comes with the client
 
 Eleven plugins ship built in. All of them were features of the client before they were plugins, or
@@ -1024,6 +1056,9 @@ are small enough that a jar of their own would be more ceremony than code:
 | Boss timers | no | A countdown box to a boss's return, after you see it die. |
 | Screenshot | no | RuneLite's: saves a picture on level ups, quests, caskets and Barrows chests, pets, boss kills, valuable drops, deaths, PvP kills, duels won, collection log entries and a hotkey, into `screenshots/<name>/<folder>/`. |
 | Chat commands | yes | RuneLite's: `!lvl`, `!total`, `!qp`, `!kc`, `!cl` and `!cmb` in chat are answered from the sender's hiscores, in your own chatbox. |
+| Item identification | no | RuneLite's: a few letters on look-alike items - herbs, seeds, saplings, potions, ores, bars and more, one switch per kind. |
+| Item charges | no | RuneLite's: the charges left on teleport jewellery, potions and other charged items, and a notification when one breaks. |
+| Inventory tags | no | RuneLite's: shift and right-click an item to tag it into one of six coloured groups, drawn as an outline, an underline or a fill. |
 
 The first five were client features and are on because turning them off would change what
 existing players see. The other six are additions and start off: an addition that turns itself
