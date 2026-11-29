@@ -21,7 +21,10 @@ public final class NpcDespawned {
 	/** True when its last health bar read 0 of something. */
 	public final boolean dead;
 
+	/** Its south-west tile when it went, scene-local, the same tile as Actor.sceneTileX. */
 	public final int sceneTileX;
+
+	/** Its south-west tile when it went, scene-local, the same tile as Actor.sceneTileZ. */
 	public final int sceneTileZ;
 
 	public NpcDespawned(int npcId, String name, boolean dead, int sceneTileX, int sceneTileZ) {

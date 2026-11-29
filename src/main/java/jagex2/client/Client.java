@@ -12841,8 +12841,11 @@ public class Client extends GameShell implements PixMap.Target {
 				// health bar read 0, which is RuneLite's isDead (PluginManager.onNpcDespawned).
 				ClientNpc gone = this.npcs[var6];
 				if (this.plugins != null && gone.field1370 != null) {
+					// The south-west tile, as Actor's: the fine position is the npc's middle.
+					int corner = (Math.max(1, gone.field1148) - 1) * 64;
 					this.plugins.onNpcDespawned((int) gone.field1370.field1431, gone.field1370.field1455,
-						gone.field1144 > 0 && gone.field1143 <= 0, gone.field1157 >> 7, gone.field1158 >> 7);
+						gone.field1144 > 0 && gone.field1143 <= 0, (gone.field1157 - corner) >> 7,
+						(gone.field1158 - corner) >> 7);
 				}
 				this.npcs[var6].field1370 = null;
 				this.npcs[var6] = null;

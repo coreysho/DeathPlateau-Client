@@ -34,23 +34,35 @@ MUTS = [
     # ---- THE TILE IS DERIVED. Passing it in, or deriving it wrongly, lets the tile and the fine
     # position disagree - and then an outline and a name tag describe different places.
     (ACTOR, 'the tile derived with the wrong shift, so it disagrees with the fine position',
-     'this.sceneTileX = sceneX >> 7;',
-     'this.sceneTileX = sceneX >> 6;'),
+     'this.sceneTileX = (sceneX - (this.size - 1) * 64) >> 7;',
+     'this.sceneTileX = (sceneX - (this.size - 1) * 64) >> 6;'),
     (ACTOR, 'the tile taking z from x',
-     'this.sceneTileZ = sceneZ >> 7;',
-     'this.sceneTileZ = sceneX >> 7;'),
+     'this.sceneTileZ = (sceneZ - (this.size - 1) * 64) >> 7;',
+     'this.sceneTileZ = (sceneX - (this.size - 1) * 64) >> 7;'),
 
-    # ---- THE CENTRE OF A BIG NPC. Anchored at its south-west tile, so a label drawn at sceneX
-    # sits on that corner rather than over the thing.
-    (ACTOR, 'the centre not offset at all, so a boss is labelled on its corner',
-     'return this.sceneX + (this.size - 1) * 64;',
-     'return this.sceneX;'),
-    (ACTOR, 'the centre offset by a whole tile per size rather than half',
-     'return this.sceneX + (this.size - 1) * 64;',
-     'return this.sceneX + (this.size - 1) * 128;'),
-    (ACTOR, 'the centre offset on x but not z, so the label drifts diagonally',
-     'return this.sceneZ + (this.size - 1) * 64;',
-     'return this.sceneZ;'),
+    # ---- A BIG NPC'S TILE. The fine position is its middle, so the tile is found by taking the
+    # extra half tiles back off; without that a boss is outlined a tile north-east of itself.
+    (ACTOR, 'the tile taken straight from the middle, so a boss is outlined a tile north-east',
+     'this.sceneTileX = (sceneX - (this.size - 1) * 64) >> 7;',
+     'this.sceneTileX = sceneX >> 7;'),
+    (ACTOR, 'the middle taken off on x but not z, so the outline drifts north',
+     'this.sceneTileZ = (sceneZ - (this.size - 1) * 64) >> 7;',
+     'this.sceneTileZ = sceneZ >> 7;'),
+    (ACTOR, 'a whole tile per size taken off rather than half, so a boss is outlined south-west',
+     'this.sceneTileX = (sceneX - (this.size - 1) * 64) >> 7;',
+     'this.sceneTileX = (sceneX - (this.size - 1) * 128) >> 7;'),
+
+    # ---- THE CENTRE OF A BIG NPC. Already the fine position; offsetting it again is the old bug.
+    (ACTOR, 'the centre offset again, so a boss is labelled a tile north-east of itself',
+     '''	public int centreX() {
+		return this.sceneX;''',
+     '''	public int centreX() {
+		return this.sceneX + (this.size - 1) * 64;'''),
+    (ACTOR, 'the centre offset on z only, so the label drifts north',
+     '''	public int centreZ() {
+		return this.sceneZ;''',
+     '''	public int centreZ() {
+		return this.sceneZ + (this.size - 1) * 64;'''),
 
     # ---- DEFENCES. All of this is handed straight into projection arithmetic.
     (ACTOR, 'a missing name left null, for a plugin matching on names to trip over',
@@ -74,11 +86,11 @@ MUTS = [
     (ACTOR, 'distance measured on one axis, so a diagonal neighbour looks adjacent',
      'return dx * dx + dz * dz;',
      'return dx * dx;'),
-    (ACTOR, 'distance measured from the anchor rather than the centre',
+    (ACTOR, 'distance measured from the south-west tile rather than the centre',
      '''		long dx = a.centreX() - fromX;
 		long dz = a.centreZ() - fromZ;''',
-     '''		long dx = a.sceneX - fromX;
-		long dz = a.sceneZ - fromZ;'''),
+     '''		long dx = (a.sceneTileX << 7) + 64 - fromX;
+		long dz = (a.sceneTileZ << 7) + 64 - fromZ;'''),
     (ACTOR, 'the distance arithmetic narrowed to int, where a bigger scene would overflow',
      'long dx = a.centreX() - fromX;',
      'int dx = a.centreX() - fromX;'),
