@@ -225,6 +225,9 @@ final class GpuScene {
 	private int texels;
 	private FloatBuffer upload;
 	private float[] sortScratch;
+	/** Each texture's pixel array as last uploaded; Client.updateTextures swaps in a new one to animate it. */
+	private Object[] uploadedPixels;
+	private IntBuffer layer;
 
 	GpuScene() {
 		for (int i = 0; i < this.chunks.length; i++) {
@@ -642,21 +645,53 @@ final class GpuScene {
 	 */
 	void uploadTextures() {
 		int count = Pix3D.TEXTURE_COUNT;
+		this.uploadedPixels = new Object[count];
 		IntBuffer all = BufferUtils.createIntBuffer(128 * 128 * count);
 		for (int t = 0; t < count; t++) {
-			int[] from = Pix3D.getTexels(t);
-			boolean small = from.length < 65536;
-			for (int y = 0; y < 128; y++) {
-				for (int x = 0; x < 128; x++) {
-					all.put(small ? from[(y >> 1) * 64 + (x >> 1)] : from[y * 128 + x]);
-				}
-			}
+			this.uploadedPixels[t] = Pix3D.textures[t] == null ? null : Pix3D.textures[t].pixels;
+			texels(t, all);
 		}
 		all.flip();
 		glBindTexture(GL_TEXTURE_2D_ARRAY, this.texels);
 		glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_R32UI, 128, 128, count, 0, GL_RED_INTEGER, GL_UNSIGNED_INT, all);
 		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	}
+
+	/** One texture's 128 x 128 texels, from Pix3D.getTexels, onto the end of `to`. */
+	private static void texels(int t, IntBuffer to) {
+		int[] from = Pix3D.getTexels(t);
+		boolean small = from.length < 65536;
+		for (int y = 0; y < 128; y++) {
+			for (int x = 0; x < 128; x++) {
+				to.put(small ? from[(y >> 1) * 64 + (x >> 1)] : from[y * 128 + x]);
+			}
+		}
+	}
+
+	/**
+	 * THE ANIMATED TEXTURES - water, lava, the fountain. Client.updateTextures moves their pixels on
+	 * each frame by swapping in a new array and calling Pix3D.pushTexture; a texture whose array is
+	 * not the one uploaded has moved, and that one layer goes up again.
+	 */
+	private void refreshTextures() {
+		if (this.uploadedPixels == null) {
+			return;
+		}
+		for (int t = 0; t < this.uploadedPixels.length; t++) {
+			Object now = Pix3D.textures[t] == null ? null : Pix3D.textures[t].pixels;
+			if (now != this.uploadedPixels[t]) {
+				this.uploadedPixels[t] = now;
+				if (this.layer == null) {
+					this.layer = BufferUtils.createIntBuffer(128 * 128);
+				}
+				this.layer.clear();
+				texels(t, this.layer);
+				this.layer.flip();
+				glBindTexture(GL_TEXTURE_2D_ARRAY, this.texels);
+				glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, t, 128, 128, 1, GL_RED_INTEGER, GL_UNSIGNED_INT, this.layer);
+			}
+		}
 	}
 
 	/**
@@ -668,6 +703,7 @@ final class GpuScene {
 			return;
 		}
 		long t0 = System.nanoTime();
+		this.refreshTextures();
 		glEnable(GL_SCISSOR_TEST);
 		glViewport(x, framebufferH - y - h, w, h);
 		glScissor(x, framebufferH - y - h, w, h);
