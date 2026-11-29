@@ -57,7 +57,9 @@ public final class GpuHost {
 
 	/**
 	 * A pixel the client never draws itself: every colour it writes has a zero top byte. Where the
-	 * presenter finds this, it shows the GPU's scene instead.
+	 * presenter finds this, it shows the GPU's scene instead. The top byte is how much of the scene
+	 * shows through, and a translucent draw over a HOLE leaves a share of it (Pix2D.seeThrough), so
+	 * a panel over the scene is a panel over the scene and not over black.
 	 */
 	public static final int HOLE = 0xFF000000;
 

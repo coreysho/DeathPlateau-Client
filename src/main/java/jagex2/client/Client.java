@@ -18944,7 +18944,7 @@ public class Client extends GameShell implements PixMap.Target {
 				// 0xFF00FF00, which is a negative int, so it is shifted back with >>> and not >>.
 				int rb = ((a & 0xFF00FF) * alpha + (b & 0xFF00FF) * rest) >>> 8 & 0xFF00FF;
 				int g = ((a & 0xFF00) * alpha + (b & 0xFF00) * rest) >>> 8 & 0xFF00;
-				dst[to + col] = rb | g;
+				dst[to + col] = rb | g | Pix2D.seeThrough(b, rest);
 			}
 		}
 	}
@@ -19071,7 +19071,7 @@ public class Client extends GameShell implements PixMap.Target {
 				// red and blue in one multiply, green in another - blendRect's arithmetic exactly.
 				int rb = ((a & 0xFF00FF) * alpha + (b & 0xFF00FF) * rest) >>> 8 & 0xFF00FF;
 				int g = ((a & 0xFF00) * alpha + (b & 0xFF00) * rest) >>> 8 & 0xFF00;
-				dst[to + col] = rb | g;
+				dst[to + col] = rb | g | Pix2D.seeThrough(b, rest);
 			}
 		}
 	}

@@ -27,6 +27,7 @@ import jagex2.client.GpuHost;
 import jagex2.client.plugin.PluginManager;
 import jagex2.dash3d.Model;
 import jagex2.dash3d.World3D;
+import jagex2.graphics.Pix2D;
 import jagex2.graphics.Pix3D;
 import sign.signlink;
 
@@ -56,6 +57,7 @@ public class GpuPluginLive extends CourseCam {
 	// camera and mouse, once painting and once with Pix3D.pickOnly, and what each picked - the menu's
 	// models (Model.field1256) and the tile (World3D.clickTileX/Z) - is compared. Nothing walks or
 	// animates between the two, so they must agree exactly; the client's own draw then runs as ever.
+	static volatile boolean seeThroughBox;
 	static volatile int twinFrames;
 	static int twins;
 	static int twinsSame;
@@ -109,6 +111,11 @@ public class GpuPluginLive extends CourseCam {
 	}
 
 	public void draw2DEntityElements() {
+		if (seeThroughBox) {
+			// What a plugin's info panel or a translucent interface does: a box blended over the
+			// viewport, after the client has left the viewport to the GPU (HOLE).
+			Pix2D.fillRectTrans(0x203048, 40, 220, 120, 100, 40);
+		}
 		if (sceneStart != 0) {
 			sceneNs += System.nanoTime() - sceneStart;
 			sceneFrames++;
@@ -253,6 +260,15 @@ public class GpuPluginLive extends CourseCam {
 		compare("fixed");
 		scene("fixed", reference);
 
+		// A TRANSLUCENT BOX OVER THE SCENE lets the scene through, not black: where it is blended
+		// over the viewport the frame keeps a share of the scene in its top byte (Pix2D.seeThrough),
+		// and the screen there is the box's own share plus the scene's - brighter than the box's
+		// colour alone, which is all that showed when it was blended over black.
+		seeThroughBox = true;
+		waitFrames(10);
+		seeThrough("fixed");
+		seeThroughBox = false;
+
 		// PHASE 4: THE SOFTWARE RENDERER ONLY PICKS. Menus and the clicked tile come from projected
 		// points, not painted pixels. Exactly, frame by frame: at each point the same frame is drawn
 		// painted and pick-only, and the two must pick the same things (twin, above).
@@ -303,6 +319,10 @@ public class GpuPluginLive extends CourseCam {
 		call("setDisplayMode", Integer.valueOf(1));        // classic resizable
 		waitFrames(60);
 		compare("resizable");
+
+		call("setDisplayMode", Integer.valueOf(2));        // modern
+		waitFrames(60);
+		compare("modern");
 
 		pm.invokeOnClientThread(new Runnable() {
 
@@ -388,6 +408,41 @@ public class GpuPluginLive extends CourseCam {
 		}
 	}
 
+	static void seeThrough(String name) throws Exception {
+		waitFrames(5);
+		BufferedImage shown;
+		int[] frame;
+		int fw, ox, oy;
+		synchronized (LOCK) {
+			shown = screen();
+			frame = ((int[]) get("frameBuffer")).clone();
+			fw = 765;
+			ox = (Integer) get("scalePadX");
+			oy = (Integer) get("scalePadY");
+		}
+		ImageIO.write(shown, "png", new File(out, name + "-seethrough-screen.png"));
+		int partial = 0, brighter = 0;
+		for (int i = 0; i < frame.length; i++) {
+			int t = frame[i] >>> 24;
+			if (t == 0 || t == 255) {
+				continue;
+			}
+			int x = i % fw + ox, y = i / fw + oy;
+			if (x >= shown.getWidth() || y >= shown.getHeight()) {
+				continue;
+			}
+			partial++;
+			int a = shown.getRGB(x, y), b = frame[i];
+			int sum = (a >> 16 & 255) + (a >> 8 & 255) + (a & 255), own = (b >> 16 & 255) + (b >> 8 & 255) + (b & 255);
+			if (sum > own + 6) {
+				brighter++;
+			}
+		}
+		check(name + ": a translucent box over the scene leaves it showing through (" + partial + " pixels of 26400)", partial > 25000, "");
+		check(name + ": and the screen there is panel plus scene, not panel over black (" + brighter + " of " + partial
+			+ " brighter than the panel alone)", partial > 0 && brighter > partial * 0.6, "");
+	}
+
 	/** The screen against the frame the client handed over, pixel for pixel. */
 	static void compare(String name) throws Exception {
 		waitFrames(5);
@@ -422,8 +477,8 @@ public class GpuPluginLive extends CourseCam {
 		int same = 0, total = 0;
 		for (int y = 0; y < fh && y + oy < shown.getHeight(); y++) {
 			for (int x = 0; x < fw && x + ox < shown.getWidth(); x++) {
-				if (frame[y * fw + x] == jagex2.client.GpuHost.HOLE) {
-					continue;                               // the GPU's scene, checked by scene()
+				if (frame[y * fw + x] >>> 24 != 0) {
+					continue;                               // the GPU's scene shows here, checked apart
 				}
 				total++;
 				if ((shown.getRGB(x + ox, y + oy) & 0xFFFFFF) == (frame[y * fw + x] & 0xFFFFFF)) {

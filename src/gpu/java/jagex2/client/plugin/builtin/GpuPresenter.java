@@ -233,10 +233,12 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 			+ "out vec4 colour;\n"
 			+ "void main() {\n"
 			+ "  vec4 t = texture(frame, uv);\n"             // the client's 0xRRGGBB ints, read as BGRA bytes
-			// GpuHost.HOLE, 0xFF000000, is the one pixel with its top byte set: the viewport the
-			// client left for the GPU's scene. Nothing is drawn there, and the scene shows through.
-			+ "  if (t.a > 0.5) discard;\n"
-			+ "  colour = vec4(t.bgr, 1.0);\n"
+			// The top byte is how much of the GPU's scene shows through (Pix2D.seeThrough): 0 for
+			// everything the client drew, 255 for GpuHost.HOLE, between for a translucent panel or
+			// line drawn over the scene - whose colour is then its own share alone, so the blend
+			// (ONE, SRC_ALPHA) adds the scene's share to it.
+			+ "  if (t.a > 0.998) discard;\n"
+			+ "  colour = t.bgra;\n"
 			+ "}\n";
 
 		final GpuScene scene = new GpuScene();
@@ -342,7 +344,10 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 				glUniform2f(glGetUniformLocation(this.program, "window"), fw, fh);
 				glUniform1i(glGetUniformLocation(this.program, "frame"), 0);
 				glBindVertexArray(this.vao);
+				glEnable(GL_BLEND);
+				glBlendFunc(GL_ONE, GL_SRC_ALPHA);
 				glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+				glDisable(GL_BLEND);
 			}
 			this.swapBuffers();
 		}
