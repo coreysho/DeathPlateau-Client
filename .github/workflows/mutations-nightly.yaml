@@ -112,6 +112,8 @@ jobs:
           - worldmap
           - xptest
           - xptracker
+          - itemprices
+          - chatnotifications
     steps:
     - uses: actions/checkout@v7
       with:

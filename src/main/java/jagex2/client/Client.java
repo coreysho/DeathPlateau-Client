@@ -762,8 +762,8 @@ public class Client extends GameShell implements PixMap.Target {
 	// the same @col@ tags an interface text can - @dre@, @dbl@, @red@, @gre@ and the rest of
 	// PixFont.evaluateTag - and the server can colour part of a line. Black stays the default. The
 	// width was already measured with stringWidTag, which skips tags, so the crown lands where it did.
-	private void drawGameMessage(PixFont font, int y, String text) {
-		ChatIcons.draw(font, this.imageModIcons, 4, y, 0, text);
+	private void drawGameMessage(PixFont font, int y, String text, int colour) {
+		ChatIcons.draw(font, this.imageModIcons, 4, y, colour, text);
 	}
 
 
@@ -5929,6 +5929,7 @@ public class Client extends GameShell implements PixMap.Target {
 
 	@ObfuscatedName("client.w(I)V")
 	public void handleInput() {
+		this.hoveredItemCom = -1; // Item prices: rebuilt with the menu below
 		if (this.objDragArea != 0) {
 			return;
 		}
@@ -14502,6 +14503,9 @@ public class Client extends GameShell implements PixMap.Target {
 							var36 = var14.overColour;
 						}
 					}
+					if (this.plugins != null) {
+						var34 = this.plugins.componentText(var14.id, var34); // Item prices: the bank title's value
+					}
 					if (var14.buttonType == 6 && this.pressedContinueOption) {
 						var34 = "Please wait...";
 						var36 = var14.colour;
@@ -15313,6 +15317,9 @@ public class Client extends GameShell implements PixMap.Target {
 									this.hoveredSlotPad = realSlot < 0;
 								this.hoveredSlotInterfaceId = var13.id;
 								if (realSlot >= 0 && var13.invSlotObjId[realSlot] > 0) {
+									this.hoveredItemCom = var13.id; // Item prices
+									this.hoveredItemSlot = realSlot;
+									this.hoveredItemArea = arg2;
 									ObjType var23 = ObjType.get(var13.invSlotObjId[realSlot] - 1);
 									if (this.objSelected == 1 && var13.interactable) {
 										if (this.objSelectedInterface != var13.id || this.objSelectedSlot != realSlot) {
@@ -16240,13 +16247,13 @@ public class Client extends GameShell implements PixMap.Target {
 					}
 					if (var9 == 0) {
 						if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
-							this.drawGameMessage(var5, var10, this.messageText[var7]);
+							this.drawGameMessage(var5, var10, this.messageText[var7], this.chatColour(var7, 0));
 						}
 						var6++;
 					}
 					if ((var9 == 1 || var9 == 2) && (var9 == 1 || this.chatPublicMode == 0 || this.chatPublicMode == 1 && this.isFriend(var11))) {
 						if (var10 > 0 && var10 < CHAT_LOG_H + 33 && this.messageCont[var7]) {
-							var5.drawString(4 + this.messageIndent[var7], 255, var10, this.messageText[var7]);
+							var5.drawString(4 + this.messageIndent[var7], this.chatColour(var7, 255), var10, this.messageText[var7]);
 						} else if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
 							int var13 = 4;
 							if (var12.length() > 0) {
@@ -16255,13 +16262,13 @@ public class Client extends GameShell implements PixMap.Target {
 							}
 							var5.drawString(var13, 0, var10, var11 + ":");
 							int var14 = var13 + var5.stringWidTag(var11) + 8;
-							var5.drawString(var14, 255, var10, this.messageText[var7]);
+							var5.drawString(var14, this.chatColour(var7, 255), var10, this.messageText[var7]);
 						}
 						var6++;
 					}
 					if ((var9 == 3 || var9 == 7) && this.splitPrivateChat == 0 && (var9 == 7 || this.chatPrivateMode == 0 || this.chatPrivateMode == 1 && this.isFriend(var11))) {
 						if (var10 > 0 && var10 < CHAT_LOG_H + 33 && this.messageCont[var7]) {
-							var5.drawString(4 + this.messageIndent[var7], 8388608, var10, this.messageText[var7]);
+							var5.drawString(4 + this.messageIndent[var7], this.chatColour(var7, 8388608), var10, this.messageText[var7]);
 						} else if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
 							byte var15 = 4;
 							var5.drawString(var15, 0, var10, "From");
@@ -16272,34 +16279,34 @@ public class Client extends GameShell implements PixMap.Target {
 							}
 							var5.drawString(var16, 0, var10, var11 + ":");
 							int var17 = var16 + var5.stringWidTag(var11) + 8;
-							var5.drawString(var17, 8388608, var10, this.messageText[var7]);
+							var5.drawString(var17, this.chatColour(var7, 8388608), var10, this.messageText[var7]);
 						}
 						var6++;
 					}
 					if (var9 == 4 && (this.chatTradeMode == 0 || this.chatTradeMode == 1 && this.isFriend(var11))) {
 						if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
-							var5.drawString(4, 8388736, var10, this.messageCont[var7] ? this.messageText[var7] : var11 + " " + this.messageText[var7]);
+							var5.drawString(4, this.chatColour(var7, 8388736), var10, this.messageCont[var7] ? this.messageText[var7] : var11 + " " + this.messageText[var7]);
 						}
 						var6++;
 					}
 					if (var9 == 5 && this.splitPrivateChat == 0 && this.chatPrivateMode < 2) {
 						if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
-							var5.drawString(4, 8388608, var10, this.messageText[var7]);
+							var5.drawString(4, this.chatColour(var7, 8388608), var10, this.messageText[var7]);
 						}
 						var6++;
 					}
 					if (var9 == 6 && this.splitPrivateChat == 0 && this.chatPrivateMode < 2) {
 						if (var10 > 0 && var10 < CHAT_LOG_H + 33 && this.messageCont[var7]) {
-							var5.drawString(4 + this.messageIndent[var7], 8388608, var10, this.messageText[var7]);
+							var5.drawString(4 + this.messageIndent[var7], this.chatColour(var7, 8388608), var10, this.messageText[var7]);
 						} else if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
 							var5.drawString(4, 0, var10, "To " + var11 + ":");
-							var5.drawString(var5.stringWidTag("To " + var11) + 12, 8388608, var10, this.messageText[var7]);
+							var5.drawString(var5.stringWidTag("To " + var11) + 12, this.chatColour(var7, 8388608), var10, this.messageText[var7]);
 						}
 						var6++;
 					}
 					if (var9 == 11 && this.showClanLine(var11)) {
 						if (var10 > 0 && var10 < CHAT_LOG_H + 33 && this.messageCont[var7]) {
-							var5.drawString(4 + this.messageIndent[var7], 0x7F0000, var10, this.messageText[var7]);
+							var5.drawString(4 + this.messageIndent[var7], this.chatColour(var7, 0x7F0000), var10, this.messageText[var7]);
 						} else if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
 							int x = 4;
 							String chan = "[" + this.messageChannel[var7] + "] ";
@@ -16310,13 +16317,13 @@ public class Client extends GameShell implements PixMap.Target {
 								x += ChatIcons.width(var5, var12);
 							}
 							var5.drawString(x, 0, var10, var11 + ":");
-							var5.drawString(x + var5.stringWidTag(var11) + 8, 0x7F0000, var10, this.messageText[var7]);
+							var5.drawString(x + var5.stringWidTag(var11) + 8, this.chatColour(var7, 0x7F0000), var10, this.messageText[var7]);
 						}
 						var6++;
 					}
 					if (var9 == 8 && (this.chatTradeMode == 0 || this.chatTradeMode == 1 && this.isFriend(var11))) {
 						if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
-							var5.drawString(4, 8270336, var10, this.messageCont[var7] ? this.messageText[var7] : var11 + " " + this.messageText[var7]);
+							var5.drawString(4, this.chatColour(var7, 8270336), var10, this.messageCont[var7] ? this.messageText[var7] : var11 + " " + this.messageText[var7]);
 						}
 						var6++;
 					}
@@ -16625,8 +16632,11 @@ public class Client extends GameShell implements PixMap.Target {
 		// running off the edge - whatever sent it, game message or chat. See wrapChat.
 		java.util.List<String> lines = this.wrapChat(arg0, arg2, arg3);
 		int indent = lines.size() > 1 ? this.chatPrefixWidth(arg0, arg2, arg3) : 0;
+		// Chat notifications: a plugin may give the line a colour of its own (PluginManager.chatLineColour).
+		int highlight = this.plugins == null ? -1 : this.plugins.chatLineColour(arg0, arg2, arg3);
 		for (int i = 0; i < lines.size(); i++) {
 			this.pushMessage(arg0, lines.get(i), arg3, i > 0, arg3 == 0 || arg3 == 4 || arg3 == 5 || arg3 == 8 ? 0 : indent);
+			this.messageColour[0] = highlight;
 		}
 		// Plugins see the message as it was sent, not the wrapped lines - a handler matching on
 		// text should not have to care how wide the chatbox happens to be. Posted after the lines
@@ -16758,6 +16768,7 @@ public class Client extends GameShell implements PixMap.Target {
 			this.messageCont[var5] = this.messageCont[var5 - 1];
 			this.messageIndent[var5] = this.messageIndent[var5 - 1];
 			this.messageChannel[var5] = this.messageChannel[var5 - 1];
+			this.messageColour[var5] = this.messageColour[var5 - 1];
 		}
 		this.messageType[0] = type;
 		this.messageSender[0] = sender;
@@ -16765,6 +16776,7 @@ public class Client extends GameShell implements PixMap.Target {
 		this.messageCont[0] = cont;
 		this.messageIndent[0] = indent;
 		this.messageChannel[0] = type == 11 ? this.nextMessageChannel : null;
+		this.messageColour[0] = -1;
 	}
 
 	// A clan line: "[channel] name: text". The channel rides beside the sender (messageChannel).
@@ -19065,5 +19077,30 @@ public class Client extends GameShell implements PixMap.Target {
 				}
 			}
 		}
+	}
+
+	// ------------------------------------------------------------------ Item prices and Chat notifications (API 15)
+
+	/**
+	 * Item prices: the inventory cell under the cursor that holds an item, as the menu build found
+	 * it this frame - its component, its real slot (the bank's cell map already applied) and the
+	 * area it was found in (0 the game view, 1 the sidebar, 2 and 3 the chatbox). -1 when none.
+	 * Read by PluginContext.getHoveredItem; reset at the top of handleInput.
+	 */
+	public int hoveredItemCom = -1;
+	public int hoveredItemSlot = -1;
+	public int hoveredItemArea = -1;
+
+	/** Chat notifications: each chat line's highlight colour, or -1 for its usual one. */
+	private final int[] messageColour = new int[100];
+
+	{
+		java.util.Arrays.fill(this.messageColour, -1);
+	}
+
+	/** A chat line's text colour: the plugin's highlight when it has one, otherwise the usual. */
+	private int chatColour(int line, int normal) {
+		int colour = line >= 0 && line < this.messageColour.length ? this.messageColour[line] : -1;
+		return colour >= 0 ? colour : normal;
 	}
 }

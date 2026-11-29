@@ -292,6 +292,7 @@ public abstract class Plugin {
 		this.configLists.clear();
 		this.panels.clear();
 		this.playerMenuOptions.clear();
+		this.textSuffixes = null; // Item prices: the bank title goes back to its own words
 	}
 
 	public final boolean isRunning() {
@@ -300,5 +301,50 @@ public abstract class Plugin {
 
 	final void setRunning(boolean running) {
 		this.running = running;
+	}
+
+	// ------------------------------------------------------------------ Item prices and Chat notifications (API 15)
+
+	/** Words after a text component's own, by component id. Null until a plugin sets one. */
+	private java.util.Map<Integer, String> textSuffixes;
+
+	/**
+	 * Puts words after a text component's own, every time the client draws it - RuneLite's bank
+	 * value on the bank's title, "The Bank of Gielinor (1.2M)". Null or "" takes them off again.
+	 *
+	 * AFTER, AND ONLY AFTER. The component's own text is drawn unchanged in front, so a plugin can
+	 * add a reading to a title but cannot make a button say something else. The words go when the
+	 * plugin stops, like overlays.
+	 */
+	protected final void setTextSuffix(int comId, String suffix) {
+		if (suffix == null || suffix.length() == 0) {
+			if (this.textSuffixes != null) {
+				this.textSuffixes.remove(comId);
+			}
+			return;
+		}
+		if (this.textSuffixes == null) {
+			this.textSuffixes = new java.util.HashMap<Integer, String>();
+		}
+		this.textSuffixes.put(comId, suffix);
+	}
+
+	/** What this plugin has put after a component's text, or null. */
+	final String getTextSuffix(int comId) {
+		java.util.Map<Integer, String> suffixes = this.textSuffixes;
+		return suffixes == null || suffixes.isEmpty() ? null : suffixes.get(comId);
+	}
+
+	/**
+	 * The colour a chat line should be drawn in, or -1 to leave it as it is. Asked once per message
+	 * as it arrives, before {@link jagex2.client.plugin.event.ChatMessage} is posted, and the answer
+	 * is kept with every line the message wraps onto.
+	 *
+	 * The line's TEXT is recoloured, not its sender's name, and colour tags inside a game message
+	 * still win over it. Arguments are as ChatMessage's: who said it ("" for a game message, with
+	 * any @cr@ icon tags), the text, and the client's message type.
+	 */
+	protected int chatLineColour(String sender, String message, int type) {
+		return -1;
 	}
 }

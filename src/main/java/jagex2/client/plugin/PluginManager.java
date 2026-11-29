@@ -80,7 +80,9 @@ public final class PluginManager {
 		"jagex2.client.plugin.builtin.XpTrackerPlugin",
 		// Pest Control and Fairy rings
 		"jagex2.client.plugin.builtin.PestControlPlugin",
-		"jagex2.client.plugin.builtin.FairyRingsPlugin"
+		"jagex2.client.plugin.builtin.FairyRingsPlugin",
+		"jagex2.client.plugin.builtin.ItemPricesPlugin",
+		"jagex2.client.plugin.builtin.ChatNotificationsPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */
@@ -1482,5 +1484,56 @@ public final class PluginManager {
 				this.reload();
 			}
 		}
+	}
+
+	// ------------------------------------------------------------------ Item prices and Chat notifications (API 15)
+
+	/**
+	 * A text component's words as they should be drawn: its own, then whatever running plugins
+	 * have put after them (Plugin.setTextSuffix). Asked by the client for every text component it
+	 * draws, so it is a loop and a null check per plugin when nobody has set anything.
+	 */
+	public String componentText(int comId, String text) {
+		if (this.running == 0 || text == null) {
+			return text;
+		}
+		String out = text;
+		for (int i = 0; i < this.entries.size(); i++) {
+			Entry entry = this.entries.get(i);
+			if (!entry.enabled) {
+				continue;
+			}
+			String suffix = entry.plugin.getTextSuffix(comId);
+			if (suffix != null) {
+				out = out + suffix;
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * The colour a chat message's lines should be drawn in, or -1 for their usual one: the first
+	 * running plugin that answers (Plugin.chatLineColour). One that throws is logged and skipped -
+	 * a broken highlighter must not cost anybody a line of chat.
+	 */
+	public int chatLineColour(String sender, String message, int type) {
+		if (this.idle()) {
+			return -1;
+		}
+		for (int i = 0; i < this.entries.size(); i++) {
+			Entry entry = this.entries.get(i);
+			if (!entry.enabled) {
+				continue;
+			}
+			try {
+				int colour = entry.plugin.chatLineColour(sender == null ? "" : sender, message == null ? "" : message, type);
+				if (colour >= 0) {
+					return colour & 0xFFFFFF;
+				}
+			} catch (Throwable error) {
+				DevLog.log("PLUGIN", entry.name + " threw colouring a chat line", error);
+			}
+		}
+		return -1;
 	}
 }

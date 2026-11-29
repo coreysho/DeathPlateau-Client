@@ -1737,4 +1737,139 @@ public final class PluginContext {
 		int[] at = new int[2];
 		return locate(origin[1], origin[0], open, 0, comId, at) ? at : null;
 	}
+
+	// ------------------------------------------------------------------ Item prices and Chat notifications (API 15)
+
+	/**
+	 * The item under the cursor in an inventory grid - the bag, the bank, the worn equipment, a
+	 * shop - as {component, slot, obj, count, layer}, or null when the cursor is over none.
+	 *
+	 * THE CLIENT'S OWN HIT TEST, not a second one. The menu build walks the grids every frame to
+	 * decide what a click there would do, and records the cell it found; this reads that record.
+	 * So it agrees with the right-click menu about which item is under the cursor, including in a
+	 * bank tab, where a cell is not its slot: the slot here is the REAL slot, through the bank's
+	 * cell map, as getInvSlots and getInvCounts index it.
+	 *
+	 * {@code layer} says where the grid is drawn: {@link Overlay#LAYER_SIDEBAR} for the bag and
+	 * the worn tab, {@link Overlay#LAYER_SCREEN} for a window over the game such as the bank, so
+	 * an overlay knows which layer to draw beside it in. Null while a menu is open is NOT
+	 * promised - the record is from the last frame the menu was built - so ask
+	 * {@link #isMenuOpen()} too.
+	 */
+	public int[] getHoveredItem() {
+		int comId = this.client.hoveredItemCom;
+		int slot = this.client.hoveredItemSlot;
+		Component com = comId < 0 ? null : component(comId);
+		if (!Component.holdsInv(com) || slot < 0 || slot >= com.invSlotObjId.length || slot >= com.invSlotObjCount.length) {
+			return null;
+		}
+		int obj = decodeSlotObj(com.invSlotObjId[slot]);
+		if (obj < 0) {
+			return null;
+		}
+		int area = this.client.hoveredItemArea;
+		int layer = area == 1 ? Overlay.LAYER_SIDEBAR : area == 2 || area == 3 ? Overlay.LAYER_CHAT : Overlay.LAYER_SCREEN;
+		return new int[] { comId, slot, obj, com.invSlotObjCount[slot], layer };
+	}
+
+	/**
+	 * How many are in each slot of an inventory component, or null when it is not one. 0 for an
+	 * empty slot - and for a bank placeholder, which holds an item and none of it. A copy, as
+	 * {@link #getInvSlots} is.
+	 */
+	public int[] getInvCounts(int comId) {
+		Component com = component(comId);
+		if (!Component.holdsInv(com)) {
+			return null;
+		}
+		int[] out = new int[com.invSlotObjId.length];
+		for (int slot = 0; slot < out.length && slot < com.invSlotObjCount.length; slot++) {
+			out[slot] = decodeSlotObj(com.invSlotObjId[slot]) < 0 ? 0 : com.invSlotObjCount[slot];
+		}
+		return out;
+	}
+
+	/**
+	 * The slots an inventory grid is SHOWING right now, in the order it draws them, or null when
+	 * it is not a grid.
+	 *
+	 * Every slot, in order, for an ordinary grid. The bank is the exception: a tab, a search or
+	 * the all-items view each show a different set through its cell map, and this is that map
+	 * with the blank cells left out - so "what is in front of the player" is the bank tab they
+	 * are looking at, which is what RuneLite's bank value adds up.
+	 */
+	public int[] getInvShownSlots(int comId) {
+		Component com = component(comId);
+		if (!Component.holdsInv(com)) {
+			return null;
+		}
+		int[] map = com.invCellSlot;
+		int n = 0;
+		int[] out;
+		if (map == null) {
+			int cells = com.width * com.height;
+			out = new int[Math.min(cells > 0 ? cells : com.invSlotObjId.length, com.invSlotObjId.length)];
+			for (int slot = 0; slot < out.length; slot++) {
+				out[n++] = slot;
+			}
+		} else {
+			out = new int[map.length];
+			for (int cell = 0; cell < map.length; cell++) {
+				if (map[cell] >= 0 && map[cell] < com.invSlotObjId.length) {
+					out[n++] = map[cell];
+				}
+			}
+		}
+		return n == out.length ? out : java.util.Arrays.copyOf(out, n);
+	}
+
+	/** The sidebar's left and top in the client's mouse coordinates (Client.SIDE_X, and 205). */
+	private static final int SIDEBAR_X = 547;
+	private static final int SIDEBAR_Y = 205;
+	private static final int SIDEBAR_W = 190;
+	private static final int SIDEBAR_H = 261;
+
+	/**
+	 * Where the cursor is in the SIDEBAR's own coordinates - the ones an
+	 * {@link Overlay#LAYER_SIDEBAR} overlay draws in - or -1 when it is not over the sidebar.
+	 * {@link #getMouseX()} is the game view's, and reads -1 over the sidebar.
+	 */
+	public int getSidebarMouseX() {
+		return this.mouseInSidebar() ? this.client.mouseX - SIDEBAR_X : -1;
+	}
+
+	public int getSidebarMouseY() {
+		return this.mouseInSidebar() ? this.client.mouseY - SIDEBAR_Y : -1;
+	}
+
+	private boolean mouseInSidebar() {
+		int x = this.client.mouseX - SIDEBAR_X;
+		int y = this.client.mouseY - SIDEBAR_Y;
+		return x >= 0 && y >= 0 && x < SIDEBAR_W && y < SIDEBAR_H;
+	}
+
+	/**
+	 * A desktop notification and nothing else: no line in the chatbox.
+	 *
+	 * FOR A LINE THAT IS ALREADY IN THE CHATBOX. {@link #notify} puts its message in chat as well,
+	 * which is right for something the plugin noticed and wrong for a chat line it is pointing at -
+	 * a trade request notified that way arrives twice. Same rules otherwise: only while the window
+	 * is not focused, only with desktop notifications on, and the same shared rate limit.
+	 */
+	public void notifyDesktop(String title, String message) {
+		if (message != null && message.length() > 0 && this.notifyDue()) {
+			boolean focused = this.client.hasFocus;
+			jagex2.client.Notifier.desktop(title, message, focused);
+		}
+	}
+
+	/** The shared rate limit, as notify applies it: true, with the clock restarted, when one may go. */
+	private boolean notifyDue() {
+		long now = System.currentTimeMillis();
+		if (now - this.lastNotify < NOTIFY_EVERY_MS) {
+			return false;
+		}
+		this.lastNotify = now;
+		return true;
+	}
 }

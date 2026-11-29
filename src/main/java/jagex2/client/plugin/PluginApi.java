@@ -169,6 +169,14 @@ package jagex2.client.plugin;
  *         {@code ctx.clickComponent} for the open main window - what a component says, where it
  *         is, and one press of an ordinary button, sent as the IF_BUTTON a mouse click sends;
  *         and {@code ConfigList.searchAsYouType}, a page search that runs on every keystroke.</li>
+ *     <li>Item prices: {@code ctx.getHoveredItem} - the item under the cursor in any inventory
+ *         grid, from the client's own menu hit test, with the layer it is drawn in;
+ *         {@code ctx.getInvCounts} and {@code ctx.getInvShownSlots} (the bank tab on screen);
+ *         {@code ctx.getSidebarMouseX/Y}; and {@code Plugin.setTextSuffix}, words after a text
+ *         component's own (the bank title's value). After, never instead.</li>
+ *     <li>Chat notifications: {@code Plugin.chatLineColour}, a colour for a chat message's text
+ *         as it arrives, and {@code ctx.notifyDesktop}, a desktop notification without the chat
+ *         line {@code ctx.notify} adds - for a line that is already in the chatbox.</li>
  *     </ul></dd>
  * </dl>
  */
