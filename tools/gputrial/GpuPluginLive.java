@@ -175,6 +175,29 @@ public class GpuPluginLive extends CourseCam {
 		check("and the game keeps drawing", frames > frames0, "");
 		set(plugin, "vsync", Boolean.FALSE);
 		waitFrames(30);
+
+		// FRAME TIMINGS: the panel is drawn over the scene, and its numbers are this run's.
+		set(plugin, "frameTimings", Boolean.TRUE);
+		waitFrames(60);
+		int[] frame;
+		synchronized (LOCK) {
+			frame = ((int[]) get("frameBuffer")).clone();
+		}
+		int covered = 0;
+		for (int y = 14; y < 40; y++) {
+			for (int x = 14; x < 120; x++) {
+				covered += frame[y * 765 + x] != GpuHost.HOLE ? 1 : 0;
+			}
+		}
+		Object timings = field(field(plugin, "presenter"), "timings");
+		java.lang.reflect.Method summary = timings.getClass().getDeclaredMethod("summary");
+		summary.setAccessible(true);
+		double[] t = (double[]) summary.invoke(timings);
+		ImageIO.write(screen(), "png", new File(out, "frame-timings-screen.png"));
+		check("Show frame timings draws its panel over the scene (" + covered + " of 2756 pixels)", covered > 2000, "");
+		check(t == null ? "and has numbers" : String.format("and its numbers are this run's: %.0f frames a second, gap %.1f ms"
+			+ " (worst %.1f), on screen %.1f ms (worst %.1f)", t[0], t[1], t[2], t[3], t[4]), t != null && t[0] > 1 && t[0] < 200, "");
+		set(plugin, "frameTimings", Boolean.FALSE);
 	}
 
 	/** The mean brightness of the top fifth of the viewport: with the camera on the horizon, the far tiles. */

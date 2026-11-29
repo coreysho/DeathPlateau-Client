@@ -2,6 +2,8 @@ package jagex2.client.plugin.builtin;
 
 import jagex2.client.GpuHost;
 import jagex2.client.plugin.ConfigItem;
+import jagex2.client.plugin.Overlay;
+import jagex2.client.plugin.OverlayGraphics;
 import jagex2.client.plugin.Plugin;
 import jagex2.client.plugin.PluginDescriptor;
 import jagex2.client.plugin.Subscribe;
@@ -49,6 +51,11 @@ public final class GpuPlugin extends Plugin {
 			+ " hard line. 0 is off; most useful at long draw distances (F9)")
 	public int fogDepth = 0;
 
+	@ConfigItem(keyName = "frameTimings", name = "Show frame timings",
+		description = "A small panel with how evenly frames reach your screen and how long the graphics card takes over"
+			+ " them - to check the game runs smoothly, or to send with a report")
+	public boolean frameTimings = false;
+
 	private GpuPresenter presenter;
 	/** The settings last asked for and refused by the driver, so they are not asked for every frame. */
 	private int refusedSamples = -1;
@@ -70,6 +77,37 @@ public final class GpuPlugin extends Plugin {
 		this.presenter.setFog(clampFog(this.fogDepth));
 		GpuHost.install(this.presenter);
 		this.say("GPU: on - " + this.presenter.renderer() + describe(this.presenter) + ".");
+		this.addOverlay(new Overlay() {
+
+			public void render(OverlayGraphics g) {
+				GpuPlugin.this.drawTimings(g);
+			}
+		});
+	}
+
+	/**
+	 * "Show frame timings": frames a second, the even-ness of the gaps between them (a steady 20 ms is
+	 * the game's 50 a second; a worst gap far above it is a stutter), how long each takes to put on
+	 * the screen, and the scene's own share.
+	 */
+	void drawTimings(OverlayGraphics g) {
+		GpuPresenter p = this.presenter;
+		if (!this.frameTimings || p == null || this.ctx == null || !this.ctx.isLoggedIn()) {
+			return;
+		}
+		double[] t = p.timings.summary();
+		if (t == null) {
+			return;
+		}
+		long[] scene = p.sceneTimes();
+		String[] lines = {
+			String.format("%.0f frames a second", t[0]),
+			String.format("Gap: %.1f ms, worst %.1f", t[1], t[2]),
+			String.format("On screen: %.1f ms, worst %.1f", t[3], t[4]),
+			"Scene: prepare " + scene[0] + " ms, draw " + scene[1] + " ms",
+			(p.samples > 1 ? p.samples + "x AA" : "No AA") + ", V-sync " + (p.vsync ? "on" : "off"),
+		};
+		g.panel(8, 8, "GPU frame timings", lines, 0xFF981F, 0xFFFFFF);
 	}
 
 	protected void shutDown() {

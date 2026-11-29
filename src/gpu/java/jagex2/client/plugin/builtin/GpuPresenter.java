@@ -198,8 +198,64 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 			return false;
 		}
 		this.canvas.frame(pixels, width, height, dx, dy, dw, dh, smooth);
+		long start = System.nanoTime();
 		this.canvas.render();
+		this.timings.add(start, System.nanoTime());
 		return true;
+	}
+
+	/** The last couple of seconds of presented frames, for the plugin's "Show frame timings". */
+	final Timings timings = new Timings();
+
+	/**
+	 * FRAME PACING, MEASURED. When each frame went to the screen and how long putting it there took
+	 * (the GPU's scene, the interface on top, and the buffer swap - which is where V-sync waits). Kept
+	 * for the last 100 frames, two seconds at the game's 50 a second. Game thread only.
+	 */
+	static final class Timings {
+
+		static final int KEEP = 100;
+		private final long[] at = new long[KEEP];
+		private final long[] took = new long[KEEP];
+		private int next;
+		private int count;
+
+		void add(long start, long end) {
+			this.at[this.next] = start;
+			this.took[this.next] = end - start;
+			this.next = (this.next + 1) % KEEP;
+			this.count = Math.min(KEEP, this.count + 1);
+		}
+
+		/**
+		 * { frames a second, mean gap ms, worst gap ms, mean present ms, worst present ms }, over the
+		 * frames kept; null until there are two.
+		 */
+		double[] summary() {
+			if (this.count < 2) {
+				return null;
+			}
+			int first = (this.next - this.count + KEEP) % KEEP;
+			long worstGap = 0, worstTook = 0, sumTook = 0;
+			for (int i = 0; i < this.count; i++) {
+				int k = (first + i) % KEEP;
+				sumTook += this.took[k];
+				worstTook = Math.max(worstTook, this.took[k]);
+				if (i > 0) {
+					worstGap = Math.max(worstGap, this.at[k] - this.at[(k - 1 + KEEP) % KEEP]);
+				}
+			}
+			int last = (this.next - 1 + KEEP) % KEEP;
+			double span = (this.at[last] - this.at[first]) / 1e6;
+			double meanGap = span / (this.count - 1);
+			return new double[] { meanGap <= 0 ? 0 : 1000.0 / meanGap, meanGap, worstGap / 1e6, sumTook / 1e6 / this.count,
+				worstTook / 1e6 };
+		}
+	}
+
+	/** The scene's own last numbers: { prepare ms, draw ms }. */
+	long[] sceneTimes() {
+		return new long[] { this.canvas.scene.lastPrepareMs, this.canvas.scene.lastDrawMs };
 	}
 
 	/**
