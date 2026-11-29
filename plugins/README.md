@@ -1074,6 +1074,8 @@ are small enough that a jar of their own would be more ceremony than code:
 | Item identification | no | RuneLite's: a few letters on look-alike items - herbs, seeds, saplings, potions, ores, bars and more, one switch per kind. |
 | Item charges | no | RuneLite's: the charges left on teleport jewellery, potions and other charged items, and a notification when one breaks. |
 | Inventory tags | no | RuneLite's: shift and right-click an item to tag it into one of six coloured groups, drawn as an outline, an underline or a fill. |
+| Attack styles | no | RuneLite's: the style you fight with and the skills it trains, a warning for a skill you chose not to train, and those styles taken off the combat tab if you like. |
+| Ammo | no | RuneLite's: the arrows, bolts or thrown weapon you have worn and how many are left, on the info box row. |
 
 The first five were client features and are on because turning them off would change what
 existing players see. The other six are additions and start off: an addition that turns itself
