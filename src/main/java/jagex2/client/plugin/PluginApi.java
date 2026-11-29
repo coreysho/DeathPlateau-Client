@@ -157,6 +157,13 @@ package jagex2.client.plugin;
  *     <li>{@code Plugin.openPanel}, {@code Plugin.readData/writeData} for a file of the
  *         plugin's own, and {@code ctx.getSiteUrl}.</li>
  *     </ul></dd>
+ * <dt>15</dt><dd>RuneLite plugins ported in one round:
+ *     <ul>
+ *     <li>XP tracker: a right-click menu on a page's row, several words long
+ *         ({@code ConfigList.menu} / {@code ConfigList.onMenu}, carried as
+ *         {@code ConfigList.Row.menu}) - the popup a picture's {@code iconAction} opens, for a
+ *         whole row. RuneLite's xp boxes are reset, paused and put on the canvas from one.</li>
+ *     </ul></dd>
  * </dl>
  */
 public final class PluginApi {
@@ -165,7 +172,7 @@ public final class PluginApi {
 	 * The highest API level this client provides. Compared against
 	 * {@link PluginDescriptor#apiLevel()} before a plugin is constructed.
 	 */
-	public static final int LEVEL = 14;
+	public static final int LEVEL = 15;
 
 	private PluginApi() {
 	}

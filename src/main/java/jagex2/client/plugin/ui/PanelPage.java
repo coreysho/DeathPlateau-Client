@@ -274,6 +274,14 @@ public final class PanelPage extends JPanel {
 			top.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
 		}
 
+		if (row.menu != null) {
+			// On the heading too: once a row is clickable its heading has a listener of its own,
+			// and Swing gives the press to the deepest component listening rather than to both.
+			java.awt.event.MouseListener menu = this.rowMenu(row);
+			panel.addMouseListener(menu);
+			top.addMouseListener(menu);
+		}
+
 		if (row.icons.length > 0 && !row.collapsed) {
 			panel.add(javax.swing.Box.createVerticalStrut(5));
 			panel.add(this.iconGrid(row));
@@ -360,6 +368,9 @@ public final class PanelPage extends JPanel {
 				.append('\t').append(row.action).append('\t').append(row.progress)
 				.append('\t').append(row.iconAction).append('\t').append(row.clickable)
 				.append('\t').append(row.collapsed).append('\t').append(pixels(row.icon));
+			if (row.menu != null) {
+				out.append("\tm ").append(java.util.Arrays.toString(row.menu));
+			}
 			for (int j = 0; j < row.icons.length; j++) {
 				out.append("\n icon ").append(pixels(row.icons[j]));
 				if (row.captions != null && j < row.captions.length) {
@@ -590,5 +601,57 @@ public final class PanelPage extends JPanel {
 			g.setColor(Theme.ACCENT);
 			g.fillRect(0, 0, w * this.percent / 100, HEIGHT);
 		}
+	}
+
+	/*
+	 * XP tracker, level 15: a row's own right-click menu - the popup the pictures' iconAction
+	 * opens, with the row's words in it rather than one.
+	 */
+
+	private java.awt.event.MouseListener rowMenu(final ConfigList.Row row) {
+		return new java.awt.event.MouseAdapter() {
+
+			public void mousePressed(java.awt.event.MouseEvent event) {
+				this.menu(event);
+			}
+
+			public void mouseReleased(java.awt.event.MouseEvent event) {
+				this.menu(event);
+			}
+
+			private void menu(java.awt.event.MouseEvent event) {
+				if (!event.isPopupTrigger()) {
+					return;
+				}
+				javax.swing.JPopupMenu popup = new javax.swing.JPopupMenu();
+				for (int i = 0; i < row.menu.length; i++) {
+					final int which = i;
+					javax.swing.JMenuItem item = new javax.swing.JMenuItem(row.menu[i]);
+					item.addActionListener(new ActionListener() {
+
+						public void actionPerformed(ActionEvent e) {
+							PanelPage.this.chooseFromMenu(row, which);
+						}
+					});
+					popup.add(item);
+				}
+				popup.show(event.getComponent(), event.getX(), event.getY());
+			}
+		};
+	}
+
+	/** A row's right-click word chosen, on the game thread, as {@link #iconAction} is. */
+	private void chooseFromMenu(final ConfigList.Row row, final int option) {
+		final PluginManager.PanelSnapshot acting = this.snapshot;
+		this.manager.invokeOnClientThread(new Runnable() {
+
+			public void run() {
+				try {
+					acting.menu(row, option);
+				} catch (Throwable error) {
+					jagex2.client.DevLog.log("PLUGIN", "a panel row menu threw", error);
+				}
+			}
+		});
 	}
 }

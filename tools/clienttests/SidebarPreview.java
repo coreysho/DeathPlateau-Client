@@ -403,6 +403,10 @@ public class SidebarPreview {
 				Thread.sleep(300);
 			}
 		}
+		// XP Tracker round: the built-in XP Tracker's page after a session of four skills.
+		if (args.length > 1 && args[1].equals("xptracker")) {
+			xpTrackerSession(client, manager, sidebar);
+		}
 		if (config) {
 			if (manager.getPlugins().isEmpty()) {
 				throw new IllegalStateException("no plugins to show a config page for");
@@ -462,5 +466,107 @@ public class SidebarPreview {
 		frame.dispose();
 		System.out.println("wrote " + out + " (" + manager.getPlugins().size() + " plugins)");
 		System.exit(0);
+	}
+
+	// ------------------------------------------------------------------ XP Tracker round
+
+	/**
+	 * The XP Tracker after a session: a login, then four skills trained over ten minutes on a
+	 * clock the preview owns, so the rates are what that session would really show rather than
+	 * the first-minute figure every box would read if the gains all landed in one millisecond.
+	 * Fishing is paused by its own menu, and Strength folded by a click, so both of those looks
+	 * are in the picture.
+	 */
+	static void xpTrackerSession(Client client, PluginManager manager, Sidebar sidebar) throws Exception {
+		PluginManager.Entry entry = null;
+		for (PluginManager.Entry e : manager.getPlugins()) {
+			if (e.key.equals("xp-tracker")) {
+				entry = e;
+			}
+		}
+		if (entry == null) {
+			throw new IllegalStateException("no xp-tracker plugin");
+		}
+		final long[] now = { 1_700_000_000_000L };
+		java.lang.reflect.Field pluginField = PluginManager.Entry.class.getDeclaredField("plugin");
+		pluginField.setAccessible(true);
+		Object plugin = pluginField.get(entry);
+		Class<?> clockType = Class.forName("jagex2.client.plugin.builtin.XpTracker$Clock");
+		Object clock = java.lang.reflect.Proxy.newProxyInstance(clockType.getClassLoader(),
+			new Class<?>[] { clockType }, new java.lang.reflect.InvocationHandler() {
+
+				public Object invoke(Object proxy, java.lang.reflect.Method method, Object[] a) {
+					return method.getName().equals("now") ? Long.valueOf(now[0]) : null;
+				}
+			});
+		java.lang.reflect.Field clockField = plugin.getClass().getDeclaredField("clock");
+		clockField.setAccessible(true);
+		clockField.set(plugin, clock);
+
+		client.ingame = true;
+		Client.localPlayer = new jagex2.dash3d.ClientPlayer();
+		Client.localPlayer.name = "Preview";
+		int[] xp = new int[23];
+		for (int i = 0; i < xp.length; i++) {
+			xp[i] = 20_000;
+		}
+		xp[8] = 350_000;     // woodcutting
+		xp[14] = 180_300;    // mining
+		xp[2] = 760_120;     // strength
+		xp[10] = 101_333;    // fishing
+		// The experience is in the client before the plugin starts, as it is when a player turns
+		// it on in game: it reads every skill then, and the login packets below are its sync.
+		for (int i = 0; i < xp.length; i++) {
+			client.skillExperience[i] = xp[i];
+		}
+		manager.setEnabled(entry, true);
+		for (int i = 0; i < xp.length; i++) {
+			manager.onStatChanged(i, 50, xp[i], 0);
+		}
+		manager.onClientTick(0);
+		// Ten minutes: a willow log every 6s, iron every 9s, a hit every 5s, a trout once.
+		int[] skill = { 10, 8, 14, 2 };
+		int[] every = { 600, 6, 9, 5 };
+		int[] amount = { 50, 68, 35, 40 };
+		for (int second = 1; second <= 600; second++) {
+			now[0] += 1000L;
+			for (int s = 0; s < skill.length; s++) {
+				if (second % every[s] == 0 || s == 0 && second == 5) {
+					xp[skill[s]] += amount[s];
+					client.skillExperience[skill[s]] = xp[skill[s]];
+					manager.onStatChanged(skill[s], 50, xp[skill[s]], amount[s]);
+				}
+			}
+			manager.onClientTick(0);
+		}
+		// Woodcutting last, so it is on top as the most recent.
+		xp[8] += 68;
+		client.skillExperience[8] = xp[8];
+		manager.onStatChanged(8, 50, xp[8], 68);
+		manager.onClientTick(0);
+
+		for (PluginManager.PanelSnapshot p : manager.snapshotPanels()) {
+			if (!p.entry.key.equals("xp-tracker")) {
+				continue;
+			}
+			for (ConfigList.Row row : p.rows) {
+				if (row.label.equals("Fishing")) {
+					p.menu(row, java.util.Arrays.asList(row.menu).indexOf("Pause"));
+				}
+				if (row.label.equals("Strength")) {
+					p.click(row.index);
+				}
+			}
+		}
+		manager.onClientTick(0);
+		Thread.sleep(250);
+		if (!sidebar.openPanel(entry.key)) {
+			throw new IllegalStateException("no rail tab for xp-tracker");
+		}
+		for (int i = 0; i < 3; i++) {
+			Thread.sleep(700);
+			manager.onClientTick(0);
+		}
+		Thread.sleep(400);
 	}
 }
