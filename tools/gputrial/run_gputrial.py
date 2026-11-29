@@ -8,7 +8,8 @@ Needs javac/java, a packed cache in ../DeathPlateau-Engine/data/pack (or DP_PACK
 with no display xvfb-run plus Mesa. LWJGL is downloaded from Maven Central into
 ~/.cache/deathplateau/lwjgl and checked against Maven's SHA-1 for each jar; it is never committed.
 
-Writes software.png, software-textured.png, gpu.png and diff.png and prints how close they are.
+Writes software.png, gpu.png and diff.png and prints how close they are. A last argument of
+"terrain" leaves the scenery out, as step 1 did. TRIAL_JAVA_OPTS passes extra JVM options.
 """
 import hashlib
 import os
@@ -86,7 +87,7 @@ def main():
         launcher = []
         if os.name != 'nt' and sys.platform != 'darwin' and not os.environ.get('DISPLAY') and shutil.which('xvfb-run'):
             launcher = ['xvfb-run', '-a', '-s', '-screen 0 1024x768x24']
-        cmd = launcher + ['java', '-Dorg.lwjgl.system.SharedLibraryExtractPath=' + os.path.join(work, 'natives'),
+        cmd = launcher + ['java'] + [a for a in os.environ.get('TRIAL_JAVA_OPTS', '').split() if a] + ['-Dorg.lwjgl.system.SharedLibraryExtractPath=' + os.path.join(work, 'natives'),
                           '-cp', cp + os.pathsep + classes, 'jagex2.client.GpuTerrainTrial', pack, out] + view
         return subprocess.run(cmd).returncode
     finally:

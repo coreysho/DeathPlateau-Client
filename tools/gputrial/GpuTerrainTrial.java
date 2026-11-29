@@ -21,13 +21,23 @@
  * where the two pictures differ, it is the rasteriser, not a second idea of what the ground is.
  *
  * KNOWN GAPS, which the report counts against the full job:
- *   - textures (water, paths) are drawn with their average colour, as the client's own low
- *     detail mode does; the software picture is taken in that mode too so the comparison is fair
+ *   - (step 1 only) textures were drawn with their average colour, as low detail does. Step 2
+ *     draws them for real: the client's own texels in a texture array, placed from each face's
+ *     P, M, N points and shaded with Pix3D's four brightness steps, against a high detail picture
+ *   - faces at the same depth (a window pane on its wall) are ordered by Model's face priorities
+ *     in software; the depth buffer here cannot tell them apart yet
+ *   - see-through faces are blended but not yet sorted back to front
  *   - the software renderer drops a whole tile when any corner is nearer than 50 units; the GPU
  *     clips the triangle at the near plane instead, so the bottom edge can differ by a sliver
  *   - painter's order versus a depth buffer: equal except where the software sort is wrong
  *
- * Usage: GpuTerrainTrial <packDir> <outDir> <squareX,squareZ> [yaw] [pitch] [height]
+ * STEP 2 (the owner's option A on #130) adds the scenery: every wall, wall decoration, ground
+ * decoration and placed loc the scene holds, each Model put where World3D.draw puts it (the same
+ * yaw, the same position) with the face colours Model's lighting gave it. Faces the client would
+ * cull as facing away are culled the same way, and see-through faces are blended after the solid
+ * ones. Mode "terrain" leaves the scenery out, as step 1 did.
+ *
+ * Usage: GpuTerrainTrial <packDir> <outDir> <squareX,squareZ> [yaw] [pitch] [height] [scene|terrain]
  */
 package jagex2.client;
 
@@ -47,10 +57,15 @@ import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL;
 
 import jagex2.dash3d.CollisionMap;
+import jagex2.dash3d.Decor;
 import jagex2.dash3d.Ground;
+import jagex2.dash3d.GroundDecor;
 import jagex2.dash3d.Model;
+import jagex2.dash3d.ModelSource;
 import jagex2.dash3d.QuickGround;
+import jagex2.dash3d.Sprite;
 import jagex2.dash3d.Square;
+import jagex2.dash3d.Wall;
 import jagex2.dash3d.World;
 import jagex2.dash3d.World3D;
 import jagex2.graphics.Pix2D;
@@ -64,6 +79,7 @@ public class GpuTerrainTrial {
 	static final int SCENE = 104;
 	static final int SQUARE = 64;
 	static final int MARGIN = 20;
+	static final int TEXTURES = 50;                       // Pix3D's texture slots
 
 	public static void main(String[] args) throws Exception {
 		File pack = new File(args[0]);
@@ -75,14 +91,19 @@ public class GpuTerrainTrial {
 		int yaw = args.length > 3 ? Integer.parseInt(args[3]) : 0;
 		int pitch = args.length > 4 ? Integer.parseInt(args[4]) : 300;
 		int lift = args.length > 5 ? Integer.parseInt(args[5]) : 900;
+		boolean scenery = !(args.length > 6 && "terrain".equals(args[6]));
 
 		long t0 = System.nanoTime();
+		Pix3D.lowMem = false;                               // high detail: 128px textures, perspective
 		WorldMapRender.loadConfig(pack);
+		if (scenery) {
+			WorldMapRender.loadModels(pack);
+		}
 		WorldMapRender.loadIndex(pack);
 		WorldMapRender.maps = new FileStream(5, 600000,
 			new RandomAccessFile(new File(pack, "main_file_cache.dat"), "r"),
 			new RandomAccessFile(new File(pack, "main_file_cache.idx4"), "r"));
-		World3D scene = build(WorldMapRender.gather(sx, sz, 0), sx, sz);
+		World3D scene = build(WorldMapRender.gather(sx, sz, 0), scenery ? WorldMapRender.gather(sx, sz, 1) : null, sx, sz);
 		System.out.printf("scene built from the cache: %d ms%n", (System.nanoTime() - t0) / 1000000);
 
 		// The camera: the middle of the square, `lift` units above its ground, looking `yaw`.
@@ -101,23 +122,25 @@ public class GpuTerrainTrial {
 		int[] soft = new int[W * H];
 		Pix2D.bind(W, H, soft);
 		Pix3D.init3D(H, W);
-		World3D.lowMem = true;
+		// High detail, as the GPU side: textured ground and models (step 1 compared low detail).
+		World3D.lowMem = false;
+		scene.draw(camX, 3, camY, camZ, yaw, pitch);       // once to warm Pix3D's texture pool
+		java.util.Arrays.fill(soft, 0);
 		long ts = System.nanoTime();
 		scene.draw(camX, 3, camY, camZ, yaw, pitch);
 		long softNs = System.nanoTime() - ts;
 		ImageIO.write(image(soft), "png", new File(out, "software.png"));
 
-		int[] textured = new int[W * H];
-		Pix2D.bind(W, H, textured);
-		World3D.lowMem = false;
-		scene.draw(camX, 3, camY, camZ, yaw, pitch);
-		ImageIO.write(image(textured), "png", new File(out, "software-textured.png"));
-		World3D.lowMem = true;
-
 		// ---------------------------------------------------------------- the same ground, on a GPU
 		Mesh mesh = mesh(scene, camX, camZ);
-		System.out.printf("terrain mesh: %d triangles from %d flat and %d shaped tiles%n",
-			mesh.count / 3, mesh.flat, mesh.shaped);
+		System.out.printf("terrain: %d triangles from %d flat and %d shaped tiles%n",
+			mesh.terrainEnd / 3, mesh.flat, mesh.shaped);
+		System.out.printf("textured triangles: %d%n", mesh.textured);
+		System.out.printf("scenery: %d solid and %d see-through triangles from %d models%n",
+			(mesh.count - mesh.terrainEnd) / 3, mesh.alphaCount / 3, mesh.models);
+		if (mesh.skipped > 0) {
+			System.out.printf("  %d animated locs left out (they need a logged-in client to choose a model)%n", mesh.skipped);
+		}
 		int[] gpu = new int[W * H];
 		long[] gpuNs = gl(mesh, camX, camY, camZ, yaw, pitch, gpu);
 		ImageIO.write(image(gpu), "png", new File(out, "gpu.png"));
@@ -165,7 +188,7 @@ public class GpuTerrainTrial {
 	}
 
 	/** MapSquare.build, terrain only: the square at MARGIN with its eight neighbours round it. */
-	static World3D build(byte[][][] land, int sx, int sz) {
+	static World3D build(byte[][][] land, byte[][][] locs, int sx, int sz) {
 		int[][][] heightmap = new int[4][SCENE + 1][SCENE + 1];
 		byte[][][] flags = new byte[4][SCENE][SCENE];
 		CollisionMap[] collision = new CollisionMap[4];
@@ -189,27 +212,93 @@ public class GpuTerrainTrial {
 			}
 		}
 		World3D scene = new World3D(heightmap, SCENE, 4, SCENE);
+		if (locs != null) {                                // as MapSquare: the neighbours' scenery too
+			for (int dx = -1; dx <= 1; dx++) {
+				for (int dz = -1; dz <= 1; dz++) {
+					byte[] scenery = locs[dx + 1][dz + 1];
+					if (scenery != null) {
+						world.method27(MARGIN + dz * SQUARE, collision, MARGIN + dx * SQUARE, scene, scenery);
+					}
+				}
+			}
+		}
 		World.field104 = 10;
 		World.field126 = 20;
 		world.method15(collision, scene);
 		return scene;
 	}
 
+	/**
+	 * Eight floats a vertex: x, y, z, colour, opacity, texture, u, v. For a plain face colour is a
+	 * Pix3D.colourTable index (HSL) and texture is -1. For a textured face colour is the shade Model
+	 * or World gave it (0 bright to 127 dark) and u, v place the vertex on the texture, worked out
+	 * from the face's P, M, N triangle as Pix3D.textureTriangle does. Terrain comes first, then
+	 * solid scenery; see-through faces go in their own buffer, drawn last.
+	 */
 	static final class Mesh {
-		FloatBuffer data = BufferUtils.createFloatBuffer(1 << 22);
+		FloatBuffer data = BufferUtils.createFloatBuffer(1 << 24);
+		FloatBuffer alpha = BufferUtils.createFloatBuffer(1 << 22);
 		int count;
+		int alphaCount;
+		int terrainEnd;
 		int flat;
 		int shaped;
+		int models;
+		int skipped;
+		int textured;
 
-		void vertex(int x, int y, int z, int hsl) {
-			this.data.put(x).put(y).put(z).put(hsl);
-			this.count++;
+		/** One triangle. tex is -1 for a plain one; p, m, n are its texture's P, M, N points. */
+		void tri(int[] a, int[] b, int[] c, float ca, float cb, float cc, float opacity, int tex, int[] p, int[] mm, int[] n) {
+			FloatBuffer to = opacity < 1f ? this.alpha : this.data;
+			float[] ua = UV0, ub = UV0, uc = UV0;
+			if (tex >= 0) {
+				this.textured++;
+				ua = uv(p, mm, n, a);
+				ub = uv(p, mm, n, b);
+				uc = uv(p, mm, n, c);
+			}
+			put(to, a, ca, opacity, tex, ua);
+			put(to, b, cb, opacity, tex, ub);
+			put(to, c, cc, opacity, tex, uc);
+			if (opacity < 1f) {
+				this.alphaCount += 3;
+			} else {
+				this.count += 3;
+			}
+		}
+
+		static void put(FloatBuffer to, int[] v, float colour, float opacity, int tex, float[] uv) {
+			to.put(v[0]).put(v[1]).put(v[2]).put(colour).put(opacity).put(tex).put(uv[0]).put(uv[1]);
 		}
 	}
 
+	static final float[] UV0 = { 0f, 0f };
+
 	/**
-	 * Every tile the software renderer could draw from here (the same 25-tile reach), as
-	 * triangles of x, y, z, hsl. The colours are World3D's low detail ones for a textured tile.
+	 * Where v falls on the texture laid across P (0,0), M (1,0) and N (0,1): v - P written as
+	 * u(M - P) + w(N - P) plus some of the plane's normal, solved for u and w.
+	 */
+	static float[] uv(int[] p, int[] m, int[] n, int[] v) {
+		double fx = m[0] - p[0], fy = m[1] - p[1], fz = m[2] - p[2];
+		double gx = n[0] - p[0], gy = n[1] - p[1], gz = n[2] - p[2];
+		double nx = fy * gz - fz * gy, ny = fz * gx - fx * gz, nz = fx * gy - fy * gx;
+		double ax = gy * nz - gz * ny, ay = gz * nx - gx * nz, az = gx * ny - gy * nx;    // g x normal
+		double bx = ny * fz - nz * fy, by = nz * fx - nx * fz, bz = nx * fy - ny * fx;    // normal x f
+		double dx = v[0] - p[0], dy = v[1] - p[1], dz = v[2] - p[2];
+		double du = fx * ax + fy * ay + fz * az, dw = gx * bx + gy * by + gz * bz;
+		if (du == 0 || dw == 0) {
+			return UV0;
+		}
+		return new float[] { (float) ((dx * ax + dy * ay + dz * az) / du), (float) ((dx * bx + dy * by + dz * bz) / dw) };
+	}
+
+	static int[] at(int x, int y, int z) {
+		return new int[] { x, y, z };
+	}
+
+	/**
+	 * Every tile the software renderer could draw from here (the same 25-tile reach), then every
+	 * model on those tiles.
 	 */
 	static Mesh mesh(World3D scene, int camX, int camZ) {
 		Mesh m = new Mesh();
@@ -226,71 +315,181 @@ public class GpuTerrainTrial {
 						flat(scene, m, s.field1384, level, x, z);
 					}
 					if (s.field1385 != null) {
-						shaped(scene, m, s.field1385);
+						shaped(m, s.field1385);
+					}
+				}
+			}
+		}
+		m.terrainEnd = m.count;
+		java.util.Set<Object> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Object, Boolean>());
+		for (int level = 0; level < 4; level++) {
+			Square[][] squares = scene.field1018[level];
+			for (int x = Math.max(0, cx - reach); x < Math.min(SCENE, cx + reach); x++) {
+				for (int z = Math.max(0, cz - reach); z < Math.min(SCENE, cz + reach); z++) {
+					for (Square s = squares[x][z]; s != null; s = s.field1402) {
+						scenery(m, s, seen, camX, camZ);
 					}
 				}
 			}
 		}
 		m.data.flip();
+		m.alpha.flip();
 		return m;
 	}
 
-	/** World3D.method315's two triangles: NE, NW, SE then SW, SE, NW. */
+	/** What World3D.draw hands to Model.method381 for one square, minus the moving entities. */
+	static void scenery(Mesh m, Square s, java.util.Set<Object> seen, int camX, int camZ) {
+		Wall w = s.field1386;
+		if (w != null && seen.add(w)) {
+			model(m, w.field1537, 0, w.field1533, w.field1532, w.field1534);
+			model(m, w.field1538, 0, w.field1533, w.field1532, w.field1534);
+		}
+		Decor d = s.field1387;
+		if (d != null && seen.add(d)) {
+			if ((d.field1409 & 0xFF) != 0) {
+				model(m, d.field1411, d.field1410, d.field1407, d.field1406, d.field1408);
+			} else if ((d.field1409 & 0x300) != 0) {
+				// A decoration on a diagonal wall: World3D draws the face on the camera's side of it.
+				int rx = d.field1407 - camX, rz = d.field1408 - camZ, rot = d.field1410;
+				int across = rot == 1 || rot == 2 ? -rx : rx;
+				int along = rot == 2 || rot == 3 ? -rz : rz;
+				if ((d.field1409 & 0x100) != 0 && along < across) {
+					model(m, d.field1411, rot * 512 + 256, d.field1407 + World3D.field1040[rot], d.field1406,
+						d.field1408 + World3D.field1041[rot]);
+				}
+				if ((d.field1409 & 0x200) != 0 && along > across) {
+					model(m, d.field1411, rot * 512 + 1280 & 0x7FF, d.field1407 + World3D.field1042[rot], d.field1406,
+						d.field1408 + World3D.field1043[rot]);
+				}
+			}
+		}
+		GroundDecor g = s.field1388;
+		if (g != null && seen.add(g)) {
+			model(m, g.field1313, 0, g.field1311, g.field1310, g.field1312);
+		}
+		for (int i = 0; i < s.field1390; i++) {
+			Sprite loc = s.field1391[i];
+			if (loc != null && seen.add(loc)) {               // a big loc is listed on every tile it covers
+				model(m, loc.field80, loc.field81, loc.field78, loc.field77, loc.field79);
+			}
+		}
+	}
+
+	/** One Model.method381: turned by yaw about its origin, moved to x, y, z, faces as the client lit them. */
+	static void model(Mesh m, ModelSource source, int yaw, int x, int y, int z) {
+		Model model;
+		try {
+			model = source instanceof Model ? (Model) source : source == null ? null : source.method239();
+		} catch (RuntimeException notOffline) {
+			// An animated loc (ClientLocAnim) asks the varbits which model it is, and there are none
+			// without a logged-in client. Animation is a later piece of the trial.
+			m.skipped++;
+			return;
+		}
+		if (model == null) {
+			return;
+		}
+		m.models++;
+		int sin = yaw == 0 ? 0 : Model.sinTable[yaw];
+		int cos = yaw == 0 ? 65536 : Model.cosTable[yaw];
+		int[][] v = new int[model.field1195][];
+		for (int i = 0; i < model.field1195; i++) {
+			int px = model.field1196[i], pz = model.field1198[i];
+			if (yaw != 0) {
+				int turned = sin * pz + cos * px >> 16;
+				pz = cos * pz - sin * px >> 16;
+				px = turned;
+			}
+			v[i] = at(x + px, y + model.field1197[i], z + pz);
+		}
+		for (int f = 0; f < model.field1199; f++) {
+			int info = model.field1206 == null ? 0 : model.field1206[f];
+			if (info == -1) {
+				continue;                                    // Model.method382 skips these
+			}
+			float opacity = model.field1208 == null ? 1f : (256 - (model.field1208[f] & 0xFF)) / 256f;
+			int type = info & 3;
+			int[] a = v[model.field1200[f]], b = v[model.field1201[f]], c = v[model.field1202[f]];
+			if (type == 0) {
+				m.tri(a, b, c, model.field1203[f], model.field1204[f], model.field1205[f], opacity, -1, null, null, null);
+			} else if (type == 1) {
+				float flatColour = model.field1203[f];
+				m.tri(a, b, c, flatColour, flatColour, flatColour, opacity, -1, null, null, null);
+			} else {
+				// Model.method383: types 2 and 3 are textured, P M N from textured face info >> 2,
+				// shaded per vertex (2) or across the whole face (3).
+				int tf = info >> 2;
+				int[] p = v[model.field1212[tf]], mm = v[model.field1213[tf]], n = v[model.field1214[tf]];
+				float sa = model.field1203[f];
+				float sb = type == 2 ? model.field1204[f] : sa;
+				float sc = type == 2 ? model.field1205[f] : sa;
+				m.tri(a, b, c, sa, sb, sc, opacity, model.faceColour[f], p, mm, n);
+			}
+		}
+	}
+
+	/** World3D.method315's two triangles: NE, NW, SE then SW, SE, NW, with its texture points. */
 	static void flat(World3D scene, Mesh m, QuickGround g, int level, int x, int z) {
 		int[][] h = scene.field1017[level];
 		int x0 = x << 7, z0 = z << 7, x1 = x0 + 128, z1 = z0 + 128;
-		int sw = g.field58, se = g.field59, ne = g.field60, nw = g.field61;
-		if (g.field62 != -1) {
-			int avg = World3D.field1062[g.field62];
-			sw = scene.method317(sw, avg);
-			se = scene.method317(se, avg);
-			ne = scene.method317(ne, avg);
-			nw = scene.method317(nw, avg);
-		} else if (ne == 12345678 && sw == 12345678) {
+		int[] sw = at(x0, h[x][z], z0), se = at(x1, h[x + 1][z], z0);
+		int[] ne = at(x1, h[x + 1][z + 1], z1), nw = at(x0, h[x][z + 1], z1);
+		int tex = g.field62;
+		if (tex == -1 && g.field60 == 12345678 && g.field58 == 12345678) {
 			return;
 		}
 		m.flat++;
-		if (g.field62 != -1 || g.field60 != 12345678) {
-			m.vertex(x1, h[x + 1][z + 1], z1, ne);
-			m.vertex(x0, h[x][z + 1], z1, nw);
-			m.vertex(x1, h[x + 1][z], z0, se);
+		if (tex != -1 || g.field60 != 12345678) {
+			if (tex == -1) {
+				m.tri(ne, nw, se, g.field60, g.field61, g.field59, 1f, -1, null, null, null);
+			} else if (g.field63) {
+				m.tri(ne, nw, se, g.field60, g.field61, g.field59, 1f, tex, sw, se, nw);
+			} else {
+				m.tri(ne, nw, se, g.field60, g.field61, g.field59, 1f, tex, ne, nw, se);
+			}
 		}
-		if (g.field62 != -1 || g.field58 != 12345678) {
-			m.vertex(x0, h[x][z], z0, sw);
-			m.vertex(x1, h[x + 1][z], z0, se);
-			m.vertex(x0, h[x][z + 1], z1, nw);
+		if (tex != -1 || g.field58 != 12345678) {
+			m.tri(sw, se, nw, g.field58, g.field59, g.field61, 1f, tex, sw, se, nw);
 		}
 	}
 
 	/** World3D.method316's triangles, from the Ground's own world-space vertices. */
-	static void shaped(World3D scene, Mesh m, Ground g) {
+	static void shaped(Mesh m, Ground g) {
 		m.shaped++;
 		for (int t = 0; t < g.field908.length; t++) {
-			int a = g.field905[t], b = g.field906[t], c = g.field907[t];
-			if (g.field911 != null && g.field911[t] != -1) {
-				int avg = World3D.field1062[g.field911[t]];
-				a = scene.method317(a, avg);
-				b = scene.method317(b, avg);
-				c = scene.method317(c, avg);
-			} else if (a == 12345678) {
+			int tex = g.field911 == null ? -1 : g.field911[t];
+			if (tex == -1 && g.field905[t] == 12345678) {
 				continue;
 			}
 			int i = g.field908[t], j = g.field909[t], k = g.field910[t];
-			m.vertex(g.field902[i], g.field903[i], g.field904[i], a);
-			m.vertex(g.field902[j], g.field903[j], g.field904[j], b);
-			m.vertex(g.field902[k], g.field903[k], g.field904[k], c);
+			int[] a = at(g.field902[i], g.field903[i], g.field904[i]);
+			int[] b = at(g.field902[j], g.field903[j], g.field904[j]);
+			int[] c = at(g.field902[k], g.field903[k], g.field904[k]);
+			if (tex == -1) {
+				m.tri(a, b, c, g.field905[t], g.field906[t], g.field907[t], 1f, -1, null, null, null);
+			} else if (g.field912) {
+				m.tri(a, b, c, g.field905[t], g.field906[t], g.field907[t], 1f, tex,
+					at(g.field902[0], g.field903[0], g.field904[0]), at(g.field902[1], g.field903[1], g.field904[1]),
+					at(g.field902[3], g.field903[3], g.field904[3]));
+			} else {
+				m.tri(a, b, c, g.field905[t], g.field906[t], g.field907[t], 1f, tex, a, b, c);
+			}
 		}
 	}
 
 	static final String VERTEX = "#version 330 core\n"
-		+ "layout(location = 0) in vec4 pos;\n"            // x, y, z, hsl
+		+ "layout(location = 0) in vec4 pos;\n"            // x, y, z, colour (HSL, or a texture's shade)
+		+ "layout(location = 1) in vec4 extra;\n"          // opacity, texture, u, v
 		+ "uniform ivec3 cam;\n"
 		+ "uniform vec4 rot;\n"                            // pitch sin, pitch cos, yaw sin, yaw cos
 		+ "uniform vec3 view;\n"                           // width, height, zoom
-		+ "noperspective out float hsl;\n"
+		+ "noperspective out float shade;\n"               // Pix3D interpolates colour in screen space
+		+ "out vec2 uv;\n"                                 // ...and texture coordinates with perspective
+		+ "flat out int tex;\n"
+		+ "out float alpha;\n"
 		+ "void main() {\n"
 		+ "  vec3 d = pos.xyz - vec3(cam);\n"
-		// World3D.method315/316: yaw about y, then pitch about x
+		// World3D.method315/316 and Model.method381: yaw about y, then pitch about x
 		+ "  float x1 = rot.w * d.x + rot.z * d.z;\n"
 		+ "  float z1 = rot.w * d.z - rot.z * d.x;\n"
 		+ "  float y1 = rot.y * d.y - rot.x * z1;\n"
@@ -301,16 +500,39 @@ public class GpuTerrainTrial {
 		+ "  float ny = 1.0 - sy / view.y * 2.0;\n"
 		+ "  float nz = (depth - 50.0) / (6000.0 - 50.0) * 2.0 - 1.0;\n"
 		+ "  gl_Position = vec4(nx * depth, ny * depth, nz * depth, depth);\n"
-		+ "  hsl = pos.w;\n"
+		+ "  shade = pos.w;\n"
+		+ "  alpha = extra.x;\n"
+		+ "  tex = int(extra.y);\n"
+		+ "  uv = extra.zw;\n"
 		+ "}\n";
 
 	static final String FRAGMENT = "#version 330 core\n"
-		+ "noperspective in float hsl;\n"
+		+ "noperspective in float shade;\n"
+		+ "in vec2 uv;\n"
+		+ "flat in int tex;\n"
+		+ "in float alpha;\n"
 		+ "uniform sampler2D palette;\n"                   // Pix3D.colourTable, 256 x 256
+		+ "uniform usampler2DArray texels;\n"              // Pix3D.getTexels, 128 x 128 each, packed RGB
 		+ "out vec4 colour;\n"
 		+ "void main() {\n"
-		+ "  int i = clamp(int(hsl), 0, 65535);\n"
-		+ "  colour = texelFetch(palette, ivec2(i & 255, i >> 8), 0);\n"
+		+ "  if (tex < 0) {\n"
+		+ "    int i = clamp(int(shade), 0, 65535);\n"
+		+ "    colour = texelFetch(palette, ivec2(i & 255, i >> 8), 0);\n"
+		+ "  } else {\n"
+		// Pix3D.textureRaster clamps rather than wraps, and a texel of 0 is a hole
+		+ "    ivec2 t = clamp(ivec2(floor(uv * 128.0)), ivec2(0), ivec2(127));\n"
+		+ "    uint c = texelFetch(texels, ivec3(t, tex), 0).r;\n"
+		+ "    if (c == 0u) discard;\n"
+		// Pix3D.getTexels' four brightness steps, picked by bits 4-5 of the shade, then halved by bit 6
+		+ "    int s = clamp(int(shade), 0, 127);\n"
+		+ "    int step = (s >> 4) & 3;\n"
+		+ "    if (step == 1) c = (c - (c >> 3)) & 0xF8F8FFu;\n"
+		+ "    else if (step == 2) c = (c - (c >> 2)) & 0xF8F8FFu;\n"
+		+ "    else if (step == 3) c = (c - (c >> 2) - (c >> 3)) & 0xF8F8FFu;\n"
+		+ "    c = c >> uint(s >> 6);\n"
+		+ "    colour = vec4(float((c >> 16) & 255u), float((c >> 8) & 255u), float(c & 255u), 255.0) / 255.0;\n"
+		+ "  }\n"
+		+ "  colour.a = alpha;\n"
 		+ "}\n";
 
 	/** Draws the mesh into an offscreen framebuffer and reads it back. Returns upload and frame time. */
@@ -355,6 +577,23 @@ public class GpuTerrainTrial {
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
+		// Every texture at 128 x 128, its first brightness step as Pix3D.getTexels builds it.
+		IntBuffer texels = BufferUtils.createIntBuffer(128 * 128 * TEXTURES);
+		for (int t = 0; t < TEXTURES; t++) {
+			int[] from = Pix3D.getTexels(t);
+			for (int i = 0; i < 128 * 128; i++) {
+				texels.put(from.length >= 65536 ? from[i] : 0);
+			}
+		}
+		texels.flip();
+		glActiveTexture(GL_TEXTURE1);
+		int array = glGenTextures();
+		glBindTexture(GL_TEXTURE_2D_ARRAY, array);
+		glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_R32UI, 128, 128, TEXTURES, 0, GL_RED_INTEGER, GL_UNSIGNED_INT, texels);
+		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+		glActiveTexture(GL_TEXTURE0);
+
 		int program = glCreateProgram();
 		glAttachShader(program, shader(GL_VERTEX_SHADER, VERTEX));
 		glAttachShader(program, shader(GL_FRAGMENT_SHADER, FRAGMENT));
@@ -368,26 +607,47 @@ public class GpuTerrainTrial {
 			Model.cosTable[pitch] / 65536f, Model.sinTable[yaw] / 65536f, Model.cosTable[yaw] / 65536f);
 		glUniform3f(glGetUniformLocation(program, "view"), W, H, Pix3D.zoom);
 		glUniform1i(glGetUniformLocation(program, "palette"), 0);
+		glUniform1i(glGetUniformLocation(program, "texels"), 1);
 
 		int vao = glGenVertexArrays();
 		glBindVertexArray(vao);
 		int vbo = glGenBuffers();
 		glBindBuffer(GL_ARRAY_BUFFER, vbo);
-		glBufferData(GL_ARRAY_BUFFER, mesh.data, GL_STATIC_DRAW);
-		glVertexAttribPointer(0, 4, GL_FLOAT, false, 16, 0L);
+		FloatBuffer all = BufferUtils.createFloatBuffer((mesh.count + mesh.alphaCount) * 8);
+		all.put(mesh.data).put(mesh.alpha).flip();
+		glBufferData(GL_ARRAY_BUFFER, all, GL_STATIC_DRAW);
+		glVertexAttribPointer(0, 4, GL_FLOAT, false, 32, 0L);
 		glEnableVertexAttribArray(0);
+		glVertexAttribPointer(1, 4, GL_FLOAT, false, 32, 16L);
+		glEnableVertexAttribArray(1);
 		glFinish();
 		long upload = System.nanoTime() - t0;
 
 		glViewport(0, 0, W, H);
 		glEnable(GL_DEPTH_TEST);
-		glDisable(GL_CULL_FACE);
 		long frame = Long.MAX_VALUE;
 		for (int run = 0; run < 20; run++) {                // the best of 20: the first pays for compiling
 			long t1 = System.nanoTime();
 			glClearColor(0, 0, 0, 0);
 			glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-			glDrawArrays(GL_TRIANGLES, 0, mesh.count);
+			// The ground, as step 1: no culling.
+			glDisable(GL_CULL_FACE);
+			glDrawArrays(GL_TRIANGLES, 0, mesh.terrainEnd);
+			// Models: Model.method382 draws a face only when it winds one way on the screen. With
+			// this projection that is GL's counter-clockwise (found by trying both: the other way
+			// shows the insides of the walls and loses the roofs).
+			glEnable(GL_CULL_FACE);
+			glFrontFace(GL_CCW);
+			glCullFace(GL_BACK);
+			glDrawArrays(GL_TRIANGLES, mesh.terrainEnd, mesh.count - mesh.terrainEnd);
+			// See-through faces last, blended, without writing depth. Not sorted yet: Model sorts
+			// them back to front by depth, and that is the next piece of the trial.
+			glEnable(GL_BLEND);
+			glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+			glDepthMask(false);
+			glDrawArrays(GL_TRIANGLES, mesh.count, mesh.alphaCount);
+			glDepthMask(true);
+			glDisable(GL_BLEND);
 			glFinish();
 			frame = Math.min(frame, System.nanoTime() - t1);
 		}
@@ -397,7 +657,7 @@ public class GpuTerrainTrial {
 		for (int y = 0; y < H; y++) {
 			for (int x = 0; x < W; x++) {
 				int at = ((H - 1 - y) * W + x) * 4;            // GL's rows run bottom to top
-				int a = pixels.get(at + 3) & 255;
+				int a = pixels.get(at + 3) & 255;              // 0 only where nothing was drawn
 				into[y * W + x] = a == 0 ? 0
 					: (pixels.get(at) & 255) << 16 | (pixels.get(at + 1) & 255) << 8 | pixels.get(at + 2) & 255;
 			}
