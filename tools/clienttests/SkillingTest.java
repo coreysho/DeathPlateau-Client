@@ -686,14 +686,16 @@ public class SkillingTest {
 		check(!has("Logs cut:"), "woodcutting: the reset follows the setting, 1 minute");
 		set("woodcutting", "statTimeout", "5");
 
+		// OFF FIRST. ctx.notify says nothing twice within a second and a half of real time, so a
+		// silence straight after a notification would prove nothing about the setting.
+		set("woodcutting", "showNestNotification", "false");
 		int before = chatCount();
 		chat(WoodcuttingPlugin.NEST_MESSAGE);
-		check(chatCount() > before && lastChat().indexOf("nest") >= 0, "woodcutting: a falling nest is notified");
-		set("woodcutting", "showNestNotification", "false");
+		check(chatCount() == before, "woodcutting: no nest notification with the setting off");
+		set("woodcutting", "showNestNotification", "true");
 		before = chatCount();
 		chat(WoodcuttingPlugin.NEST_MESSAGE);
-		check(chatCount() == before, "woodcutting: ...and not with the notification off");
-		set("woodcutting", "showNestNotification", "true");
+		check(chatCount() > before && lastChat().indexOf("nest") >= 0, "woodcutting: ...and a falling nest is notified with it on");
 
 		chat("You get some logs.");
 		logout();
@@ -781,6 +783,13 @@ public class SkillingTest {
 		inv.invSlotObjCount[3] = 1;
 		pass(600L);
 		check("2".equals(value("Total mined:")), "mining: essence arriving when not mining is not counted");
+		logout();
+		login();
+		anim(BRONZE_PICK);
+		inv.invSlotObjId[4] = ess + 1;
+		inv.invSlotObjCount[4] = 1;
+		pass(600L);
+		check(!has("Total mined:"), "mining: after a logout the pack is looked at afresh, not compared with before");
 		Component.types = null;
 		Component.data = null;
 		logout();
