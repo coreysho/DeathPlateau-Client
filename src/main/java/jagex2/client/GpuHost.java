@@ -12,7 +12,8 @@ package jagex2.client;
  * WHAT IT DOES: hands the finished frame to a presenter instead of drawing it on the window, and -
  * when the presenter is also a SceneHook - hands it the 3D scene as World3D.draw left it, after
  * which the client fills the viewport with HOLE so the GPU's picture shows through everything the
- * client then draws over the scene (names, hitsplats, the interface).
+ * client then draws over the scene (names, hitsplats, the interface). On those frames World3D.draw
+ * runs pick-only (Pix3D.pickOnly): menus and clicks, no pixels.
  * With no presenter installed - the default, and every frame of every session unless a player turns
  * the GPU plugin on - every method here is a no-op and the client draws as it always has.
  */
@@ -45,6 +46,13 @@ public final class GpuHost {
 		 */
 		boolean sceneDrawn(jagex2.dash3d.World3D scene, int camX, int camY, int camZ, int yaw, int pitch, int topLevel,
 			int reach, int zoom, int centreX, int centreY, int vpX, int vpY, int vpW, int vpH);
+
+		/**
+		 * Asked just before World3D.draw (phase 4): whether sceneDrawn will return true this frame.
+		 * True and the software renderer only picks - works out menus and clicks - and paints
+		 * nothing. Getting it wrong costs one black viewport, never a wrong click.
+		 */
+		boolean drawsScene();
 	}
 
 	/**
@@ -96,6 +104,21 @@ public final class GpuHost {
 	 */
 	public static boolean isBrowser() {
 		return System.getProperty("lostcity.cachedir") != null || System.getProperty("lostcity.ws") != null;
+	}
+
+	/** Called before World3D.draw; true when the software renderer need only pick this frame. */
+	static boolean drawsScene() {
+		Presenter p = presenter;
+		if (!(p instanceof SceneHook)) {
+			return false;
+		}
+		try {
+			return ((SceneHook) p).drawsScene();
+		} catch (Throwable error) {
+			presenter = null;
+			DevLog.log("GPU", "the GPU scene failed, back to software drawing", error);
+			return false;
+		}
 	}
 
 	/** Called after World3D.draw; true when the viewport is to be filled with HOLE. */

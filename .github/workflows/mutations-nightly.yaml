@@ -121,6 +121,7 @@ jobs:
           - chatcommands
           - friendmenu
           - settingsprofiles
+          - pickonly
     steps:
     - uses: actions/checkout@v7
       with:

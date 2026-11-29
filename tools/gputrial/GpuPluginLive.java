@@ -25,11 +25,142 @@ import javax.imageio.ImageIO;
 import jagex2.client.Client;
 import jagex2.client.GpuHost;
 import jagex2.client.plugin.PluginManager;
+import jagex2.dash3d.Model;
+import jagex2.dash3d.World3D;
+import jagex2.graphics.Pix3D;
 import sign.signlink;
 
 public class GpuPluginLive extends CourseCam {
 
 	static Frame window;
+
+	// HOW LONG THE SCENE TAKES ON THE GAME THREAD: from getTopLevel, called just before World3D.draw,
+	// to draw2DEntityElements, called just after the GPU hook - so World3D.draw plus, with the
+	// plugin on, the GPU scene's prepare. Summed over a window of frames, then reset.
+	static long sceneNs;
+	static int sceneFrames;
+	static long sceneStart;
+
+	public int getTopLevel() {
+		int top = super.getTopLevel();
+		if (twinFrames > 0) {
+			twinFrames--;
+			twin(top);
+		}
+		sceneStart = System.nanoTime();
+		return top;
+	}
+
+	// THE SAME FRAME, PAINTED AND PICK-ONLY. Called just before the client's own World3D.draw, with
+	// this frame's players and NPCs already in the scene: the scene is drawn twice here at the same
+	// camera and mouse, once painting and once with Pix3D.pickOnly, and what each picked - the menu's
+	// models (Model.field1256) and the tile (World3D.clickTileX/Z) - is compared. Nothing walks or
+	// animates between the two, so they must agree exactly; the client's own draw then runs as ever.
+	static volatile int twinFrames;
+	static int twins;
+	static int twinsSame;
+	static int twinsWithModels;
+	static String twinFirstDiff;
+
+	void twin(int top) {
+		World3D sc = this.scene;
+		if (sc == null) {
+			return;
+		}
+		boolean armed = World3D.field1044;
+		int armX = World3D.field1045, armY = World3D.field1046, tileX = World3D.clickTileX, tileZ = World3D.clickTileZ;
+		int zoom = Pix3D.zoom;
+		Pix3D.zoom = layoutInt("zoom");
+		String[] picked = new String[2];
+		for (int pass = 0; pass < 2; pass++) {
+			Model.checkHover = true;
+			Model.pickedCount = 0;
+			Model.mouseX = this.mouseX - layoutInt("vpX");
+			Model.mouseY = this.mouseY - layoutInt("vpY");
+			sc.method312(Model.mouseX, Model.mouseY);
+			Pix3D.pickOnly = pass == 1;
+			try {
+				sc.draw(this.cameraX, top, this.cameraY, this.cameraZ, this.cameraYaw, this.cameraPitch);
+			} finally {
+				Pix3D.pickOnly = false;
+			}
+			StringBuilder b = new StringBuilder("tile " + World3D.clickTileX + "," + World3D.clickTileZ + " models");
+			for (int i = 0; i < Model.pickedCount; i++) {
+				b.append(' ').append(Model.field1256[i]);
+			}
+			picked[pass] = b.toString();
+			if (pass == 0 && Model.pickedCount > 0) {
+				twinsWithModels++;
+			}
+		}
+		twins++;
+		if (picked[0].equals(picked[1])) {
+			twinsSame++;
+		} else if (twinFirstDiff == null) {
+			twinFirstDiff = "painted: " + picked[0] + "; pick-only: " + picked[1];
+		}
+		Pix3D.zoom = zoom;
+		Model.pickedCount = 0;
+		World3D.clickTileX = tileX;
+		World3D.clickTileZ = tileZ;
+		World3D.field1044 = armed;
+		World3D.field1045 = armX;
+		World3D.field1046 = armY;
+	}
+
+	public void draw2DEntityElements() {
+		if (sceneStart != 0) {
+			sceneNs += System.nanoTime() - sceneStart;
+			sceneFrames++;
+			sceneStart = 0;
+		}
+		super.draw2DEntityElements();
+	}
+
+	/** The scene's average time over the next n frames, in milliseconds. */
+	static double sceneMs(int n) throws Exception {
+		synchronized (LOCK) {
+			sceneNs = 0;
+			sceneFrames = 0;
+		}
+		waitFrames(n);
+		synchronized (LOCK) {
+			return sceneFrames == 0 ? -1 : sceneNs / 1e6 / sceneFrames;
+		}
+	}
+
+	/** Points over the viewport the menu and the tile pick are read at, both ways. */
+	static final int[][] POINTS = new int[30][];
+	static {
+		int i = 0;
+		for (int y = 0; y < 5; y++) {
+			for (int x = 0; x < 6; x++) {
+				POINTS[i++] = new int[] { 4 + 40 + x * 82, 4 + 30 + y * 68 };
+			}
+		}
+	}
+
+	/** At each point: the menu under the cursor, then the tile the pick lands on. */
+	static String[] menusAndPicks(Robot robot) throws Exception {
+		Point at = app.getLocationOnScreen();
+		String[] seen = new String[POINTS.length * 2];
+		for (int i = 0; i < POINTS.length; i++) {
+			robot.mouseMove(at.x + POINTS[i][0], at.y + POINTS[i][1]);
+			waitFrames(4);
+			// EVERY ROW SEEN OVER SIX FRAMES. An animated loc - the fountain's water - is hit-tested
+			// face by face as it moves, so its row comes and goes between frames with the software
+			// renderer drawing too; one frame's menu is a sample, six frames' rows are the answer.
+			java.util.TreeSet<String> rows = new java.util.TreeSet<String>();
+			for (int k = 0; k < 6; k++) {
+				rows.addAll(menu());
+				waitFrames(2);
+			}
+			seen[i * 2] = String.join(" | ", rows);
+			int[] tile = pickAt(POINTS[i][0], POINTS[i][1]);
+			seen[i * 2 + 1] = tile == null ? "none" : tile[0] + "," + tile[1];
+		}
+		return seen;
+	}
 
 	public static void main(String[] args) {
 		try {
@@ -90,6 +221,9 @@ public class GpuPluginLive extends CourseCam {
 			reference.getGraphics().drawImage(canvas, 0, 0, null);
 		}
 		ImageIO.write(reference, "png", new File(out, "fixed-software.png"));
+		double softMs = sceneMs(60);
+		Robot robot = new Robot();
+		String[] softSeen = menusAndPicks(robot);
 
 		// ON. The way the sidebar's switch does it: on the game thread.
 		final PluginManager pm = (PluginManager) get("plugins");
@@ -119,9 +253,48 @@ public class GpuPluginLive extends CourseCam {
 		compare("fixed");
 		scene("fixed", reference);
 
+		// PHASE 4: THE SOFTWARE RENDERER ONLY PICKS. Menus and the clicked tile come from projected
+		// points, not painted pixels. Exactly, frame by frame: at each point the same frame is drawn
+		// painted and pick-only, and the two must pick the same things (twin, above).
+		Point at0 = app.getLocationOnScreen();
+		for (int i = 0; i < POINTS.length; i++) {
+			robot.mouseMove(at0.x + POINTS[i][0], at0.y + POINTS[i][1]);
+			waitFrames(3);
+			twinFrames = 4;
+			for (int k = 0; k < 40 && twinFrames > 0; k++) {
+				waitFrames(1);
+			}
+		}
+		check("pick-only picks what painting picks, frame for frame (" + twinsSame + " of " + twins + " frames the same, "
+			+ twinsWithModels + " with a model under the cursor)", twins >= POINTS.length * 3 && twinsSame == twins
+			&& twinsWithModels > 0, twinFirstDiff == null ? "" : twinFirstDiff);
+		// AND IN PLAY: the menus and tiles the client actually builds with the GPU on, against the ones
+		// it built with software. Romeo walks and the fountain's water animates between the two passes,
+		// so the menus are logged, not judged; the tiles under them do not move and must match.
+		String[] gpuSeen = menusAndPicks(robot);
+		int menusSame = 0, picksSame = 0, things = 0;
+		for (int i = 0; i < POINTS.length; i++) {
+			boolean m = softSeen[i * 2].equals(gpuSeen[i * 2]);
+			boolean t = softSeen[i * 2 + 1].equals(gpuSeen[i * 2 + 1]);
+			menusSame += m ? 1 : 0;
+			picksSame += t ? 1 : 0;
+			if (gpuSeen[i * 2].split(" \\| ").length > 2) {
+				things++;
+			}
+			log.println("  point " + POINTS[i][0] + "," + POINTS[i][1] + (m ? " menu same" : " menu DIFFERS")
+				+ (t ? ", tile same" : ", tile DIFFERS") + "\n    software: " + softSeen[i * 2] + " @ " + softSeen[i * 2 + 1]
+				+ "\n    gpu:      " + gpuSeen[i * 2] + " @ " + gpuSeen[i * 2 + 1]);
+		}
+		check("the client builds menus with the scene on the GPU (" + things + " of " + POINTS.length + " points with something on"
+			+ " them; " + menusSame + " the same as in software, the rest walked or animated)", things > 0, "");
+		check("and the tile under the cursor is picked as before (" + picksSame + " of " + POINTS.length + ")",
+			picksSame >= POINTS.length - 3, "");
+		double gpuMs = sceneMs(60);
+		say(String.format("  the scene on the game thread: %.1f ms a frame in software, %.1f ms with the GPU plugin"
+			+ " (picking plus the GPU's prepare)", softMs, gpuMs));
+
 		// THE MOUSE STILL REACHES THE GAME, now that the canvas is what the pointer is over.
 		Point at = app.getLocationOnScreen();
-		Robot robot = new Robot();
 		robot.mouseMove(at.x + 301, at.y + 203);
 		waitFrames(10);
 		check("the mouse reaches the game through the canvas (at " + app.mouseX + "," + app.mouseY + ")",
@@ -208,7 +381,8 @@ public class GpuPluginLive extends CourseCam {
 			Object canvas = field(presenter, "canvas");
 			Object scene = field(canvas, "scene");
 			say("  scene: " + field(scene, "rebuilt") + " chunks built again on the last frame, prepare " + field(scene, "lastPrepareMs")
-				+ " ms, draw " + field(scene, "lastDrawMs") + " ms");
+				+ " ms (checking chunks " + field(scene, "lastCheckUs") + " us, posing moving things " + field(scene, "lastMovingUs")
+				+ " us), draw " + field(scene, "lastDrawMs") + " ms");
 		} catch (Throwable ignored) {
 			say("  (no scene timings: " + ignored + ")");
 		}

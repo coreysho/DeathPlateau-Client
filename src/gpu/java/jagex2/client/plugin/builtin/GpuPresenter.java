@@ -181,9 +181,13 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 	 * render(). Refused - the client keeps its own picture of the scene - while the canvas is not
 	 * what is on the screen.
 	 */
+	public boolean drawsScene() {
+		return GpuHost.ingame() && this.canvas.isVisible() && this.canvas.isDisplayable();
+	}
+
 	public boolean sceneDrawn(jagex2.dash3d.World3D scene, int camX, int camY, int camZ, int yaw, int pitch, int topLevel,
 		int reach, int zoom, int centreX, int centreY, int vpX, int vpY, int vpW, int vpH) {
-		if (!GpuHost.ingame() || !this.canvas.isVisible() || !this.canvas.isDisplayable()) {
+		if (!this.drawsScene()) {
 			return false;
 		}
 		this.canvas.scene.prepare(scene, camX, camY, camZ, yaw, pitch, topLevel, reach, zoom, centreX, centreY, vpX, vpY, vpW, vpH);

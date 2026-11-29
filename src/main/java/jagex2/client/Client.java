@@ -9022,11 +9022,18 @@ public class Client extends GameShell implements PixMap.Target {
 		// at the layout's projection. Everything after - interfaces, whose models are drawn at 377's
 		// fixed scale - at 512.
 		Pix3D.zoom = this.layout.zoom;
-		this.scene.draw(this.cameraX, var4, this.cameraY, this.cameraZ, this.cameraYaw, this.cameraPitch);
+		// With the GPU plugin drawing the scene, the software renderer only picks: every face is
+		// still projected and hit-tested for the menu and the clicked tile, none is painted.
+		Pix3D.pickOnly = GpuHost.installed() && GpuHost.drawsScene();
+		try {
+			this.scene.draw(this.cameraX, var4, this.cameraY, this.cameraZ, this.cameraYaw, this.cameraPitch);
+		} finally {
+			Pix3D.pickOnly = false;
+		}
 		// THE GPU PLUGIN'S SCENE (DeathPlateau-Bugs#131). Before clearLocChanges, which takes this
 		// frame's players and NPCs back out of the scene. When the plugin draws the scene, the
 		// viewport becomes HOLE and everything drawn over it from here on lands on top of the GPU's
-		// picture. The software draw above still runs: menus and clicks come from it (for now).
+		// picture.
 		if (GpuHost.installed() && GpuHost.sceneDrawn(this.scene, this.cameraX, this.cameraY, this.cameraZ, this.cameraYaw,
 			this.cameraPitch, var4, World3D.drawDistance, Pix3D.zoom, Pix3D.centerX, Pix3D.centerY,
 			this.layout.resizable ? 0 : this.layout.vpX, this.layout.resizable ? 0 : this.layout.vpY, Pix2D.width2d, Pix2D.height2d)) {

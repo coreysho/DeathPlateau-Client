@@ -52,6 +52,18 @@ public class Pix3D extends Pix2D {
 	@ObfuscatedName("YIBHWZVJ.S")
 	public static int[] textureCycle;
 
+	/**
+	 * PICK ONLY (DeathPlateau-Bugs#131, phase 4). Set by Client.drawScene around World3D.draw while the
+	 * GPU plugin draws the scene: World3D and Model still project every face and still work out what
+	 * is under the mouse - menu entries (Model.pickedCount) and the clicked tile (World3D.clickTileX)
+	 * come from those projected points, never from pixels - but the three triangle fillers below
+	 * return without painting, since the viewport is about to be handed to the GPU anyway.
+	 * A textured face still counts as used this frame, so Client.updateTextures keeps animating the
+	 * water and lava the GPU is drawing. Never set outside that one call: interface models (item
+	 * icons, chat heads) are drawn with the same fillers.
+	 */
+	public static boolean pickOnly;
+
 	/** Filled with nothing, handed out for a texture id the cache has no image for. */
 	public static int[] missingTexels;
 
@@ -398,6 +410,9 @@ public class Pix3D extends Pix2D {
 
 	@ObfuscatedName("YIBHWZVJ.a(IIIIIIIII)V")
 	public static void gouraudTriangle(int arg0, int arg1, int arg2, int arg3, int arg4, int arg5, int arg6, int arg7, int arg8) {
+		if (pickOnly) {
+			return;
+		}
 		int var9 = 0;
 		int var10 = 0;
 		if (arg0 != arg1) {
@@ -1014,6 +1029,9 @@ public class Pix3D extends Pix2D {
 
 	@ObfuscatedName("YIBHWZVJ.a(IIIIIII)V")
 	public static void flatTriangle(int arg0, int arg1, int arg2, int arg3, int arg4, int arg5, int arg6) {
+		if (pickOnly) {
+			return;
+		}
 		int var7 = 0;
 		if (arg0 != arg1) {
 			var7 = (arg4 - arg3 << 16) / (arg1 - arg0);
@@ -1475,6 +1493,12 @@ public class Pix3D extends Pix2D {
 
 	@ObfuscatedName("YIBHWZVJ.a(IIIIIIIIIIIIIIIIIII)V")
 	public static void textureTriangle(int arg0, int arg1, int arg2, int arg3, int arg4, int arg5, int arg6, int arg7, int arg8, int arg9, int arg10, int arg11, int arg12, int arg13, int arg14, int arg15, int arg16, int arg17, int arg18) {
+		if (pickOnly) {
+			if (arg18 >= 0 && arg18 < TEXTURE_COUNT) {
+				textureCycle[arg18] = cycle++;
+			}
+			return;
+		}
 		int[] var19 = getTexels(arg18);
 		opaque = !textureTranslucent[arg18];
 		int var20 = arg9 - arg10;
