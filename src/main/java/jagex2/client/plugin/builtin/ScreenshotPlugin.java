@@ -55,7 +55,7 @@ public final class ScreenshotPlugin extends Plugin implements ScreenshotRules.Sw
 	public boolean notifyWhenTaken = true;
 
 	@ConfigItem(keyName = "hotkey", name = "Hotkey",
-		description = "A character, or F1 to F12.")
+		description = "A key, or F1 to F12.")
 	public String hotkey = "";
 
 	@ConfigItem(keyName = "screenshotLevels", name = "Screenshot levels",

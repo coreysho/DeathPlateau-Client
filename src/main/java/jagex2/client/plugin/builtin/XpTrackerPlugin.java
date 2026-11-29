@@ -513,7 +513,10 @@ public final class XpTrackerPlugin extends Plugin {
 		return index >= 0 && index < this.rows.size() ? this.rows.get(index).intValue() : -2;
 	}
 
-	/** The detail line of a skill's box: its four readings and its levels, one to a line. */
+	/**
+	 * The detail of a skill's box: its four readings and its levels, one to a line. The page's
+	 * wrapper breaks at each newline, so the readings line up from box to box as RuneLite's do.
+	 */
 	String detail(int skill, XpTracker.Snapshot s) {
 		StringBuilder out = new StringBuilder();
 		String[] chosen = { this.xpPanelLabel1, this.xpPanelLabel2, this.xpPanelLabel3, this.xpPanelLabel4 };
@@ -521,7 +524,7 @@ public final class XpTrackerPlugin extends Plugin {
 			if (isCombat(skill) && isActions(chosen[i])) {
 				continue;
 			}
-			out.append(unbroken(key(chosen[i]) + ": " + reading(chosen[i], s))).append(' ');
+			out.append(unbroken(key(chosen[i]) + ": " + reading(chosen[i], s))).append('\n');
 		}
 		return out.append(unbroken(levels(s))).toString();
 	}

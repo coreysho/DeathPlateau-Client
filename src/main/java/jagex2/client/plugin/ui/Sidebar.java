@@ -519,15 +519,31 @@ public final class Sidebar extends JPanel {
 		return label;
 	}
 
-	/** Breaks text into lines no wider than the width, as HTML the label can render. */
+	/**
+	 * Breaks text into lines no wider than the width, as HTML the label can render. A newline in
+	 * the text always starts a new line - the XP tracker's box puts one reading to a line, as
+	 * RuneLite's does, rather than letting them run on and wrap wherever they happen to.
+	 */
 	private static String wrap(JLabel label, String text, java.awt.Font font, int width) {
 		java.awt.FontMetrics metrics;
 		try {
 			metrics = label.getFontMetrics(font);
 		} catch (Throwable error) {
-			return escape(text);          // no metrics available: one long line beats no label
+			return escape(text.replace('\n', ' '));   // no metrics available: one long line beats no label
 		}
 		StringBuilder html = new StringBuilder("<html>");
+		String[] paragraphs = text.split("\n", -1);
+		for (int p = 0; p < paragraphs.length; p++) {
+			if (p > 0) {
+				html.append("<br>");
+			}
+			wrapParagraph(html, paragraphs[p], metrics, width);
+		}
+		return html.append("</html>").toString();
+	}
+
+	/** One paragraph of {@link #wrap}: words onto lines no wider than the width. */
+	private static void wrapParagraph(StringBuilder html, String text, java.awt.FontMetrics metrics, int width) {
 		StringBuilder line = new StringBuilder();
 		String[] words = text.split(" ");
 		for (int i = 0; i < words.length; i++) {
@@ -558,8 +574,7 @@ public final class Sidebar extends JPanel {
 				line.append(candidate);
 			}
 		}
-		html.append(escape(line.toString())).append("</html>");
-		return html.toString();
+		html.append(escape(line.toString()));
 	}
 
 	private static String escape(String text) {
