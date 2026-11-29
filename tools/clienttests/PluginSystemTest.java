@@ -1198,8 +1198,8 @@ public class PluginSystemTest {
 			check(false, "a plugins folder can be made under this run's home directory");
 			return;
 		}
-		File[] copied = new File[3];
-		String[] names = { "future.jar", "current.jar", "linkage.jar" };
+		File[] copied = new File[4];
+		String[] names = { "future.jar", "current.jar", "linkage.jar", "retired.jar" };
 		try {
 			for (int i = 0; i < names.length; i++) {
 				copied[i] = new File(folder, names[i]);
@@ -1230,6 +1230,20 @@ public class PluginSystemTest {
 				check(refused.source.endsWith("future.jar"),
 					"...and the jar it came from (" + refused.source + ")");
 			}
+
+			// A hub plugin a built-in replaced (DeathPlateau-Bugs#127): refused before it runs,
+			// and reported with what replaced it, so it stays visible and removable.
+			check(entry(manager, "xptracker") == null, "the retired hub XP tracker did not load");
+			check(!new File(witness.getPath() + ".retired").exists(),
+				"...and was never constructed");
+			PluginManager.Refused retired = refused(manager, "XP tracker");
+			check(retired != null && retired.reason.indexOf("replaced by the built-in XP Tracker") >= 0,
+				"...and is reported as replaced by the built-in XP Tracker: \""
+					+ (retired == null ? "not listed" : retired.reason) + "\"");
+			check(entry(manager, "xp-tracker") != null, "...while the built-in XP Tracker loads as before");
+			check("the built-in XP Tracker".equals(PluginManager.replacedByBuiltIn("xptracker"))
+					&& PluginManager.replacedByBuiltIn("xp-tracker") == null,
+				"only the hub key is retired, not the built-in's own");
 
 			// The other half: a jar that declares nothing and breaks anyway. It must come back
 			// off, and the reason must say what it was looking for rather than leaving a
