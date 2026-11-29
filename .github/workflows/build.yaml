@@ -57,6 +57,7 @@ jobs:
         repository: coreysho/DeathPlateau-Engine
         ref: 377-wip
         path: engine
+        token: ${{ secrets.CROSS_REPO_READ }}
 
     # THE SAME WAY RELEASE.YML BUILDS IT. This jar is what the suite job downloads and what two
     # of the driven runners read, so building it from a different table than a release would mean
@@ -113,6 +114,7 @@ jobs:
         repository: coreysho/DeathPlateau-Content
         ref: 377-wip
         path: DeathPlateau-Content
+        token: ${{ secrets.CROSS_REPO_READ }}
 
     # THE ENGINE, AND A CACHE PACKED OUT OF IT. Three suites read real squares, real map icons
     # and a real login out of data/pack, and with no engine here all three printed SKIP on every
@@ -126,6 +128,7 @@ jobs:
         repository: coreysho/DeathPlateau-Engine
         ref: 377-wip
         path: Engine-TS
+        token: ${{ secrets.CROSS_REPO_READ }}
 
     # The engine compiles content from ../content whatever BUILD_SRC_DIR says, so it has to be
     # there under that name. A link rather than a second checkout: the content clone is 350MB.

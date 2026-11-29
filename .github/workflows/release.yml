@@ -66,6 +66,7 @@ jobs:
         repository: coreysho/DeathPlateau-Engine
         ref: 377-wip
         path: engine
+        token: ${{ secrets.CROSS_REPO_READ }}
 
     # The same jar gradlew.bat build makes locally - not the proguard one. And now literally the
     # same: the same wrapper, so the same Gradle, rather than two pins that happened to agree.
