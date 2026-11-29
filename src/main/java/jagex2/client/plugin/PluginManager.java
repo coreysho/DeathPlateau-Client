@@ -86,7 +86,12 @@ public final class PluginManager {
 		"jagex2.client.plugin.builtin.TimersPlugin",
 		"jagex2.client.plugin.builtin.BossTimersPlugin",
 		"jagex2.client.plugin.builtin.ScreenshotPlugin",
-		"jagex2.client.plugin.builtin.ChatCommandsPlugin"
+		"jagex2.client.plugin.builtin.ChatCommandsPlugin",
+		// RuneLite's skilling session plugins, each its own row so they switch on separately.
+		"jagex2.client.plugin.builtin.WoodcuttingPlugin",
+		"jagex2.client.plugin.builtin.FishingPlugin",
+		"jagex2.client.plugin.builtin.MiningPlugin",
+		"jagex2.client.plugin.builtin.CookingPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */

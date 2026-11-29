@@ -106,6 +106,7 @@ jobs:
           - pestcontrol
           - questhelper
           - rooftest
+          - skilling
           - skilltest
           - slayer
           - titlescreen

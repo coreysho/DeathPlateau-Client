@@ -198,6 +198,9 @@ package jagex2.client.plugin;
  *     <li>{@link jagex2.client.plugin.event.ChatMessage#id} and {@code ctx.editChatMessage}: a chat
  *         line rewritten after it went in, by its number, as RuneLite answers "!lvl wc". On this
  *         screen only - nothing is sent, and nobody else sees it.</li>
+ *     <li>{@code ctx.getPlayerAnimation}: the seq the local player is playing, or -1. What
+ *         RuneLite's Woodcutting, Fishing, Mining and Cooking plugins judge "is skilling" by.
+ *         A read; nothing here plays one.</li>
  *     </ul></dd>
  * </dl>
  */
