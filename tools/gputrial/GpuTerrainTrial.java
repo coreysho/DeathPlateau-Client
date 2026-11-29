@@ -24,9 +24,10 @@
  *   - (step 1 only) textures were drawn with their average colour, as low detail does. Step 2
  *     draws them for real: the client's own texels in a texture array, placed from each face's
  *     P, M, N points and shaded with Pix3D's four brightness steps, against a high detail picture
- *   - faces at the same depth (a window pane on its wall) are ordered by Model's face priorities
- *     in software; the depth buffer here cannot tell them apart yet
- *   - see-through faces are blended but not yet sorted back to front
+ *   - faces at the same depth are settled as the software renderer's paint order settles them:
+ *     by layer (ground, walls and locs, ground decorations, wall decorations) and by Model's face
+ *     priority, as a small nudge towards the camera (NUDGE)
+ *   - see-through faces are sorted back to front once, on the CPU, for the one camera
  *   - the software renderer drops a whole tile when any corner is nearer than 50 units; the GPU
  *     clips the triangle at the near plane instead, so the bottom edge can differ by a sliver
  *   - painter's order versus a depth buffer: equal except where the software sort is wrong
@@ -79,7 +80,17 @@ public class GpuTerrainTrial {
 	static final int SCENE = 104;
 	static final int SQUARE = 64;
 	static final int MARGIN = 20;
-	static final int TEXTURES = 50;                       // Pix3D's texture slots
+	static final int TEXTURES = Pix3D.TEXTURE_COUNT;      // 128 in this client, not 377's 50
+	static final int LAYER_WALL = 1;                      // walls and locs
+	static final int LAYER_GROUND_DECOR = 2;
+	static final int LAYER_DECOR = 3;                     // wall decorations: window panes, torches
+	/**
+	 * How far, in world units towards the camera, each layer is moved for the depth test. The
+	 * software renderer paints a tile's wall decorations after its wall, so a window pane set a
+	 * little INTO the wall still shows; a depth buffer would hide it. A quarter of a tile lets a
+	 * decoration beat its own wall. Ground decorations get a little, to beat the ground under them.
+	 */
+	static final float[] NUDGE = { 0f, 0f, 1f, 32f };
 
 	public static void main(String[] args) throws Exception {
 		File pack = new File(args[0]);
@@ -229,15 +240,15 @@ public class GpuTerrainTrial {
 	}
 
 	/**
-	 * Eight floats a vertex: x, y, z, colour, opacity, texture, u, v. For a plain face colour is a
+	 * Nine floats a vertex: x, y, z, colour, opacity, texture, u, v, bias. For a plain face colour is a
 	 * Pix3D.colourTable index (HSL) and texture is -1. For a textured face colour is the shade Model
 	 * or World gave it (0 bright to 127 dark) and u, v place the vertex on the texture, worked out
 	 * from the face's P, M, N triangle as Pix3D.textureTriangle does. Terrain comes first, then
 	 * solid scenery; see-through faces go in their own buffer, drawn last.
 	 */
 	static final class Mesh {
-		FloatBuffer data = BufferUtils.createFloatBuffer(1 << 24);
-		FloatBuffer alpha = BufferUtils.createFloatBuffer(1 << 22);
+		FloatBuffer data = BufferUtils.createFloatBuffer(9 << 21);
+		FloatBuffer alpha = BufferUtils.createFloatBuffer(9 << 19);
 		int count;
 		int alphaCount;
 		int terrainEnd;
@@ -246,6 +257,14 @@ public class GpuTerrainTrial {
 		int models;
 		int skipped;
 		int textured;
+		/**
+		 * Which of two faces at the same depth shows, as the software renderer settles it: by draw
+		 * order between models (ground, then walls and locs, then ground decorations, then wall
+		 * decorations, each painted over what came before) and by Model's face priority (0-11)
+		 * inside one. Turned into a nudge towards the camera, in world units: NUDGE for the layer
+		 * plus 0.01 a priority step, which settles ties and nothing else.
+		 */
+		float bias;
 
 		/** One triangle. tex is -1 for a plain one; p, m, n are its texture's P, M, N points. */
 		void tri(int[] a, int[] b, int[] c, float ca, float cb, float cc, float opacity, int tex, int[] p, int[] mm, int[] n) {
@@ -267,8 +286,8 @@ public class GpuTerrainTrial {
 			}
 		}
 
-		static void put(FloatBuffer to, int[] v, float colour, float opacity, int tex, float[] uv) {
-			to.put(v[0]).put(v[1]).put(v[2]).put(colour).put(opacity).put(tex).put(uv[0]).put(uv[1]);
+		void put(FloatBuffer to, int[] v, float colour, float opacity, int tex, float[] uv) {
+			to.put(v[0]).put(v[1]).put(v[2]).put(colour).put(opacity).put(tex).put(uv[0]).put(uv[1]).put(this.bias);
 		}
 	}
 
@@ -320,7 +339,7 @@ public class GpuTerrainTrial {
 				}
 			}
 		}
-		m.terrainEnd = m.count;
+		m.terrainEnd = m.count;                         // the ground: layer 0, bias 0
 		java.util.Set<Object> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Object, Boolean>());
 		for (int level = 0; level < 4; level++) {
 			Square[][] squares = scene.field1018[level];
@@ -341,42 +360,42 @@ public class GpuTerrainTrial {
 	static void scenery(Mesh m, Square s, java.util.Set<Object> seen, int camX, int camZ) {
 		Wall w = s.field1386;
 		if (w != null && seen.add(w)) {
-			model(m, w.field1537, 0, w.field1533, w.field1532, w.field1534);
-			model(m, w.field1538, 0, w.field1533, w.field1532, w.field1534);
+			model(m, LAYER_WALL, w.field1537, 0, w.field1533, w.field1532, w.field1534);
+			model(m, LAYER_WALL, w.field1538, 0, w.field1533, w.field1532, w.field1534);
 		}
 		Decor d = s.field1387;
 		if (d != null && seen.add(d)) {
 			if ((d.field1409 & 0xFF) != 0) {
-				model(m, d.field1411, d.field1410, d.field1407, d.field1406, d.field1408);
+				model(m, LAYER_DECOR, d.field1411, d.field1410, d.field1407, d.field1406, d.field1408);
 			} else if ((d.field1409 & 0x300) != 0) {
-				// A decoration on a diagonal wall: World3D draws the face on the camera's side of it.
-				int rx = d.field1407 - camX, rz = d.field1408 - camZ, rot = d.field1410;
-				int across = rot == 1 || rot == 2 ? -rx : rx;
-				int along = rot == 2 || rot == 3 ? -rz : rz;
-				if ((d.field1409 & 0x100) != 0 && along < across) {
-					model(m, d.field1411, rot * 512 + 256, d.field1407 + World3D.field1040[rot], d.field1406,
+				// A decoration on a diagonal wall has a face for each side it is flagged for (0x100,
+				// 0x200). World3D picks one by where the camera is; here both are drawn and culling
+				// and the depth test keep the one facing the camera, which needs no camera at all.
+				int rot = d.field1410;
+				if ((d.field1409 & 0x100) != 0) {
+					model(m, LAYER_DECOR, d.field1411, rot * 512 + 256, d.field1407 + World3D.field1040[rot], d.field1406,
 						d.field1408 + World3D.field1041[rot]);
 				}
-				if ((d.field1409 & 0x200) != 0 && along > across) {
-					model(m, d.field1411, rot * 512 + 1280 & 0x7FF, d.field1407 + World3D.field1042[rot], d.field1406,
+				if ((d.field1409 & 0x200) != 0) {
+					model(m, LAYER_DECOR, d.field1411, rot * 512 + 1280 & 0x7FF, d.field1407 + World3D.field1042[rot], d.field1406,
 						d.field1408 + World3D.field1043[rot]);
 				}
 			}
 		}
 		GroundDecor g = s.field1388;
 		if (g != null && seen.add(g)) {
-			model(m, g.field1313, 0, g.field1311, g.field1310, g.field1312);
+			model(m, LAYER_GROUND_DECOR, g.field1313, 0, g.field1311, g.field1310, g.field1312);
 		}
 		for (int i = 0; i < s.field1390; i++) {
 			Sprite loc = s.field1391[i];
 			if (loc != null && seen.add(loc)) {               // a big loc is listed on every tile it covers
-				model(m, loc.field80, loc.field81, loc.field78, loc.field77, loc.field79);
+				model(m, LAYER_WALL, loc.field80, loc.field81, loc.field78, loc.field77, loc.field79);
 			}
 		}
 	}
 
 	/** One Model.method381: turned by yaw about its origin, moved to x, y, z, faces as the client lit them. */
-	static void model(Mesh m, ModelSource source, int yaw, int x, int y, int z) {
+	static void model(Mesh m, int layer, ModelSource source, int yaw, int x, int y, int z) {
 		Model model;
 		try {
 			model = source instanceof Model ? (Model) source : source == null ? null : source.method239();
@@ -408,6 +427,7 @@ public class GpuTerrainTrial {
 				continue;                                    // Model.method382 skips these
 			}
 			float opacity = model.field1208 == null ? 1f : (256 - (model.field1208[f] & 0xFF)) / 256f;
+			m.bias = NUDGE[layer] + 0.01f * (model.field1207 == null ? 0 : model.field1207[f]);
 			int type = info & 3;
 			int[] a = v[model.field1200[f]], b = v[model.field1201[f]], c = v[model.field1202[f]];
 			if (type == 0) {
@@ -480,6 +500,7 @@ public class GpuTerrainTrial {
 	static final String VERTEX = "#version 330 core\n"
 		+ "layout(location = 0) in vec4 pos;\n"            // x, y, z, colour (HSL, or a texture's shade)
 		+ "layout(location = 1) in vec4 extra;\n"          // opacity, texture, u, v
+		+ "layout(location = 2) in float bias;\n"          // world units towards the camera
 		+ "uniform ivec3 cam;\n"
 		+ "uniform vec4 rot;\n"                            // pitch sin, pitch cos, yaw sin, yaw cos
 		+ "uniform vec3 view;\n"                           // width, height, zoom
@@ -498,7 +519,8 @@ public class GpuTerrainTrial {
 		+ "  float sy = y1 * view.z / depth + view.y * 0.5;\n"
 		+ "  float nx = sx / view.x * 2.0 - 1.0;\n"
 		+ "  float ny = 1.0 - sy / view.y * 2.0;\n"
-		+ "  float nz = (depth - 50.0) / (6000.0 - 50.0) * 2.0 - 1.0;\n"
+		// The depth buffer is linear in depth here, about 0.0004 units a step.
+		+ "  float nz = (depth - bias - 50.0) / (6000.0 - 50.0) * 2.0 - 1.0;\n"
 		+ "  gl_Position = vec4(nx * depth, ny * depth, nz * depth, depth);\n"
 		+ "  shade = pos.w;\n"
 		+ "  alpha = extra.x;\n"
@@ -613,13 +635,15 @@ public class GpuTerrainTrial {
 		glBindVertexArray(vao);
 		int vbo = glGenBuffers();
 		glBindBuffer(GL_ARRAY_BUFFER, vbo);
-		FloatBuffer all = BufferUtils.createFloatBuffer((mesh.count + mesh.alphaCount) * 8);
-		all.put(mesh.data).put(mesh.alpha).flip();
+		FloatBuffer all = BufferUtils.createFloatBuffer((mesh.count + mesh.alphaCount) * 9);
+		all.put(mesh.data).put(backToFront(mesh.alpha, camX, camY, camZ, yaw, pitch)).flip();
 		glBufferData(GL_ARRAY_BUFFER, all, GL_STATIC_DRAW);
-		glVertexAttribPointer(0, 4, GL_FLOAT, false, 32, 0L);
+		glVertexAttribPointer(0, 4, GL_FLOAT, false, 36, 0L);
 		glEnableVertexAttribArray(0);
-		glVertexAttribPointer(1, 4, GL_FLOAT, false, 32, 16L);
+		glVertexAttribPointer(1, 4, GL_FLOAT, false, 36, 16L);
 		glEnableVertexAttribArray(1);
+		glVertexAttribPointer(2, 1, GL_FLOAT, false, 36, 32L);
+		glEnableVertexAttribArray(2);
 		glFinish();
 		long upload = System.nanoTime() - t0;
 
@@ -640,8 +664,7 @@ public class GpuTerrainTrial {
 			glFrontFace(GL_CCW);
 			glCullFace(GL_BACK);
 			glDrawArrays(GL_TRIANGLES, mesh.terrainEnd, mesh.count - mesh.terrainEnd);
-			// See-through faces last, blended, without writing depth. Not sorted yet: Model sorts
-			// them back to front by depth, and that is the next piece of the trial.
+			// See-through faces last, farthest first (backToFront), blended, without writing depth.
 			glEnable(GL_BLEND);
 			glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 			glDepthMask(false);
@@ -665,6 +688,46 @@ public class GpuTerrainTrial {
 		glfwDestroyWindow(window);
 		glfwTerminate();
 		return new long[] { upload, frame };
+	}
+
+	/**
+	 * See-through triangles, farthest first, by the depth of their middle from this camera - what
+	 * Model.method382 does with its depth buckets before it paints. A GPU renderer has to redo this
+	 * whenever the camera moves; RuneLite does it in a compute shader, which is why it needs
+	 * OpenGL 4.3. Here, with one camera, it is done once on the CPU.
+	 */
+	static FloatBuffer backToFront(FloatBuffer alpha, int camX, int camY, int camZ, int yaw, int pitch) {
+		final int floats = 27;                              // three vertices of nine floats
+		int tris = alpha.remaining() / floats;
+		float[] all = new float[tris * floats];
+		alpha.get(all);
+		Integer[] order = new Integer[tris];
+		final float[] depth = new float[tris];
+		float ps = Model.sinTable[pitch] / 65536f, pc = Model.cosTable[pitch] / 65536f;
+		float ys = Model.sinTable[yaw] / 65536f, yc = Model.cosTable[yaw] / 65536f;
+		for (int t = 0; t < tris; t++) {
+			order[t] = t;
+			float dx = 0, dy = 0, dz = 0;
+			for (int v = 0; v < 3; v++) {
+				dx += all[t * floats + v * 9] - camX;
+				dy += all[t * floats + v * 9 + 1] - camY;
+				dz += all[t * floats + v * 9 + 2] - camZ;
+			}
+			float z1 = yc * dz - ys * dx;
+			depth[t] = ps * dy + pc * z1;
+		}
+		java.util.Arrays.sort(order, new java.util.Comparator<Integer>() {
+
+			public int compare(Integer a, Integer b) {
+				return Float.compare(depth[b], depth[a]);
+			}
+		});
+		FloatBuffer sorted = BufferUtils.createFloatBuffer(all.length);
+		for (int t = 0; t < tris; t++) {
+			sorted.put(all, order[t] * floats, floats);
+		}
+		sorted.flip();
+		return sorted;
 	}
 
 	static int shader(int type, String source) {
