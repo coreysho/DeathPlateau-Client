@@ -13177,7 +13177,10 @@ public class Client extends GameShell implements PixMap.Target {
 		if (var3 >= 2000) {
 			var3 -= 2000;
 		}
-		return var3 == 762;
+		// 775 as well as 762: for a name already on the list the top row is "Remove friend", and a
+		// left-click on a friend's chat line ran it, removing them with no confirmation
+		// (DeathPlateau-Bugs#126). A left-click on a name opens the menu, whichever row is on top.
+		return var3 == 762 || var3 == 775;
 	}
 
 	@ObfuscatedName("client.h(II)V")
