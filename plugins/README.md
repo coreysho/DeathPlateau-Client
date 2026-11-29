@@ -282,7 +282,7 @@ public class MyToolPlugin extends Plugin {
 | 12 | The dialogue on screen: `ctx.getDialogueOptions`, `ctx.getDialogueOptionBounds`, `ctx.requestChatRedraw`, and `Overlay.LAYER_CHAT`. |
 | 15 | The info box row (`InfoBox`, `Plugin.addInfoBox` / `removeInfoBox` / `hasInfoBox`), `ctx.getComponentSprite`, and three events about you and the scene: `GraphicChanged`, `AnimationChanged`, `NpcDespawned`. |
 | 15 | Screenshot and Chat commands: `ctx.captureFrame` (a picture of the next frame, optionally inside the window), `ctx.getScreenshotDirectory`, `ctx.getChatInterfaceId`, `ctx.getInterfaceText`, `ChatMessage.id` and `ctx.editChatMessage` (a chat line rewritten on this screen only). |
-| 16 | Drawing on items (`ItemOverlay`, `ItemSlot`, `Plugin.addItemOverlay` / `removeItemOverlay`, `OverlayGraphics.itemOutline` / `itemFill`) and rows of your own on an item's menu (`ItemMenuOpening`, `ItemMenuOptionClicked`). |
+| 16 | Drawing on items (`ItemOverlay`, `ItemSlot`, `Plugin.addItemOverlay` / `removeItemOverlay`, `OverlayGraphics.itemOutline` / `itemFill`) and rows of your own on an item's menu (`ItemMenuOpening`, `ItemMenuOptionClicked`). Attack Styles: `ctx.getTabInterfaceId` (which interface a side tab shows; tab 0 is the combat tab the server picks for the weapon) and `Plugin.setHiddenComponents` (components the client neither draws nor lets the player click while the plugin runs; nothing is sent, and they come back when it stops). |
 
 Note what did **not** move the level: Alt-drag arrived between 1 and 2 and a plugin calls nothing
 for it - overlays became movable underneath them. A level only goes up when there is something new
@@ -809,6 +809,21 @@ cooldown on the caster, and the Abyssal tentacle's bind.
 **Boss timers** starts a box when a boss you can see dies, counting down to its return. The table
 is generated from the content by `tools/bosstimers/make_bosses.py` - the content's own boss list
 and each npc's `respawnrate` - so it is this server's times, not Old School's.
+
+### Attack Styles and Ammo, in detail
+
+Both are RuneLite's plugins of the same name. **Attack Styles** names the style you fight with and
+what it trains - "Aggressive (Strength)", "Longrange (Ranged and Defence)" - from the combat tab the
+server put up (`ctx.getTabInterfaceId(0)`) and the style varp. The table behind it is generated from
+the content by `tools/attackstyles/make_styles.py`: the tab each weapon category shows, its style
+rows, what `give_combat_experience` awards, and each tab's buttons. Warn for a skill and the box
+turns red; Remove warned styles takes those buttons off the tab with `setHiddenComponents`, so they
+are neither drawn nor clickable. Hitpoints is never named.
+
+**Ammo** puts the ammo slot on the info box row with how many are left - or the weapon, when it is a
+pile you throw (darts, knives, throwing axes, javelins, chinchompas). The slots and the thrown
+weapons are generated from the content by `tools/ammo/make_ammo.py`. A toxic blowpipe shows its
+darts as its last Check said, because the server does not send the darts varp.
 
 ## Restyling the right-click menu
 

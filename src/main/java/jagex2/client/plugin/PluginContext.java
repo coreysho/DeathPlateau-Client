@@ -2059,4 +2059,20 @@ public final class PluginContext {
 		ClientPlayer self = Client.localPlayer;
 		return self == null ? -1 : self.field1171;
 	}
+
+	// ------------------------------------------------------------------ level 16: Attack Styles
+
+	/**
+	 * The interface a side tab is showing, or -1 for none: what the server's last IF_SETTAB for
+	 * that tab said. Tab 0 is the combat options tab.
+	 *
+	 * WHAT IT IS FOR. The client is never told a weapon's category, but the server tells it which
+	 * combat tab to show for it (~update_weapon_category), and that tab is exactly the category's
+	 * list of styles. So "which tab is in slot 0" plus the style varp is how RuneLite's Attack
+	 * Styles knows that the player is on Aggressive. A read; only the server sets a tab.
+	 */
+	public int getTabInterfaceId(int tab) {
+		int[] tabs = this.client.tabInterfaceId;
+		return tabs == null || tab < 0 || tab >= tabs.length ? -1 : tabs[tab];
+	}
 }

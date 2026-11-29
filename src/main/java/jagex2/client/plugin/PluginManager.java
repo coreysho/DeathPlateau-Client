@@ -95,7 +95,10 @@ public final class PluginManager {
 		// Item identification, Item charges and Inventory tags round.
 		"jagex2.client.plugin.builtin.ItemIdentificationPlugin",
 		"jagex2.client.plugin.builtin.ItemChargesPlugin",
-		"jagex2.client.plugin.builtin.InventoryTagsPlugin"
+		"jagex2.client.plugin.builtin.InventoryTagsPlugin",
+		// Combat round: RuneLite's Attack Styles and Ammo.
+		"jagex2.client.plugin.builtin.AttackStylesPlugin",
+		"jagex2.client.plugin.builtin.AmmoPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */
@@ -1831,5 +1834,25 @@ public final class PluginManager {
 		}
 		this.bus.post(new jagex2.client.plugin.event.ItemMenuOptionClicked(option, target, componentId, slot, itemId,
 			quantity, ItemSlot.whereIs(componentId)));
+	}
+
+	// ---- Attack Styles (API 16): components a running plugin has hidden (Plugin.setHiddenComponents).
+
+	/**
+	 * Whether a running plugin has asked for a component not to be drawn or clicked. Asked by the
+	 * client for every child of every interface it draws or hit-tests, so it is one check per
+	 * plugin and nothing more when no plugin is running.
+	 */
+	public boolean isComponentHidden(int comId) {
+		if (this.idle()) {
+			return false;
+		}
+		for (int i = 0; i < this.entries.size(); i++) {
+			Entry entry = this.entries.get(i);
+			if (entry.enabled && entry.plugin.hidesComponent(comId)) {
+				return true;
+			}
+		}
+		return false;
 	}
 }

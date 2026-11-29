@@ -14367,6 +14367,9 @@ public class Client extends GameShell implements PixMap.Target {
 			int var12 = arg2.childX[var11] + arg1;
 			int var13 = arg2.childY[var11] + arg0 - arg3;
 			Component var14 = Component.get(arg2.children[var11]);
+			if (this.plugins != null && this.plugins.isComponentHidden(var14.id)) {
+				continue; // Attack Styles: a style button a plugin has taken off the tab
+			}
 			int var15 = var14.field710 + var12;
 			int var16 = var14.field741 + var13;
 			if (var14.clientCode > 0) {
@@ -15250,6 +15253,9 @@ public class Client extends GameShell implements PixMap.Target {
 			int var11 = arg1.childX[var10] + arg4;
 			int var12 = arg1.childY[var10] + arg0 - arg3;
 			Component var13 = Component.get(arg1.children[var10]);
+			if (this.plugins != null && this.plugins.isComponentHidden(var13.id)) {
+				continue; // Attack Styles: nor can a hidden button be hovered or clicked
+			}
 			int var14 = var13.field710 + var11;
 			int var15 = var13.field741 + var12;
 			if ((var13.overlayer >= 0 || var13.overColour != 0) && arg5 >= var14 && arg7 >= var15 && arg5 < var13.width + var14 && arg7 < var13.height + var15) {
