@@ -4549,6 +4549,10 @@ public class Client extends GameShell implements PixMap.Target {
 				// which lands in rememberToken below. A login that asked for no token saves the
 				// name just the same, so the card is still there to click.
 				LoginProfiles.remember(arg0);
+				// A settings profile linked to this account loads now (DeathPlateau-Bugs#129).
+				if (this.plugins != null) {
+					this.plugins.onLoginAccepted(arg0);
+				}
 				this.out.pos = 0;
 				this.sendLootFeedHello();
 				// A new login starts the xp drop guard over: the stats that follow are this account's, not gains.
@@ -4733,6 +4737,10 @@ public class Client extends GameShell implements PixMap.Target {
 				// which lands in rememberToken below. A login that asked for no token saves the
 				// name just the same, so the card is still there to click.
 				LoginProfiles.remember(arg0);
+				// A settings profile linked to this account loads now (DeathPlateau-Bugs#129).
+				if (this.plugins != null) {
+					this.plugins.onLoginAccepted(arg0);
+				}
 				this.out.pos = 0;
 				this.sendLootFeedHello();
 				// A new login starts the xp drop guard over: the stats that follow are this account's, not gains.

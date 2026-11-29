@@ -85,6 +85,13 @@ public final class PluginConfig {
 		private final boolean colour;
 		private final String[] choices;
 
+		/**
+		 * The field's value before any saved setting was read into it - what the plugin declares
+		 * as its default. Kept so a settings profile that never set this item reads as the
+		 * default, rather than as whatever the previous profile had (DeathPlateau-Bugs#129).
+		 */
+		Object declaredDefault;
+
 		Item(Field field, Object target, ConfigItem annotation) {
 			this.field = field;
 			this.target = target;
@@ -152,7 +159,7 @@ public final class PluginConfig {
 			return value == null ? "" : String.valueOf(value);
 		}
 
-		private Object read() {
+		Object read() {
 			try {
 				return this.field.get(this.target);
 			} catch (Throwable error) {
@@ -203,6 +210,7 @@ public final class PluginConfig {
 					continue;
 				}
 				Item item = new Item(field, plugin, annotation);
+				item.declaredDefault = item.read();
 				this.items.add(item);
 				this.load(item);
 			}
@@ -251,6 +259,26 @@ public final class PluginConfig {
 		this.store.put(this.pluginKey + "." + item.key, item.isBoolean() ? (item.booleanValue() ? "1" : "0") : text);
 		this.store.save();
 		return true;
+	}
+
+	/**
+	 * Reads every setting again from the store, which a settings profile switch has just pointed
+	 * at another file. An item the new profile never set goes back to its declared default.
+	 * Writes fields a running plugin reads, so it runs on the game thread, as set() does.
+	 */
+	void reload() {
+		for (int i = 0; i < this.items.size(); i++) {
+			Item item = this.items.get(i);
+			if (this.store.get(this.pluginKey + "." + item.key) == null) {
+				try {
+					item.field.set(item.target, item.declaredDefault);
+				} catch (Throwable error) {
+					DevLog.log("PLUGIN", "could not restore the default of " + this.pluginKey + "." + item.key + ": " + error);
+				}
+			} else {
+				this.load(item);
+			}
+		}
 	}
 
 	private void load(Item item) {

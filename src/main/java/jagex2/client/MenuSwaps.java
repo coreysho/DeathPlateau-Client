@@ -291,7 +291,7 @@ public final class MenuSwaps {
 
 		BufferedReader reader = null;
 		try {
-			File file = new File(sign.signlink.findcachedir() + FILE_NAME);
+			File file = SettingsProfiles.file(FILE_NAME);
 			if (!file.exists()) {
 				return;
 			}
@@ -328,7 +328,7 @@ public final class MenuSwaps {
 	public static void save() {
 		PrintWriter writer = null;
 		try {
-			writer = new PrintWriter(new FileWriter(sign.signlink.findcachedir() + FILE_NAME));
+			writer = new PrintWriter(new FileWriter(SettingsProfiles.file(FILE_NAME)));
 			writer.println("version=" + FILE_VERSION);
 			for (int i = 0; i < count; i++) {
 				writer.println(kind[i] + "|" + target[i] + "|" + verb[i]);
