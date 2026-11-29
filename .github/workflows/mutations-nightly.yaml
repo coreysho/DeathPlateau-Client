@@ -120,6 +120,7 @@ jobs:
           - screenshots
           - chatcommands
           - friendmenu
+          - settingsprofiles
     steps:
     - uses: actions/checkout@v7
       with:

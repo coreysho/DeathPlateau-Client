@@ -438,7 +438,7 @@ public final class GroundItemPrefs {
 
 		BufferedReader reader = null;
 		try {
-			File file = new File(sign.signlink.findcachedir() + FILE_NAME);
+			File file = SettingsProfiles.file(FILE_NAME);
 			if (!file.exists()) {
 				return;
 			}
@@ -497,7 +497,7 @@ public final class GroundItemPrefs {
 	public static void save() {
 		PrintWriter writer = null;
 		try {
-			writer = new PrintWriter(new FileWriter(sign.signlink.findcachedir() + FILE_NAME));
+			writer = new PrintWriter(new FileWriter(SettingsProfiles.file(FILE_NAME)));
 			writer.println("version=" + FILE_VERSION);
 			writer.println("radius=" + radius);
 			writer.println("minvalue=" + minValue);

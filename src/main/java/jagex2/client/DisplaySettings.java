@@ -127,7 +127,33 @@ public final class DisplaySettings {
 	}
 
 	private static File file() {
-		return new File(new File(System.getProperty("user.home"), ".deathplateau"), FILE_NAME);
+		return SettingsProfiles.file(FILE_NAME);
+	}
+
+	/**
+	 * Every setting back to what a new install has, then the active profile's file read over it.
+	 * For a settings profile switch (DeathPlateau-Bugs#129): load() alone keeps the current value
+	 * for any key the file does not mention, which would carry the old profile's choices across.
+	 * The values here are the field initialisers above, which are what a player with no file gets.
+	 */
+	public static void reload() {
+		mode = Layout.FIXED;
+		width = 1024;
+		height = 768;
+		maximized = false;
+		drawDistance = 25;
+		panelScale = Layout.SCALE_FIXED;
+		gameScale = 100;
+		smoothScale = false;
+		stretched = false;
+		stretchAspect = true;
+		stretchInteger = false;
+		hideSidebar = false;
+		hideChat = false;
+		for (int i = 0; i < hudOffsets.length; i++) {
+			hudOffsets[i] = 0;
+		}
+		load();
 	}
 
 	private static void load() {

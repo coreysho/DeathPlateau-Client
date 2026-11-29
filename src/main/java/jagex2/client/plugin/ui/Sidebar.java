@@ -56,6 +56,7 @@ public final class Sidebar extends JPanel {
 	private static final String CARD_HUB = "hub";
 	private static final String CARD_DISPLAY = "display";
 	private static final String CARD_QOL = "qol";
+	private static final String CARD_PROFILES = "profiles";
 
 	/** A plugin's own page. One card, reused: the rail decides which panel it is showing. */
 	private static final String CARD_PANEL = "panel";
@@ -69,6 +70,7 @@ public final class Sidebar extends JPanel {
 	private final PanelPage panel;
 	private final DisplayPanel display;
 	private final QolPanel qol;
+	private final ProfilesPanel profiles;
 
 	/** The rail, kept so plugin tabs can be rebuilt into it when plugins come and go. */
 	private JPanel rail;
@@ -94,6 +96,7 @@ public final class Sidebar extends JPanel {
 		this.panel = new PanelPage(manager);
 		this.display = new DisplayPanel(manager);
 		this.qol = new QolPanel(manager);
+		this.profiles = new ProfilesPanel(manager);
 
 		this.setLayout(new BorderLayout());
 		this.setBackground(Theme.BACKGROUND);
@@ -107,6 +110,7 @@ public final class Sidebar extends JPanel {
 		this.pages.add(this.panel, CARD_PANEL);
 		this.pages.add(this.display, CARD_DISPLAY);
 		this.pages.add(this.qol, CARD_QOL);
+		this.pages.add(this.profiles, CARD_PROFILES);
 		this.add(this.pages, BorderLayout.CENTER);
 
 		this.add(this.buildRail(), BorderLayout.EAST);
@@ -243,6 +247,7 @@ public final class Sidebar extends JPanel {
 		this.tabs.add(new Tab(Icons.download(20, Theme.ACCENT), CARD_HUB, "Plugin hub"));
 		this.tabs.add(new Tab(Icons.monitor(20, Theme.ACCENT), CARD_DISPLAY, "Display"));
 		this.tabs.add(new Tab(Icons.gear(20, Theme.ACCENT), CARD_QOL, "DP settings"));
+		this.tabs.add(new Tab(Icons.person(20, Theme.ACCENT), CARD_PROFILES, "Profiles"));
 		this.fixedTabs = this.tabs.size();
 		this.rail = rail;
 		this.layOutRail();
@@ -405,6 +410,9 @@ public final class Sidebar extends JPanel {
 			this.hubPanel.rebuild();
 		} else if (CARD_LIST.equals(card)) {
 			this.list.rebuild();
+		} else if (CARD_PROFILES.equals(card)) {
+			// Who is logged in decides which Link button a row offers.
+			this.profiles.rebuild();
 		}
 	}
 
@@ -472,6 +480,10 @@ public final class Sidebar extends JPanel {
 				}
 				// A plugin starting or stopping adds or removes its icon.
 				Sidebar.this.readPanels();
+				// A settings profile switch changes every page's values, not just the list.
+				Sidebar.this.profiles.rebuild();
+				Sidebar.this.display.refresh();
+				Sidebar.this.qol.refresh();
 			}
 		});
 	}

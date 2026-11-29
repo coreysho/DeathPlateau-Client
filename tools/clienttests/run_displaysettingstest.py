@@ -72,8 +72,11 @@ def home_with(root, name, body):
 def main():
     work = tempfile.mkdtemp(prefix='displaysettings')
     try:
+        # DisplaySettings finds its file through SettingsProfiles (DeathPlateau-Bugs#129), which
+        # javac pulls in from the source path along with what it needs.
         srcs = [os.path.join(SRC, 'DisplaySettings.java'), os.path.join(SRC, 'Layout.java'), TEST]
-        r = subprocess.run([shutil.which('javac'), '-nowarn', '-encoding', 'UTF-8', '-d', work] + srcs,
+        r = subprocess.run([shutil.which('javac'), '-nowarn', '-encoding', 'UTF-8', '-d', work,
+                            '-sourcepath', os.path.join(ROOT, 'src/main/java')] + srcs,
                            capture_output=True, text=True)
         if r.returncode != 0:
             print(r.stderr[-4000:])

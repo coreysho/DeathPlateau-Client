@@ -439,6 +439,21 @@ public final class Icons {
 		};
 	}
 
+	/** A head and shoulders: the settings profiles page, which is about whose settings these are. */
+	public static Icon person(int size, Color colour) {
+		return new Vector(size, colour) {
+
+			void draw(Graphics2D g, int size) {
+				int head = Math.max(4, size / 3);
+				int x = (size - head) / 2;
+				g.fillOval(x, 3, head, head);
+				// Shoulders as the top half of a wider oval, so it still reads at 20px.
+				int w = size - 6;
+				g.fillArc(3, 3 + head + 1, w, (size - head - 6) * 2, 0, 180);
+			}
+		};
+	}
+
 	/** Three stacked lines: the plain one, for a page that is simply a list of things. */
 	public static Icon list(int size, Color colour) {
 		return new Vector(size, colour) {

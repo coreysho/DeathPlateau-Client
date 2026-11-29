@@ -161,6 +161,9 @@ public final class PluginManager {
 		/** The jar this came out of, kept so its file can be released when the plugin is dropped. */
 		final PluginLoader.Found found;
 
+		/** Kept so a settings profile switch can work out this plugin's default again. */
+		PluginDescriptor descriptor;
+
 		Entry(String key, String name, String description, String source, Plugin plugin, PluginConfig config,
 			PluginLoader.Found found) {
 			this.found = found;
@@ -307,7 +310,7 @@ public final class PluginManager {
 		this.ctx.attachManager(this);
 		this.graphics = new OverlayGraphics(small, normal, bold);
 		this.pluginDirectory = findPluginDirectory();
-		this.store = new PluginStore(new File(sign.signlink.findcachedir() + STORE_FILE));
+		this.store = new PluginStore(jagex2.client.SettingsProfiles.file(STORE_FILE));
 		this.positions = new OverlayPositions(this.store);
 		this.bus = new EventBus(new EventBus.ErrorListener() {
 
@@ -367,6 +370,15 @@ public final class PluginManager {
 	}
 
 	/** Runs the task at the top of the next frame. Safe to call from any thread. */
+	/** The account logged in now, or null on the login screen. For the settings profiles page. */
+	public String loggedInAccount() {
+		if (this.client == null || !this.client.ingame || this.client.username == null
+			|| this.client.username.trim().length() == 0) {
+			return null;
+		}
+		return this.client.username;
+	}
+
 	public void invokeOnClientThread(Runnable task) {
 		if (task != null) {
 			this.clientThreadTasks.add(task);
@@ -635,6 +647,7 @@ public final class PluginManager {
 			plugin.attach(this.ctx, config);
 			config.bind(plugin);
 			Entry entry = new Entry(key, name, description, found.source, plugin, config, found);
+			entry.descriptor = descriptor;
 			entry.defaultEnabled = this.defaultEnabled(descriptor, BUILT_IN_SOURCE.equals(found.source));
 			this.entries.add(entry);
 		} catch (LinkageError error) {
@@ -752,6 +765,99 @@ public final class PluginManager {
 		this.store.put(entry.key + ".enabled", entry.enabled ? "1" : "0");
 		this.store.save();
 		this.fireChanged();
+	}
+
+	/**
+	 * Makes another settings profile the active one and brings every setting over to it, with no
+	 * restart (DeathPlateau-Bugs#129). Game thread only - it starts and stops plugins and writes
+	 * fields running plugins read - so the sidebar goes through invokeOnClientThread.
+	 *
+	 * THE ORDER MATTERS. The old profile is saved first, while it is still the one open. The new
+	 * one's files are then read whole, every plugin's settings rebound to them - an item the new
+	 * profile never set goes back to its declared default rather than keeping the old value - and
+	 * only then are plugins stopped and started to match. A plugin that is on in both profiles is
+	 * left running, so its session state (xp/hr, a loot run) survives the switch.
+	 *
+	 * Nothing here writes a plugin's .enabled line: setEnabled would, and that would put the old
+	 * profile's choices into the new one.
+	 */
+	public boolean switchProfile(String id) {
+		if (id == null || id.equals(jagex2.client.SettingsProfiles.activeId())) {
+			return false;
+		}
+		this.dragging = null;
+		this.hovered = null;
+		this.store.save();
+		int oldMode = jagex2.client.DisplaySettings.mode();
+		int oldDistance = jagex2.client.DisplaySettings.drawDistance();
+		if (!jagex2.client.SettingsProfiles.setActive(id)) {
+			return false;
+		}
+
+		this.store.reopen(jagex2.client.SettingsProfiles.file(STORE_FILE));
+		jagex2.client.QolSettings.load();
+		jagex2.client.MenuSwaps.load();
+		jagex2.client.GroundItemPrefs.load();
+		jagex2.client.DisplaySettings.reload();
+
+		boolean[] want = new boolean[this.entries.size()];
+		for (int i = 0; i < this.entries.size(); i++) {
+			Entry entry = this.entries.get(i);
+			entry.defaultEnabled = this.defaultEnabled(entry.descriptor, BUILT_IN_SOURCE.equals(entry.source));
+			want[i] = this.store.getBoolean(entry.key + ".enabled", entry.defaultEnabled);
+		}
+		for (int i = 0; i < this.entries.size(); i++) {
+			Entry entry = this.entries.get(i);
+			if (entry.enabled && !want[i]) {
+				this.stop(entry);
+			}
+		}
+		for (int i = 0; i < this.entries.size(); i++) {
+			this.entries.get(i).config.reload();
+		}
+		for (int i = 0; i < this.entries.size(); i++) {
+			Entry entry = this.entries.get(i);
+			if (!entry.enabled && want[i]) {
+				this.start(entry);
+			}
+		}
+		this.rebuildOverlays();
+
+		if (this.client != null) {
+			int mode = jagex2.client.DisplaySettings.mode();
+			if (mode != oldMode) {
+				this.client.setDisplayMode(mode);
+			}
+			int distance = jagex2.client.DisplaySettings.drawDistance();
+			if (distance != oldDistance) {
+				this.client.setDrawDistance(distance);
+			}
+			this.client.redrawFrame = true;
+		}
+		DevLog.log("PLUGIN", "settings profile '" + jagex2.client.SettingsProfiles.activeName() + "' is active, "
+			+ this.running + " running");
+		this.fireChanged();
+		return true;
+	}
+
+	/**
+	 * A login was accepted. An account linked to a settings profile switches to it, and says so
+	 * in chat; an account with no link keeps whatever profile is active (the owner's decision on
+	 * DeathPlateau-Bugs#129, as in RuneLite). The same account again - a reconnect - is a no-op.
+	 */
+	public void onLoginAccepted(String username) {
+		String id = jagex2.client.SettingsProfiles.profileFor(username);
+		if (id == null || !this.switchProfile(id)) {
+			return;
+		}
+		final String line = "Settings profile '" + jagex2.client.SettingsProfiles.activeName()
+			+ "' loaded for this account.";
+		this.invokeOnClientThread(new Runnable() {
+
+			public void run() {
+				PluginManager.this.ctx.addChatMessage(line);
+			}
+		});
 	}
 
 	public void toggle(Entry entry) {

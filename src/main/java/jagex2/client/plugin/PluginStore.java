@@ -20,7 +20,7 @@ import java.util.Map;
  */
 final class PluginStore {
 
-	private final File file;
+	private File file;
 	private final Map<String, String> values = new LinkedHashMap<String, String>();
 
 	PluginStore(File file) {
@@ -42,6 +42,20 @@ final class PluginStore {
 
 	void put(String key, String value) {
 		this.values.put(key, value);
+	}
+
+	/**
+	 * Lets go of every value and reads `file` instead - a settings profile switch
+	 * (DeathPlateau-Bugs#129). The caller saves the old file first; this writes nothing.
+	 */
+	void reopen(File file) {
+		this.values.clear();
+		this.file = file;
+		this.load();
+	}
+
+	File file() {
+		return this.file;
 	}
 
 	private void load() {
@@ -77,10 +91,20 @@ final class PluginStore {
 			if (this.file == null) {
 				return;
 			}
-			writer = new PrintWriter(new FileWriter(this.file));
+			// Written whole to a temporary file and moved into place, so a crash mid-write - or
+			// a profile switch - never leaves a file that is half one thing and half another.
+			File parent = this.file.getAbsoluteFile().getParentFile();
+			if (parent != null && !parent.exists()) {
+				parent.mkdirs();
+			}
+			File tmp = new File(this.file.getPath() + ".tmp");
+			writer = new PrintWriter(new FileWriter(tmp));
 			for (Map.Entry<String, String> entry : this.values.entrySet()) {
 				writer.println(entry.getKey() + "=" + entry.getValue());
 			}
+			writer.close();
+			writer = null;
+			jagex2.client.SettingsProfiles.replace(tmp, this.file);
 		} catch (Exception ignored) {
 			// Read-only cache dir or a full disk: the change holds for this session and is lost on
 			// exit. Not worth interrupting play over.
