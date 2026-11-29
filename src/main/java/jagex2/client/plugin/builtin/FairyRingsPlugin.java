@@ -158,7 +158,7 @@ public final class FairyRingsPlugin extends Plugin {
 		this.open = false;
 		this.current = null;
 		this.dial.reset();
-		this.addPanel("Fairy rings", "list", this.page);
+		this.addPanel("Fairy rings", "ring", this.page);
 		this.addOverlay(new Overlay() {
 
 			public void render(OverlayGraphics g) {

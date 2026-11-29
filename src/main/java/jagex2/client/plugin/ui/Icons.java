@@ -319,7 +319,7 @@ public final class Icons {
 	 * client's furniture, and so the rail reads as one set of icons rather than as a row of
 	 * everybody's. Adding to the set is adding a case here.
 	 */
-	public static final String[] KNOWN = { "chart", "coins", "bag", "sprout", "skull", "scroll", "bell", "wrench", "download", "move", "refresh", "pin", "list", "trophy", "trend" };
+	public static final String[] KNOWN = { "chart", "coins", "bag", "sprout", "skull", "scroll", "bell", "wrench", "download", "move", "refresh", "pin", "list", "trophy", "trend", "ring" };
 
 	/**
 	 * Whether the set has an icon of this name, which is what stops two pages wearing the same
@@ -381,6 +381,9 @@ public final class Icons {
 		}
 		if ("trend".equals(name)) {
 			return trend(size, colour);
+		}
+		if ("ring".equals(name)) {
+			return ring(size, colour);
 		}
 		return list(size, colour);
 	}
@@ -561,6 +564,31 @@ public final class Icons {
 				g.fill(head);
 				// The ground it climbs from.
 				g.fill(new java.awt.geom.Rectangle2D.Double(s * 0.10, s * 0.86, s * 0.80, Math.max(1.0, s * 0.07)));
+			}
+		};
+	}
+
+	/**
+	 * A circle of mushroom caps: the fairy ring list. Eight caps round an empty middle, so it
+	 * reads as a ring and not as coins, which are stacked discs.
+	 */
+	public static Icon ring(int size, Color colour) {
+		return new Vector(size, colour) {
+
+			void draw(Graphics2D g, int s) {
+				double cx = s * 0.50;
+				double cy = s * 0.52;
+				double r = s * 0.34;
+				double cap = Math.max(2.0, s * 0.19);
+				for (int i = 0; i < 8; i++) {
+					double a = Math.PI * 2 * i / 8;
+					double x = cx + Math.cos(a) * r;
+					double y = cy + Math.sin(a) * r;
+					// A cap: the top half of a disc, flat underneath, as a mushroom is.
+					g.fill(new java.awt.geom.Arc2D.Double(x - cap / 2, y - cap / 2, cap, cap, 0, 180,
+						java.awt.geom.Arc2D.CHORD));
+					g.fill(new java.awt.geom.Rectangle2D.Double(x - cap * 0.12, y, cap * 0.24, cap * 0.35));
+				}
 			}
 		};
 	}

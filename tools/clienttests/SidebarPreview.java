@@ -435,6 +435,7 @@ public class SidebarPreview {
 				}
 				manager.onClientTick(0);
 				Thread.sleep(700);
+			}
 		}
 		// Screenshot and Chat commands: settings pages, one a long list of switches with the
 		// folder's row under them, the other a short one.
