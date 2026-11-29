@@ -202,6 +202,25 @@ package jagex2.client.plugin;
  *         RuneLite's Woodcutting, Fishing, Mining and Cooking plugins judge "is skilling" by.
  *         A read; nothing here plays one.</li>
  *     </ul></dd>
+ * <dt>16</dt><dd>RuneLite plugins ported in one round:
+ *     <ul>
+ *     <li>Item identification, Item charges and Inventory tags: {@link ItemOverlay} and
+ *         {@code Plugin.addItemOverlay/removeItemOverlay} - something drawn on every item in the
+ *         bag, the bank or the worn tab, called by the client from inside its own item loop with an
+ *         {@link ItemSlot} (grid, real slot, obj, count, where it is drawn), so a bank tab, a
+ *         scrolled grid and a dragged item are all right without the plugin knowing about them.
+ *         {@code OverlayGraphics.itemOutline} and {@code itemFill} draw round or over the item's
+ *         own picture. RuneLite's WidgetItemOverlay.</li>
+ *     <li>Inventory tags: {@link jagex2.client.plugin.event.ItemMenuOpening}, rows of a plugin's
+ *         own on an item's right-click menu, and
+ *         {@link jagex2.client.plugin.event.ItemMenuOptionClicked} when one is chosen - the item
+ *         twin of level 14's player rows, and like them a row that does nothing in the client.</li>
+ *     <li>Attack Styles: {@code ctx.getTabInterfaceId}, which interface a side tab shows - tab 0
+ *         is the combat tab the server picks for the weapon - and
+ *         {@code Plugin.setHiddenComponents}, components the client neither draws nor lets the
+ *         player click while the plugin runs (RuneLite's "Remove warned styles"). Hiding is not
+ *         pressing: nothing is sent, and they come back when the plugin stops.</li>
+ *     </ul></dd>
  * </dl>
  */
 public final class PluginApi {
@@ -210,7 +229,7 @@ public final class PluginApi {
 	 * The highest API level this client provides. Compared against
 	 * {@link PluginDescriptor#apiLevel()} before a plugin is constructed.
 	 */
-	public static final int LEVEL = 15;
+	public static final int LEVEL = 16;
 
 	private PluginApi() {
 	}

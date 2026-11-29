@@ -293,6 +293,8 @@ public abstract class Plugin {
 		this.panels.clear();
 		this.playerMenuOptions.clear();
 		this.textSuffixes = null; // Item prices: the bank title goes back to its own words
+		this.clearItemOverlays(); // Item identification, charges and tags
+		this.clearHiddenComponents(); // Attack Styles: the combat tab's buttons come back
 	}
 
 	public final boolean isRunning() {
@@ -378,5 +380,98 @@ public abstract class Plugin {
 
 	final void clearInfoBoxes() {
 		this.infoBoxes.clear();
+	}
+
+	// ---- Item identification, Item charges and Inventory tags (API 16): drawing on an item in an
+	// inventory grid, from inside the client's own item loop. See ItemOverlay.
+
+	private final List<ItemOverlay> itemOverlays = new ArrayList<ItemOverlay>();
+
+	/**
+	 * Adds something drawn on every item in the grids it names, for as long as the plugin is on.
+	 * Call it from startUp(); it goes when the plugin stops, like an overlay.
+	 */
+	protected final void addItemOverlay(ItemOverlay overlay) {
+		if (overlay != null && !this.itemOverlays.contains(overlay)) {
+			overlay.owner = this;
+			this.itemOverlays.add(overlay);
+			if (this.ctx != null) {
+				this.ctx.requestSidebarRedraw();
+			}
+		}
+	}
+
+	/** Takes one off again early. Stopping the plugin takes them all. */
+	protected final void removeItemOverlay(ItemOverlay overlay) {
+		if (overlay != null && this.itemOverlays.remove(overlay)) {
+			overlay.owner = null;
+			if (this.ctx != null) {
+				this.ctx.requestSidebarRedraw();
+			}
+		}
+	}
+
+	final List<ItemOverlay> getItemOverlays() {
+		return this.itemOverlays;
+	}
+
+	final void clearItemOverlays() {
+		if (this.itemOverlays.isEmpty()) {
+			return;
+		}
+		for (int i = 0; i < this.itemOverlays.size(); i++) {
+			this.itemOverlays.get(i).owner = null;
+		}
+		this.itemOverlays.clear();
+		// the marks are part of the cached sidebar's picture, so it is painted once more without them
+		if (this.ctx != null) {
+			this.ctx.requestSidebarRedraw();
+		}
+	}
+
+	// ---- Attack Styles (API 16): components this plugin asks the client not to draw or offer.
+
+	/** Sorted component ids, or null for none. */
+	private int[] hiddenComponents;
+
+	/**
+	 * Components the client should neither draw nor let the player click while this plugin runs -
+	 * RuneLite's Attack Styles taking a style the player never wants to train off the combat tab.
+	 * Replaces whatever this plugin hid before; null or empty puts everything back.
+	 *
+	 * HIDING IS NOT PRESSING. A hidden button is simply not there for the mouse: no menu row, no
+	 * click, nothing sent. It cannot make the server do anything it would not do anyway, and the
+	 * server's own state is untouched - a style already chosen stays chosen. The components come
+	 * back the moment the plugin stops.
+	 */
+	protected final void setHiddenComponents(int[] comIds) {
+		int[] next = null;
+		if (comIds != null && comIds.length > 0) {
+			next = comIds.clone();
+			java.util.Arrays.sort(next);
+		}
+		if (java.util.Arrays.equals(next, this.hiddenComponents)) {
+			return;
+		}
+		this.hiddenComponents = next;
+		if (this.ctx != null) {
+			// The combat tab is on the sidebar, which the client only repaints when told.
+			this.ctx.requestSidebarRedraw();
+		}
+	}
+
+	/** Whether this plugin has hidden a component. */
+	final boolean hidesComponent(int comId) {
+		int[] hidden = this.hiddenComponents;
+		return hidden != null && java.util.Arrays.binarySearch(hidden, comId) >= 0;
+	}
+
+	final void clearHiddenComponents() {
+		if (this.hiddenComponents != null) {
+			this.hiddenComponents = null;
+			if (this.ctx != null) {
+				this.ctx.requestSidebarRedraw();
+			}
+		}
 	}
 }

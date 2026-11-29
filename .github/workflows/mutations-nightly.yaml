@@ -121,6 +121,11 @@ jobs:
           - chatcommands
           - friendmenu
           - settingsprofiles
+          - itemidentification
+          - itemcharges
+          - inventorytags
+          - attackstyles
+          - ammo
     steps:
     - uses: actions/checkout@v7
       with:
