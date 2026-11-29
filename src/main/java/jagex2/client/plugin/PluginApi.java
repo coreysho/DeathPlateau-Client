@@ -188,6 +188,16 @@ package jagex2.client.plugin;
  *         dragonfire shield blast. Nobody else's.</li>
  *     <li>{@link jagex2.client.plugin.event.NpcDespawned}: an npc left the scene, with whether
  *         its last health bar read zero.</li>
+ *     <li>{@code ctx.captureFrame}: a picture of the next frame drawn - the whole game in any layout,
+ *         overlays and all, optionally inside the window's own title bar and sidebar - handed to the
+ *         plugin to encode on a thread of its own. {@code ctx.getScreenshotDirectory} says where the
+ *         client keeps screenshots.</li>
+ *     <li>{@code ctx.getChatInterfaceId} and {@code ctx.getInterfaceText}: which box is open in the
+ *         chatbox, and the words the server put on a component - a level-up box, a quest scroll's
+ *         name. Reads; the server still writes the interfaces.</li>
+ *     <li>{@link jagex2.client.plugin.event.ChatMessage#id} and {@code ctx.editChatMessage}: a chat
+ *         line rewritten after it went in, by its number, as RuneLite answers "!lvl wc". On this
+ *         screen only - nothing is sent, and nobody else sees it.</li>
  *     </ul></dd>
  * </dl>
  */

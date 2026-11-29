@@ -281,6 +281,7 @@ public class MyToolPlugin extends Plugin {
 | 11 | What a loc looks like right now: `ctx.resolveLoc`, `ctx.getLocName`, `getLocDesc`, `getLocOp`, `getLocVarbit`, `getLocVarp`, `getLocCount`. |
 | 12 | The dialogue on screen: `ctx.getDialogueOptions`, `ctx.getDialogueOptionBounds`, `ctx.requestChatRedraw`, and `Overlay.LAYER_CHAT`. |
 | 15 | The info box row (`InfoBox`, `Plugin.addInfoBox` / `removeInfoBox` / `hasInfoBox`), `ctx.getComponentSprite`, and three events about you and the scene: `GraphicChanged`, `AnimationChanged`, `NpcDespawned`. |
+| 15 | Screenshot and Chat commands: `ctx.captureFrame` (a picture of the next frame, optionally inside the window), `ctx.getScreenshotDirectory`, `ctx.getChatInterfaceId`, `ctx.getInterfaceText`, `ChatMessage.id` and `ctx.editChatMessage` (a chat line rewritten on this screen only). |
 
 Note what did **not** move the level: Alt-drag arrived between 1 and 2 and a plugin calls nothing
 for it - overlays became movable underneath them. A level only goes up when there is something new
@@ -1021,6 +1022,8 @@ are small enough that a jar of their own would be more ceremony than code:
 | Npc indicators | no | Marks the npcs you name - tiles, name tags, a colour per name, their menu options - and shift-right-click to tag one. |
 | Timers | no | Countdown boxes for potions, spells, freezes and cooldowns running on you. |
 | Boss timers | no | A countdown box to a boss's return, after you see it die. |
+| Screenshot | no | RuneLite's: saves a picture on level ups, quests, caskets and Barrows chests, pets, boss kills, valuable drops, deaths, PvP kills, duels won, collection log entries and a hotkey, into `screenshots/<name>/<folder>/`. |
+| Chat commands | yes | RuneLite's: `!lvl`, `!total`, `!qp`, `!kc`, `!cl` and `!cmb` in chat are answered from the sender's hiscores, in your own chatbox. |
 
 The first five were client features and are on because turning them off would change what
 existing players see. The other six are additions and start off: an addition that turns itself
@@ -1058,6 +1061,7 @@ Two things RuneLite has that this deliberately does not:
 | What | Where |
 | --- | --- |
 | Plugin jars | `~/.deathplateau/plugins` |
+| The Screenshot plugin's pictures | `~/.deathplateau/screenshots/<display name>/<folder>/`, beside the camera button's |
 | Where overlays have been dragged to | `plugins.dat`, as `overlay.<key>#<n>.at` |
 | What the hub installed, and at which version | `installed.txt`, in the plugins folder |
 | Which plugins are on, and their settings | `plugins.dat` in the client's cache folder, beside `qol_settings.dat` |

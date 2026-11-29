@@ -377,10 +377,17 @@ public final class HiscorePlugin extends Plugin {
 		final List<Skill> skills;
 		private final List<Line> rows;
 
-		private Player(String name, List<Skill> skills, List<Line> rows) {
+		/**
+		 * The site's answer as it was parsed, for a reader that wants one figure rather than the
+		 * page's rows - Chat Commands answering "!kc zulrah" (ChatCommands.answer).
+		 */
+		final Map<?, ?> json;
+
+		private Player(String name, List<Skill> skills, List<Line> rows, Map<?, ?> json) {
 			this.name = name;
 			this.skills = skills;
 			this.rows = rows;
+			this.json = json;
 		}
 
 		List<Line> rows() {
@@ -494,7 +501,7 @@ public final class HiscorePlugin extends Plugin {
 			if (joined != null) {
 				rows.add(new Line("Joined", "", joined, false));
 			}
-			return new Player(name, Collections.unmodifiableList(skills), Collections.unmodifiableList(rows));
+			return new Player(name, Collections.unmodifiableList(skills), Collections.unmodifiableList(rows), json);
 		}
 
 		private static String rankText(long rank) {

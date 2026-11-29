@@ -1899,4 +1899,70 @@ public final class PluginContext {
 			return null;
 		}
 	}
+
+	// ------------------------------------------------------------------ level 15: Screenshot and Chat Commands
+
+	/**
+	 * Which interface is open in the chatbox - a level-up box, a conversation - or -1 when the
+	 * chatbox is showing chat. The chatbox's counterpart of {@link #getOpenInterfaceId()}.
+	 */
+	public int getChatInterfaceId() {
+		return this.client.chatInterfaceId;
+	}
+
+	/**
+	 * The words on one interface component as the server last set them, or "" for a component
+	 * with none or an id this cache does not have. Colour tags and the game's two-character
+	 * "\n" line breaks are left in: what the text MEANS is the plugin's to work out.
+	 *
+	 * A READ. A plugin cannot set a component's text; the server writes the interfaces.
+	 */
+	public String getInterfaceText(int comId) {
+		Component com = component(comId);
+		return com == null || com.text == null ? "" : com.text;
+	}
+
+	/**
+	 * A picture of the next frame the client draws, handed to {@code done}: the whole game as it
+	 * is on screen - the view, the chatbox, the sidebar and the minimap, in whichever layout is
+	 * in use - with every overlay on it. With {@code includeWindow} the window around the game is
+	 * painted in too, its title bar and the plugin sidebar, as RuneLite's "include client frame".
+	 *
+	 * WHEN IT ARRIVES. The copy is made at the end of the next draw, so whatever opened during the
+	 * tick this was asked in is in it. {@code done} runs on the game thread, or on the Swing thread
+	 * when the window is included; it is given null when there is no game on screen to copy.
+	 * Either way it must hand slow work - encoding an image, writing a file - to a thread of its
+	 * own, because the frame waits for it.
+	 *
+	 * Call it from a handler, on the game thread. The image is the plugin's to keep.
+	 */
+	public void captureFrame(boolean includeWindow, java.util.function.Consumer<java.awt.image.BufferedImage> done) {
+		if (done != null) {
+			this.client.requestFrameCapture(includeWindow, done);
+		}
+	}
+
+	/**
+	 * Where screenshots go: the "screenshots" folder in the client's own folder in the player's
+	 * home, beside the plugins folder - the folder the camera button already saves into. Not made
+	 * here; a plugin writing into it makes what it needs.
+	 */
+	public java.io.File getScreenshotDirectory() {
+		java.io.File data = PluginManager.dataDirectory().getAbsoluteFile();
+		java.io.File parent = data.getParentFile();
+		return new java.io.File(parent == null ? data : parent, "screenshots");
+	}
+
+	/**
+	 * Rewrites a line already in the chatbox, by the {@link jagex2.client.plugin.event.ChatMessage#id}
+	 * it arrived with: RuneLite's chat commands, where "!lvl wc" becomes the level it asked for.
+	 * Who said it and where it sits stay as they were; the line is wrapped again for the new text.
+	 * Returns false when the line has already scrolled out of the chatbox's hundred.
+	 *
+	 * ON THIS SCREEN ONLY. Nothing is sent and nobody else sees it; it is the plugin changing what
+	 * this client shows, the way RuneLite's own command answers are local to each player running it.
+	 */
+	public boolean editChatMessage(int id, String text) {
+		return text != null && this.client.replaceMessage(id, text);
+	}
 }

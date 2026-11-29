@@ -41,7 +41,8 @@ PAGES = [('list', []), ('config', ['config']), ('ground', ['ground']),
          ('loottracker', ['loottracker']), ('hiscores', ['hiscores']),
          ('hub', ['hub']), ('empty', []),
          ('xptracker', ['xptracker']),
-         ('fairyrings', ['fairyrings'])]
+         ('fairyrings', ['fairyrings']),
+         ('screenshot', ['screenshot']), ('chatcommands', ['chatcommands'])]
 
 
 def run(*cmd, **kwargs):

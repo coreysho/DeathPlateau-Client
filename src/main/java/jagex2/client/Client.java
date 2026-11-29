@@ -3692,11 +3692,15 @@ public class Client extends GameShell implements PixMap.Target {
 			this.prepareResizableFrame();
 		}
 
+		this.beginFrameCapture();
+
 		if (this.ingame) {
 			this.drawGame();
 		} else {
 			this.drawTitle();
 		}
+
+		this.finishFrameCapture();
 
 		if (this.screenshotWanted) {
 			this.screenshotWanted = false;
@@ -16651,6 +16655,9 @@ public class Client extends GameShell implements PixMap.Target {
 		int indent = lines.size() > 1 ? this.chatPrefixWidth(arg0, arg2, arg3) : 0;
 		// Chat notifications: a plugin may give the line a colour of its own (PluginManager.chatLineColour).
 		int highlight = this.plugins == null ? -1 : this.plugins.chatLineColour(arg0, arg2, arg3);
+		// Every line of one message carries the same number, so a plugin can rewrite it later
+		// (Chat Commands, replaceMessage below).
+		this.pushingMessageId = ++this.lastMessageId;
 		for (int i = 0; i < lines.size(); i++) {
 			this.pushMessage(arg0, lines.get(i), arg3, i > 0, arg3 == 0 || arg3 == 4 || arg3 == 5 || arg3 == 8 ? 0 : indent);
 			this.messageColour[0] = highlight;
@@ -16786,7 +16793,9 @@ public class Client extends GameShell implements PixMap.Target {
 			this.messageIndent[var5] = this.messageIndent[var5 - 1];
 			this.messageChannel[var5] = this.messageChannel[var5 - 1];
 			this.messageColour[var5] = this.messageColour[var5 - 1];
+			this.messageId[var5] = this.messageId[var5 - 1];
 		}
+		this.messageId[0] = this.pushingMessageId;
 		this.messageType[0] = type;
 		this.messageSender[0] = sender;
 		this.messageText[0] = text;
@@ -18367,6 +18376,10 @@ public class Client extends GameShell implements PixMap.Target {
 
 	/** PixMap.target: see the top of this section. */
 	public boolean draw(PixMap area, int x, int y, java.awt.Graphics g) {
+		if (this.captureFixed != null) {
+			// The Screenshot plugin's frame (beginFrameCapture): copied, and still drawn as usual.
+			copyRect(area.data, area.width, 0, 0, area.width, area.height, this.captureFixed, Layout.FIXED_W, Layout.FIXED_H, x, y);
+		}
 		if (this.scaled) {
 			// EVERY area, the viewport and the whole-screen one included: the frame is assembled
 			// in one piece and put on the window once, at the end of draw(). Anything that went
@@ -19119,5 +19132,255 @@ public class Client extends GameShell implements PixMap.Target {
 	private int chatColour(int line, int normal) {
 		int colour = line >= 0 && line < this.messageColour.length ? this.messageColour[line] : -1;
 		return colour >= 0 ? colour : normal;
+	}
+
+	// ------------------------------------------------------------------ plugin hooks: Screenshot, Chat Commands
+
+	/*
+	 * CHAT LINES BY NUMBER, for the Chat Commands plugin. RuneLite answers "!lvl wc" by editing the
+	 * line in place once the hiscores reply, which is seconds after the line went in - by then it
+	 * is wrapped, other lines have pushed it up, and its index means nothing. So every message gets
+	 * a number when addMessage takes it, every line it was wrapped into carries that number, and a
+	 * rewrite finds its lines by the number rather than by where they were.
+	 */
+
+	/** The number on each line of the chat buffer, shifted with it in pushMessage. */
+	private final int[] messageId = new int[100];
+
+	/** The number pushMessage writes onto the lines it is adding. */
+	private int pushingMessageId;
+
+	/** The number given to the message addMessage is posting right now. Read by PluginManager. */
+	public int lastMessageId;
+
+	/**
+	 * Replaces the text of a message already in the chatbox, keeping who said it, its type and its
+	 * place. Wrapped again for the new text, so a longer answer takes another line rather than
+	 * running off the edge. Returns false when the message has gone - scrolled out of the hundred
+	 * lines the client keeps, or cleared by a logout.
+	 */
+	public boolean replaceMessage(int id, String text) {
+		if (id <= 0 || text == null) {
+			return false;
+		}
+		int low = -1;
+		int high = -1;
+		for (int i = 0; i < 100; i++) {
+			if (this.messageText[i] != null && this.messageId[i] == id) {
+				if (low < 0) {
+					low = i;
+				}
+				high = i;
+			}
+		}
+		if (low < 0) {
+			return false;
+		}
+		// The first line is the oldest of them, so the highest index, and it holds the sender.
+		String sender = this.messageSender[high];
+		int type = this.messageType[high];
+		String channel = this.messageChannel[high];
+		String saved = this.nextMessageChannel;
+		java.util.List<String> lines;
+		int indent;
+		this.nextMessageChannel = channel;
+		try {
+			lines = this.wrapChat(sender, text, type);
+			indent = lines.size() > 1 ? this.chatPrefixWidth(sender, text, type) : 0;
+		} finally {
+			this.nextMessageChannel = saved;
+		}
+		int[] oldType = this.messageType.clone();
+		String[] oldSender = this.messageSender.clone();
+		String[] oldText = this.messageText.clone();
+		boolean[] oldCont = this.messageCont.clone();
+		int[] oldIndent = this.messageIndent.clone();
+		String[] oldChannel = this.messageChannel.clone();
+		int[] oldId = this.messageId.clone();
+		int n = lines.size();
+		int lineIndent = type == 0 || type == 4 || type == 5 || type == 8 ? 0 : indent;
+		// Newest first, as the buffer is: the lines above this message stay where they are, then
+		// this message's lines (its last line lowest), then everything older, cut at a hundred.
+		for (int i = 0; i < n && low + i < 100; i++) {
+			int line = n - 1 - i;
+			int at = low + i;
+			this.messageType[at] = type;
+			this.messageSender[at] = sender;
+			this.messageText[at] = lines.get(line);
+			this.messageCont[at] = line > 0;
+			this.messageIndent[at] = lineIndent;
+			this.messageChannel[at] = channel;
+			this.messageId[at] = id;
+		}
+		for (int from = high + 1, at = low + n; at < 100; from++, at++) {
+			boolean have = from < 100;
+			this.messageType[at] = have ? oldType[from] : 0;
+			this.messageSender[at] = have ? oldSender[from] : null;
+			this.messageText[at] = have ? oldText[from] : null;
+			this.messageCont[at] = have && oldCont[from];
+			this.messageIndent[at] = have ? oldIndent[from] : 0;
+			this.messageChannel[at] = have ? oldChannel[from] : null;
+			this.messageId[at] = have ? oldId[from] : 0;
+		}
+		this.redrawChatback = true;
+		return true;
+	}
+
+	/*
+	 * A PICTURE OF THE NEXT FRAME, for the Screenshot plugin. The camera button above copies only
+	 * areaViewport, which in the fixed layout is the 3D view and nothing else - and a level-up box
+	 * is in the chatbox. A screenshot of a level up without the level up in it is not one.
+	 *
+	 * WHERE THE WHOLE FRAME IS. Resizable mode composes everything into areaViewport already, and
+	 * the small-window scaling composes it into frameBuffer. The fixed layout composes it nowhere:
+	 * each area goes to the screen on its own, and the stone around them only when redrawFrame
+	 * says so. So for one frame PixMap.target is pointed here, every area is copied into a 765x503
+	 * buffer on its way to the screen as well, and redrawFrame is set so the stone is drawn into
+	 * it too. That is the one frame that costs anything; every other frame pays a null check.
+	 *
+	 * THE COPY IS MADE ON THE GAME THREAD, at the end of draw(), when the frame is finished and
+	 * nothing is writing to it - the camera button's reasoning. What is done with the picture -
+	 * encoding a PNG, which takes tens of milliseconds - is the caller's, on its own thread.
+	 */
+
+	/** Asked for during this update, taken of the frame drawn at the end of it. Game thread only. */
+	private java.util.List<Object[]> frameCaptures;
+
+	/** The captures this frame is being drawn for. */
+	private java.util.List<Object[]> capturing;
+
+	/** The fixed layout's frame, gathered as it is drawn, while a capture is under way. */
+	private int[] captureFixed;
+
+	/** PixMap.target as it was before a fixed-layout capture borrowed it. */
+	private PixMap.Target captureTarget;
+
+	/**
+	 * Asks for a picture of the next frame drawn. {@code done} is given it - or null when there is
+	 * no game on screen - on the game thread, or with {@code window} on the Swing thread, after the
+	 * window around the game (its title bar and the plugin sidebar) has been painted in as well.
+	 * The image is the caller's to keep and is never written to again.
+	 */
+	public void requestFrameCapture(boolean window, java.util.function.Consumer<java.awt.image.BufferedImage> done) {
+		if (done == null) {
+			return;
+		}
+		if (this.frameCaptures == null) {
+			this.frameCaptures = new java.util.ArrayList<Object[]>();
+		}
+		this.frameCaptures.add(new Object[] { window, done });
+	}
+
+	private void beginFrameCapture() {
+		if (this.frameCaptures == null || this.frameCaptures.isEmpty()) {
+			return;
+		}
+		this.capturing = this.frameCaptures;
+		this.frameCaptures = null;
+		if (this.ingame && !this.layout.resizable && !this.scaled) {
+			this.captureFixed = new int[Layout.FIXED_W * Layout.FIXED_H];
+			this.redrawFrame = true;
+			this.captureTarget = PixMap.target;
+			PixMap.target = this;
+		}
+	}
+
+	private void finishFrameCapture() {
+		java.util.List<Object[]> wanted = this.capturing;
+		if (wanted == null) {
+			return;
+		}
+		this.capturing = null;
+		int[] pixels = null;
+		int w = Layout.FIXED_W;
+		int h = Layout.FIXED_H;
+		if (this.captureFixed != null) {
+			pixels = this.captureFixed;
+			this.captureFixed = null;
+			PixMap.target = this.captureTarget;
+			this.captureTarget = null;
+		} else if (this.ingame && this.scaled && this.frameBuffer != null) {
+			pixels = this.frameBuffer;
+		} else if (this.ingame && this.areaViewport != null && this.areaViewport.data != null) {
+			pixels = this.areaViewport.data;
+			w = this.areaViewport.width;
+			h = this.areaViewport.height;
+		}
+		java.awt.image.BufferedImage image = null;
+		if (pixels != null && this.ingame && pixels.length >= w * h) {
+			image = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
+			int[] into = ((java.awt.image.DataBufferInt) image.getRaster().getDataBuffer()).getData();
+			for (int i = 0; i < w * h; i++) {
+				into[i] = pixels[i] & 0xFFFFFF;
+			}
+		}
+		for (int i = 0; i < wanted.size(); i++) {
+			boolean window = (Boolean) wanted.get(i)[0];
+			@SuppressWarnings("unchecked")
+			java.util.function.Consumer<java.awt.image.BufferedImage> done =
+				(java.util.function.Consumer<java.awt.image.BufferedImage>) wanted.get(i)[1];
+			if (window && image != null) {
+				this.captureWithWindow(image, done);
+				continue;
+			}
+			try {
+				done.accept(image);
+			} catch (Throwable error) {
+				DevLog.log("SHOT", "a frame capture's receiver threw: " + error);
+			}
+		}
+	}
+
+	/**
+	 * The game's picture inside the window that holds it, as RuneLite's "include client frame":
+	 * the window's own Swing parts painted into an image on the Swing thread, where Swing has to
+	 * be painted, and the game laid over the space it occupies. Never invokeAndWait - the game
+	 * thread does not wait on Swing. Anything that goes wrong hands over the game's picture alone.
+	 */
+	private void captureWithWindow(final java.awt.image.BufferedImage game,
+		final java.util.function.Consumer<java.awt.image.BufferedImage> done) {
+		final java.awt.Component canvas = this;
+		javax.swing.SwingUtilities.invokeLater(() -> {
+			java.awt.image.BufferedImage out = game;
+			try {
+				java.awt.Window window = javax.swing.SwingUtilities.getWindowAncestor(canvas);
+				if (window != null && window.isShowing() && window.getWidth() > 0 && window.getHeight() > 0) {
+					java.awt.image.BufferedImage whole = new java.awt.image.BufferedImage(window.getWidth(),
+						window.getHeight(), java.awt.image.BufferedImage.TYPE_INT_RGB);
+					java.awt.Graphics2D g = whole.createGraphics();
+					try {
+						if (window instanceof javax.swing.RootPaneContainer) {
+							javax.swing.JRootPane root = ((javax.swing.RootPaneContainer) window).getRootPane();
+							java.awt.Point rootAt = javax.swing.SwingUtilities.convertPoint(root, 0, 0, window);
+							java.awt.Graphics rg = g.create(rootAt.x, rootAt.y, root.getWidth(), root.getHeight());
+							try {
+								root.paint(rg);
+							} finally {
+								rg.dispose();
+							}
+						}
+						java.awt.Point at = javax.swing.SwingUtilities.convertPoint(canvas, 0, 0, window);
+						int cw = canvas.getWidth();
+						int ch = canvas.getHeight();
+						if (cw <= 0 || ch <= 0 || cw == game.getWidth() && ch == game.getHeight()) {
+							g.drawImage(game, at.x, at.y, null);
+						} else {
+							g.drawImage(game, at.x, at.y, cw, ch, null);
+						}
+					} finally {
+						g.dispose();
+					}
+					out = whole;
+				}
+			} catch (Throwable error) {
+				DevLog.log("SHOT", "the window could not be painted into a screenshot: " + error);
+				out = game;
+			}
+			try {
+				done.accept(out);
+			} catch (Throwable error) {
+				DevLog.log("SHOT", "a frame capture's receiver threw: " + error);
+			}
+		});
 	}
 }

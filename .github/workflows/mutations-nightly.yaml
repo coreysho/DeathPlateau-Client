@@ -116,6 +116,8 @@ jobs:
           - chatnotifications
           - timers
           - bosstimers
+          - screenshots
+          - chatcommands
     steps:
     - uses: actions/checkout@v7
       with:
