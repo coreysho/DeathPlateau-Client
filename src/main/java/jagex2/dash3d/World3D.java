@@ -225,8 +225,29 @@ public class World3D {
 		this.field1018 = new Square[arg2][arg3][arg1];
 		this.field1022 = new int[arg2][arg3 + 1][arg1 + 1];
 		this.field1017 = arg0;
+		this.groundLight = new int[arg2][arg3 + 1][arg1 + 1];
+		this.groundShadow = new int[arg2][arg3 + 1][arg1 + 1];
+		this.groundUnder = new int[arg2][arg3][arg1];
+		this.groundOver = new int[arg2][arg3][arg1];
 		this.method274();
 	}
+
+	/**
+	 * THE GROUND BEFORE LIGHTING, for the HD plugin (DeathPlateau-Bugs#146). World.build lights every
+	 * tile corner with a slope light minus a blurred shadow from the locs near it, mixes that into
+	 * the tile's colours and keeps only the result; these keep the parts, by level as built (a
+	 * bridge's walkway under its own level, as Square.field1383 has it):
+	 *   groundLight  - the slope light at each corner, World's var108 (ambient 96 included);
+	 *   groundShadow - the loc shadow taken off it, var109;
+	 *   groundUnder  - each tile's blended underlay colour (16-bit HSL), -1 for none;
+	 *   groundOver   - its overlay colour: HSL, -1 textured, -2 hidden, NO_OVERLAY for none.
+	 * About 700 kB for a whole region; the software renderer never reads them.
+	 */
+	public static final int NO_OVERLAY = Integer.MIN_VALUE;
+	public final int[][][] groundLight;
+	public final int[][][] groundShadow;
+	public final int[][][] groundUnder;
+	public final int[][][] groundOver;
 
 	@ObfuscatedName("KJCMXHNO.a(Z)V")
 	public static void unload() {
@@ -240,6 +261,18 @@ public class World3D {
 
 	@ObfuscatedName("KJCMXHNO.a(B)V")
 	public void method274() {
+		// The unlit ground of the region before goes with it: World.build writes the next one's,
+		// all but its outermost tiles.
+		for (int level = 0; level < this.groundLight.length; level++) {
+			for (int x = 0; x < this.groundLight[level].length; x++) {
+				java.util.Arrays.fill(this.groundLight[level][x], 0);
+				java.util.Arrays.fill(this.groundShadow[level][x], 0);
+			}
+			for (int x = 0; x < this.groundUnder[level].length; x++) {
+				java.util.Arrays.fill(this.groundUnder[level][x], -1);
+				java.util.Arrays.fill(this.groundOver[level][x], NO_OVERLAY);
+			}
+		}
 		for (int var2 = 0; var2 < this.field1014; var2++) {
 			for (int var8 = 0; var8 < this.field1015; var8++) {
 				for (int var9 = 0; var9 < this.field1016; var9++) {

@@ -141,6 +141,7 @@ jobs:
           - warriorsguild
           - gpunatives
           - gpuscene
+          - hddata
           - filestream
     steps:
     - uses: actions/checkout@v7

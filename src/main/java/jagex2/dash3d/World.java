@@ -378,6 +378,8 @@ public class World {
 					int var108 = (var53 * var107 + var51 * var105 + var52 * var106) / var55 + var49;
 					int var109 = (var48[var101][var56] >> 1) + (var48[var101][var56 + 1] >> 3) + (var48[var101][var56 - 1] >> 2) + (var48[var101 - 1][var56] >> 2) + (var48[var101 + 1][var56] >> 3);
 					this.field128[var101][var56] = var108 - var109;
+					arg2.groundLight[var5][var101][var56] = var108;     // kept apart for the HD plugin
+					arg2.groundShadow[var5][var101][var56] = var109;
 				}
 			}
 			for (int var57 = 0; var57 < this.field115; var57++) {
@@ -485,6 +487,8 @@ public class World {
 								if (var80 != -1) {
 									var88 = Pix3D.colourTable[method19(var81, 96)];
 								}
+								arg2.groundUnder[var5][var58][var67] = var80;
+								arg2.groundOver[var5][var58][var67] = World3D.NO_OVERLAY;
 								if (var71 == 0) {
 									arg2.method279(var5, var58, var67, 0, 0, -1, var72, var73, var74, var75, method19(var80, var76), method19(var80, var77), method19(var80, var78), method19(var80, var79), 0, 0, 0, 0, var88, 0);
 								} else {
@@ -505,6 +509,7 @@ public class World {
 										var94 = this.method25(var91.field802, var91.field803, var91.field804);
 										var93 = Pix3D.colourTable[this.method30(var91.field807, 96)];
 									}
+									arg2.groundOver[var5][var58][var67] = var94;
 									arg2.method279(var5, var58, var67, var89, var90, var92, var72, var73, var74, var75, method19(var80, var76), method19(var80, var77), method19(var80, var78), method19(var80, var79), this.method30(var94, var76), this.method30(var94, var77), this.method30(var94, var78), this.method30(var94, var79), var88, var93);
 								}
 							}

@@ -69,6 +69,17 @@ public class Model extends ModelSource {
 	@ObfuscatedName("LZYQDKJV.M")
 	public int[] faceColour;
 
+	/**
+	 * THE UNLIT FACE COLOURS, kept after lighting for the HD plugin (DeathPlateau-Bugs#146). Lighting
+	 * (method378) bakes the light into field1203-1205 and drops faceColour unless a face is textured;
+	 * this keeps a reference to the same array, so the HD shader can light each face itself. Nothing
+	 * in the software renderer reads it, and faceColour is nulled exactly as before (Component uses
+	 * faceColour == null to mean "already lit"). One int per face, on models that were already
+	 * holding the array until that moment. Null on a model built some other way: HD falls back to
+	 * the baked colours there.
+	 */
+	public int[] faceColourUnlit;
+
 	@ObfuscatedName("LZYQDKJV.G")
 	public int[] field1203;
 
@@ -625,6 +636,7 @@ public class Model extends ModelSource {
 		boolean var6 = false;
 		boolean var7 = false;
 		boolean var8 = false;
+		boolean unlit = false;
 		this.field1195 = 0;
 		this.field1199 = 0;
 		this.field1211 = 0;
@@ -648,6 +660,7 @@ public class Model extends ModelSource {
 				}
 				var7 |= var18.field1208 != null;
 				var8 |= var18.faceColour != null;
+				unlit |= var18.faceColourUnlit != null;
 			}
 		}
 		this.field1196 = new int[this.field1195];
@@ -673,6 +686,10 @@ public class Model extends ModelSource {
 		}
 		if (var8) {
 			this.faceColour = new int[this.field1199];
+		}
+		if (unlit) {
+			// -1 where a part had none: HD draws that face with its baked colour.
+			this.faceColourUnlit = new int[this.field1199];
 		}
 		this.field1195 = 0;
 		if (arg2 != 0) {
@@ -725,6 +742,9 @@ public class Model extends ModelSource {
 					}
 					if (var8 && var12.faceColour != null) {
 						this.faceColour[this.field1199] = var12.faceColour[var15];
+					}
+					if (unlit) {
+						this.faceColourUnlit[this.field1199] = var12.faceColourUnlit == null ? -1 : var12.faceColourUnlit[var15];
 					}
 					this.field1199++;
 				}
@@ -845,6 +865,7 @@ public class Model extends ModelSource {
 		this.field1196 = arg3.field1196;
 		this.field1198 = arg3.field1198;
 		this.faceColour = arg3.faceColour;
+		this.faceColourUnlit = arg3.faceColourUnlit;
 		this.field1208 = arg3.field1208;
 		this.field1207 = arg3.field1207;
 		this.field1210 = arg3.field1210;
@@ -901,6 +922,7 @@ public class Model extends ModelSource {
 		}
 		this.field1206 = arg1.field1206;
 		this.faceColour = arg1.faceColour;
+		this.faceColourUnlit = arg1.faceColourUnlit;
 		this.field1207 = arg1.field1207;
 		this.field1210 = arg1.field1210;
 		this.field1226 = arg1.field1226;
@@ -1535,6 +1557,7 @@ public class Model extends ModelSource {
 		this.field1228 = null;
 		this.field1223 = null;
 		this.field1224 = null;
+		this.faceColourUnlit = this.faceColour;
 		if (this.field1206 != null) {
 			for (int var7 = 0; var7 < this.field1199; var7++) {
 				if ((this.field1206[var7] & 0x2) == 2) {
