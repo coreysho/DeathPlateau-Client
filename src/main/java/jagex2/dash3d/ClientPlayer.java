@@ -161,6 +161,11 @@ public class ClientPlayer extends ClientEntity {
 			} else if (super.field1135 >= 0) {
 				var2 = SeqType.field775[super.field1135].field777[super.field1136];
 			}
+			// Animation Smoothing: a player dressed as an npc is still a player.
+			if (Model.smoothPlayers) {
+				this.smoothPrimary();
+				return this.field1679.method475(var2, -1, null, this.smoothNext, this.smoothCycle, this.smoothDelay, -1, 0, 0);
+			}
 			return this.field1679.method475(var2, -1, null);
 		}
 		long var4 = this.field1676;
@@ -255,14 +260,28 @@ public class ClientPlayer extends ClientEntity {
 		}
 		Model var22 = Model.field1190;
 		var22.method361(AnimFrame.isNull(var6) & AnimFrame.isNull(var7), var11);
+		// Animation Smoothing: off, both of these are the calls below as they always were.
+		boolean smooth = Model.smoothPlayers;
+		if (smooth) {
+			this.smoothPrimary();
+		}
 		if (var6 != -1 && var7 != -1) {
 			// The primary sequence decides what happens if its frame and the movement frame turn out
 			// to be on different skeletons - see Model.method368 and crossskeleton. field1171 is
 			// necessarily >= 0 here: var7 is only ever set in that branch above.
 			SeqType var23 = SeqType.field775[super.field1171];
-			var22.method368(var7, var6, var23.field781, var23.crossskeleton);
+			if (smooth) {
+				var22.method368(var7, var6, var23.field781, var23.crossskeleton, this.smoothNext, this.smoothCycle, this.smoothDelay,
+					this.smoothMovementNext, this.smoothMovementCycle, this.smoothMovementDelay);
+			} else {
+				var22.method368(var7, var6, var23.field781, var23.crossskeleton);
+			}
 		} else if (var6 != -1) {
-			var22.applyTransform(var6);
+			if (smooth) {
+				var22.applyTransform(var6, this.smoothNext, this.smoothCycle, this.smoothDelay);
+			} else {
+				var22.applyTransform(var6);
+			}
 		}
 		var22.method363();
 		var22.field1226 = null;
@@ -354,7 +373,13 @@ public class ClientPlayer extends ClientEntity {
 				Model var5 = new Model(false, false, true, var4, AnimFrame.isNull(super.field1162));
 				var5.method372(0, 0, -super.field1165);
 				var5.createLabelReferences();
-				var5.applyTransform(var3.field1301.field777[super.field1162]);
+				if (Model.smoothPlayers) {
+					// Animation Smoothing: the spot animation on a player is the player's (RuneLite's too).
+					this.smoothSpotAnim(var3.field1301);
+					var5.applyTransform(var3.field1301.field777[super.field1162], this.smoothNext, this.smoothCycle, this.smoothDelay);
+				} else {
+					var5.applyTransform(var3.field1301.field777[super.field1162]);
+				}
 				var5.field1226 = null;
 				var5.field1225 = null;
 				if (var3.field1304 != 128 || var3.field1305 != 128) {

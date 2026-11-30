@@ -50,6 +50,14 @@ public class ClientLocAnim extends ModelSource {
 	@ObfuscatedName("NRPYRAWK.v")
 	public static Client varProvider;
 
+	// Animation Smoothing: the last in-between pose and what it was posed from, so the same pose
+	// asked for twice in one cycle (the software scene and the GPU scene both draw) is built once.
+	private Model smoothModel;
+	private int smoothLoc = -1;
+	private int smoothFrame = -1;
+	private int smoothNextFrame = -1;
+	private int smoothCycle = -1;
+
 	@ObfuscatedName("NRPYRAWK.a(I)LYMYTDPVW;")
 	public LocType method440() {
 		int var2 = -1;
@@ -92,6 +100,7 @@ public class ClientLocAnim extends ModelSource {
 	@ObfuscatedName("NRPYRAWK.a(B)LLZYQDKJV;")
 	public Model method239() {
 		int var2 = -1;
+		int cycle = 0;
 		if (this.field1338 != null) {
 			int var3 = Client.loopCycle - this.field1343;
 			if (var3 > 100 && this.field1338.field780 > 0) {
@@ -111,6 +120,7 @@ public class ClientLocAnim extends ModelSource {
 				this.field1338 = null;
 			}
 			this.field1343 = Client.loopCycle - var3;
+			cycle = var3;
 			if (this.field1338 != null) {
 				var2 = this.field1338.field777[this.field1344];
 			}
@@ -121,6 +131,33 @@ public class ClientLocAnim extends ModelSource {
 		} else {
 			var4 = this.method440();
 		}
+		if (var4 != null && var2 != -1 && Model.smoothLocs) {
+			return this.smoothed(var4, var2, cycle);
+		}
 		return var4 == null ? null : var4.method569(this.field1335, this.field1336, this.field1329, this.field1330, this.field1331, this.field1332, var2);
+	}
+
+	/**
+	 * Animation Smoothing: the loc posed cycle of the way from frame towards the one the loop above
+	 * will show next - replayoff past the last frame, or nothing when the seq ends there.
+	 */
+	private Model smoothed(LocType loc, int frame, int cycle) {
+		int index = this.field1344;
+		int next = this.field1338.smoothNext(index, true, -1);
+		int nextFrame = next < 0 ? -1 : this.field1338.field777[next];
+		int delay = this.field1338.method214(index);
+		if (nextFrame == -1 || cycle <= 0 || !Model.smoothable(frame, nextFrame)) {
+			return loc.method569(this.field1335, this.field1336, this.field1329, this.field1330, this.field1331, this.field1332, frame);
+		}
+		if (this.smoothModel != null && this.smoothLoc == loc.field1627 && this.smoothFrame == frame && this.smoothNextFrame == nextFrame && this.smoothCycle == cycle) {
+			return this.smoothModel;
+		}
+		Model model = loc.method569(this.field1335, this.field1336, this.field1329, this.field1330, this.field1331, this.field1332, frame, nextFrame, cycle, delay);
+		this.smoothModel = model;
+		this.smoothLoc = loc.field1627;
+		this.smoothFrame = frame;
+		this.smoothNextFrame = nextFrame;
+		this.smoothCycle = cycle;
+		return model;
 	}
 }

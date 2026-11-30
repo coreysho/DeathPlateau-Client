@@ -776,6 +776,14 @@ public class Component {
 
 	@ObfuscatedName("EWIXBTLV.a(IIIZ)LLZYQDKJV;")
 	public Model getModel(int primaryTransformId, int secondaryTransformId, boolean arg3) {
+		return this.getModel(primaryTransformId, secondaryTransformId, arg3, -1, -1, 0, 0);
+	}
+
+	/**
+	 * getModel posed part way to the next frame (Animation Smoothing): both transforms move towards
+	 * the frame after them, cycle of the delay cycles in. Next frames of -1 are getModel as before.
+	 */
+	public Model getModel(int primaryTransformId, int secondaryTransformId, boolean arg3, int primaryNext, int secondaryNext, int cycle, int delay) {
 		ambient = 64;
 		contrast = 768;
 
@@ -799,11 +807,19 @@ public class Component {
 		}
 
 		if (primaryTransformId != -1) {
-			model.applyTransform(primaryTransformId);
+			if (primaryNext == -1) {
+				model.applyTransform(primaryTransformId);
+			} else {
+				model.applyTransform(primaryTransformId, primaryNext, cycle, delay);
+			}
 		}
 
 		if (secondaryTransformId != -1) {
-			model.applyTransform(secondaryTransformId);
+			if (secondaryNext == -1) {
+				model.applyTransform(secondaryTransformId);
+			} else {
+				model.applyTransform(secondaryTransformId, secondaryNext, cycle, delay);
+			}
 		}
 
 		model.calculateNormals(ambient, contrast, -50, -10, -50, true);

@@ -263,6 +263,11 @@ package jagex2.client.plugin;
  *         {@code ctx.getPrivateMessageTarget} / {@code setPrivateMessageTarget} for the private
  *         message being typed. On this screen only: nothing here sends anything.</li>
  *     </ul></dd>
+ * <dt>19</dt><dd>Animation Smoothing: {@code ctx.setInterpolatePlayerAnimations},
+ *     {@code setInterpolateNpcAnimations}, {@code setInterpolateObjectAnimations} and
+ *     {@code setInterpolateWidgetAnimations}, with an {@code is} for each - whether players, npcs,
+ *     animated scenery and interface models are posed between the frames of their animations.
+ *     Settings the model code reads; a plugin that turns one on turns it off when it stops.</dd>
  * </dl>
  */
 public final class PluginApi {
@@ -271,7 +276,7 @@ public final class PluginApi {
 	 * The highest API level this client provides. Compared against
 	 * {@link PluginDescriptor#apiLevel()} before a plugin is constructed.
 	 */
-	public static final int LEVEL = 18;
+	public static final int LEVEL = 19;
 
 	private PluginApi() {
 	}
