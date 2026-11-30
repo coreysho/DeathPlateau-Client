@@ -98,7 +98,10 @@ public final class PluginManager {
 		"jagex2.client.plugin.builtin.InventoryTagsPlugin",
 		// Combat round: RuneLite's Attack Styles and Ammo.
 		"jagex2.client.plugin.builtin.AttackStylesPlugin",
-		"jagex2.client.plugin.builtin.AmmoPlugin"
+		"jagex2.client.plugin.builtin.AmmoPlugin",
+		// Runecraft round: RuneLite's Runecraft and Blast Furnace.
+		"jagex2.client.plugin.builtin.RunecraftPlugin",
+		"jagex2.client.plugin.builtin.BlastFurnacePlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */

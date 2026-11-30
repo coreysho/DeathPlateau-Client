@@ -1077,6 +1077,8 @@ are small enough that a jar of their own would be more ceremony than code:
 | Inventory tags | no | RuneLite's: shift and right-click an item to tag it into one of six coloured groups, drawn as an outline, an underline or a fill. |
 | Attack styles | no | RuneLite's: the style you fight with and the skills it trains, a warning for a skill you chose not to train, and those styles taken off the combat tab if you like. |
 | Ammo | no | RuneLite's: the arrows, bolts or thrown weapon you have worn and how many are left, on the info box row. |
+| Runecraft | no | RuneLite's: the Abyss's rifts boxed and named by their rune, a switch per rift, the outer ring's ways in, the essence in each pouch and the fills before it wears, and the Dark mage marked while a pouch needs mending. |
+| Blast furnace | no | RuneLite's: the ores and bars in the machine, the belt and the bar dispenser coloured for load-ore and take-bars, the Foreman's ten minutes on the info box row, and a notice as bars come out. |
 
 The first five were client features and are on because turning them off would change what
 existing players see. The other six are additions and start off: an addition that turns itself
