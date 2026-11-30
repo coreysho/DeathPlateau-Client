@@ -61,7 +61,7 @@ final class GpuScene {
 	static final int TILES = 104;                          // World3D's scene, as MapSquare.SCENE
 	static final int CHUNK = 8;
 	static final int CHUNKS = TILES / CHUNK;
-	static final int FLOATS = 12;                          // see Mesh
+	static final int FLOATS = 19;                          // see Mesh
 
 	static final int LAYER_GROUND = 0;
 	static final int LAYER_WALL = 1;                       // walls and locs
@@ -73,12 +73,21 @@ final class GpuScene {
 	 * little into it, and a ground decoration beats the ground under it. Model's face priority adds
 	 * 0.01 a step. Both far smaller than any real gap between two things.
 	 */
-	static final float[] NUDGE = { 0f, 0f, 1f, 32f };
+	static final float[] NUDGE = { 0f, 0f, 1f, 4f };
 
 	/**
-	 * Twelve floats a vertex: x, y, z, colour, opacity, texture, u, v, nudge, tile x, tile z, level.
-	 * Colour is a Pix3D.colourTable index (HSL) for a plain face, the shade (0 bright, 127 dark) for a
-	 * textured one; texture is -1 for a plain face.
+	 * Nineteen floats a vertex: x, y, z, colour, opacity, texture, nudge, tile x, tile z, level, and the
+	 * face's texture points P, M and N (x, y, z each; 0 for a plain face). Colour is a Pix3D.colourTable
+	 * index (HSL) for a plain face, the shade (0 bright, 127 dark) for a textured one; texture is -1 for
+	 * a plain face.
+	 *
+	 * P, M AND N, NOT A U AND V. Pix3D does not pin a texture to a face's corners: for each pixel it
+	 * follows the line of sight out to the texture's own plane, through P, M and N, and reads the
+	 * texture where it lands. A tree's canopy lays one texture plane over several faces, so the sides,
+	 * square to that plane, still show leaves - seen along the line of sight, shifting a little as the
+	 * camera moves. Corners projected straight onto the plane, as this used to, flattened those sides
+	 * into streaks (the owner, 30 Nov 2026: "all trees look wrong"). The fragment shader now does what
+	 * Pix3D.textureTriangle does.
 	 */
 	static final class Mesh {
 
@@ -93,7 +102,8 @@ final class GpuScene {
 			return this.n / FLOATS;
 		}
 
-		void put(int[] p, float colour, float opacity, int tex, float u, float w, float nudge, int tileX, int tileZ, int level) {
+		void put(int[] p, float colour, float opacity, int tex, float nudge, int tileX, int tileZ, int level, int[] tp, int[] tm,
+			int[] tn) {
 			if (this.n + FLOATS > this.v.length) {
 				this.v = Arrays.copyOf(this.v, this.v.length * 2);
 			}
@@ -105,12 +115,25 @@ final class GpuScene {
 			a[i + 3] = colour;
 			a[i + 4] = opacity;
 			a[i + 5] = tex;
-			a[i + 6] = u;
-			a[i + 7] = w;
-			a[i + 8] = nudge;
-			a[i + 9] = tileX;
-			a[i + 10] = tileZ;
-			a[i + 11] = level;
+			a[i + 6] = nudge;
+			a[i + 7] = tileX;
+			a[i + 8] = tileZ;
+			a[i + 9] = level;
+			if (tp != null) {
+				a[i + 10] = tp[0];
+				a[i + 11] = tp[1];
+				a[i + 12] = tp[2];
+				a[i + 13] = tm[0];
+				a[i + 14] = tm[1];
+				a[i + 15] = tm[2];
+				a[i + 16] = tn[0];
+				a[i + 17] = tn[1];
+				a[i + 18] = tn[2];
+			} else {
+				for (int k = 10; k < FLOATS; k++) {
+					a[i + k] = 0f;
+				}
+			}
 			this.n = i + FLOATS;
 		}
 	}
@@ -135,26 +158,12 @@ final class GpuScene {
 		/** One triangle; p, m, n are the texture's P, M, N points when tex >= 0. */
 		void tri(Mesh to, int[] a, int[] b, int[] c, float ca, float cb, float cc, float opacity, int tex, int[] p, int[] m,
 			int[] n) {
-			float ua = 0, wa = 0, ub = 0, wb = 0, uc = 0, wc = 0;
-			if (tex >= 0) {
-				float[] t = UV;
-				uv(p, m, n, a, t);
-				ua = t[0];
-				wa = t[1];
-				uv(p, m, n, b, t);
-				ub = t[0];
-				wb = t[1];
-				uv(p, m, n, c, t);
-				uc = t[0];
-				wc = t[1];
-			}
-			to.put(a, ca, opacity, tex, ua, wa, this.nudge, this.tileX, this.tileZ, this.level);
-			to.put(b, cb, opacity, tex, ub, wb, this.nudge, this.tileX, this.tileZ, this.level);
-			to.put(c, cc, opacity, tex, uc, wc, this.nudge, this.tileX, this.tileZ, this.level);
+			boolean textured = tex >= 0;
+			to.put(a, ca, opacity, tex, this.nudge, this.tileX, this.tileZ, this.level, textured ? p : null, m, n);
+			to.put(b, cb, opacity, tex, this.nudge, this.tileX, this.tileZ, this.level, textured ? p : null, m, n);
+			to.put(c, cc, opacity, tex, this.nudge, this.tileX, this.tileZ, this.level, textured ? p : null, m, n);
 		}
 	}
-
-	static final float[] UV = new float[2];
 
 	/** A model that changes by itself, kept so it can be built again every frame. */
 	static final class Moving {
@@ -629,38 +638,25 @@ final class GpuScene {
 		}
 	}
 
-	/** Where v falls on the texture laid across P (0,0), M (1,0) and N (0,1). */
-	static void uv(int[] p, int[] m, int[] n, int[] v, float[] out) {
-		double fx = m[0] - p[0], fy = m[1] - p[1], fz = m[2] - p[2];
-		double gx = n[0] - p[0], gy = n[1] - p[1], gz = n[2] - p[2];
-		double nx = fy * gz - fz * gy, ny = fz * gx - fx * gz, nz = fx * gy - fy * gx;
-		double ax = gy * nz - gz * ny, ay = gz * nx - gx * nz, az = gx * ny - gy * nx;
-		double bx = ny * fz - nz * fy, by = nz * fx - nx * fz, bz = nx * fy - ny * fx;
-		double dx = v[0] - p[0], dy = v[1] - p[1], dz = v[2] - p[2];
-		double du = fx * ax + fy * ay + fz * az, dw = gx * bx + gy * by + gz * bz;
-		if (du == 0 || dw == 0) {
-			out[0] = 0;
-			out[1] = 0;
-			return;
-		}
-		out[0] = (float) ((dx * ax + dy * ay + dz * az) / du);
-		out[1] = (float) ((dx * bx + dy * by + dz * bz) / dw);
-	}
-
 	// ----------------------------------------------------------------------- OpenGL, context current
 
 	static final String VERTEX = "#version 330 core\n"
 		+ "layout(location = 0) in vec3 pos;\n"
 		+ "layout(location = 1) in vec4 look;\n"           // colour, opacity, texture, nudge
-		+ "layout(location = 2) in vec2 tuv;\n"
+		+ "layout(location = 2) in vec3 tp;\n"             // the face's texture points, world space
 		+ "layout(location = 3) in vec3 square;\n"         // tile x, tile z, level
+		+ "layout(location = 4) in vec3 tm;\n"
+		+ "layout(location = 5) in vec3 tn;\n"
 		+ "uniform ivec3 cam;\n"
 		+ "uniform vec4 rot;\n"                            // pitch sin, pitch cos, yaw sin, yaw cos
 		+ "uniform vec3 view;\n"                           // viewport width, height, zoom
 		+ "uniform vec2 centre;\n"
 		+ "uniform ivec4 reach;\n"                         // camera tile x, z, draw distance, top level
 		+ "out float shade;\n"
-		+ "out vec2 uv;\n"
+		+ "out vec3 rel;\n"                                // the vertex from the camera, world axes
+		+ "flat out vec3 fp;\n"                            // P, M and N from the camera
+		+ "flat out vec3 fm;\n"
+		+ "flat out vec3 fn;\n"
 		+ "flat out int tex;\n"
 		+ "out float alpha;\n"
 		+ "out float tooNear;\n"
@@ -705,7 +701,10 @@ final class GpuScene {
 		+ "  shade = look.x;\n"
 		+ "  alpha = look.y;\n"
 		+ "  tex = int(look.z);\n"
-		+ "  uv = tuv;\n"
+		+ "  rel = d;\n"
+		+ "  fp = tp - vec3(cam);\n"
+		+ "  fm = tm - vec3(cam);\n"
+		+ "  fn = tn - vec3(cam);\n"
 		+ "  tooNear = depth < 50.0 ? 1.0 : 0.0;\n"
 		// Square, like the draw distance itself: the fog meets its edge at the same line everywhere.
 		+ "  tiles = max(abs(d.x), abs(d.z)) / 128.0;\n"
@@ -713,7 +712,10 @@ final class GpuScene {
 
 	static final String FRAGMENT = "#version 330 core\n"
 		+ "in float shade;\n"
-		+ "in vec2 uv;\n"
+		+ "in vec3 rel;\n"
+		+ "flat in vec3 fp;\n"
+		+ "flat in vec3 fm;\n"
+		+ "flat in vec3 fn;\n"
 		+ "flat in int tex;\n"
 		+ "in float alpha;\n"
 		+ "in float tooNear;\n"
@@ -724,10 +726,7 @@ final class GpuScene {
 		+ "uniform usampler2DArray texels;\n"
 		+ "out vec4 colour;\n"
 		+ "void main() {\n"
-		// How many texels one pixel covers, taken first: derivatives are only defined before a
-		// fragment of the 2 x 2 block has been discarded.
-		+ "  vec2 t128 = uv * 128.0;\n"
-		+ "  vec2 ddx = dFdx(t128), ddy = dFdy(t128);\n"
+
 		// World3D draws no part of a ground tile with a corner nearer than 50; models are clipped.
 		+ "  if (dropNear == 1 && tooNear > 0.0) discard;\n"
 		+ "  if (tex < 0) {\n"
@@ -740,19 +739,25 @@ final class GpuScene {
 		+ "    int i = clamp(int(shade + 0.25), 0, 65535);\n"
 		+ "    colour = texelFetch(palette, ivec2(i & 255, i >> 8), 0);\n"
 		+ "  } else {\n"
-		// THE LEVEL: the full texture while a texel is a pixel or more, a smaller averaged copy as
-		// they shrink below that. Sampled whole at a distance or nearly edge-on, a 128 x 128 texture
-		// picks one texel in many per pixel, a different one each frame the camera moves: noise
-		// that crawls (the owner's flicker at Barrows, 30 Nov 2026). Pix3D never shows that - at
-		// those angles it clamps to the texture's edge colour - so neither should this.
-		+ "    float rho = max(dot(ddx, ddx), dot(ddy, ddy));\n"
-		+ "    int lod = clamp(int(floor(0.5 * log2(max(rho, 1.0)))), 0, 7);\n"
-		// Pix3D.textureRaster clamps rather than wraps, and a texel of 0 is a hole
-		+ "    ivec2 p = clamp(ivec2(floor(t128)), ivec2(0), ivec2(127)) >> lod;\n"
-		// The copies sit side by side in one 192 x 128 sheet a texture (see SHEET_X, SHEET_Y).
-		+ "    const ivec2 sheet[8] = ivec2[8](ivec2(0, 0), ivec2(128, 0), ivec2(128, 64), ivec2(160, 64), ivec2(176, 64),\n"
-		+ "      ivec2(184, 64), ivec2(188, 64), ivec2(190, 64));\n"
-		+ "    uint c = texelFetch(texels, ivec3(sheet[lod] + p, tex), 0).r;\n"
+		// A texel of 0 is a hole. The whole texture at every distance, as Pix3D samples it:
+		// smaller averaged copies were tried (30 Nov 2026) and turned tree canopies seen at a slant
+		// into flat, solid panels.
+		// Pix3D.textureTriangle: the line of sight through this pixel, out to the plane of P, M and N,
+		// and where it lands there in steps of M - P and N - P (the texture's two edges).
+		+ "    vec3 f = fm - fp, g = fn - fp;\n"
+		+ "    vec3 nrm = cross(f, g);\n"
+		+ "    float den = dot(rel, nrm);\n"
+		+ "    vec2 uv = vec2(0.0);\n"
+		+ "    if (abs(den) > 1e-6) {\n"
+		+ "      vec3 hit = rel * (dot(fp, nrm) / den) - fp;\n"
+		+ "      vec3 a = cross(g, nrm), b = cross(nrm, f);\n"
+		+ "      uv = vec2(dot(hit, a) / dot(f, a), dot(hit, b) / dot(g, b));\n"
+		+ "    }\n"
+		// ACROSS CLAMPED, DOWN WRAPPED, as Pix3D.textureRaster does it: u is held to 7..16256 (texel
+		// 0..127) and v is masked & 0x3F80. A canopy's sides run past the texture's edge, and down
+		// them the leaves repeat; clamped both ways they were the edge row stretched into streaks.
+		+ "    ivec2 p = ivec2(clamp(int(floor(uv.x * 128.0)), 0, 127), int(floor(uv.y * 128.0)) & 127);\n"
+		+ "    uint c = texelFetch(texels, ivec3(p, tex), 0).r;\n"
 		+ "    if (c == 0u) discard;\n"
 		// Pix3D.getTexels' four brightness steps, picked by bits 4-5 of the shade, halved by bit 6
 		+ "    int s = clamp(int(shade), 0, 127);\n"
@@ -792,11 +797,7 @@ final class GpuScene {
 		// first prepare(), and each animated one again as it moves.
 		this.texels = glGenTextures();
 		glBindTexture(GL_TEXTURE_2D_ARRAY, this.texels);
-		// ONE SHEET A TEXTURE, 192 x 128: the texture itself, and its smaller copies packed down the
-		// right (SHEET_X, SHEET_Y). Not GL mip levels: on an integer texture those came back as
-		// garbage from at least one driver (Mesa's llvmpipe drew every far wall as rainbow noise),
-		// and a sheet read at level 0 only asks of a driver what the rest of this already does.
-		glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_R32UI, SHEET_W, 128, Pix3D.TEXTURE_COUNT, 0, GL_RED_INTEGER, GL_UNSIGNED_INT,
+		glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_R32UI, 128, 128, Pix3D.TEXTURE_COUNT, 0, GL_RED_INTEGER, GL_UNSIGNED_INT,
 			(IntBuffer) null);
 		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -847,59 +848,10 @@ final class GpuScene {
 		}
 		glBindTexture(GL_TEXTURE_2D_ARRAY, this.texels);
 		for (java.util.Map.Entry<Integer, int[]> e : layers.entrySet()) {
-			int[] level = e.getValue();
-			for (int l = 0, size = 128; l < MIP_LEVELS; l++, size >>= 1) {
-				if (l > 0) {
-					level = half(level, size * 2);
-				}
-				this.layer.clear();
-				this.layer.put(level, 0, size * size).flip();
-				glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, SHEET_X[l], SHEET_Y[l], e.getKey().intValue(), size, size, 1, GL_RED_INTEGER,
-					GL_UNSIGNED_INT, this.layer);
-			}
+			this.layer.clear();
+			this.layer.put(e.getValue()).flip();
+			glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, e.getKey().intValue(), 128, 128, 1, GL_RED_INTEGER, GL_UNSIGNED_INT, this.layer);
 		}
-	}
-
-	/** 128 x 128 down to 1 x 1. */
-	static final int MIP_LEVELS = 8;
-	/** Where each copy sits in a texture's sheet - the same table as the fragment shader's. */
-	static final int[] SHEET_X = { 0, 128, 128, 160, 176, 184, 188, 190 };
-	static final int[] SHEET_Y = { 0, 0, 64, 64, 64, 64, 64, 64 };
-	static final int SHEET_W = 192;
-
-	/**
-	 * The next level down: each texel the average of the 2 x 2 above it. A texel of 0 is a hole
-	 * (Pix3D draws nothing there), so holes are left out of the average, and the texel is a hole
-	 * itself only when most of its four were - a fence keeps its bars at a distance and a grille its
-	 * gaps. An average that comes out 0 is made 1, the darkest colour that is not a hole.
-	 * Every average is masked as Pix3D's colours are (see the comment inside).
-	 */
-	static int[] half(int[] from, int size) {
-		int h = size / 2;
-		int[] out = new int[h * h];
-		for (int y = 0; y < h; y++) {
-			for (int x = 0; x < h; x++) {
-				int r = 0, g = 0, b = 0, n = 0;
-				for (int k = 0; k < 4; k++) {
-					int c = from[(y * 2 + (k >> 1)) * size + x * 2 + (k & 1)];
-					if (c != 0) {
-						r += c >> 16 & 255;
-						g += c >> 8 & 255;
-						b += c & 255;
-						n++;
-					}
-				}
-				if (n >= 2) {
-					// & 0xF8F8FF, as every colour in a Pix3D texture is: the shader's brightness steps
-					// - (c - (c >> 3)) & 0xF8F8FF - subtract a whole packed colour at once, which only
-					// keeps the channels apart when the low three bits of red and green are clear.
-					// Left in, an average borrowed across channels and came out as rainbow noise.
-					int c = ((r / n) << 16 | (g / n) << 8 | b / n) & 0xF8F8FF;
-					out[y * h + x] = c == 0 ? 1 : c;
-				}
-			}
-		}
-		return out;
 	}
 
 	/**
@@ -1035,12 +987,18 @@ final class GpuScene {
 		int stride = FLOATS * 4;
 		glVertexAttribPointer(0, 3, GL_FLOAT, false, stride, 0L);
 		glEnableVertexAttribArray(0);
+		// colour, opacity, texture, nudge: floats 3 to 6. (The nudge was read from float 6 when it
+		// sat at float 8, so the layer nudges never applied; it is float 6 now.)
 		glVertexAttribPointer(1, 4, GL_FLOAT, false, stride, 12L);
 		glEnableVertexAttribArray(1);
-		glVertexAttribPointer(2, 2, GL_FLOAT, false, stride, 24L);
-		glEnableVertexAttribArray(2);
-		glVertexAttribPointer(3, 3, GL_FLOAT, false, stride, 36L);
+		glVertexAttribPointer(3, 3, GL_FLOAT, false, stride, 28L);  // tile x, tile z, level
 		glEnableVertexAttribArray(3);
+		glVertexAttribPointer(2, 3, GL_FLOAT, false, stride, 40L);  // P
+		glEnableVertexAttribArray(2);
+		glVertexAttribPointer(4, 3, GL_FLOAT, false, stride, 52L);  // M
+		glEnableVertexAttribArray(4);
+		glVertexAttribPointer(5, 3, GL_FLOAT, false, stride, 64L);  // N
+		glEnableVertexAttribArray(5);
 	}
 
 	/** See-through triangles, farthest first by the depth of their middle - Model.method382's order. */
