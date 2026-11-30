@@ -14,6 +14,8 @@ from mutate_guard import read_source, workspace  # noqa: E402  (after the sys.pa
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SCENE = os.path.join(ROOT, 'src/gpu/java/jagex2/client/plugin/builtin/GpuScene.java')
+GPUPLUGIN = os.path.join(ROOT, 'src/gpu/java/jagex2/client/plugin/builtin/GpuPlugin.java')
+HDPLUGIN = os.path.join(ROOT, 'src/gpu/java/jagex2/client/plugin/builtin/HdPlugin.java')
 PLUGIN = os.path.join(ROOT, 'src/gpu/java/jagex2/client/plugin/builtin/HdPlugin.java')
 RUNNER = os.path.join(HERE, 'run_hdscenetest.py')
 
@@ -95,9 +97,29 @@ MUTS = [
      'static final int[] HD_TEXTURE_IDS = { 2, 5, 6, 15, 16, 18, 19, 31, 32, 43, 46, 47, 49 };',
      'static final int[] HD_TEXTURE_IDS = { 5, 2, 6, 15, 16, 18, 19, 31, 32, 43, 46, 47, 49 };'),
     (SCENE, 'no ground detail with HD textures on',
-     '+ "      if (hdTexturesOn == 1 && isGround == 1) colour.rgb = hdGround(colour.rgb, unlitColour);\\n"', ''),
+     '+ "      if (groundTexturesOn == 1 && isGround == 1) colour.rgb = hdGround(colour.rgb, unlitColour);\\n"', ''),
     (SCENE, 'the ground\'s detail read from the wrong layers (the game-texture swaps\')',
      '+ "  float base = " + HD_TEXTURE_FILES.length + ".0;\\n"', '+ "  float base = 0.0;\\n"'),
+    (SCENE, 'no colour blindness correction in the plain picture',
+     '+ "  colour.rgb = colourBlind(colour.rgb);\\n"\n\t\t+ "  colour.a = alpha;', '+ "  colour.a = alpha;'),
+    (SCENE, 'deuteranopia corrected as protanopia',
+     '"  else if (colourBlindMode == 2) M = 0.494207 * L + 1.24827 * S;', '"  else if (colourBlindMode == 2) L = 2.02344 * M - 2.52581 * S;'),
+    (SCENE, 'banding smoothing laid over HD\'s own lit colours',
+     '.replace("    }\\n    colour.rgb = unband(colour.rgb, shade);\\n", "      colour.rgb = unband(colour.rgb, shade);\\n    }\\n")', '.replace("x", "x")'),
+    (SCENE, 'shadow filtering always 3 x 3',
+     '"  int r = shadowFilter == 2 ? 0 : shadowFilter == 1 ? 2 : 1;', '"  int r = 1;'),
+    (SCENE, 'glare ignored on water',
+     'sunShadow() * glare * float(waterReflections);', 'sunShadow() * float(waterReflections);'),
+    (SCENE, 'saturation ignored',
+     '"  c = mix(vec3(y), c, saturation);', '"  c = c;'),
+    (GPUPLUGIN, 'colour blindness modes mixed up',
+     ': "Deuteranopia".equals(colourBlindness) ? 2', ': "Deuteranopia".equals(colourBlindness) ? 1'),
+    (HDPLUGIN, 'soft shadow filtering read as smooth',
+     'light.shadowFilter = "Soft".equals(this.shadowFiltering) ? 1', 'light.shadowFilter = "Soft".equals(this.shadowFiltering) ? 0'),
+    (HDPLUGIN, 'static fog read as per area',
+     'light.staticFog = "Static".equals(this.fogMode);', 'light.staticFog = false;'),
+    (HDPLUGIN, 'anisotropic filtering past 16',
+     'light.anisotropy = clamp(this.anisotropicFiltering, 0, 16);', 'light.anisotropy = this.anisotropicFiltering;'),
 ]
 
 def main():

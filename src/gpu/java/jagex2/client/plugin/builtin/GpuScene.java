@@ -588,6 +588,8 @@ final class GpuScene {
 	private int texels;
 	/** The HD textures' array, made the first time the setting is on; 0 until then, -1 if they would not load. */
 	private int hdTextures;
+	/** The anisotropic filtering last set on it, -1 for none yet. */
+	private int anisotropySet = -1;
 	private FloatBuffer upload;
 	private float[] sortScratch;
 	private IntBuffer layer;
@@ -1251,6 +1253,44 @@ final class GpuScene {
 		+ "  tiles = max(abs(d.x), abs(d.z)) / 128.0;\n"
 		+ "}\n";
 
+	/**
+	 * THE LOOK SETTINGS (the GPU plugin's, as RuneLite's GPU plugin has them), in both the plain and
+	 * the HD shader.
+	 * REMOVE COLOUR BANDING: Pix3D shades a face in the palette's whole lightness steps, so a big
+	 * smooth slope shows bands; this blends to the next step, within the same hue and saturation.
+	 * COLOUR BLINDNESS: the colours a protanope, deuteranope or tritanope would lose are moved into
+	 * ones they see (daltonisation: simulate in LMS space, then shift the difference into the
+	 * channels still seen), as much as the intensity asks.
+	 */
+	static final String LOOK = ""
+		+ "uniform int smoothBanding;\n"
+		+ "uniform int colourBlindMode;\n"
+		+ "uniform float colourBlindStrength;\n"
+		+ "vec3 unband(vec3 c, float shade) {\n"
+		+ "  if (smoothBanding == 0) return c;\n"
+		+ "  float f = shade + 0.25;\n"
+		+ "  int lo = clamp(int(floor(shade)), 0, 65535);\n"
+		+ "  if ((lo & 127) >= 126) return c;\n"
+		+ "  vec3 a = texelFetch(palette, ivec2(lo & 255, lo >> 8), 0).rgb;\n"
+		+ "  vec3 b = texelFetch(palette, ivec2((lo + 1) & 255, (lo + 1) >> 8), 0).rgb;\n"
+		+ "  return mix(a, b, fract(shade));\n"
+		+ "}\n"
+		+ "vec3 colourBlind(vec3 c) {\n"
+		+ "  if (colourBlindMode == 0 || colourBlindStrength <= 0.0) return c;\n"
+		+ "  float L = 17.8824 * c.r + 43.5161 * c.g + 4.11935 * c.b;\n"
+		+ "  float M = 3.45565 * c.r + 27.1554 * c.g + 3.86714 * c.b;\n"
+		+ "  float S = 0.0299566 * c.r + 0.184309 * c.g + 1.46709 * c.b;\n"
+		+ "  if (colourBlindMode == 1) L = 2.02344 * M - 2.52581 * S;\n"
+		+ "  else if (colourBlindMode == 2) M = 0.494207 * L + 1.24827 * S;\n"
+		+ "  else S = -0.395913 * L + 0.801109 * M;\n"
+		+ "  vec3 seen = vec3(0.0809444479 * L - 0.130504409 * M + 0.116721066 * S,\n"
+		+ "      -0.0102485335 * L + 0.0540193266 * M - 0.113614708 * S,\n"
+		+ "      -0.000365296938 * L - 0.00412161469 * M + 0.693511405 * S);\n"
+		+ "  vec3 e = c - seen;\n"
+		+ "  vec3 fixedUp = c + vec3(0.0, 0.7 * e.r + e.g, 0.7 * e.r + e.b);\n"
+		+ "  return mix(c, clamp(fixedUp, 0.0, 1.0), colourBlindStrength);\n"
+		+ "}\n";
+
 	static final String FRAGMENT = "#version 330 core\n"
 		+ "in float shade;\n"
 		+ "in vec3 rel;\n"
@@ -1266,6 +1306,7 @@ final class GpuScene {
 		+ "uniform sampler2D palette;\n"
 		+ "uniform usampler2DArray texels;\n"
 		+ "out vec4 colour;\n"
+		+ LOOK
 		+ "void main() {\n"
 
 		// World3D draws no part of a ground tile with a corner nearer than 50; models are clipped.
@@ -1279,6 +1320,7 @@ final class GpuScene {
 		// indices is moved by a quarter of a step at most.
 		+ "    int i = clamp(int(shade + 0.25), 0, 65535);\n"
 		+ "    colour = texelFetch(palette, ivec2(i & 255, i >> 8), 0);\n"
+		+ "    colour.rgb = unband(colour.rgb, shade);\n"
 		+ "  } else {\n"
 		// A texel of 0 is a hole. The whole texture at every distance, as Pix3D samples it:
 		// smaller averaged copies were tried (30 Nov 2026) and turned tree canopies seen at a slant
@@ -1312,6 +1354,7 @@ final class GpuScene {
 		// FOG fades to black, the colour past the draw distance in every 2006 frame, so the world ends
 		// in a fade rather than a hard line. Off (start == end) unless the player turns it on.
 		+ "  if (fog.y > fog.x) colour.rgb *= 1.0 - clamp((tiles - fog.x) / (fog.y - fog.x), 0.0, 1.0);\n"
+		+ "  colour.rgb = colourBlind(colour.rgb);\n"
 		+ "  colour.a = alpha;\n"
 		+ "}\n";
 
@@ -1345,6 +1388,11 @@ final class GpuScene {
 			+ "}\n");
 
 	static final String HD_LIGHT = ""
+		+ "uniform int flatShading;\n"
+		+ "uniform int vanillaBanding;\n"
+		+ "uniform float glare;\n"
+		+ "uniform int waterReflections;\n"
+		+ "uniform int shadowFilter;\n"
 		+ "in vec3 nrm;\n"
 		+ "flat in int unlitColour;\n"
 		+ "in float bakedShadow;\n"
@@ -1387,8 +1435,17 @@ final class GpuScene {
 		// when there is no shadow map), and the point lights - a colour, whose brightness is how far up
 		// or down the game's own lightness steps the colour is taken, and whose hue tints it.
 		+ "uniform float lightScale;\n"
+		+ "vec3 hdNormal() {\n"
+		// FLAT SHADING: each face lit by its own facing, the low-poly look, from the screen's slope of
+		// the world position; turned to face the eye.
+		+ "  if (flatShading == 1) {\n"
+		+ "    vec3 f = normalize(cross(dFdx(world), dFdy(world)));\n"
+		+ "    return dot(f, rel) > 0.0 ? -f : f;\n"
+		+ "  }\n"
+		+ "  return length(nrm) > 0.001 ? normalize(nrm) : vec3(0.0, -1.0, 0.0);\n"
+		+ "}\n"
 		+ "vec3 hdLightAt() {\n"
-		+ "  vec3 n = length(nrm) > 0.001 ? normalize(nrm) : vec3(0.0, -1.0, 0.0);\n"
+		+ "  vec3 n = hdNormal();\n"
 		+ "  float sun = max(dot(n, sunDir), 0.0) * sunShadow();\n"
 		// THE GROUND'S BAKED LOC SHADOW (World.build's blur of what stands near each corner) darkens
 		// the sky's light always - a room's floor by its walls and under its furniture, the grass round
@@ -1432,7 +1489,7 @@ final class GpuScene {
 		+ "  int hi = (hsl & 0xFF80) | min(126, int(floor(lit)) + 1);\n"
 		+ "  vec3 a = texelFetch(palette, ivec2(lo & 255, lo >> 8), 0).rgb;\n"
 		+ "  vec3 b = texelFetch(palette, ivec2(hi & 255, hi >> 8), 0).rgb;\n"
-		+ "  return clamp(mix(a, b, fract(lit)) * hdTint(l), 0.0, 1.0);\n"
+		+ "  return clamp(mix(a, b, vanillaBanding == 1 ? 0.0 : fract(lit)) * hdTint(l), 0.0, 1.0);\n"
 		+ "}\n"
 		// WATER (texture 1 - the Lumbridge river and the Varrock fountain are all of it): the sun's
 		// glint where its reflection meets the eye, where the sun reaches, and a little of the sky
@@ -1454,7 +1511,7 @@ final class GpuScene {
 		+ "  vec3 n = hdRipple(length(nrm) > 0.001 ? normalize(nrm) : vec3(0.0, -1.0, 0.0));\n"
 		+ "  vec3 eye = normalize(-rel);\n"
 		+ "  float toward = max(dot(reflect(-sunDir, n), eye), 0.0);\n"
-		+ "  float glint = (pow(toward, 140.0) + 0.06 * pow(toward, 10.0)) * sunShadow();\n"
+		+ "  float glint = (pow(toward, 140.0) + 0.06 * pow(toward, 10.0)) * sunShadow() * glare * float(waterReflections);\n"
 		+ "  float glance = pow(1.0 - max(dot(n, eye), 0.0), 4.0);\n"
 		+ "  vec3 sunTint = sunColour / max(0.001, dot(sunColour, vec3(0.2126, 0.7152, 0.0722)));\n"
 		+ "  return clamp(mix(c, fogColour, glance * 0.35) + sunTint * glint * 0.45 * min(1.0, length(sunColour) * 4.0), 0.0, 1.0);\n"
@@ -1480,14 +1537,17 @@ final class GpuScene {
 		+ "  vec3 sc = lp.xyz * 0.5 + 0.5;\n"
 		+ "  if (sc.x <= 0.0 || sc.x >= 1.0 || sc.y <= 0.0 || sc.y >= 1.0 || sc.z >= 1.0) return 1.0;\n"
 		+ "  vec2 texel = 1.0 / vec2(textureSize(shadowMap, 0));\n"
+		// SHADOW FILTERING: smooth (3 x 3 samples), soft (5 x 5, twice as wide) or pixelated (one)
+		+ "  int r = shadowFilter == 2 ? 0 : shadowFilter == 1 ? 2 : 1;\n"
+		+ "  float spread = shadowFilter == 1 ? 1.5 : 1.0;\n"
 		+ "  float lit = 0.0;\n"
-		+ "  for (int dx = -1; dx <= 1; dx++) {\n"
-		+ "    for (int dy = -1; dy <= 1; dy++) {\n"
-		+ "      float nearest = texture(shadowMap, sc.xy + vec2(dx, dy) * texel).r;\n"
+		+ "  for (int dx = -r; dx <= r; dx++) {\n"
+		+ "    for (int dy = -r; dy <= r; dy++) {\n"
+		+ "      float nearest = texture(shadowMap, sc.xy + vec2(dx, dy) * texel * spread).r;\n"
 		+ "      lit += sc.z - 0.0015 > nearest ? 0.0 : 1.0;\n"
 		+ "    }\n"
 		+ "  }\n"
-		+ "  return lit / 9.0;\n"
+		+ "  return lit / float((2 * r + 1) * (2 * r + 1));\n"
 		+ "}\n";
 
 	/** The sun's view, depth only: what the shadow map holds. Culled to the draw distance as the scene is. */
@@ -1570,6 +1630,22 @@ final class GpuScene {
 	static final String HD_MATERIAL = ""
 		+ "uniform int smoothTextures;\n"
 		+ "uniform int hdTexturesOn;\n"
+		+ "uniform int groundTexturesOn;\n"
+		+ "uniform float saturation;\n"
+		+ "uniform float contrast;\n"
+		+ "uniform int colourFilter;\n"
+		// SATURATION, CONTRAST AND A COLOUR FILTER (117HD's), on the scene's colour before the
+		// colour-blind correction: greyscale, sepia, cool, warm.
+		+ "vec3 hdGrade(vec3 c) {\n"
+		+ "  float y = dot(c, vec3(0.2126, 0.7152, 0.0722));\n"
+		+ "  c = mix(vec3(y), c, saturation);\n"
+		+ "  c = (c - 0.5) * contrast + 0.5;\n"
+		+ "  if (colourFilter == 1) c = vec3(dot(c, vec3(0.2126, 0.7152, 0.0722)));\n"
+		+ "  else if (colourFilter == 2) c = vec3(dot(c, vec3(0.393, 0.769, 0.189)), dot(c, vec3(0.349, 0.686, 0.168)), dot(c, vec3(0.272, 0.534, 0.131)));\n"
+		+ "  else if (colourFilter == 3) c *= vec3(0.9, 1.0, 1.12);\n"
+		+ "  else if (colourFilter == 4) c *= vec3(1.1, 1.0, 0.88);\n"
+		+ "  return clamp(c, 0.0, 1.0);\n"
+		+ "}\n"
 		+ "uniform sampler2DArray hdTextures;\n"
 		+ hdLayerOf()
 		+ "vec3 hdRgb(uint c) {\n"
@@ -1631,7 +1707,7 @@ final class GpuScene {
 		+ "  vec3 eye = normalize(-rel);\n"
 		+ "  vec3 n = normalize(nrm);\n"
 		+ "  if (dot(n, eye) < 0.0) n = -n;\n"
-		+ "  float spec = pow(max(dot(reflect(-sunDir, n), eye), 0.0), 24.0) * sunShadow();\n"
+		+ "  float spec = pow(max(dot(reflect(-sunDir, n), eye), 0.0), 24.0) * sunShadow() * glare;\n"
 		+ "  vec3 sunTint = sunColour / max(0.001, dot(sunColour, vec3(0.2126, 0.7152, 0.0722)));\n"
 		+ "  return clamp(c + sunTint * spec * 0.3 * min(1.0, length(sunColour) * 4.0), 0.0, 1.0);\n"
 		+ "}\n"
@@ -1649,6 +1725,7 @@ final class GpuScene {
 
 	static final String FRAGMENT_HD = FRAGMENT
 		.replace("out vec4 colour;\n", "out vec4 colour;\n" + HD_LIGHT + HD_MATERIAL)
+		.replace("  colour.rgb = colourBlind(colour.rgb);\n", "  colour.rgb = colourBlind(hdGrade(colour.rgb));\n")
 		// the fog fades into the sky rather than to black (black underground, where the sky is)
 		.replace("  if (fog.y > fog.x) colour.rgb *= 1.0 - clamp((tiles - fog.x) / (fog.y - fog.x), 0.0, 1.0);\n",
 			"  if (fog.y > fog.x) colour.rgb = mix(colour.rgb, fogColour, clamp((tiles - fog.x) / (fog.y - fog.x), 0.0, 1.0));\n")
@@ -1657,11 +1734,13 @@ final class GpuScene {
 			+ "    colour = texelFetch(palette, ivec2(i & 255, i >> 8), 0);\n",
 			"    if (unlitColour >= 0) {\n"
 			+ "      colour = vec4(hdPalette(clamp(unlitColour, 0, 65535)), 1.0);\n"
-			+ "      if (hdTexturesOn == 1 && isGround == 1) colour.rgb = hdGround(colour.rgb, unlitColour);\n"
+			+ "      if (groundTexturesOn == 1 && isGround == 1) colour.rgb = hdGround(colour.rgb, unlitColour);\n"
 			+ "    } else {\n"
 			+ "      int i = clamp(int(shade + 0.25), 0, 65535);\n"
 			+ "      colour = texelFetch(palette, ivec2(i & 255, i >> 8), 0);\n"
 			+ "    }\n")
+		// the banding smoothed only where the game's baked colour is drawn; HD's own light blends its steps
+		.replace("    }\n    colour.rgb = unband(colour.rgb, shade);\n", "      colour.rgb = unband(colour.rgb, shade);\n    }\n")
 		// a texel lit here, not shaded by the game's four steps
 		.replace("    int s = clamp(int(shade), 0, 127);\n", "    int s = 0;\n")
 		.replace("    colour = vec4(float((c >> 16) & 255u), float((c >> 8) & 255u), float(c & 255u), 255.0) / 255.0;\n",
@@ -1669,6 +1748,24 @@ final class GpuScene {
 
 	/** The HD plugin's light, or null when it is off: read on the render thread every frame. */
 	static volatile HdLight hd;
+
+	/** The GPU plugin's look settings, or null for the game's own: read on the render thread every frame. */
+	static volatile Look look;
+
+	/** Remove colour banding and colour blindness correction (see LOOK). */
+	static final class Look {
+
+		final boolean smoothBanding;
+		/** 0 none, 1 protanopia, 2 deuteranopia, 3 tritanopia. */
+		final int colourBlind;
+		final float colourBlindStrength;
+
+		Look(boolean smoothBanding, int colourBlind, float colourBlindStrength) {
+			this.smoothBanding = smoothBanding;
+			this.colourBlind = colourBlind;
+			this.colourBlindStrength = colourBlindStrength;
+		}
+	}
 
 	/** The HD plugin's settings, as the shader takes them. */
 	static final class HdLight {
@@ -1686,8 +1783,31 @@ final class GpuScene {
 		float gameShading = 0.75f;
 		/** Blend between texels rather than take the nearest (see HD_MATERIAL). */
 		boolean smoothTextures = true;
-		/** Draw the CC0 HD textures where a game texture has one (see HD_TEXTURE_IDS). */
-		boolean hdTextures;
+		/** Draw the HD textures where a game texture has one (see HD_TEXTURE_IDS). */
+		boolean hdTextures = true;
+		/** And the ground's detail (see HD_GROUND_FILES). */
+		boolean groundTextures = true;
+		/** Anisotropic filtering on them, 0 (none) to 16. */
+		int anisotropy = 16;
+		/** 0 smooth, 1 soft, 2 pixelated shadow edges. */
+		int shadowFilter;
+		/** Whether the ground casts sun shadows (hills on what is behind them). */
+		boolean terrainShadows = true;
+		boolean waterReflections = true;
+		/** The sun's glint on water and shine on polish, 0 to 1. */
+		float glare = 1f;
+		/** The Fog setting everywhere, not each area's own. */
+		boolean staticFog;
+		/** The Sky colour setting everywhere, not each area's own. */
+		boolean overrideSky;
+		float saturation = 1f;
+		float contrast = 1f;
+		/** 0 none, 1 greyscale, 2 sepia, 3 cool, 4 warm. */
+		int colourFilter;
+		boolean flatShading;
+		/** The game's whole shading steps, unblended. */
+		boolean vanillaBanding;
+		boolean wireframe;
 		/** The sky behind the world and the fog's colour, red, green, blue 0-1; and the fog's depth in tiles. */
 		float[] sky = { 0.55f, 0.68f, 0.84f };
 		int fogTiles;
@@ -1712,6 +1832,7 @@ final class GpuScene {
 			Arrays.fill(this.vbo, 0);
 			this.rebuildAll = true;
 			this.hdTextures = 0;
+			this.anisotropySet = -1;
 		}
 		this.initialised = true;
 		this.program = GpuPresenter.Canvas.program(VERTEX, FRAGMENT);
@@ -1748,6 +1869,18 @@ final class GpuScene {
 			(IntBuffer) null);
 		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	}
+
+	/** Anisotropic filtering on a texture array, where the driver has it (GL 4.6 or the extension). */
+	static void anisotropy(int tex, int level) {
+		org.lwjgl.opengl.GLCapabilities caps = org.lwjgl.opengl.GL.getCapabilities();
+		if (!caps.GL_EXT_texture_filter_anisotropic && !caps.GL_ARB_texture_filter_anisotropic) {
+			return;
+		}
+		float most = glGetFloat(0x84FF);                     // MAX_TEXTURE_MAX_ANISOTROPY
+		glBindTexture(GL_TEXTURE_2D_ARRAY, tex);
+		glTexParameterf(GL_TEXTURE_2D_ARRAY, 0x84FE, Math.max(1f, Math.min(most, level)));   // TEXTURE_MAX_ANISOTROPY
+		glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
 	}
 
 	/**
@@ -1873,7 +2006,7 @@ final class GpuScene {
 		glScissor(x, framebufferH - y - h, w, h);
 		HdLight skyLight = hd;
 		boolean skyBehind = skyLight != null && this.hdProgram != 0 && !f.underground;
-		float[] skyArea = skyBehind ? area(f.worldX, f.worldZ) : null;
+		float[] skyArea = skyBehind && !skyLight.overrideSky ? area(f.worldX, f.worldZ) : null;
 		if (skyArea != null) {
 			glClearColor(skyArea[4], skyArea[5], skyArea[6], 1f);
 		} else if (skyBehind) {
@@ -1894,7 +2027,7 @@ final class GpuScene {
 		glUniform3f(glGetUniformLocation(prog, "view"), f.vpW, f.vpH, f.zoom);
 		glUniform2f(glGetUniformLocation(prog, "centre"), f.centreX, f.centreY);
 		glUniform4i(glGetUniformLocation(prog, "reach"), f.camX >> 7, f.camZ >> 7, f.reach, f.topLevel);
-		float[] fogArea = light != null && this.drewHd && !f.underground ? area(f.worldX, f.worldZ) : null;
+		float[] fogArea = light != null && this.drewHd && !f.underground && !light.staticFog ? area(f.worldX, f.worldZ) : null;
 		int hdFog = light == null ? 0 : fogArea != null ? Math.max(light.fogTiles, (int) fogArea[7]) : light.fogTiles;
 		int fogDepth = Math.max(0, Math.min(light != null && this.drewHd ? Math.max(f.fogTiles, hdFog) : f.fogTiles, f.reach));
 		glUniform2f(glGetUniformLocation(prog, "fog"), f.reach - fogDepth, f.reach);
@@ -1906,6 +2039,10 @@ final class GpuScene {
 		glBindTexture(GL_TEXTURE_2D_ARRAY, this.texels);
 		glActiveTexture(GL_TEXTURE0);
 		glBindVertexArray(this.vao);
+		Look lk = look;
+		glUniform1i(glGetUniformLocation(prog, "smoothBanding"), lk != null && lk.smoothBanding ? 1 : 0);
+		glUniform1i(glGetUniformLocation(prog, "colourBlindMode"), lk != null ? lk.colourBlind : 0);
+		glUniform1f(glGetUniformLocation(prog, "colourBlindStrength"), lk != null ? lk.colourBlindStrength : 0f);
 		int dropNear = glGetUniformLocation(prog, "dropNear");
 		if (this.drewHd) {
 			glUniform3f(glGetUniformLocation(prog, "sunDir"), light.sunDir[0], light.sunDir[1], light.sunDir[2]);
@@ -1921,18 +2058,32 @@ final class GpuScene {
 			glUniform1f(glGetUniformLocation(prog, "lightScale"), LIGHT_SCALE);
 			glUniform1f(glGetUniformLocation(prog, "gameShading"), light.gameShading);
 			glUniform1i(glGetUniformLocation(prog, "smoothTextures"), light.smoothTextures ? 1 : 0);
-			if (light.hdTextures && this.hdTextures == 0) {
+			if ((light.hdTextures || light.groundTextures) && this.hdTextures == 0) {
 				this.hdTextures = loadHdTextures();
+				this.anisotropySet = -1;
 			}
-			boolean hdTex = light.hdTextures && this.hdTextures > 0;
-			glUniform1i(glGetUniformLocation(prog, "hdTexturesOn"), hdTex ? 1 : 0);
+			boolean hdTex = (light.hdTextures || light.groundTextures) && this.hdTextures > 0;
+			if (hdTex && this.anisotropySet != light.anisotropy) {
+				anisotropy(this.hdTextures, light.anisotropy);
+				this.anisotropySet = light.anisotropy;
+			}
+			glUniform1i(glGetUniformLocation(prog, "hdTexturesOn"), hdTex && light.hdTextures ? 1 : 0);
+			glUniform1i(glGetUniformLocation(prog, "groundTexturesOn"), hdTex && light.groundTextures ? 1 : 0);
+			glUniform1f(glGetUniformLocation(prog, "saturation"), light.saturation);
+			glUniform1f(glGetUniformLocation(prog, "contrast"), light.contrast);
+			glUniform1i(glGetUniformLocation(prog, "colourFilter"), light.colourFilter);
+			glUniform1i(glGetUniformLocation(prog, "flatShading"), light.flatShading ? 1 : 0);
+			glUniform1i(glGetUniformLocation(prog, "vanillaBanding"), light.vanillaBanding ? 1 : 0);
+			glUniform1f(glGetUniformLocation(prog, "glare"), light.glare);
+			glUniform1i(glGetUniformLocation(prog, "waterReflections"), light.waterReflections ? 1 : 0);
+			glUniform1i(glGetUniformLocation(prog, "shadowFilter"), light.shadowFilter);
 			glUniform1i(glGetUniformLocation(prog, "hdTextures"), 3);
 			glActiveTexture(GL_TEXTURE3);
 			glBindTexture(GL_TEXTURE_2D_ARRAY, hdTex ? this.hdTextures : 0);
 			glActiveTexture(GL_TEXTURE0);
 			if (f.underground) {
 				glUniform3f(glGetUniformLocation(prog, "fogColour"), 0f, 0f, 0f);
-			} else if (where != null) {
+			} else if (where != null && !light.overrideSky) {
 				glUniform3f(glGetUniformLocation(prog, "fogColour"), where[4], where[5], where[6]);
 			} else {
 				glUniform3f(glGetUniformLocation(prog, "fogColour"), light.sky[0], light.sky[1], light.sky[2]);
@@ -1969,6 +2120,11 @@ final class GpuScene {
 		// Model.method382 culls them (counter-clockwise is the face it draws, with this projection).
 		glFrontFace(GL_CCW);
 		glCullFace(GL_BACK);
+		// WIREFRAME (HD's): every triangle's edges, nothing filled
+		boolean wire = this.drewHd && light.wireframe;
+		if (wire) {
+			glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+		}
 		for (int k = 0; k < f.near.length; k++) {
 			if (!f.near[k] || f.built[k] == null) {
 				continue;
@@ -2028,6 +2184,9 @@ final class GpuScene {
 			glDepthMask(true);
 			glDisable(GL_BLEND);
 		}
+		if (wire) {
+			glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+		}
 		glDisable(GL_CULL_FACE);
 		glDisable(GL_DEPTH_TEST);
 		glDisable(GL_SCISSOR_TEST);
@@ -2083,13 +2242,15 @@ final class GpuScene {
 			if (this.uploadedTarget[k] != f.built[k] || this.uploadedVersion[k] != f.version[k]) {
 				this.uploadChunk(k, f.built[k], f.version[k]);
 			}
-			int n = this.groundVertices[k] + this.solidVertices[k];
+			// TERRAIN SHADOWS off: the ground (first in each chunk's buffer) casts none
+			int first = light.terrainShadows ? 0 : this.groundVertices[k];
+			int n = this.groundVertices[k] + this.solidVertices[k] - first;
 			if (n == 0) {
 				continue;
 			}
 			glBindBuffer(GL_ARRAY_BUFFER, this.vbo[k]);
 			attributes();
-			glDrawArrays(GL_TRIANGLES, 0, n);
+			glDrawArrays(GL_TRIANGLES, first, n);
 		}
 		Target m = f.moving;
 		if (m.solid.n > 0) {

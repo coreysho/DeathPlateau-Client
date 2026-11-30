@@ -183,6 +183,62 @@ public class HdSceneTest {
 		return out;
 	}
 
+	/**
+	 * THE SETTINGS FROM RUNELITE'S GPU PLUGIN AND 117HD (30 Nov 2026): each in the shader where it acts,
+	 * at its default, and each setting reaching the scene's light as the shader takes it.
+	 */
+	static void looks(String f, String fhd, Class<?> hdPlugin, Object plugin) throws Exception {
+		check("colour blindness corrects the plain and the HD picture, HD's after its grading",
+			f.contains("  colour.rgb = colourBlind(colour.rgb);\n") && fhd.contains("  colour.rgb = colourBlind(hdGrade(colour.rgb));\n")
+				&& f.contains("if (colourBlindMode == 1) L = 2.02344 * M - 2.52581 * S;")
+				&& f.contains("else if (colourBlindMode == 2) M = 0.494207 * L + 1.24827 * S;")
+				&& f.contains("else S = -0.395913 * L + 0.801109 * M;"), "");
+		check("banding is smoothed in the plain picture, and in HD only where the game's own colour is drawn",
+			f.contains("    colour.rgb = unband(colour.rgb, shade);\n  } else {\n")
+				&& fhd.contains("      colour.rgb = unband(colour.rgb, shade);\n    }\n")
+				&& !fhd.contains("    }\n    colour.rgb = unband(colour.rgb, shade);\n"), "");
+		check("shadow filtering: smooth 3 x 3, soft 5 x 5 and wider, pixelated one sample",
+			fhd.contains("int r = shadowFilter == 2 ? 0 : shadowFilter == 1 ? 2 : 1;") && fhd.contains("return lit / float((2 * r + 1) * (2 * r + 1));"), "");
+		check("flat shading lights by each face's own facing", fhd.contains("vec3 n = hdNormal();") && fhd.contains("cross(dFdx(world), dFdy(world))"), "");
+		check("glare and water reflections reach the water's glint and polish's shine",
+			fhd.contains("sunShadow() * glare * float(waterReflections);") && fhd.contains("pow(max(dot(reflect(-sunDir, n), eye), 0.0), 24.0) * sunShadow() * glare;"), "");
+		check("saturation, contrast and the colour filter grade HD's picture",
+			fhd.contains("c = mix(vec3(y), c, saturation);") && fhd.contains("c = (c - 0.5) * contrast + 0.5;") && fhd.contains("if (colourFilter == 1)"), "");
+
+		Class<?> gp = Class.forName("jagex2.client.plugin.builtin.GpuPlugin");
+		Method lookOf = gp.getDeclaredMethod("look", boolean.class, String.class, int.class);
+		lookOf.setAccessible(true);
+		Object deut = lookOf.invoke(null, true, "Deuteranopia", 60);
+		check("the GPU plugin's colour blindness reaches the scene (Deuteranopia at 60 -> mode 2, 0.6)",
+			Integer.valueOf(2).equals(field(deut, "colourBlind")) && Float.valueOf(0.6f).equals(field(deut, "colourBlindStrength"))
+				&& Boolean.TRUE.equals(field(deut, "smoothBanding")), "");
+		Constructor<?> makeGpu = gp.getDeclaredConstructor();
+		makeGpu.setAccessible(true);
+		Object gpu = makeGpu.newInstance();
+		check("and it is off by default, banding the game's own", "None".equals(gp.getDeclaredField("colourBlindness").get(gpu))
+			&& !gp.getDeclaredField("smoothBanding").getBoolean(gpu), "");
+
+		// HD's: set each, apply, and read the light the scene gets
+		hdPlugin.getDeclaredField("shadowFiltering").set(plugin, "Soft");
+		hdPlugin.getDeclaredField("terrainShadows").setBoolean(plugin, false);
+		hdPlugin.getDeclaredField("fogMode").set(plugin, "Static");
+		hdPlugin.getDeclaredField("overrideSky").setBoolean(plugin, true);
+		hdPlugin.getDeclaredField("saturation").setInt(plugin, 50);
+		hdPlugin.getDeclaredField("colourFilter").set(plugin, "Sepia");
+		hdPlugin.getDeclaredField("anisotropicFiltering").setInt(plugin, 40);
+		hdPlugin.getDeclaredField("glare").setInt(plugin, 30);
+		Method apply = hdPlugin.getDeclaredMethod("apply");
+		apply.setAccessible(true);
+		apply.invoke(plugin);
+		Object light = staticField("hd");
+		check("HD's settings reach the scene's light (soft 1, no terrain shadows, static fog, sky overridden, saturation 0.5,"
+			+ " sepia 2, anisotropy held to 16, glare 0.3)",
+			Integer.valueOf(1).equals(field(light, "shadowFilter")) && Boolean.FALSE.equals(field(light, "terrainShadows"))
+				&& Boolean.TRUE.equals(field(light, "staticFog")) && Boolean.TRUE.equals(field(light, "overrideSky"))
+				&& Float.valueOf(0.5f).equals(field(light, "saturation")) && Integer.valueOf(2).equals(field(light, "colourFilter"))
+				&& Integer.valueOf(16).equals(field(light, "anisotropy")) && Float.valueOf(0.3f).equals(field(light, "glare")), "");
+	}
+
 	/** String.replace finds nothing quietly: each HD part must really be in the HD shader. */
 	static void shaders() throws Exception {
 		String vhd = (String) staticField("VERTEX_HD"), fhd = (String) staticField("FRAGMENT_HD");
@@ -192,7 +248,7 @@ public class HdSceneTest {
 				&& vhd.contains("world = pos;"), "");
 		check("the HD fragment shader lights the unlit colour", fhd.contains("colour = vec4(hdPalette(clamp(unlitColour, 0, 65535)), 1.0);"), "");
 		check("in the game's lightness steps (sand stays gold in the shade), between the nearest two",
-			fhd.contains("float lit = clamp(float(hsl & 127) * hdLevel(l) * gameLevel(hsl), 2.0, 126.0);") && fhd.contains("mix(a, b, fract(lit))"), "");
+			fhd.contains("float lit = clamp(float(hsl & 127) * hdLevel(l) * gameLevel(hsl), 2.0, 126.0);") && fhd.contains("mix(a, b, vanillaBanding == 1 ? 0.0 : fract(lit))"), "");
 		check("and lights a texel instead of shading it the game's way",
 			fhd.contains("colour = vec4(hdMaterial(hdSample(uv, c)), 1.0);") && fhd.contains("  vec3 lit = hdTexel(rgb);")
 				&& fhd.contains("    int s = 0;\n"), "");
@@ -261,7 +317,7 @@ public class HdSceneTest {
 			notice.contains("CC0 1.0 Universal") && notice.contains("ambientcg.com") && notice.contains("BSD 2-Clause License")
 				&& notice.contains("Copyright (c) 2021, 117") && notice.contains("Redistributions in binary form must reproduce"), "");
 		check("the ground's detail is picked by its colour and multiplied into it, only with the setting on",
-			fhd.contains("if (hdTexturesOn == 1 && isGround == 1) colour.rgb = hdGround(colour.rgb, unlitColour);")
+			fhd.contains("if (groundTexturesOn == 1 && isGround == 1) colour.rgb = hdGround(colour.rgb, unlitColour);")
 				&& fhd.contains("return clamp(c * mix(1.0, d * 2.0, 0.6), 0.0, 1.0);")
 				&& fhd.contains("float base = " + hdFiles.length + ".0;"), "");
 		boolean mapped = true;
@@ -273,9 +329,10 @@ public class HdSceneTest {
 			fhd.contains("int layer = hdTexturesOn == 1 ? hdLayerOf(tex) : -1;")
 				&& fhd.indexOf("if (layer >= 0) return texture(hdTextures") < fhd.indexOf("if (smoothTextures == 0) return hdRgb(nearest);"), "");
 		Field pluginHdTex = hdPlugin.getDeclaredField("hdTextures");
-		Field lightHdTex = smoothDefault.getClass().getDeclaredField("hdTextures");
-		lightHdTex.setAccessible(true);
-		check("HD textures is off by default", !pluginHdTex.getBoolean(plugin) && !lightHdTex.getBoolean(smoothDefault), "");
+		Field pluginGroundTex = hdPlugin.getDeclaredField("groundTextures");
+		check("model and ground textures are on by default (the owner tried them: \"everything looks good\")",
+			pluginHdTex.getBoolean(plugin) && pluginGroundTex.getBoolean(plugin), "");
+		looks(f, fhd, hdPlugin, plugin);
 		check("and its surface ripples, so the open sea's glint breaks up across it instead of one spot",
 			fhd.contains("vec3 n = hdRipple(") && fhd.contains("time * 1.3") && fhd.contains("0.06 * pow(toward, 10.0)"), "");
 		// A uniform used but not declared stops the HD shader compiling, and HD falls back to plain
@@ -419,6 +476,12 @@ public class HdSceneTest {
 		check("the desert south of Al Kharid has its haze, the Wilderness its smoke", desert != null && desert[4] > desert[6]
 			&& wilderness != null && wilderness != desert, "");
 		check("and Lumbridge is the plain day (the HD plugin's own sky)", lumbridge == null, "");
+	}
+
+	static Object field(Object o, String name) throws Exception {
+		Field f = o.getClass().getDeclaredField(name);
+		f.setAccessible(true);
+		return f.get(o);
 	}
 
 	static Object staticField(String name) throws Exception {

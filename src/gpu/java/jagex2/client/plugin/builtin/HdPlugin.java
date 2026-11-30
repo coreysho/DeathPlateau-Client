@@ -74,10 +74,67 @@ public final class HdPlugin extends Plugin {
 		description = "Blend each texture's texels together, so up close they are smooth rather than square blocks")
 	public boolean smoothTextures = true;
 
-	@ConfigItem(keyName = "hdTextures", name = "HD textures",
-		description = "Detailed textures for grass, dirt, sand, snow and roads, and for walls, roofs, wood, thatch, rock,"
-			+ " marble, tiles and lava, in the game's colours. From 117HD (CC0 and BSD) and ambientCG (CC0)")
-	public boolean hdTextures = false;
+	@ConfigItem(keyName = "hdTextures", name = "Model textures",
+		description = "Detailed textures for walls, roofs, wood, thatch, rock, marble, tiles and lava, in the game's"
+			+ " colours. From 117HD (CC0 and BSD) and ambientCG (CC0)")
+	public boolean hdTextures = true;
+
+	@ConfigItem(keyName = "groundTextures", name = "Ground textures",
+		description = "Detail on grass, dirt, sand, snow and roads, in the game's own colours. From 117HD and ambientCG")
+	public boolean groundTextures = true;
+
+	@ConfigItem(keyName = "anisotropicFiltering", name = "Anisotropic filtering",
+		description = "How sharp textures stay when seen at a slant, 0 to 16. Higher asks a little more of your graphics card")
+	public int anisotropicFiltering = 16;
+
+	@ConfigItem(keyName = "shadowFiltering", name = "Shadow filtering",
+		description = "The edges of shadows: smooth, soft (wider) or pixelated", choices = { "Smooth", "Soft", "Pixelated" })
+	public String shadowFiltering = "Smooth";
+
+	@ConfigItem(keyName = "terrainShadows", name = "Terrain shadows",
+		description = "Hills and slopes cast shadows too")
+	public boolean terrainShadows = true;
+
+	@ConfigItem(keyName = "waterReflections", name = "Water sun reflections",
+		description = "The sun's glint on water")
+	public boolean waterReflections = true;
+
+	@ConfigItem(keyName = "glare", name = "Glare",
+		description = "How bright the sun's glint on water and shine on polished things is, 0 to 100")
+	public int glare = 100;
+
+	@ConfigItem(keyName = "fogMode", name = "Fog mode",
+		description = "Per area: each area's own fog (thicker in the swamps and the Wilderness). Static: the Fog setting"
+			+ " everywhere", choices = { "Per area", "Static" })
+	public String fogMode = "Per area";
+
+	@ConfigItem(keyName = "overrideSky", name = "Override sky colour",
+		description = "Use the Sky colour setting everywhere, instead of each area's own sky")
+	public boolean overrideSky = false;
+
+	@ConfigItem(keyName = "saturation", name = "Saturation",
+		description = "How strong the colours are, in percent. 100 is normal, 0 is grey")
+	public int saturation = 100;
+
+	@ConfigItem(keyName = "contrast", name = "Contrast",
+		description = "The difference between light and dark, in percent. 100 is normal")
+	public int contrast = 100;
+
+	@ConfigItem(keyName = "colourFilter", name = "Colour filter",
+		description = "A filter over the whole picture", choices = { "None", "Greyscale", "Sepia", "Cool", "Warm" })
+	public String colourFilter = "None";
+
+	@ConfigItem(keyName = "flatShading", name = "Flat shading",
+		description = "Each face lit by its own facing, for a low-poly look")
+	public boolean flatShading = false;
+
+	@ConfigItem(keyName = "vanillaBanding", name = "Game colour banding",
+		description = "Light in the game's own whole shading steps, as the plain game does, instead of smoothly")
+	public boolean vanillaBanding = false;
+
+	@ConfigItem(keyName = "wireframe", name = "Wireframe",
+		description = "Shows the edges of every triangle; for looking at how the world is built")
+	public boolean wireframe = false;
 
 	/** The settings last handed to the scene, so a new light is made only when one changes. */
 	private int[] applied;
@@ -104,7 +161,10 @@ public final class HdPlugin extends Plugin {
 	void apply() {
 		int[] now = { this.brightness, this.sunStrength, this.ambientStrength, this.sunHeight, this.sunDirection, shadowSize(this.shadows),
 			this.pointLights, jagex2.client.plugin.PluginConfig.parseColour(this.skyColour), this.fogDepth, this.gameShading,
-			this.smoothTextures ? 1 : 0, this.hdTextures ? 1 : 0 };
+			this.smoothTextures ? 1 : 0, this.hdTextures ? 1 : 0, this.groundTextures ? 1 : 0, this.anisotropicFiltering,
+			this.shadowFiltering.hashCode(), this.terrainShadows ? 1 : 0, this.waterReflections ? 1 : 0, this.glare, this.fogMode.hashCode(),
+			this.overrideSky ? 1 : 0, this.saturation, this.contrast, this.colourFilter.hashCode(), this.flatShading ? 1 : 0,
+			this.vanillaBanding ? 1 : 0, this.wireframe ? 1 : 0 };
 		if (this.applied != null && java.util.Arrays.equals(now, this.applied)) {
 			return;
 		}
@@ -117,6 +177,20 @@ public final class HdPlugin extends Plugin {
 		light.gameShading = clamp(this.gameShading, 0, 100) / 100f;
 		light.smoothTextures = this.smoothTextures;
 		light.hdTextures = this.hdTextures;
+		light.groundTextures = this.groundTextures;
+		light.anisotropy = clamp(this.anisotropicFiltering, 0, 16);
+		light.shadowFilter = "Soft".equals(this.shadowFiltering) ? 1 : "Pixelated".equals(this.shadowFiltering) ? 2 : 0;
+		light.terrainShadows = this.terrainShadows;
+		light.waterReflections = this.waterReflections;
+		light.glare = clamp(this.glare, 0, 100) / 100f;
+		light.staticFog = "Static".equals(this.fogMode);
+		light.overrideSky = this.overrideSky;
+		light.saturation = clamp(this.saturation, 0, 300) / 100f;
+		light.contrast = clamp(this.contrast, 25, 300) / 100f;
+		light.colourFilter = java.util.Arrays.asList("None", "Greyscale", "Sepia", "Cool", "Warm").indexOf(this.colourFilter);
+		light.flatShading = this.flatShading;
+		light.vanillaBanding = this.vanillaBanding;
+		light.wireframe = this.wireframe;
 		GpuScene.hd = light;
 	}
 

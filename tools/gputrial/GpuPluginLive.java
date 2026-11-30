@@ -819,6 +819,26 @@ public class GpuPluginLive extends CourseCam {
 			}
 			say("  HD pictures too: " + (hd == null ? "NO HD PLUGIN IN THIS CLIENT" : "on"));
 		}
+		// -Dgpu.set="gpu:smoothBanding=true;hd:colourFilter=Sepia": plugin settings for these pictures
+		for (String set : System.getProperty("gpu.set", "").split(";")) {
+			if (set.indexOf(':') < 0 || set.indexOf('=') < 0) {
+				continue;
+			}
+			String key = set.substring(0, set.indexOf(':'));
+			String name = set.substring(set.indexOf(':') + 1, set.indexOf('='));
+			String value = set.substring(set.indexOf('=') + 1);
+			for (PluginManager.Entry e : pm.getPlugins()) {
+				if (e.key.equals(key)) {
+					java.lang.reflect.Field pf = PluginManager.Entry.class.getDeclaredField("plugin");
+					pf.setAccessible(true);
+					Object plugin = pf.get(e);
+					java.lang.reflect.Field f = plugin.getClass().getDeclaredField(name);
+					f.set(plugin, f.getType() == boolean.class ? (Object) Boolean.valueOf(value)
+						: f.getType() == int.class ? (Object) Integer.valueOf(value) : value);
+					say("  set " + key + "." + name + " = " + value);
+				}
+			}
+		}
 		pinCamera = true;
 		int n = 0;
 		for (String spot : spots.split(";")) {
