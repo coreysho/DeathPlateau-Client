@@ -39954,7 +39954,7 @@
        "is": 2
       },
       {
-       "at": 41,
+       "at": 45,
        "var": 1914,
        "varbit": true,
        "is": 3
@@ -40142,13 +40142,46 @@
       {
        "kind": "loc",
        "text": "Enter Exit.",
-       "why": "Squeeze through it.",
+       "why": "Squeeze through it, into the cooking cave.",
        "target": "loc_12617",
        "id": 12617,
        "label": "Exit",
        "at": [
         2805,
         9199
+       ]
+      },
+      {
+       "kind": "loc",
+       "text": "Exit Exit.",
+       "why": "Back out through it.",
+       "target": "loc_12657",
+       "id": 12657,
+       "label": "Exit",
+       "at": [
+        3069,
+        5485
+       ]
+      },
+      {
+       "text": "Go out to the hole at the end of the agility course.",
+       "kind": "walk",
+       "at": [
+        2758,
+        2728,
+        0
+       ]
+      },
+      {
+       "kind": "loc",
+       "text": "Enter Hole.",
+       "why": "Climb down into the nut cave.",
+       "target": "loc_12581",
+       "id": 12581,
+       "label": "Hole",
+       "at": [
+        2758,
+        2729
        ]
       },
       {
@@ -40185,13 +40218,22 @@
       {
        "kind": "loc",
        "text": "Climb-up Exit.",
-       "why": "Climb out.",
+       "why": "Climb out, in front of the hole.",
        "target": "loc_12616",
        "id": 12616,
        "label": "Exit",
        "at": [
         3025,
         5457
+       ]
+      },
+      {
+       "text": "Go back to the Marimbo crypt for the rope.",
+       "kind": "walk",
+       "at": [
+        2807,
+        9201,
+        0
        ]
       },
       {
