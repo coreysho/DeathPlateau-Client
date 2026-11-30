@@ -1075,10 +1075,24 @@ final class GpuScene {
 	/** The sun's view, depth only: what the shadow map holds. Culled to the draw distance as the scene is. */
 	static final String VERTEX_SHADOW = "#version 330 core\n"
 		+ "layout(location = 0) in vec3 pos;\n"
+		+ "layout(location = 1) in vec4 look;\n"
+		+ "layout(location = 2) in vec3 tp;\n"
 		+ "layout(location = 3) in vec3 square;\n"
+		+ "layout(location = 4) in vec3 tm;\n"
+		+ "layout(location = 5) in vec3 tn;\n"
 		+ "uniform mat4 lightMatrix;\n"
 		+ "uniform ivec4 reach;\n"
+		+ "out vec3 world;\n"
+		+ "flat out vec3 fp;\n"
+		+ "flat out vec3 fm;\n"
+		+ "flat out vec3 fn;\n"
+		+ "flat out int tex;\n"
 		+ "void main() {\n"
+		+ "  world = pos;\n"
+		+ "  fp = tp;\n"
+		+ "  fm = tm;\n"
+		+ "  fn = tn;\n"
+		+ "  tex = int(look.z);\n"
 		+ "  ivec2 t = ivec2(square.xy);\n"
 		+ "  if (t.x < max(0, reach.x - reach.z) || t.x >= min(104, reach.x + reach.z)\n"
 		+ "      || t.y < max(0, reach.y - reach.z) || t.y >= min(104, reach.y + reach.z) || int(square.z) > reach.w) {\n"
@@ -1088,8 +1102,29 @@ final class GpuScene {
 		+ "  gl_Position = lightMatrix * vec4(pos, 1.0);\n"
 		+ "}\n";
 
+	/**
+	 * Depth only - but a textured face's see-through texels (texel 0: the gaps between a tree's
+	 * leaves, between a fence's slats) cast nothing, as they show nothing: where on the texture this
+	 * point is, from its place on the face's P, M, N plane, as the main pass finds it.
+	 */
 	static final String FRAGMENT_SHADOW = "#version 330 core\n"
+		+ "in vec3 world;\n"
+		+ "flat in vec3 fp;\n"
+		+ "flat in vec3 fm;\n"
+		+ "flat in vec3 fn;\n"
+		+ "flat in int tex;\n"
+		+ "uniform usampler2DArray texels;\n"
 		+ "void main() {\n"
+		+ "  if (tex < 0) return;\n"
+		+ "  vec3 f = fm - fp, g = fn - fp;\n"
+		+ "  vec3 nrm = cross(f, g);\n"
+		+ "  vec3 hit = world - fp;\n"
+		+ "  vec3 a = cross(g, nrm), b = cross(nrm, f);\n"
+		+ "  float da = dot(f, a), db = dot(g, b);\n"
+		+ "  if (abs(da) < 1e-6 || abs(db) < 1e-6) return;\n"
+		+ "  vec2 uv = vec2(dot(hit, a) / da, dot(hit, b) / db);\n"
+		+ "  ivec2 p = ivec2(clamp(int(floor(uv.x * 128.0)), 0, 127), int(floor(uv.y * 128.0)) & 127);\n"
+		+ "  if (texelFetch(texels, ivec3(p, tex), 0).r == 0u) discard;\n"
 		+ "}\n";
 
 	static final String FRAGMENT_HD = FRAGMENT
@@ -1391,6 +1426,10 @@ final class GpuScene {
 		glUseProgram(this.shadowProgram);
 		glUniformMatrix4fv(glGetUniformLocation(this.shadowProgram, "lightMatrix"), false, this.lightMatrix);
 		glUniform4i(glGetUniformLocation(this.shadowProgram, "reach"), f.camX >> 7, f.camZ >> 7, f.reach, f.topLevel);
+		glUniform1i(glGetUniformLocation(this.shadowProgram, "texels"), 1);
+		glActiveTexture(GL_TEXTURE1);
+		glBindTexture(GL_TEXTURE_2D_ARRAY, this.texels);
+		glActiveTexture(GL_TEXTURE0);
 		glBindVertexArray(this.vao);
 		for (int k = 0; k < f.near.length; k++) {
 			if (!f.near[k] || f.built[k] == null) {

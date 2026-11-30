@@ -723,7 +723,7 @@ public class GpuPluginLive extends CourseCam {
 	static void probe(String spots) throws Exception {
 		command("::setvar tutorial 1000");
 		waitFrames(20);
-		if (Boolean.getBoolean("gpu.hd")) {
+		if (Boolean.getBoolean("gpu.hd") && !Boolean.getBoolean("gpu.nofacing")) {
 			facing();
 		}
 		final PluginManager pm = (PluginManager) get("plugins");
