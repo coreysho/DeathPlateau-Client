@@ -59,11 +59,68 @@ public class GpuSceneTest {
 		Field sinkField = Class.forName("jagex2.client.plugin.builtin.GpuScene").getDeclaredField("GROUND_SINK");
 		sinkField.setAccessible(true);
 		float sink = sinkField.getFloat(null);
-		boolean allSunk = !ground.isEmpty();
+		int low = 0, lowSunk = 0, high = 0, highSunk = 0;
 		for (int[] p : ground) {
-			allSunk &= p.length > 3 && p[3] == Math.round(sink);
+			boolean sunk = p[3] == Math.round(sink);
+			if (p[1] == WATER) {
+				low++;
+				lowSunk += sunk ? 1 : 0;
+			} else if (p[1] == DECK) {
+				high++;
+				highSunk += sunk ? 1 : 0;
+			}
 		}
-		check("the ground is pushed back in the depth test (" + sink + "), so feet below a slope still show", sink < -16f && allSunk, "");
+		check("the ground is pushed back in the depth test (" + sink + "), so feet below a slope still show (" + lowSunk + " of "
+			+ low + " corners)", sink < -16f && low > 0 && lowSunk == low, "");
+		// BUT NOT AN UPPER FLOOR, nor a bridge's walkway: they sit on the tops of the walls and doors
+		// below, and pushed back past them those drew through the floor (Lumbridge castle, 30 Nov 2026).
+		check("an upper floor and a bridge's walkway are not pushed back (" + highSunk + " of " + high + " corners)",
+			high > 0 && highSunk == 0, "");
+
+		// A FACE PRIORITY STEP the graphics card can tell apart (PRIORITY_STEP): the star on Lumbridge
+		// castle's blue rugs is priority 1 in the rug's own plane, and at 0.01 a step the rug hid it.
+		// And no more than the gap between the decoration layers, so priority 11 reorders nothing.
+		Class<?> gs = Class.forName("jagex2.client.plugin.builtin.GpuScene");
+		Field stepField = gs.getDeclaredField("PRIORITY_STEP");
+		Field nudgeField = gs.getDeclaredField("NUDGE");
+		stepField.setAccessible(true);
+		nudgeField.setAccessible(true);
+		float step = stepField.getFloat(null);
+		float[] nudges = (float[]) nudgeField.get(null);
+		check("a face priority step is big enough to tell coplanar faces apart (" + step + ")", step >= 0.1f, "");
+		check("and priority 11 stays under the gap between ground and wall decorations (" + 11 * step + " < "
+			+ (nudges[3] - nudges[2]) + ")", 11 * step < nudges[3] - nudges[2], "");
+		// and a model's face priority reaches its faces: two flat faces, priority 0 and priority 2
+		World3D rugScene = new World3D(new int[4][105][105], 104, 4, 104);
+		jagex2.dash3d.Model rug = new jagex2.dash3d.Model(0);
+		rug.field1195 = 4;
+		rug.field1196 = new int[] { -60, 60, 60, -60 };
+		rug.field1197 = new int[] { 0, 0, 0, 0 };
+		rug.field1198 = new int[] { -60, -60, 60, 60 };
+		rug.field1199 = 2;
+		rug.field1200 = new int[] { 0, 0 };
+		rug.field1201 = new int[] { 1, 2 };
+		rug.field1202 = new int[] { 2, 3 };
+		rug.faceColour = new int[] { 21140, 9145 };
+		rug.field1207 = new int[] { 0, 2 };
+		rug.field1212 = new int[0];
+		rug.field1213 = new int[0];
+		rug.field1214 = new int[0];
+		rug.calculateNormals(64, 768, -50, -10, -50, true);
+		rugScene.method287(0, 51, 52, 1, 1, 51 * 128 + 64, 52 * 128 + 64, 0, rug, 0, false, 0x77, (byte) 0);
+		java.util.Set<Float> faceNudges = new java.util.TreeSet<Float>();
+		Object rugChunk = makeAndBuild(rugScene, 6, 6);
+		Object rugMesh = get(get(rugChunk, "built"), "solid");
+		float[] rv = (float[]) get(rugMesh, "v");
+		int rn = (Integer) get(rugMesh, "n");
+		Field floatsField = gs.getDeclaredField("FLOATS");
+		floatsField.setAccessible(true);
+		int stride = floatsField.getInt(null);
+		for (int i = 0; i + stride <= rn; i += stride) {
+			faceNudges.add(rv[i + 6]);
+		}
+		check("a model's face priority moves its face nearer by that many steps (nudges " + faceNudges + ")",
+			faceNudges.size() == 2 && faceNudges.contains(0f) && faceNudges.contains(2 * step), "");
 
 		failures();
 		memory(scene);
@@ -239,6 +296,22 @@ public class GpuSceneTest {
 	/** A flat, plain-coloured tile, as PickOnlyTest makes them. */
 	static void tile(World3D scene, int level, int x, int z, int hsl) {
 		scene.method279(level, x, z, 0, 0, -1, 0, 0, 0, 0, hsl, hsl, hsl, hsl, 0, 0, 0, 0, 0x00FF00, 0x00FF00);
+	}
+
+	/** GpuScene's own build of one chunk, the chunk itself. */
+	static Object makeAndBuild(World3D scene, int cx, int cz) throws Exception {
+		Class<?> gs = Class.forName("jagex2.client.plugin.builtin.GpuScene");
+		Class<?> chunkClass = Class.forName("jagex2.client.plugin.builtin.GpuScene$Chunk");
+		Constructor<?> make = gs.getDeclaredConstructor();
+		make.setAccessible(true);
+		Object gpu = make.newInstance();
+		Constructor<?> makeChunk = chunkClass.getDeclaredConstructor();
+		makeChunk.setAccessible(true);
+		Object chunk = makeChunk.newInstance();
+		Method build = gs.getDeclaredMethod("build", World3D.class, int.class, int.class, chunkClass);
+		build.setAccessible(true);
+		build.invoke(gpu, scene, cx, cz, chunk);
+		return chunk;
 	}
 
 	/** GpuScene's own build of one chunk; every ground vertex as { x, y, z }. */

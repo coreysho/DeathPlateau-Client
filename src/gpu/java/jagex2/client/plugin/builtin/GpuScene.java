@@ -74,15 +74,24 @@ final class GpuScene {
 	 * How far each layer is moved towards the camera for the depth test, in world units, standing in
 	 * for World3D's paint order: a wall decoration painted after its wall shows even where it is set a
 	 * little into it, and a ground decoration beats the ground under it. Model's face priority adds
-	 * 0.01 a step. Both far smaller than any real gap between two things.
+	 * PRIORITY_STEP a step. Both far smaller than any real gap between two things.
 	 */
 	static final float[] NUDGE = { 0f, 0f, 1f, 4f };
+	/**
+	 * A face priority step, in world units. Model paints a higher priority over a lower one, so the
+	 * star on Lumbridge castle's blue rugs - priority 1, in the very plane of the rug's priority 0 -
+	 * always shows. At 0.01 a step the graphics card could not tell the two apart and the rug won
+	 * (the owner's screenshot, 30 Nov 2026). Priority 11 is 2.75: still under the 3 between a ground
+	 * decoration's nudge and a wall decoration's, so no priority reorders the layers.
+	 */
+	static final float PRIORITY_STEP = 0.25f;
 	/**
 	 * THE GROUND, PUSHED BACK in the depth test only (not on the screen), by this much. World3D paints
 	 * a tile's ground first and what stands on it after, so a model whose feet reach below a slope -
 	 * a blue dragon's front legs on Taverly's slopes (a player, 30 Nov 2026) - is still drawn whole.
 	 * With a depth test the ground hid them. A quarter-and-a-bit of a tile; something that far behind
 	 * a crest of ground can show over it, which World3D's painting does too.
+	 * Only ground with nothing under it: an upper floor is left where it is (see build).
 	 */
 	static final float GROUND_SINK = -48f;
 
@@ -747,7 +756,11 @@ final class GpuScene {
 						t.tileX = x;
 						t.tileZ = z;
 						t.level = s.field1394;
-						t.nudge = GROUND_SINK;
+						// Only ground with nothing under it is pushed back: an upper floor sits on the
+						// tops of the walls and doors of the floor below, and pushed back past them they
+						// drew through it, across Lumbridge castle's upstairs (the owner, 30 Nov 2026).
+						int own = s == squares[x][z] ? s.field1383 : 0;
+						t.nudge = own == 0 ? GROUND_SINK : 0f;
 						if (s.field1384 != null) {
 							// Each square on its OWN level's heights (field1383), as World3D.draw
 							// calls method315 with it - not the slot it sits in: a bridge's walkway
@@ -755,10 +768,10 @@ final class GpuScene {
 							// at level 1's height. On the slot's, the Lumbridge bridge's walkway lay
 							// at the river's height, under the water (DeathPlateau-Bugs#142). The
 							// ground under a bridge (field1402) is drawn on level 0's.
-							flat(scene, t, s.field1384, s == squares[x][z] ? s.field1383 : 0, x, z);
+							flat(scene, t, s.field1384, own, x, z);
 						}
 						if (s.field1385 != null) {
-							shaped(scene, t, s.field1385, s == squares[x][z] ? s.field1383 : 0, x, z);
+							shaped(scene, t, s.field1385, own, x, z);
 						}
 						t.nudge = 0f;
 						this.scenery(t, c, s, x, z);
@@ -873,7 +886,7 @@ final class GpuScene {
 			// The face's own colour before lighting; a textured face's array slot is its texture.
 			t.unlit = unlitColours != null && (info & 2) == 0 && unlitColours[f] >= 0 ? unlitColours[f] : -1f;
 			float opacity = model.field1208 == null ? 1f : (256 - (model.field1208[f] & 0xFF)) / 256f;
-			t.nudge = NUDGE[layer] + 0.01f * (model.field1207 == null ? 0 : model.field1207[f]);
+			t.nudge = NUDGE[layer] + PRIORITY_STEP * (model.field1207 == null ? 0 : model.field1207[f]);
 			Mesh to = opacity < 1f ? t.alpha : t.solid;
 			int type = info & 3;
 			int[] a = v[model.field1200[f]], b = v[model.field1201[f]], c = v[model.field1202[f]];

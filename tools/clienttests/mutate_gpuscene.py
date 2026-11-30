@@ -20,11 +20,11 @@ PLUGIN = os.path.join(ROOT, 'src/gpu/java/jagex2/client/plugin/builtin/GpuPlugin
 
 MUTS = [
     (SCENE, 'a square drawn on the heights of the slot it sits in, so a bridge\'s walkway sinks under the river',
-     'flat(scene, t, s.field1384, s == squares[x][z] ? s.field1383 : 0, x, z);',
-     'flat(scene, t, s.field1384, s == squares[x][z] ? level : 0, x, z);'),
+     'int own = s == squares[x][z] ? s.field1383 : 0;',
+     'int own = s == squares[x][z] ? level : 0;'),
     (SCENE, 'the ground under a bridge raised to the walkway',
-     'flat(scene, t, s.field1384, s == squares[x][z] ? s.field1383 : 0, x, z);',
-     'flat(scene, t, s.field1384, s.field1383 + (s == squares[x][z] ? 0 : 1), x, z);'),
+     'int own = s == squares[x][z] ? s.field1383 : 0;',
+     'int own = s.field1383 + (s == squares[x][z] ? 0 : 1);'),
     # WHY DRAWING STOPPED: kept by GpuHost, cleared for a new presenter, read by the plugin.
     (HOST, 'GpuHost forgetting why it let a presenter go',
      '\t\tlastFailure = error;\n', ''),
@@ -53,7 +53,15 @@ MUTS = [
      'return Math.max(Math.abs(a[0] - ccx), Math.abs(a[1] - ccz)) - Math.max(Math.abs(b[0] - ccx), Math.abs(b[1] - ccz));',
      'return Math.max(Math.abs(b[0] - ccx), Math.abs(b[1] - ccz)) - Math.max(Math.abs(a[0] - ccx), Math.abs(a[1] - ccz));'),
     (SCENE, 'the ground not pushed back, so a dragon\'s legs sink into a slope again',
-     '\t\t\t\t\t\tt.nudge = GROUND_SINK;\n', '\t\t\t\t\t\tt.nudge = 0f;\n'),
+     't.nudge = own == 0 ? GROUND_SINK : 0f;', 't.nudge = 0f;'),
+    (SCENE, 'a face priority step too small to see, so the star on Lumbridge castle\'s rugs is hidden again',
+     'static final float PRIORITY_STEP = 0.25f;', 'static final float PRIORITY_STEP = 0.01f;'),
+    (SCENE, 'a face priority step so big a priority-11 face jumps a wall decoration',
+     'static final float PRIORITY_STEP = 0.25f;', 'static final float PRIORITY_STEP = 0.4f;'),
+    (SCENE, 'face priority ignored again',
+     't.nudge = NUDGE[layer] + PRIORITY_STEP * (model.field1207 == null ? 0 : model.field1207[f]);', 't.nudge = NUDGE[layer];'),
+    (SCENE, 'every floor pushed back, so the walls and doors below show through an upstairs floor',
+     't.nudge = own == 0 ? GROUND_SINK : 0f;', 't.nudge = GROUND_SINK;'),
 ]
 
 
