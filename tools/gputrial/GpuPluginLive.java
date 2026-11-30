@@ -355,14 +355,21 @@ public class GpuPluginLive extends CourseCam {
 	static void forgetGpuSettings() throws Exception {
 		String dir = signlink.findcachedir();
 		File store = dir == null ? null : new File(dir, "plugins.dat");
-		if (store == null || !store.isFile()) {
+		if (store == null) {
 			return;
+		}
+		if (!store.isFile()) {
+			store.getParentFile().mkdirs();
+			store.createNewFile();
 		}
 		java.util.List<String> keep = new java.util.ArrayList<String>();
 		for (String line : java.nio.file.Files.readAllLines(store.toPath(), java.nio.charset.StandardCharsets.ISO_8859_1)) {
 			if (!line.startsWith("gpu.")) {
 				keep.add(line);
 			}
+		}
+		if (Boolean.getBoolean("gpu.startOn")) {
+			keep.add("gpu.enabled=1");                      // saved on: it starts with the client
 		}
 		java.nio.file.Files.write(store.toPath(), keep, java.nio.charset.StandardCharsets.ISO_8859_1);
 	}
@@ -419,6 +426,114 @@ public class GpuPluginLive extends CourseCam {
 			&& lit > holes / 2, "");
 		set(plugin, "vsync", Boolean.FALSE);
 		waitFrames(30);
+	}
+
+	/**
+	 * STARTED WITH THE PLUGIN ALREADY ON (the owner, 30 Nov 2026: "starting client with gpu leaves it
+	 * loading please wait"). The plugin started with the client, before any login; after logging in
+	 * the region must finish loading and the GPU must draw it, in each layout.
+	 */
+	static void startedOn() throws Exception {
+		check("the GPU plugin started with the client", GpuHost.installed(), "");
+		for (int mode = 0; mode < 3; mode++) {
+			call("setDisplayMode", Integer.valueOf(mode));
+			int before = frames;
+			long t0 = System.currentTimeMillis();
+			while (geti("sceneState") != 2 && System.currentTimeMillis() - t0 < 30000) {
+				Thread.sleep(100);
+			}
+			waitFrames(60);
+			BufferedImage shown = screen();
+			ImageIO.write(shown, "png", new File(out, "started-on-" + mode + ".png"));
+			int[] vp;
+			int vw, ox, oy;
+			synchronized (LOCK) {
+				Object area = Boolean.TRUE.equals(layoutField("resizable")) ? get("areaViewport") : null;
+				if (area != null) {
+					vp = ((int[]) field(area, "data")).clone();
+					vw = (Integer) field(area, "width");
+					ox = layoutInt("vpScreenX");
+					oy = layoutInt("vpScreenY");
+				} else {
+					vp = ((int[]) get("frameBuffer")).clone();
+					vw = 765;
+					ox = (Integer) get("scalePadX");
+					oy = (Integer) get("scalePadY");
+				}
+			}
+			int holes = 0, lit = 0;
+			for (int i = 0; i < vp.length; i++) {
+				if (vp[i] == GpuHost.HOLE) {
+					holes++;
+					int x = i % vw + ox, y = i / vw + oy;
+					if (x < shown.getWidth() && y < shown.getHeight()) {
+						lit += (shown.getRGB(x, y) & 0xFFFFFF) != 0 ? 1 : 0;
+					}
+				}
+			}
+			check("layout " + mode + ": the region finishes loading (sceneState " + geti("sceneState") + ") and the game runs ("
+				+ (frames - before) + " frames)", geti("sceneState") == 2 && frames - before > 50, "");
+			check("layout " + mode + ": and the GPU draws it (" + lit + " of " + holes + " pixels lit)", holes > 50000 && lit > holes / 2, "");
+		}
+		say(ok + " ok, " + bad + " FAIL");
+		log.close();
+	}
+
+	/**
+	 * A DRIVER THAT STOPS ANSWERING: the render thread stuck in one frame for 20 seconds. The game
+	 * must keep running throughout, go back to drawing in software within a few seconds, and say so -
+	 * not sit for ever behind the last frame the GPU finished.
+	 */
+	static void stuckDriver(final PluginManager pm, final PluginManager.Entry entry) throws Exception {
+		Class<?> canvasClass = Class.forName("jagex2.client.plugin.builtin.GpuPresenter$Canvas");
+		java.lang.reflect.Field stall = canvasClass.getDeclaredField("stallForTest");
+		stall.setAccessible(true);
+		stall.setLong(null, 20000L);
+		int before = frames;
+		long t0 = System.currentTimeMillis();
+		while (GpuHost.installed() && System.currentTimeMillis() - t0 < 15000) {
+			Thread.sleep(100);
+		}
+		long gaveUp = System.currentTimeMillis() - t0;
+		waitFrames(40);
+		Object plugin = gpuPlugin();
+		Object presenter = field(plugin, "presenter");
+		check("a render thread stuck in the driver is given up on (" + gaveUp + " ms), and the game kept running throughout ("
+			+ (frames - before) + " frames)", !GpuHost.installed() && gaveUp < 10000 && frames - before > 100, "");
+		check("and the plugin lets the canvas go, so the game is seen again", presenter == null, "");
+		// What the client draws itself, without the plugin, goes to this harness's own image (see
+		// CourseCam.acquireGraphics), not to the window: the viewport there must be the world again.
+		waitFrames(20);
+		BufferedImage drawn;
+		synchronized (LOCK) {
+			drawn = new BufferedImage(canvas.getWidth(), canvas.getHeight(), BufferedImage.TYPE_INT_RGB);
+			drawn.getGraphics().drawImage(canvas, 0, 0, null);
+		}
+		ImageIO.write(drawn, "png", new File(out, "after-stuck-software.png"));
+		int lit = 0, seen = 0;
+		for (int y = 10; y < 330; y += 4) {
+			for (int x = 10; x < 510; x += 4) {
+				seen++;
+				lit += (drawn.getRGB(x, y) & 0xFFFFFF) > 0x101010 ? 1 : 0;
+			}
+		}
+		check("and the scene is drawn in software again (" + lit + " of " + seen + " viewport samples lit)", lit > seen * 0.8, "");
+		Thread.sleep(21000);                                 // the stuck frame finishes; the thread ends
+		pm.invokeOnClientThread(new Runnable() {
+
+			public void run() {
+				pm.setEnabled(entry, false);
+			}
+		});
+		waitFrames(20);
+		pm.invokeOnClientThread(new Runnable() {
+
+			public void run() {
+				pm.setEnabled(entry, true);
+			}
+		});
+		waitFrames(60);
+		check("and switching the plugin off and on brings the GPU back", GpuHost.installed(), "");
 	}
 
 	/** The draw distance, set the way the F9 row sets it, between frames. */
@@ -507,6 +622,10 @@ public class GpuPluginLive extends CourseCam {
 		waitFor("the title screen", 120000, () -> geti("titleScreenState") == 0 && frames > 20 && get("imageTitle4") != null);
 		waitFrames(10);
 		logIn(765, 503);
+		if (Boolean.getBoolean("gpu.startOn")) {
+			startedOn();
+			return;
+		}
 		command("::setvar tutorial 1000");
 		waitFrames(20);
 		command("::tele " + teleArg(3213, 3428, 0));
@@ -651,6 +770,7 @@ public class GpuPluginLive extends CourseCam {
 
 		soak(pm, entry);
 		logoutAndBack(pm);
+		stuckDriver(pm, entry);
 
 		pm.invokeOnClientThread(new Runnable() {
 

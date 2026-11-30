@@ -45,7 +45,10 @@ def main():
     launcher = []
     if os.name != 'nt' and sys.platform != 'darwin' and not os.environ.get('DISPLAY'):
         launcher = ['xvfb-run', '-a', '-s', '-screen 0 1280x1024x24']
-    cmd = launcher + ['java', '--add-opens', 'java.base/java.lang=ALL-UNNAMED',
+    # GPU_LIVE_OPTS: extra -D settings for the harness, e.g. -Dgpu.startOn=true to start the client
+    # with the plugin already saved on.
+    extra = os.environ.get('GPU_LIVE_OPTS', '').split()
+    cmd = launcher + ['java', '--add-opens', 'java.base/java.lang=ALL-UNNAMED'] + extra + [
                       '-Dshots.rsan=' + run_gputrial_live.modulus(engine), '-Dlostcity.host=127.0.0.1',
                       '-Dlostcity.port=%d' % run_gputrial_live.PORT, '-Dlostcity.webport=%d' % run_gputrial_live.WEBPORT,
                       '-Duser.home=' + home, '-Dorg.lwjgl.system.SharedLibraryExtractPath=' + os.path.join(work, 'natives'),

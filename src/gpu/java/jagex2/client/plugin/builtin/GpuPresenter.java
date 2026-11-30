@@ -141,6 +141,9 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 		}
 		// From here on every frame is drawn on the render thread, whose own function table
 		// Canvas.initGL makes on its first frame.
+		jagex2.client.DevLog.log("GPU", "attached on " + Thread.currentThread().getName() + ": " + p.renderer + ", canvas "
+			+ p.canvas.getWidth() + "x" + p.canvas.getHeight() + (p.wantVisible ? ", in game" : ", on the title screen")
+			+ (samples > 1 ? ", " + samples + "x AA asked" : "") + (vsync ? ", V-sync asked" : ""));
 		p.start();
 		return p;
 	}
@@ -159,9 +162,17 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 		this.canvas.scene.fogTiles = tiles;
 	}
 
-	/** Stops drawing, takes the canvas back out on the AWT thread, and frees its context. */
+	/**
+	 * Stops drawing, takes the canvas back out on the AWT thread, and frees its context. A render
+	 * thread that will not stop (stuck in the driver: see the watchdog in present) is left where it
+	 * is - its canvas is still taken out, so the game shows again, but its context is not freed and
+	 * the window thread is not waited on, because either could be what it is stuck behind.
+	 */
 	void detach() {
 		this.stop();
+		Thread t = this.renderThread;
+		boolean stuck = t != null && t.isAlive() && t != Thread.currentThread();
+		jagex2.client.DevLog.log("GPU", "detaching" + (stuck ? ", render thread still stuck, leaving its context" : ""));
 		Runnable remove = new Runnable() {
 
 			public void run() {
@@ -176,11 +187,16 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 		try {
 			if (EventQueue.isDispatchThread()) {
 				remove.run();
+			} else if (stuck) {
+				EventQueue.invokeLater(remove);
 			} else {
 				EventQueue.invokeAndWait(remove);
 			}
 		} catch (Throwable ignored) {
 			// A window already closing: nothing left to take the canvas out of.
+		}
+		if (stuck) {
+			return;
 		}
 		try {
 			this.canvas.disposeCanvas();
@@ -195,6 +211,7 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 		if (!ingame || !this.canvas.isVisible() || !this.canvas.isDisplayable() || this.canvas.getWidth() <= 0) {
 			return false;                                   // goes the old way: the canvas is not on the screen
 		}
+		this.watchdog();
 		Throwable failed = this.failed;
 		if (failed != null) {
 			// GpuHost takes a throw as the presenter gone, says why in the log, and draws in software.
@@ -267,6 +284,7 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 			}
 		}
 		final boolean show = ingame;
+		jagex2.client.DevLog.log("GPU", show ? "showing the canvas (in game)" : "hiding the canvas (out of game)");
 		EventQueue.invokeLater(new Runnable() {
 
 			public void run() {
@@ -278,6 +296,33 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 		});
 		return ingame;
 	}
+
+	/**
+	 * THE WATCHDOG. A render thread that never comes back from a frame - stuck in a driver call -
+	 * throws nothing, so nothing falls back: the canvas keeps the last frame it finished (the owner
+	 * saw "Loading - please wait" stay up, 30 Nov 2026) while the game carries on unseen beneath it.
+	 * Three seconds on one frame is never a slow frame: it is written to the log with where the thread
+	 * is stuck, and the presenter gives up, so GpuHost goes back to software and the plugin says why.
+	 */
+	private void watchdog() {
+		long began = this.renderBegan;
+		if (began == 0L || this.failed != null || System.currentTimeMillis() - began < 3000L) {
+			return;
+		}
+		Thread t = this.renderThread;
+		StringBuilder where = new StringBuilder();
+		if (t != null) {
+			for (StackTraceElement e : t.getStackTrace()) {
+				where.append("\n    at ").append(e);
+			}
+		}
+		jagex2.client.DevLog.log("GPU", "the render thread has been on one frame for " + (System.currentTimeMillis() - began)
+			+ " ms - giving up on the GPU; it is stuck at:" + where);
+		this.failed = new IllegalStateException("the graphics driver stopped answering");
+	}
+
+	/** When the render under way began, or 0 when none is. Written by the render thread. */
+	private volatile long renderBegan;
 
 	/** Whether the canvas has been asked to show. Game thread. */
 	private boolean wantVisible;
@@ -313,6 +358,7 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 	volatile Throwable failed;
 	/** The scene last drawn, for a frame that comes without one. Render thread, under lock when swapped. */
 	private GpuScene.Frame lastScene;
+	private int framesDrawn;
 	/** Frames handed over and replaced by a newer one before they were drawn. */
 	volatile int dropped;
 
@@ -375,9 +421,16 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 					this.canvas.current = shot;
 					this.canvas.currentScene = scene;
 					long start = System.nanoTime();
+					this.renderBegan = System.currentTimeMillis();
 					this.canvas.render();
+					this.renderBegan = 0L;
 					this.timings.add(start, System.nanoTime());
+					if (this.framesDrawn++ == 0) {
+						jagex2.client.DevLog.log("GPU", "first frame drawn on the render thread, " + this.canvas.getWidth() + "x"
+							+ this.canvas.getHeight() + (scene == null ? ", no scene yet" : ""));
+					}
 				} finally {
+					this.renderBegan = 0L;
 					this.canvas.current = null;
 					this.canvas.currentScene = null;
 					synchronized (this.lock) {
@@ -585,7 +638,22 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 			return p;
 		}
 
+		/**
+		 * For the live harness only, set by reflection: the next frame waits this long first, as a
+		 * driver that stopped answering would. Nothing in the client sets it.
+		 */
+		static volatile long stallForTest;
+
 		public void paintGL() {
+			long stall = stallForTest;
+			if (stall > 0) {
+				stallForTest = 0;
+				try {
+					Thread.sleep(stall);
+				} catch (InterruptedException interrupted) {
+					Thread.currentThread().interrupt();
+				}
+			}
 			int fw = this.getFramebufferWidth();
 			int fh = this.getFramebufferHeight();
 			glViewport(0, 0, fw, fh);
