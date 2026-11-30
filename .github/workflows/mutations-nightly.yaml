@@ -130,6 +130,7 @@ jobs:
           - attackstyles
           - ammo
           - gpunatives
+          - gpuscene
     steps:
     - uses: actions/checkout@v7
       with:

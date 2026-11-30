@@ -448,9 +448,13 @@ final class GpuScene {
 						t.level = s.field1394;
 						t.nudge = 0f;
 						if (s.field1384 != null) {
-							// A bridge's square (field1402) is drawn on level 0's heights, as
-							// World3D.method315 is called for it.
-							flat(scene, t, s.field1384, s == squares[x][z] ? level : 0, x, z);
+							// Each square on its OWN level's heights (field1383), as World3D.draw
+							// calls method315 with it - not the slot it sits in: a bridge's walkway
+							// is moved down into level 0's slot (World3D.method276) and still stands
+							// at level 1's height. On the slot's, the Lumbridge bridge's walkway lay
+							// at the river's height, under the water (DeathPlateau-Bugs#142). The
+							// ground under a bridge (field1402) is drawn on level 0's.
+							flat(scene, t, s.field1384, s == squares[x][z] ? s.field1383 : 0, x, z);
 						}
 						if (s.field1385 != null) {
 							shaped(t, s.field1385);
