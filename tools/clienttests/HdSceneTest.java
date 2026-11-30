@@ -192,7 +192,7 @@ public class HdSceneTest {
 				&& vhd.contains("world = pos;"), "");
 		check("the HD fragment shader lights the unlit colour", fhd.contains("colour = vec4(hdPalette(clamp(unlitColour, 0, 65535)), 1.0);"), "");
 		check("in the game's lightness steps (sand stays gold in the shade), between the nearest two",
-			fhd.contains("float lit = clamp(float(hsl & 127) * hdLevel(l), 2.0, 126.0);") && fhd.contains("mix(a, b, fract(lit))"), "");
+			fhd.contains("float lit = clamp(float(hsl & 127) * hdLevel(l) * gameLevel(hsl), 2.0, 126.0);") && fhd.contains("mix(a, b, fract(lit))"), "");
 		check("and lights a texel instead of shading it the game's way",
 			fhd.contains("colour = vec4(hdTexel(vec3(") && fhd.contains("    int s = 0;\n"), "");
 		check("and keeps the plain shader's fog and see-through", fhd.contains("fog.y > fog.x") && fhd.contains("colour.a = alpha;"), "");
@@ -203,7 +203,12 @@ public class HdSceneTest {
 		check("water (texture " + staticField("WATER_TEXTURE") + ") catches the sun's glint and the sky",
 			fhd.contains("if (tex == 1) colour.rgb = hdWater(colour.rgb);") && fhd.contains("reflect(-sunDir, n)"), "");
 		check("the ground's baked loc shadow always darkens the sky's light (a room's floor by its walls and furniture)",
-			fhd.contains("return ambientColour * occluded + sunColour * sun * baked + pointLights(n);"), "");
+			fhd.contains("return ambientColour * occluded * shape + sunColour * sun * baked + pointLights(n);"), "");
+		check("each colour keeps a share of the game's own shading (its baked lightness over its unlit one)",
+			fhd.contains("float baked = shade - float(hsl & 0xFF80);") && fhd.contains("* hdLevel(l) * gameLevel(hsl)"), "");
+		check("and each texel the game's shading steps", fhd.contains("vec3 l = hdLightAt() * gameTexel();"), "");
+		check("a model's sky light comes from a side, so it keeps its shape out of the sun; the ground's stays even",
+			fhd.contains("float shape = isGround == 1 ? 1.0 :") && fhd.contains("ambientColour * occluded * shape"), "");
 		String shadow = (String) staticField("FRAGMENT_SHADOW");
 		check("the gaps in a textured face (between leaves, between slats) cast no shadow",
 			shadow.contains("if (texelFetch(texels, ivec3(p, tex), 0).r == 0u) discard;"), "");

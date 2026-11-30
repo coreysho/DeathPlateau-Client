@@ -53,11 +53,11 @@ MUTS = [
     (SCENE, 'a lamp on a floor that is not drawn still lighting',
      'if (l[8] <= topLevel && this.inReach(', 'if (this.inReach('),
     (SCENE, 'the point lights not added in the shader',
-     'return ambientColour * occluded + sunColour * sun * baked + pointLights(n);', 'return ambientColour * occluded + sunColour * sun * baked;'),
+     'return ambientColour * occluded * shape + sunColour * sun * baked + pointLights(n);', 'return ambientColour * occluded * shape + sunColour * sun * baked;'),
     (SCENE, 'nowhere counted as underground',
      '\t\treturn sceneBaseZ + (camZ >> 7) >= UNDERGROUND_Z;\n', '\t\treturn false;\n'),
     (SCENE, 'a colour lit in RGB from its full lightness again (sand turns beige)',
-     'float lit = clamp(float(hsl & 127) * hdLevel(l), 2.0, 126.0);', 'float lit = clamp(float(hsl & 127), 2.0, 126.0);'),
+     'float lit = clamp(float(hsl & 127) * hdLevel(l) * gameLevel(hsl), 2.0, 126.0);', 'float lit = clamp(float(hsl & 127) * gameLevel(hsl), 2.0, 126.0);'),
     (SCENE, 'HD\'s fog fading to black again',
      '"  if (fog.y > fog.x) colour.rgb = mix(colour.rgb, fogColour, clamp((tiles - fog.x) / (fog.y - fog.x), 0.0, 1.0));\\n")',
      '"  if (fog.y > fog.x) colour.rgb *= 1.0 - clamp((tiles - fog.x) / (fog.y - fog.x), 0.0, 1.0);\\n")'),
@@ -66,7 +66,13 @@ MUTS = [
     (SCENE, 'Morytania lit and fogged like Lumbridge',
      '\t\t{ 3400, 3200, 3900, 3600, 0.40f, 0.44f, 0.40f, 14, 0.7f, 1f },\n', ''),
     (SCENE, 'a room\'s floor one flat grey again (no baked shading on the sky light)',
-     'return ambientColour * occluded + sunColour * sun * baked + pointLights(n);', 'return ambientColour + sunColour * sun * baked + pointLights(n);'),
+     'return ambientColour * occluded * shape + sunColour * sun * baked + pointLights(n);', 'return ambientColour * shape + sunColour * sun * baked + pointLights(n);'),
+    (SCENE, 'the game\'s own shading dropped from colours (sacks and walls go flat)',
+     'float(hsl & 127) * hdLevel(l) * gameLevel(hsl), 2.0', 'float(hsl & 127) * hdLevel(l), 2.0'),
+    (SCENE, 'the game\'s texture shading dropped',
+     '+ "  vec3 l = hdLightAt() * gameTexel();\\n"', '+ "  vec3 l = hdLightAt();\\n"'),
+    (SCENE, 'a model\'s sky light even on every face again',
+     '"  float shape = isGround == 1 ? 1.0 : 0.55 + 0.9 * max(dot(n, normalize(vec3(-50.0, -10.0, -50.0))), 0.0);', '"  float shape = 1.0;'),
 ]
 
 def main():

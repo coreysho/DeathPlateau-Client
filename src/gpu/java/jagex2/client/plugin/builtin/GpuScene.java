@@ -259,7 +259,7 @@ final class GpuScene {
 	 * made. Sun and sky on flat open ground come to about 0.5, which this makes about 0.8 - where the
 	 * game's own light (L = 96 + slope, over 128) puts it.
 	 */
-	static final float LIGHT_SCALE = 1.42f;
+	static final float LIGHT_SCALE = 1.7f;
 
 	/** The most chunks built in one frame (see prepare). */
 	static final int BUILD_BUDGET = 8;
@@ -1271,13 +1271,15 @@ final class GpuScene {
 			+ "out vec3 nrm;\n"
 			+ "flat out int unlitColour;\n"
 			+ "out float bakedShadow;\n"
-			+ "out vec3 world;\n")
+			+ "out vec3 world;\n"
+			+ "flat out int isGround;\n")
 		.replace("  tiles = max(abs(d.x), abs(d.z)) / 128.0;\n}\n",
 			"  tiles = max(abs(d.x), abs(d.z)) / 128.0;\n"
 			+ "  nrm = normal;\n"
 			+ "  unlitColour = int(hd.x);\n"
 			+ "  bakedShadow = hd.y;\n"
 			+ "  world = pos;\n"
+			+ "  isGround = look.w < 0.0 ? 1 : 0;\n"
 			+ "}\n");
 
 	static final String HD_LIGHT = ""
@@ -1285,6 +1287,7 @@ final class GpuScene {
 		+ "flat in int unlitColour;\n"
 		+ "in float bakedShadow;\n"
 		+ "in vec3 world;\n"
+		+ "flat in int isGround;\n"
 		+ "uniform vec3 sunDir;\n"                        // towards the sun, game axes (y down)
 		+ "uniform vec3 sunColour;\n"                     // sun strength folded in
 		+ "uniform vec3 ambientColour;\n"                 // ambient strength folded in
@@ -1331,7 +1334,12 @@ final class GpuScene {
 		// Without it a room, where the roof keeps the sun off, was one flat grey (the owner, 30 Nov 2026).
 		+ "  float occluded = 1.0 - clamp(bakedShadow / 110.0, 0.0, 0.65);\n"
 		+ "  float baked = 1.0 - clamp(bakedShadow * bakedShadowStrength / 160.0, 0.0, 0.7);\n"
-		+ "  return ambientColour * occluded + sunColour * sun * baked + pointLights(n);\n"
+		// A MODEL'S SKY LIGHT COMES FROM A SIDE: more on the faces turned to the game's own light
+		// (-50, -10, -50), less on those turned away - as the game lights every model - so a sack, a
+		// barrel or a dragon keeps its shape where the sun does not reach (a room, the shade, a cave).
+		// Even light on every face made them flat (the owner, 30 Nov 2026). The ground's stays even.
+		+ "  float shape = isGround == 1 ? 1.0 : 0.55 + 0.9 * max(dot(n, normalize(vec3(-50.0, -10.0, -50.0))), 0.0);\n"
+		+ "  return ambientColour * occluded * shape + sunColour * sun * baked + pointLights(n);\n"
 		+ "}\n"
 		+ "float hdLevel(vec3 l) {\n"
 		+ "  return dot(l, vec3(0.2126, 0.7152, 0.0722)) * lightScale * brightness;\n"
@@ -1343,9 +1351,21 @@ final class GpuScene {
 		// A COLOUR THE GAME'S WAY (World.method19, Model.method379): its lightness - the low 7 bits of
 		// the 16-bit HSL - times the light, read from the palette between the two nearest steps. In
 		// RGB the same light turned sand from gold to beige, because a colour's full lightness is pale.
+		// THE GAME'S OWN SHADING, PART-KEPT. The baked colour index (shade) is the unlit colour with its
+		// lightness stepped by the game's light here - its per-model ambient and contrast, its angle,
+		// a flame's glow - so shade's lightness over the unlit one is that light. A share of it (Game
+		// shading) multiplies the HD light: what the game made darker stays darker, a flame stays
+		// bright, every face keeps its own shade. Against 0.8, about where the game lights open ground.
+		+ "uniform float gameShading;\n"
+		+ "float gameLevel(int hsl) {\n"
+		+ "  float own = float(hsl & 127);\n"
+		+ "  float baked = shade - float(hsl & 0xFF80);\n"
+		+ "  if (own < 2.0 || baked < 0.0 || baked > 127.0) return 1.0;\n"
+		+ "  return pow(clamp(baked / own / 0.8, 0.15, 2.5), gameShading);\n"
+		+ "}\n"
 		+ "vec3 hdPalette(int hsl) {\n"
 		+ "  vec3 l = hdLightAt();\n"
-		+ "  float lit = clamp(float(hsl & 127) * hdLevel(l), 2.0, 126.0);\n"
+		+ "  float lit = clamp(float(hsl & 127) * hdLevel(l) * gameLevel(hsl), 2.0, 126.0);\n"
 		+ "  int lo = (hsl & 0xFF80) | int(floor(lit));\n"
 		+ "  int hi = (hsl & 0xFF80) | min(126, int(floor(lit)) + 1);\n"
 		+ "  vec3 a = texelFetch(palette, ivec2(lo & 255, lo >> 8), 0).rgb;\n"
@@ -1365,8 +1385,15 @@ final class GpuScene {
 		+ "  return clamp(mix(c, fogColour, glance * 0.35) + sunTint * glint * 0.45 * min(1.0, length(sunColour) * 4.0), 0.0, 1.0);\n"
 		+ "}\n"
 		// A texel: the game shades textures by scaling their colour, so the light scales it here.
+		// A texel's: Pix3D's four steps and the halving, from the shade, over the 7/8 of open ground.
+		+ "float gameTexel() {\n"
+		+ "  int s = clamp(int(shade), 0, 127);\n"
+		+ "  float f = 1.0 - 0.125 * float((s >> 4) & 3);\n"
+		+ "  if (s >= 64) f *= 0.5;\n"
+		+ "  return pow(clamp(f / 0.875, 0.15, 2.5), gameShading);\n"
+		+ "}\n"
 		+ "vec3 hdTexel(vec3 rgb) {\n"
-		+ "  vec3 l = hdLightAt();\n"
+		+ "  vec3 l = hdLightAt() * gameTexel();\n"
 		// The game shades a texel on open ground to 7/8 of it (Pix3D's step for a shade of 127 - L, L
 		// about 96); the HD light there comes to about 0.72 - so a texel takes 1.15 times it.
 		+ "  return clamp(rgb * hdLevel(l) * 1.15 * hdTint(l), 0.0, 1.0);\n"
@@ -1478,6 +1505,8 @@ final class GpuScene {
 		final int shadowSize;
 		/** How strong the point lights are, 0 for none. */
 		final float pointStrength;
+		/** How much of the game's own shading is kept, 0 (none) to 1 (all of it, relative). */
+		float gameShading = 0.5f;
 		/** The sky behind the world and the fog's colour, red, green, blue 0-1; and the fog's depth in tiles. */
 		float[] sky = { 0.55f, 0.68f, 0.84f };
 		int fogTiles;
@@ -1657,6 +1686,7 @@ final class GpuScene {
 				light.ambientColour[2] * sky * 1.08f);
 			glUniform1f(glGetUniformLocation(prog, "brightness"), light.brightness);
 			glUniform1f(glGetUniformLocation(prog, "lightScale"), LIGHT_SCALE);
+			glUniform1f(glGetUniformLocation(prog, "gameShading"), light.gameShading);
 			if (f.underground) {
 				glUniform3f(glGetUniformLocation(prog, "fogColour"), 0f, 0f, 0f);
 			} else if (where != null) {

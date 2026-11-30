@@ -65,6 +65,11 @@ public final class HdPlugin extends Plugin {
 		description = "How many tiles at the edge of your draw distance fade into the sky. 0 is a hard edge")
 	public int fogDepth = 8;
 
+	@ConfigItem(keyName = "gameShading", name = "Game shading",
+		description = "How much of the game's own shading each surface keeps under the HD light: what the game made"
+			+ " darker or brighter, a flame's glow. 0 is HD light alone, 100 the game's shading in full")
+	public int gameShading = 50;
+
 	/** The settings last handed to the scene, so a new light is made only when one changes. */
 	private int[] applied;
 
@@ -89,7 +94,7 @@ public final class HdPlugin extends Plugin {
 	/** The settings as a light for the scene; made again only when one of them changed. */
 	void apply() {
 		int[] now = { this.brightness, this.sunStrength, this.ambientStrength, this.sunHeight, this.sunDirection, shadowSize(this.shadows),
-			this.pointLights, jagex2.client.plugin.PluginConfig.parseColour(this.skyColour), this.fogDepth };
+			this.pointLights, jagex2.client.plugin.PluginConfig.parseColour(this.skyColour), this.fogDepth, this.gameShading };
 		if (this.applied != null && java.util.Arrays.equals(now, this.applied)) {
 			return;
 		}
@@ -99,6 +104,7 @@ public final class HdPlugin extends Plugin {
 		int rgb = jagex2.client.plugin.PluginConfig.parseColour(this.skyColour);
 		light.sky = new float[] { (rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f };
 		light.fogTiles = clamp(this.fogDepth, 0, 20);
+		light.gameShading = clamp(this.gameShading, 0, 100) / 100f;
 		GpuScene.hd = light;
 	}
 
