@@ -105,7 +105,9 @@ public class KingdomTest {
 			"...the least such: 50% is 64, 25% is 32");
 		check(KingdomPlugin.decayApproval(127, 1) == 124, "a day takes ceil((160 - 127) / 15) = 3 off 127 (" + KingdomPlugin.decayApproval(127, 1) + ")");
 		check(KingdomPlugin.decayApproval(100, 1) == 96, "...and 4 off 100 (" + KingdomPlugin.decayApproval(100, 1) + ")");
-		check(KingdomPlugin.decayApproval(40, 1) == 32, "never below the 25% floor: 40 falls to 32, not 32 - ceil(120/15)");
+		check(KingdomPlugin.decayApproval(40, 1) == 32, "40 falls by ceil(120/15) = 8, onto the floor");
+		check(KingdomPlugin.decayApproval(35, 1) == 32, "never below the 25% floor: 35 stops at 32, not 35 - ceil(125/15) = 26 ("
+			+ KingdomPlugin.decayApproval(35, 1) + ")");
 		check(KingdomPlugin.decayApproval(32, 30) == 32 && KingdomPlugin.decayApproval(20, 5) == 20,
 			"at or under the floor it does not fall at all");
 		check(KingdomPlugin.decayApproval(127, 0) == 127, "no days, no change");
