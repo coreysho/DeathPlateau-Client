@@ -103,6 +103,21 @@ public final class GpuHost {
 		return presenter != null;
 	}
 
+	/** The draw distance in tiles: the one setting F9, the Display page and the GPU plugin all show. */
+	public static int drawDistance() {
+		return DisplaySettings.drawDistance();
+	}
+
+	/** Sets it as F9 does, scene and all; on the game thread. Before the client exists, just the setting. */
+	public static void setDrawDistance(int tiles) {
+		Client c = client;
+		if (c != null) {
+			c.setDrawDistance(tiles);
+		} else {
+			DisplaySettings.setDrawDistance(tiles);
+		}
+	}
+
 	/** The AWT component the game draws on and takes its mouse and keys from, or null before startup. */
 	public static java.awt.Container gameComponent() {
 		Client c = client;

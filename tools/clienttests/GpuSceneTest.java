@@ -57,6 +57,7 @@ public class GpuSceneTest {
 
 		failures();
 		memory(scene);
+		distance();
 
 		System.out.println(ok + " ok, " + bad + " FAIL");
 		System.exit(bad == 0 ? 0 : 1);
@@ -132,6 +133,48 @@ public class GpuSceneTest {
 		prepare.invoke(gpu, makeFrame.newInstance(), scene, 50 * 128, -600, 45 * 128, 0, 300, 3, 25, 512, 256, 167, 0, 0, 512, 334);
 		check("a scene told to build again builds every chunk again on its next frame", (Integer) get(chunk, "version") == built + 1
 			&& !again.getBoolean(gpu), "version " + get(chunk, "version") + ", still asked: " + again.getBoolean(gpu));
+	}
+
+	/**
+	 * DRAW DISTANCE in the GPU plugin's settings: one setting in three places (F9, the Display page,
+	 * the plugin). Whichever moved is followed; the game's wins when both did (a settings profile
+	 * switched in). No client here, so GpuHost sets DisplaySettings directly, as F9 would.
+	 */
+	static void distance() throws Exception {
+		Class<?> pluginClass = Class.forName("jagex2.client.plugin.builtin.GpuPlugin");
+		Object plugin = pluginClass.getDeclaredConstructor().newInstance();
+		Method sync = pluginClass.getDeclaredMethod("syncDistance");
+		sync.setAccessible(true);
+		Field setting = pluginClass.getField("drawDistance");
+		jagex2.client.DisplaySettings.setDrawDistance(25);
+
+		sync.invoke(plugin);
+		check("the setting starts out showing the game's draw distance", "25".equals(setting.get(plugin)), "shows " + setting.get(plugin));
+		jagex2.client.DisplaySettings.setDrawDistance(45);
+		sync.invoke(plugin);
+		check("F9 (or the Display page) moves it, and the setting follows", "45".equals(setting.get(plugin)), "shows " + setting.get(plugin));
+		setting.set(plugin, "35");
+		sync.invoke(plugin);
+		check("choosing 35 in the plugin's settings sets the game to 35", jagex2.client.DisplaySettings.drawDistance() == 35,
+			"game at " + jagex2.client.DisplaySettings.drawDistance());
+		jagex2.client.DisplaySettings.setDrawDistance(52);
+		setting.set(plugin, "25");
+		sync.invoke(plugin);
+		check("both moved at once (a settings profile switched in): the game's 52 wins", jagex2.client.DisplaySettings.drawDistance() == 52
+			&& "52".equals(setting.get(plugin)), "game at " + jagex2.client.DisplaySettings.drawDistance() + ", setting " + setting.get(plugin));
+		setting.set(plugin, "40");
+		sync.invoke(plugin);
+		check("a value that is not a step is rounded down, and the setting shows what the game took",
+			jagex2.client.DisplaySettings.drawDistance() == 35 && "35".equals(setting.get(plugin)),
+			"game at " + jagex2.client.DisplaySettings.drawDistance() + ", setting " + setting.get(plugin));
+
+		String[] choices = setting.getAnnotation(jagex2.client.plugin.ConfigItem.class).choices();
+		StringBuilder want = new StringBuilder();
+		for (int tiles : jagex2.client.DisplaySettings.DRAW_DISTANCES) {
+			want.append(want.length() == 0 ? "" : ",").append(tiles);
+		}
+		check("its choices are the game's draw distances (" + want + ")", String.join(",", choices).equals(want.toString()),
+			"choices " + String.join(",", choices));
 	}
 
 	static final class Throwing implements jagex2.client.GpuHost.Presenter, jagex2.client.GpuHost.SceneHook {
