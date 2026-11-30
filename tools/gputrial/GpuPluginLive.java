@@ -716,6 +716,26 @@ public class GpuPluginLive extends CourseCam {
 		pinCamera = false;
 	}
 
+	/** The point lights the GPU scene found near the camera, by kind: what HD is lighting with. */
+	static String lightsNear() throws Exception {
+		Object scene = field(field(field(gpuPlugin(), "presenter"), "canvas"), "scene");
+		Object[] chunks = (Object[]) field(scene, "chunks");
+		java.util.Map<String, Integer> kinds = new java.util.TreeMap<String, Integer>();
+		int total = 0;
+		for (Object c : chunks) {
+			if (!Boolean.TRUE.equals(field(c, "near"))) {
+				continue;
+			}
+			for (Object o : (java.util.List<?>) field(c, "lights")) {
+				float[] l = (float[]) o;
+				String kind = String.format("reach %.0f, rgb %.2f/%.2f/%.2f", l[3] / 128f, l[4], l[5], l[6]);
+				kinds.put(kind, kinds.containsKey(kind) ? kinds.get(kind) + 1 : 1);
+				total++;
+			}
+		}
+		return "lights near: " + total + " " + kinds;
+	}
+
 	static double luma(int rgb) {
 		return 0.2126 * (rgb >> 16 & 255) + 0.7152 * (rgb >> 8 & 255) + 0.0722 * (rgb & 255);
 	}
@@ -795,6 +815,9 @@ public class GpuPluginLive extends CourseCam {
 				if (hd != null) {
 					setOn(pm, hd, true);
 					waitFrames(40);
+					if (yaw == 0) {
+						say("  " + lightsNear());
+					}
 					ImageIO.write(screen(), "png", new File(out, name + "-hd.png"));
 					setOn(pm, hd, false);
 					waitFrames(10);

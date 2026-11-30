@@ -45,6 +45,15 @@ MUTS = [
      'float[] towards = { (float) (-Math.sin(round) * Math.cos(up)), (float) -Math.sin(up), (float) (-Math.cos(round) * Math.cos(up)) };'),
     (SCENE, 'a tree\'s leaf gaps casting shadow',
      '+ "  if (texelFetch(texels, ivec3(p, tex), 0).r == 0u) discard;\\n"', '+ "\\n"'),
+    # POINT LIGHTS (phase 2)
+    (SCENE, 'any word containing a light\'s name counting (a Grange as a range)',
+     '\t\t\t\t\tif (word.equals(want)) {\n', '\t\t\t\t\tif (word.contains(want)) {\n'),
+    (SCENE, 'the frame taking lights in no order rather than the nearest',
+     '\t\tif (this.candidates.size() > MAX_LIGHTS) {\n', '\t\tif (false) {\n'),
+    (SCENE, 'a lamp on a floor that is not drawn still lighting',
+     'if (l[8] <= topLevel && this.inReach(', 'if (this.inReach('),
+    (SCENE, 'the point lights not added in the shader',
+     '((ambientColour + sunColour * sun) * baked + pointLights(n)) * brightness', '((ambientColour + sunColour * sun) * baked) * brightness'),
 ]
 
 def main():

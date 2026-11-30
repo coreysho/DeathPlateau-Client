@@ -33,6 +33,7 @@ public class HdSceneTest {
 		sunView();
 		shaders();
 		plugin();
+		lights();
 		System.out.println(ok + " ok, " + bad + " FAIL");
 		System.exit(bad == 0 ? 0 : 1);
 	}
@@ -207,18 +208,96 @@ public class HdSceneTest {
 		check("shadows Off, Low, Medium, High are none, 1024, 2048, 4096 texels",
 			(Integer) size.invoke(null, "Off") == 0 && (Integer) size.invoke(null, "Low") == 1024
 				&& (Integer) size.invoke(null, "Medium") == 2048 && (Integer) size.invoke(null, "High") == 4096, "");
-		Method light = hp.getDeclaredMethod("light", int.class, int.class, int.class, int.class, int.class, int.class);
+		Method light = hp.getDeclaredMethod("light", int.class, int.class, int.class, int.class, int.class, int.class, int.class);
 		light.setAccessible(true);
-		Object noon = light.invoke(null, 100, 100, 100, 90, 225, 2048);
+		Object noon = light.invoke(null, 100, 100, 100, 90, 225, 2048, 100);
 		float[] dir = (float[]) get(noon, "sunDir");
 		check("a sun 90 degrees up is straight overhead (-y)", dir[1] < -0.999f, dir[0] + "," + dir[1] + "," + dir[2]);
-		Object usual = light.invoke(null, 100, 100, 100, 50, 225, 0);
+		Object usual = light.invoke(null, 100, 100, 100, 50, 225, 0, 100);
 		float[] d = (float[]) get(usual, "sunDir");
 		check("direction 225 is the side the game's own light comes from (-x, -z)", d[0] < 0 && d[2] < 0 && Math.abs(d[0] - d[2]) < 1e-4,
 			d[0] + "," + d[2]);
-		Object bright = light.invoke(null, 200, 100, 100, 50, 225, 0);
+		Object bright = light.invoke(null, 200, 100, 100, 50, 225, 0, 100);
 		check("brightness 200 is twice 100", Math.abs((Float) get(bright, "brightness") - 2f * (Float) get(usual, "brightness")) < 1e-5, "");
 		check("the shadow quality goes with the light", (Integer) get(noon, "shadowSize") == 2048 && (Integer) get(usual, "shadowSize") == 0, "");
+	}
+
+	/**
+	 * POINT LIGHTS (phase 2): which locs give light, by whole words in their names, and which reach
+	 * the frame - the nearest MAX_LIGHTS to the camera, none from a floor that is not drawn.
+	 */
+	static void lights() throws Exception {
+		Method kind = gs.getDeclaredMethod("lightKind", String.class);
+		kind.setAccessible(true);
+		String[] lit = { "Torch", "Wall torch", "Fire", "Fireplace", "Candles", "Chandelier", "Lamp", "Furnace", "Cooking range", "Brazier" };
+		String[] dark = { "Grange", "Fireproof chest", "Candlemaker", "Table", "Rangefinder", null };
+		boolean allLit = true, noneDark = true;
+		String wrong = "";
+		for (String n : lit) {
+			if (kind.invoke(null, n) == null) {
+				allLit = false;
+				wrong += " " + n;
+			}
+		}
+		for (String n : dark) {
+			if (kind.invoke(null, n) != null) {
+				noneDark = false;
+				wrong += " " + n;
+			}
+		}
+		check("torches, fires, candles, lamps, furnaces and ranges give light", allLit, wrong);
+		check("and only whole words count (a Grange is not a range)", noneDark, wrong);
+		float[] fire = (float[]) kind.invoke(null, "Fire"), lamp = (float[]) kind.invoke(null, "Lamp");
+		check("a fire flickers and a lamp does not", fire[4] > 0 && lamp[4] == 0, "");
+
+		Constructor<?> make = gs.getDeclaredConstructor();
+		make.setAccessible(true);
+		Object gpu = make.newInstance();
+		Object[] chunks = (Object[]) get(gpu, "chunks");
+		int per = (Integer) staticField("LIGHT"), max = (Integer) staticField("MAX_LIGHTS");
+		// forty lights in a row on the near chunk, one upstairs
+		Object c = chunks[6 * 13 + 6];
+		Field near = c.getClass().getDeclaredField("near");
+		near.setAccessible(true);
+		near.setBoolean(c, true);
+		@SuppressWarnings("unchecked")
+		java.util.List<float[]> list = (java.util.List<float[]>) get(c, "lights");
+		for (int i = 0; i < 40; i++) {
+			list.add(new float[] { 6410 + i * 10, -100, 6400, 512, 1, 0.5f, 0.2f, -1, 0 });
+		}
+		list.add(new float[] { 6401, -100, 6400, 512, 1, 1, 1, -1, 2 });
+		Field loX = gs.getDeclaredField("loX"), hiX = gs.getDeclaredField("hiX"), loZ = gs.getDeclaredField("loZ"), hiZ = gs.getDeclaredField("hiZ");
+		for (Field fl : new Field[] { loX, hiX, loZ, hiZ }) {
+			fl.setAccessible(true);
+		}
+		loX.setInt(gpu, 0);
+		loZ.setInt(gpu, 0);
+		hiX.setInt(gpu, 104);
+		hiZ.setInt(gpu, 104);
+		Class<?> frameClass = Class.forName("jagex2.client.plugin.builtin.GpuScene$Frame");
+		Constructor<?> makeFrame = frameClass.getDeclaredConstructor();
+		makeFrame.setAccessible(true);
+		Object frame = makeFrame.newInstance();
+		Method gather = gs.getDeclaredMethod("gatherLights", frameClass, int.class, int.class, int.class);
+		gather.setAccessible(true);
+		gather.invoke(gpu, frame, 6400, 6400, 0);
+		int count = (Integer) get(frame, "lightCount");
+		float[] got = (float[]) get(frame, "lights");
+		float farthest = 0;
+		boolean upstairs = false;
+		for (int i = 0; i < count; i++) {
+			farthest = Math.max(farthest, got[i * per] - 6400);
+			upstairs |= got[i * per + 8] > 0;
+		}
+		check("a frame takes the " + max + " lights nearest the camera (" + count + ", the farthest " + farthest + " out)",
+			count == max && farthest == max * 10, "");
+		check("and none from a floor that is not drawn", !upstairs, "");
+		gather.invoke(gpu, frame, 6400, 6400, 3);
+		got = (float[]) get(frame, "lights");
+		check("with the floor drawn, its lamp is the nearest", got[8] == 2, "level of the first " + got[8]);
+
+		String fhd = (String) staticField("FRAGMENT_HD");
+		check("the HD shader adds the point lights to the sun and the sky", fhd.contains("+ pointLights(n)) * brightness"), "");
 	}
 
 	static Object staticField(String name) throws Exception {

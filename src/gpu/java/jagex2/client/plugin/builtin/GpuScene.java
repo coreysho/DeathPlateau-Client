@@ -236,6 +236,131 @@ final class GpuScene {
 		/** Counts rebuilds, so the render thread knows when its copy on the GPU is old. */
 		int version;
 		final List<Moving> moving = new ArrayList<Moving>();
+		/** The point lights standing on it (DeathPlateau-Bugs#146, phase 2), LIGHT floats each. */
+		final List<float[]> lights = new ArrayList<float[]>();
+	}
+
+	// ------------------------------------------------------------ point lights (#146, phase 2)
+
+	/** Per light: x, y, z, reach (world units), red, green, blue, flicker (a phase, or -1), level. */
+	static final int LIGHT = 9;
+	/** As many as the HD shader takes in one frame: the nearest to the camera. */
+	static final int MAX_LIGHTS = 32;
+
+	/**
+	 * WHAT GIVES LIGHT, by the words in a loc's name - the same few kinds 117HD lights first: flames,
+	 * lamps, and what glows. Each: the words, then reach in tiles, red, green, blue, flicker (1 or 0).
+	 * Whole words only, so "Grange" is not a range and "Fireproof" is not a fire.
+	 */
+	static final Object[][] LIGHTS = {
+		{ new String[] { "torch", "torches", "sconce" }, 5f, 1.00f, 0.56f, 0.22f, 1f },
+		{ new String[] { "fire", "fireplace", "campfire", "bonfire", "firepit" }, 6f, 1.00f, 0.50f, 0.16f, 1f },
+		{ new String[] { "brazier" }, 6f, 1.00f, 0.52f, 0.18f, 1f },
+		{ new String[] { "candle", "candles", "candlestick" }, 3f, 1.00f, 0.74f, 0.40f, 1f },
+		{ new String[] { "chandelier" }, 5f, 1.00f, 0.76f, 0.44f, 1f },
+		{ new String[] { "lamp", "lantern", "lamppost" }, 5f, 1.00f, 0.82f, 0.56f, 0f },
+		{ new String[] { "furnace" }, 5f, 1.00f, 0.45f, 0.14f, 1f },
+		{ new String[] { "range", "stove" }, 3f, 1.00f, 0.50f, 0.18f, 1f },
+		{ new String[] { "lava" }, 4f, 1.00f, 0.34f, 0.08f, 1f },
+	};
+
+	/** Scratch for gatherLights: every candidate light this frame, and its distance. Game thread only. */
+	private final List<float[]> candidates = new ArrayList<float[]>();
+
+	/**
+	 * This frame's lights: those on near chunks, on a level that is drawn (a lamp upstairs is not lit
+	 * while the floor above is off), the MAX_LIGHTS nearest the camera's spot.
+	 */
+	void gatherLights(Frame out, final int camX, final int camZ, int topLevel) {
+		this.candidates.clear();
+		for (Chunk c : this.chunks) {
+			if (!c.near) {
+				continue;
+			}
+			for (float[] l : c.lights) {
+				if (l[8] <= topLevel && this.inReach((int) l[0] >> 7, (int) l[2] >> 7)) {
+					this.candidates.add(l);
+				}
+			}
+		}
+		if (this.candidates.size() > MAX_LIGHTS) {
+			java.util.Collections.sort(this.candidates, new java.util.Comparator<float[]>() {
+
+				public int compare(float[] a, float[] b) {
+					float da = (a[0] - camX) * (a[0] - camX) + (a[2] - camZ) * (a[2] - camZ);
+					float db = (b[0] - camX) * (b[0] - camX) + (b[2] - camZ) * (b[2] - camZ);
+					return Float.compare(da, db);
+				}
+			});
+		}
+		int n = Math.min(MAX_LIGHTS, this.candidates.size());
+		for (int i = 0; i < n; i++) {
+			System.arraycopy(this.candidates.get(i), 0, out.lights, i * LIGHT, LIGHT);
+		}
+		out.lightCount = n;
+	}
+
+	/** A loc's light by its id, looked up once: null for none. Game thread only. */
+	private final java.util.HashMap<Integer, float[]> lightKinds = new java.util.HashMap<Integer, float[]>();
+
+	float[] lightKind(int locId) {
+		Integer key = Integer.valueOf(locId);
+		if (this.lightKinds.containsKey(key)) {
+			return this.lightKinds.get(key);
+		}
+		float[] kind = null;
+		try {
+			kind = lightKind(jagex2.config.LocType.method561(locId).field1630);
+		} catch (RuntimeException notLoaded) {
+			kind = null;
+		}
+		this.lightKinds.put(key, kind);
+		return kind;
+	}
+
+	/** The light a name gives - reach in tiles, red, green, blue, flicker - or null. */
+	static float[] lightKind(String name) {
+		if (name == null) {
+			return null;
+		}
+		String[] words = name.toLowerCase(java.util.Locale.ROOT).split("[^a-z]+");
+		for (Object[] kind : LIGHTS) {
+			for (String want : (String[]) kind[0]) {
+				for (String word : words) {
+					if (word.equals(want)) {
+						return new float[] { (Float) kind[1], (Float) kind[2], (Float) kind[3], (Float) kind[4], (Float) kind[5] };
+					}
+				}
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * A loc's light, if it gives one, onto its chunk: three-quarters of the way up its model (where a
+	 * flame or a lamp's glass is), or a little over head height for a model posed afresh each frame.
+	 */
+	private void light(Chunk c, int typecode, ModelSource source, int x, int y, int z, int level) {
+		if ((typecode >> 29 & 0x3) != 2) {
+			return;                                         // not a loc
+		}
+		float[] kind = this.lightKind(typecode >> 14 & 0x7FFF);
+		if (kind == null) {
+			return;
+		}
+		float top = -96f;
+		if (source instanceof Model) {
+			Model m = (Model) source;
+			int min = 0;
+			for (int i = 0; i < m.field1195; i++) {
+				min = Math.min(min, m.field1197[i]);
+			}
+			if (min < 0) {
+				top = min * 0.75f;
+			}
+		}
+		c.lights.add(new float[] { x, y + top, z, kind[0] * 128f, kind[1], kind[2], kind[3],
+			kind[4] > 0f ? (x * 0.013f + z * 0.029f) % 6.283f : -1f, level });
 	}
 
 	/** One frame's scene, made on the game thread by prepare() and drawn on the render thread. */
@@ -261,6 +386,9 @@ final class GpuScene {
 		final int[] version = new int[CHUNKS * CHUNKS];
 		/** The frame's players, NPCs and everything else posed afresh. Reused: Frames are pooled. */
 		final Target moving = new Target();
+		/** This frame's point lights, nearest the camera first: LIGHT floats each. */
+		final float[] lights = new float[MAX_LIGHTS * LIGHT];
+		int lightCount;
 	}
 
 	/**
@@ -318,6 +446,9 @@ final class GpuScene {
 	private int shadowFbo;
 	private int shadowTex;
 	private int shadowMade;
+	/** This frame's point lights, as glUniform4fv takes them. Render thread only. */
+	private final float[] lightPos = new float[MAX_LIGHTS * 4];
+	private final float[] lightColour = new float[MAX_LIGHTS * 4];
 	/** The sun's view this frame, as glUniformMatrix4fv takes it (column by column). */
 	private final float[] lightMatrix = new float[16];
 	/** Whether the last frame was drawn with it - for the live harness and the frame-timings panel. */
@@ -409,6 +540,8 @@ final class GpuScene {
 			}
 		}
 
+		this.gatherLights(out, camX, camZ, topLevel);
+
 		long t1 = System.nanoTime();
 		// THE THINGS THAT CHANGE BY THEMSELVES: the frame's players and NPCs, and every model the
 		// chunks set aside as not plain.
@@ -493,6 +626,7 @@ final class GpuScene {
 		c.built = t;
 		c.version++;
 		c.moving.clear();
+		c.lights.clear();
 		this.seen.clear();
 		for (int level = 0; level < 4; level++) {
 			Square[][] squares = scene.field1018[level];
@@ -528,9 +662,11 @@ final class GpuScene {
 		if (w != null && this.seen.add(w)) {
 			this.place(t, c, LAYER_WALL, w.field1537, 0, w.field1533, w.field1532, w.field1534);
 			this.place(t, c, LAYER_WALL, w.field1538, 0, w.field1533, w.field1532, w.field1534);
+			this.light(c, w.field1539, w.field1537, w.field1533, w.field1532, w.field1534, t.level);
 		}
 		Decor d = s.field1387;
 		if (d != null && this.seen.add(d)) {
+			this.light(c, d.field1412, d.field1411, d.field1407, d.field1406, d.field1408, t.level);
 			if ((d.field1409 & 0xFF) != 0) {
 				this.place(t, c, LAYER_DECOR, d.field1411, d.field1410, d.field1407, d.field1406, d.field1408);
 			} else if ((d.field1409 & 0x300) != 0) {
@@ -556,6 +692,7 @@ final class GpuScene {
 		GroundDecor g = s.field1388;
 		if (g != null && this.seen.add(g)) {
 			this.place(t, c, LAYER_GROUND_DECOR, g.field1313, 0, g.field1311, g.field1310, g.field1312);
+			this.light(c, g.field1314, g.field1313, g.field1311, g.field1310, g.field1312, t.level);
 		}
 		for (int i = 0; i < s.field1390; i++) {
 			Sprite loc = s.field1391[i];
@@ -564,6 +701,7 @@ final class GpuScene {
 				continue;
 			}
 			this.place(t, c, LAYER_WALL, loc.field80, loc.field81, loc.field78, loc.field77, loc.field79);
+			this.light(c, loc.field88, loc.field80, loc.field78, loc.field77, loc.field79, t.level);
 		}
 	}
 
@@ -1043,13 +1181,37 @@ final class GpuScene {
 		+ "uniform int shadows;\n"                        // 1: the sun's shadow map is drawn
 		+ "uniform mat4 lightMatrix;\n"
 		+ "uniform sampler2D shadowMap;\n"
+		+ "uniform int lightCount;\n"
+		+ "uniform vec4 lightPos[32];\n"                  // x, y, z, reach
+		+ "uniform vec4 lightColour[32];\n"               // red, green, blue, flicker phase (or -1)
+		+ "uniform float pointStrength;\n"
+		+ "uniform float time;\n"
 		+ "float sunShadow();\n"
+		// POINT LIGHTS: each one's colour, falling off smoothly to nothing at its reach, more where the
+		// surface faces it (but some even where it does not - a flame lights a room, not a plane), and
+		// a flame's gently rising and falling.
+		+ "vec3 pointLights(vec3 n) {\n"
+		+ "  vec3 sum = vec3(0.0);\n"
+		+ "  for (int i = 0; i < lightCount; i++) {\n"
+		+ "    vec3 d = lightPos[i].xyz - world;\n"
+		+ "    float dist = length(d);\n"
+		+ "    float r = lightPos[i].w;\n"
+		+ "    if (dist >= r) continue;\n"
+		+ "    float fall = 1.0 - dist / r;\n"
+		+ "    fall *= fall;\n"
+		+ "    float facing = dist > 1.0 ? max(dot(n, d / dist), 0.0) * 0.65 + 0.35 : 1.0;\n"
+		+ "    float flicker = lightColour[i].w >= 0.0\n"
+		+ "      ? 0.88 + 0.08 * sin(time * 9.0 + lightColour[i].w) + 0.04 * sin(time * 23.0 + lightColour[i].w * 3.0) : 1.0;\n"
+		+ "    sum += lightColour[i].rgb * fall * facing * flicker;\n"
+		+ "  }\n"
+		+ "  return sum * pointStrength;\n"
+		+ "}\n"
 		+ "vec3 hdLight(vec3 base) {\n"
 		+ "  vec3 n = length(nrm) > 0.001 ? normalize(nrm) : vec3(0.0, -1.0, 0.0);\n"
 		+ "  float sun = max(dot(n, sunDir), 0.0) * sunShadow();\n"
 		+ "  float baked = 1.0 - clamp(bakedShadow * bakedShadowStrength / 160.0, 0.0, 0.7);\n"
 		+ "  vec3 lin = pow(base, vec3(2.2));\n"
-		+ "  vec3 lit = lin * (ambientColour + sunColour * sun) * baked * brightness;\n"
+		+ "  vec3 lit = lin * ((ambientColour + sunColour * sun) * baked + pointLights(n)) * brightness;\n"
 		+ "  return pow(clamp(lit, 0.0, 1.0), vec3(1.0 / 2.2));\n"
 		+ "}\n"
 		// SUN SHADOWS: where this point lands in the sun's view, and whether something nearer the
@@ -1157,8 +1319,12 @@ final class GpuScene {
 		final boolean bakedShadows;
 		/** The shadow map's width and height in texels, 0 for no sun shadows. */
 		final int shadowSize;
+		/** How strong the point lights are, 0 for none. */
+		final float pointStrength;
 
-		HdLight(float[] sunDir, float[] sunColour, float[] ambientColour, float brightness, boolean bakedShadows, int shadowSize) {
+		HdLight(float[] sunDir, float[] sunColour, float[] ambientColour, float brightness, boolean bakedShadows, int shadowSize,
+			float pointStrength) {
+			this.pointStrength = pointStrength;
 			this.sunDir = sunDir;
 			this.sunColour = sunColour;
 			this.ambientColour = ambientColour;
@@ -1317,6 +1483,25 @@ final class GpuScene {
 			glUniform1i(glGetUniformLocation(prog, "shadows"), sunShadows ? 1 : 0);
 			glUniformMatrix4fv(glGetUniformLocation(prog, "lightMatrix"), false, this.lightMatrix);
 			glUniform1i(glGetUniformLocation(prog, "shadowMap"), 2);
+			int lights = light.pointStrength > 0f ? f.lightCount : 0;
+			glUniform1i(glGetUniformLocation(prog, "lightCount"), lights);
+			glUniform1f(glGetUniformLocation(prog, "pointStrength"), light.pointStrength);
+			glUniform1f(glGetUniformLocation(prog, "time"), (System.nanoTime() / 1000000L % 1000000L) / 1000f);
+			if (lights > 0) {
+				for (int i = 0; i < lights; i++) {
+					int o = i * LIGHT;
+					this.lightPos[i * 4] = f.lights[o];
+					this.lightPos[i * 4 + 1] = f.lights[o + 1];
+					this.lightPos[i * 4 + 2] = f.lights[o + 2];
+					this.lightPos[i * 4 + 3] = f.lights[o + 3];
+					this.lightColour[i * 4] = f.lights[o + 4];
+					this.lightColour[i * 4 + 1] = f.lights[o + 5];
+					this.lightColour[i * 4 + 2] = f.lights[o + 6];
+					this.lightColour[i * 4 + 3] = f.lights[o + 7];
+				}
+				glUniform4fv(glGetUniformLocation(prog, "lightPos"), this.lightPos);
+				glUniform4fv(glGetUniformLocation(prog, "lightColour"), this.lightColour);
+			}
 			glActiveTexture(GL_TEXTURE2);
 			glBindTexture(GL_TEXTURE_2D, sunShadows ? this.shadowTex : 0);
 			glActiveTexture(GL_TEXTURE0);

@@ -53,6 +53,10 @@ public final class HdPlugin extends Plugin {
 		choices = { "Off", "Low", "Medium", "High" })
 	public String shadows = "Medium";
 
+	@ConfigItem(keyName = "pointLights", name = "Lights",
+		description = "Torches, fires, candles and lamps light up what is around them. 100 is normal, 0 is off")
+	public int pointLights = 100;
+
 	/** The settings last handed to the scene, so a new light is made only when one changes. */
 	private int[] applied;
 
@@ -76,13 +80,14 @@ public final class HdPlugin extends Plugin {
 
 	/** The settings as a light for the scene; made again only when one of them changed. */
 	void apply() {
-		int[] now = { this.brightness, this.sunStrength, this.ambientStrength, this.sunHeight, this.sunDirection, shadowSize(this.shadows) };
+		int[] now = { this.brightness, this.sunStrength, this.ambientStrength, this.sunHeight, this.sunDirection, shadowSize(this.shadows),
+			this.pointLights };
 		if (this.applied != null && java.util.Arrays.equals(now, this.applied)) {
 			return;
 		}
 		this.applied = now;
 		GpuScene.hd = light(this.brightness, this.sunStrength, this.ambientStrength, this.sunHeight, this.sunDirection,
-			shadowSize(this.shadows));
+			shadowSize(this.shadows), this.pointLights);
 	}
 
 	/**
@@ -103,7 +108,7 @@ public final class HdPlugin extends Plugin {
 		return 0;
 	}
 
-	static GpuScene.HdLight light(int brightness, int sun, int ambient, int height, int direction, int shadowSize) {
+	static GpuScene.HdLight light(int brightness, int sun, int ambient, int height, int direction, int shadowSize, int points) {
 		double up = Math.toRadians(Math.max(5, Math.min(90, height)));
 		double round = Math.toRadians(((direction % 360) + 360) % 360);
 		float[] towards = { (float) (Math.sin(round) * Math.cos(up)), (float) -Math.sin(up), (float) (Math.cos(round) * Math.cos(up)) };
@@ -111,7 +116,8 @@ public final class HdPlugin extends Plugin {
 		float a = clamp(ambient, 0, 300) / 100f * 0.24f;
 		float[] sunColour = { 1.00f * s, 0.95f * s, 0.86f * s };
 		float[] skyColour = { 0.88f * a, 0.93f * a, 1.00f * a };
-		return new GpuScene.HdLight(towards, sunColour, skyColour, clamp(brightness, 10, 300) / 100f, true, shadowSize);
+		return new GpuScene.HdLight(towards, sunColour, skyColour, clamp(brightness, 10, 300) / 100f, true, shadowSize,
+			clamp(points, 0, 300) / 100f * 0.9f);
 	}
 
 	private static int clamp(int v, int lo, int hi) {
