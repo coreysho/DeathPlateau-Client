@@ -113,6 +113,9 @@ public final class PluginManager {
 		// Kingdom round: RuneLite's Kingdom of Miscellania, and the Warriors' Guild token timer.
 		"jagex2.client.plugin.builtin.KingdomPlugin",
 		"jagex2.client.plugin.builtin.WarriorsGuildPlugin",
+		// Keys round: RuneLite's Key Remapping and Combat Level.
+		"jagex2.client.plugin.builtin.KeyRemappingPlugin",
+		"jagex2.client.plugin.builtin.CombatLevelPlugin",
 		// In src/gpu/java with LWJGL (DeathPlateau-Bugs#131). Loaded by name like the rest, so a build
 		// without it - every test runner that compiles src/main/java alone - just has no GPU row.
 		"jagex2.client.plugin.builtin.GpuPlugin"
@@ -1020,6 +1023,7 @@ public final class PluginManager {
 			this.overlays.addAll(own);
 		}
 		this.overlays.add(this.infoBoxOverlay());
+		this.rebuildKeyPlugins(); // Key Remapping: the input thread's copy of who is running
 		Collections.sort(this.overlays, new Comparator<Overlay>() {
 
 			public int compare(Overlay a, Overlay b) {
@@ -1871,5 +1875,77 @@ public final class PluginManager {
 			}
 		}
 		return false;
+	}
+
+	// ---- Key Remapping (API 18): a key answered as another on the input thread, and the chat line.
+
+	/**
+	 * The running plugins, as the INPUT thread sees them. remapKey is called from AWT's key
+	 * listener, not the game loop, so it cannot walk {@link #entries} while the game thread may be
+	 * starting or stopping something; it reads this array, which is replaced whole whenever the
+	 * running set changes and never edited in place.
+	 */
+	private volatile Plugin[] keyPlugins = new Plugin[0];
+
+	private void rebuildKeyPlugins() {
+		List<Plugin> running = new ArrayList<Plugin>();
+		for (int i = 0; i < this.entries.size(); i++) {
+			Entry entry = this.entries.get(i);
+			if (entry.enabled) {
+				running.add(entry.plugin);
+			}
+		}
+		this.keyPlugins = running.toArray(new Plugin[running.size()]);
+	}
+
+	/**
+	 * The key the game should see, on the input thread (Client.remapKey, from GameShell's key
+	 * listener): each running plugin's Plugin.remapKey in turn, the first that changes it wins.
+	 * One that throws is logged and skipped - a broken remapper must not take the keyboard away.
+	 */
+	public int remapKey(int code, int key, boolean pressed) {
+		Plugin[] plugins = this.keyPlugins;
+		for (int i = 0; i < plugins.length; i++) {
+			Plugin plugin = plugins[i];
+			if (!plugin.isRunning()) {
+				continue;
+			}
+			try {
+				int mapped = plugin.remapKey(code, key, pressed);
+				if (mapped != key) {
+					return mapped;
+				}
+			} catch (Throwable error) {
+				DevLog.log("PLUGIN", plugin.getClass().getSimpleName() + " threw remapping a key", error);
+			}
+		}
+		return key;
+	}
+
+	/**
+	 * What the chatbox's input line shows after the player's name: the typed words and the "*"
+	 * cursor, unless a running plugin answers otherwise (Plugin.chatInputText) - Key Remapping's
+	 * "Press Enter to Chat...".
+	 */
+	public String chatInputText(String typed) {
+		String plain = (typed == null ? "" : typed) + "*";
+		if (this.idle()) {
+			return plain;
+		}
+		for (int i = 0; i < this.entries.size(); i++) {
+			Entry entry = this.entries.get(i);
+			if (!entry.enabled) {
+				continue;
+			}
+			try {
+				String shown = entry.plugin.chatInputText(typed == null ? "" : typed);
+				if (shown != null) {
+					return shown;
+				}
+			} catch (Throwable error) {
+				DevLog.log("PLUGIN", entry.name + " threw drawing the chat line", error);
+			}
+		}
+		return plain;
 	}
 }

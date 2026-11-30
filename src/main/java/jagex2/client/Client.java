@@ -16441,7 +16441,8 @@ public class Client extends GameShell implements PixMap.Target {
 				inputX += ChatIcons.width(var5, ownIcons);
 			}
 			var5.drawString(inputX, 0, CHAT_H - 6, var8 + ":");
-			var5.drawString(inputX + var5.stringWidTag(var8 + ": ") + 2, 255, CHAT_H - 6, this.chatTyped + "*");
+			// Key Remapping: "Press Enter to Chat..." while chat is locked
+			var5.drawString(inputX + var5.stringWidTag(var8 + ": ") + 2, 255, CHAT_H - 6, this.plugins == null ? this.chatTyped + "*" : this.plugins.chatInputText(this.chatTyped));
 			Pix2D.hline(0, 0, CHAT_LOG_H, CHAT_W);
 		} else {
 			this.drawInterface(CHAT_IF_Y, CHAT_IF_X, Component.get(this.stickyChatInterfaceId), 0);
@@ -19463,5 +19464,59 @@ public class Client extends GameShell implements PixMap.Target {
 			this.pluginItemWords.add(row);
 			this.menuSize++;
 		}
+	}
+
+	// ------------------------------------------------------------------ Key Remapping and Combat Level (API 18)
+
+	/** Key Remapping: the running plugins' answer for a key, on the input thread. See GameShell.remapKey. */
+	@Override
+	protected int remapKey(int code, int ch, boolean pressed) {
+		PluginManager manager = this.plugins;
+		return manager == null ? ch : manager.remapKey(code, ch, pressed);
+	}
+
+	/**
+	 * Key Remapping: whether a text box OTHER than the public chat line is taking typed keys - a
+	 * friend's name or a private message, "Enter amount", a name, the bank search, the report-abuse
+	 * name, the bank PIN keypad, or the in-canvas plugin and settings panels. The same branches
+	 * handleInputKey takes before the chat line's, so a key remapped or swallowed while none of
+	 * these is open is one that would have gone onto the chat line.
+	 */
+	public boolean isTypingElsewhere() {
+		return this.showSocialInput || this.chatbackInputOpen != 0
+			|| this.reportAbuseInterfaceId != -1 && this.viewportInterfaceId == this.reportAbuseInterfaceId
+			|| this.viewportInterfaceId == BANKPIN_MAIN_INTERFACE_ID
+			|| this.pluginPanelOpen || this.qolPanelOpen;
+	}
+
+	/** Key Remapping: whether typed keys go onto the public chat line right now (handleInputKey's last branch). */
+	public boolean isChatLineFocused() {
+		return this.ingame && !this.isTypingElsewhere() && this.chatInterfaceId == -1 && this.fullscreenInterfaceId0 == -1;
+	}
+
+	/**
+	 * Key Remapping: shows a side tab, as clicking its icon does (handleTabInput) - nothing is
+	 * sent. False for a tab the server has given no interface, which has no icon to click either.
+	 */
+	public boolean openTab(int tab) {
+		if (tab < 0 || tab >= this.tabInterfaceId.length || this.tabInterfaceId[tab] == -1) {
+			return false;
+		}
+		DisplaySettings.setHideSidebar(false);
+		this.redrawSidebar = true;
+		this.selectedTab = tab;
+		this.redrawSideicons = true;
+		return true;
+	}
+
+	/**
+	 * Combat Level: how far drawViewportOverlay moves a top-level child of the overlay interface
+	 * (the Wilderness level) that sits right of, or below, the middle - {dx, dy}, both 0 on the
+	 * fixed screen.
+	 */
+	public int[] viewportOverlayShift() {
+		return this.layout.resizable
+			? new int[] { this.layout.openW - Layout.VIEWPORT_W, this.layout.openH - Layout.VIEWPORT_H }
+			: new int[] { 0, 0 };
 	}
 }

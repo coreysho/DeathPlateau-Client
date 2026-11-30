@@ -450,6 +450,18 @@ public class SidebarPreview {
 				}
 			}
 		}
+		// Key Remapping: the longest settings page of the keys round, four key boxes, twelve
+		// F-key boxes and their descriptions.
+		if (args.length > 1 && args[1].equals("keyremapping")) {
+			for (PluginManager.Entry entry : manager.getPlugins()) {
+				if (entry.key.equals("key-remapping")) {
+					manager.setEnabled(entry, true);
+					sidebar.showConfig(entry);
+					manager.onClientTick(0);
+					Thread.sleep(300);
+				}
+			}
+		}
 		if (config) {
 			if (manager.getPlugins().isEmpty()) {
 				throw new IllegalStateException("no plugins to show a config page for");

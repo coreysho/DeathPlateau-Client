@@ -2087,4 +2087,140 @@ public final class PluginContext {
 		int[] tabs = this.client.tabInterfaceId;
 		return tabs == null || tab < 0 || tab >= tabs.length ? -1 : tabs[tab];
 	}
+
+	// ------------------------------------------------------------------ level 18: Key Remapping
+
+	/**
+	 * Whether keys typed now go onto the public chat line: in game, with no other text box taking
+	 * them (see {@link #isTextInputOpen()}), no conversation in the chatbox and no full-screen
+	 * interface. The client's own test, the one its key loop makes before it adds a key to the line.
+	 *
+	 * Safe to ask from {@link Plugin#remapKey}'s input thread: it reads a few fields and changes
+	 * nothing.
+	 */
+	public boolean isChatInputFocused() {
+		return this.client.isChatLineFocused();
+	}
+
+	/**
+	 * Whether a text box OTHER than the chat line is taking typed keys: a friend's name or a
+	 * private message, "Enter amount", a name, the bank search, the report-abuse name, the bank
+	 * PIN keypad, or the in-game plugin and settings panels. A plugin that remaps keys leaves every
+	 * key alone while this is true. (The plugin sidebar's own text boxes never send keys to the
+	 * game at all.) Safe on the input thread.
+	 */
+	public boolean isTextInputOpen() {
+		return this.client.isTypingElsewhere();
+	}
+
+	/** What is typed on the chat line so far, without the "*" cursor. "" when nothing is. */
+	public String getChatInput() {
+		String typed = this.client.chatTyped;
+		return typed == null ? "" : typed;
+	}
+
+	/** Empties the chat line, as sending it does. Nothing is sent. Game thread only. */
+	public void clearChatInput() {
+		this.client.chatTyped = "";
+		this.client.redrawChatback = true;
+	}
+
+	/**
+	 * Shows a side tab, as clicking its icon does - 0 combat, 1 skills, 2 quests, 3 inventory, 4
+	 * worn equipment, 5 prayer, 6 magic, 7 clan chat, 8 friends, 9 ignore, 10 logout, 11 options,
+	 * 12 emotes, 13 music (DeathPlateau-Content scripts/general/configs/tabs.constant). Nothing is
+	 * sent: which tab is showing is the client's business. False for a tab the server has given no
+	 * interface, which has no icon to click either. Game thread only.
+	 */
+	public boolean openTab(int tab) {
+		return this.client.openTab(tab);
+	}
+
+	/** Which side tab is showing, as {@link #openTab} numbers them. */
+	public int getSelectedTab() {
+		return this.client.selectedTab;
+	}
+
+	// ------------------------------------------------------------------ level 18: Combat Level
+
+	/**
+	 * Your own combat level, as the server last sent it with your appearance - the number the
+	 * combat tab's "Combat Lvl:" shows and the one other players see. 0 before there is a player.
+	 */
+	public int getCombatLevel() {
+		ClientPlayer self = Client.localPlayer;
+		return self == null ? 0 : self.field1675;
+	}
+
+	/**
+	 * Where a component of the side panel that is showing is, as {x, y, width, height} in the
+	 * sidebar's own coordinates (an {@link Overlay#LAYER_SIDEBAR} overlay's, and
+	 * {@link #getSidebarMouseX()}'s); null when it is not on the tab that is open. The sidebar
+	 * twin of {@link #getComponentBounds}.
+	 */
+	public int[] getSidebarComponentBounds(int comId) {
+		int root = this.client.sidebarInterfaceId != -1 ? this.client.sidebarInterfaceId
+			: this.client.selectedTab >= 0 && this.client.selectedTab < this.client.tabInterfaceId.length
+				? this.client.tabInterfaceId[this.client.selectedTab] : -1;
+		Component open = root == -1 ? null : component(root);
+		Component com = component(comId);
+		int[] at = new int[2];
+		if (open == null || com == null || !locate(0, 0, open, 0, comId, at)) {
+			return null;
+		}
+		return new int[] { at[0], at[1], com.width, com.height };
+	}
+
+	/**
+	 * The interface the server has laid over the game view with if_openoverlay - the Wilderness
+	 * level, a minigame's scoreboard - or -1 for none.
+	 */
+	public int getOverlayInterfaceId() {
+		return this.client.viewportOverlayInterfaceId;
+	}
+
+	/**
+	 * Where a component of that overlay interface is drawn, as {x, y, width, height} in the
+	 * coordinates an {@link Overlay#LAYER_SCREEN} overlay draws in; null when it is not part of
+	 * the overlay that is open.
+	 *
+	 * IN THE RESIZABLE MODES THE OVERLAY MOVES. The client keeps each of its top-level pieces on the
+	 * side of the view it was laid out on (Client.drawViewportOverlay), so the Wilderness level,
+	 * which sits bottom right of the 512x334 view, stays bottom right of a bigger one. This applies
+	 * the same rule, so a plugin drawing beside such a piece stays beside it.
+	 */
+	public int[] getOverlayComponentBounds(int comId) {
+		Component root = this.client.viewportOverlayInterfaceId == -1 ? null : component(this.client.viewportOverlayInterfaceId);
+		Component com = component(comId);
+		if (root == null || com == null || root.type != 0 || root.children == null || root.childX == null || root.childY == null) {
+			return null;
+		}
+		int[] shift = this.client.viewportOverlayShift();
+		for (int i = 0; i < root.children.length; i++) {
+			Component child = component(root.children[i]);
+			if (child == null) {
+				continue;
+			}
+			int x = root.childX[i];
+			int y = root.childY[i];
+			// Client.drawViewportOverlay: right of the middle moves with the right edge, below it
+			// with the bottom.
+			if (x + child.width / 2 > root.width / 2) {
+				x += shift[0];
+			}
+			if (y + child.height / 2 > root.height / 2) {
+				y += shift[1];
+			}
+			x += child.field710;
+			y += child.field741;
+			if (child.id == comId) {
+				return new int[] { x, y, com.width, com.height };
+			}
+			int[] at = new int[2];
+			if (child.type == 0 && locate(y, x, child, child.field713, comId, at)) {
+				return new int[] { at[0], at[1], com.width, com.height };
+			}
+		}
+		return null;
+	}
 }

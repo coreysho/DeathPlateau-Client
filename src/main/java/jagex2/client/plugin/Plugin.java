@@ -471,4 +471,31 @@ public abstract class Plugin {
 			}
 		}
 	}
+
+	// ---- Key Remapping (API 18): a key answered as another, and the chat line's words.
+
+	/**
+	 * The key the game should see in place of this one, or {@code key} to leave it alone; 0
+	 * swallows it. RuneLite's Key Remapping making W the up arrow while chat is locked.
+	 *
+	 * ON THE INPUT THREAD, NOT THE GAME THREAD. This is asked from AWT's key listener for every
+	 * press and release, because a held key - the camera's arrows - is a table only that listener
+	 * writes, and a key queued for the game loop has already lost its release. So: no events, no
+	 * ctx calls that change anything, and nothing slow. {@code code} is AWT's key code (VK_W is
+	 * 87 with or without shift); {@code key} is the client's own (arrows 1-4, Escape 7, F1 1008,
+	 * a printable key as its character). A release must give back what its press gave, or the
+	 * camera keeps turning. Never called while a plugin is off.
+	 */
+	protected int remapKey(int code, int key, boolean pressed) {
+		return key;
+	}
+
+	/**
+	 * What the chatbox's input line shows after the player's name, or null for the usual: the
+	 * typed words and a "*". Asked every time the chatbox is drawn, on the game thread. What is
+	 * typed is unchanged by the answer - this is only what is drawn there.
+	 */
+	protected String chatInputText(String typed) {
+		return null;
+	}
 }

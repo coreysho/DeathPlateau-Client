@@ -284,6 +284,7 @@ public class MyToolPlugin extends Plugin {
 | 15 | Screenshot and Chat commands: `ctx.captureFrame` (a picture of the next frame, optionally inside the window), `ctx.getScreenshotDirectory`, `ctx.getChatInterfaceId`, `ctx.getInterfaceText`, `ChatMessage.id` and `ctx.editChatMessage` (a chat line rewritten on this screen only). |
 | 16 | Drawing on items (`ItemOverlay`, `ItemSlot`, `Plugin.addItemOverlay` / `removeItemOverlay`, `OverlayGraphics.itemOutline` / `itemFill`) and rows of your own on an item's menu (`ItemMenuOpening`, `ItemMenuOptionClicked`). Attack Styles: `ctx.getTabInterfaceId` (which interface a side tab shows; tab 0 is the combat tab the server picks for the weapon) and `Plugin.setHiddenComponents` (components the client neither draws nor lets the player click while the plugin runs; nothing is sent, and they come back when it stops). |
 | 17 | `ctx.isVarpSent`: whether the server has sent a varp since login, so a real 0 can be told from a varp this server does not send. |
+| 18 | Key Remapping: `Plugin.remapKey` (a key answered as another, on the input thread; 0 swallows it) and `Plugin.chatInputText` (what the chat line shows after your name), `ctx.isChatInputFocused`, `ctx.isTextInputOpen`, `ctx.getChatInput` / `clearChatInput`, `ctx.openTab` / `getSelectedTab`. Combat Level: `ctx.getCombatLevel`, `ctx.getSidebarComponentBounds`, `ctx.getOverlayInterfaceId` / `getOverlayComponentBounds`. |
 
 Note what did **not** move the level: Alt-drag arrived between 1 and 2 and a plugin calls nothing
 for it - overlays became movable underneath them. A level only goes up when there is something new
@@ -1155,6 +1156,8 @@ are small enough that a jar of their own would be more ceremony than code:
 | Pyramid Plunder | no | RuneLite's: the time left in a run on the info box row, and outlines on the urns, chest, sarcophagus, doors and spear trap still worth your time. |
 | Kingdom of Miscellania | no | RuneLite's: your kingdom's approval and coffer on the info box row while you are in Miscellania, and a chat line at login when either is below a threshold. |
 | Warriors' Guild | no | Your warrior guild tokens and the time until the next ten crumble away in the cyclops rooms, with the cyclopes and animated armour outlined. |
+| Key Remapping | no | RuneLite's: chat is locked until you press Enter ("Press Enter to Chat..."), and meanwhile W A S D turn the camera, the number keys can open the side tabs, and another key can stand in for Escape or for space in a conversation. F1-F6 and F10-F12 open the side tabs too. Another text box - a bank search, an amount, a name - always gets its keys. |
+| Combat Level | no | RuneLite's: your combat level with its decimal on the combat tab and the Character Summary, the Attack/Strength, Defence, Ranged and Magic levels the next one needs when you mouse over it (no Hitpoints or Prayer row), and the levels you can attack under the Wilderness level. |
 
 The first five were client features and are on because turning them off would change what
 existing players see. The other six are additions and start off: an addition that turns itself
