@@ -200,6 +200,8 @@ public class HdSceneTest {
 		check("HD's fog fades into the sky's colour, not to black",
 			fhd.contains("colour.rgb = mix(colour.rgb, fogColour, clamp((tiles - fog.x) / (fog.y - fog.x), 0.0, 1.0));")
 				&& !fhd.contains("colour.rgb *= 1.0 - clamp((tiles - fog.x)"), "");
+		check("water (texture " + staticField("WATER_TEXTURE") + ") catches the sun's glint and the sky",
+			fhd.contains("if (tex == 1) colour.rgb = hdWater(colour.rgb);") && fhd.contains("reflect(-sunDir, n)"), "");
 		String shadow = (String) staticField("FRAGMENT_SHADOW");
 		check("the gaps in a textured face (between leaves, between slats) cast no shadow",
 			shadow.contains("if (texelFetch(texels, ivec3(p, tex), 0).r == 0u) discard;"), "");

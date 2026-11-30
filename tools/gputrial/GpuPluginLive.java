@@ -764,6 +764,34 @@ public class GpuPluginLive extends CourseCam {
 		return "lights near: " + total + " " + kinds;
 	}
 
+	/** The textures on the ground within 4 tiles of the camera's tile, and how many tiles have each. */
+	static String texturesNear() throws Exception {
+		java.util.Map<Integer, Integer> seen = new java.util.TreeMap<Integer, Integer>();
+		synchronized (LOCK) {
+			World3D scene = (World3D) get("scene");
+			int cx = ((Integer) get("cameraX")) >> 7, cz = ((Integer) get("cameraZ")) >> 7;
+			for (int x = Math.max(0, cx - 4); x <= Math.min(103, cx + 4); x++) {
+				for (int z = Math.max(0, cz - 4); z <= Math.min(103, cz + 4); z++) {
+					jagex2.dash3d.Square sq = scene.field1018[0][x][z];
+					if (sq == null) {
+						continue;
+					}
+					if (sq.field1384 != null && sq.field1384.field62 >= 0) {
+						seen.put(sq.field1384.field62, seen.containsKey(sq.field1384.field62) ? seen.get(sq.field1384.field62) + 1 : 1);
+					}
+					if (sq.field1385 != null && sq.field1385.field911 != null) {
+						for (int t : sq.field1385.field911) {
+							if (t >= 0) {
+								seen.put(t, seen.containsKey(t) ? seen.get(t) + 1 : 1);
+							}
+						}
+					}
+				}
+			}
+		}
+		return "ground textures near: " + seen;
+	}
+
 	static double luma(int rgb) {
 		return 0.2126 * (rgb >> 16 & 255) + 0.7152 * (rgb >> 8 & 255) + 0.0722 * (rgb & 255);
 	}
@@ -845,6 +873,7 @@ public class GpuPluginLive extends CourseCam {
 					waitFrames(40);
 					if (yaw == 0) {
 						say("  " + lightsNear());
+						say("  " + texturesNear());
 					}
 					ImageIO.write(screen(), "png", new File(out, name + "-hd.png"));
 					setOn(pm, hd, false);

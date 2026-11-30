@@ -258,6 +258,9 @@ final class GpuScene {
 		return sceneBaseZ + (camZ >> 7) >= UNDERGROUND_Z;
 	}
 
+	/** The game's water texture: every river, pond and fountain the live probes looked at is it. */
+	static final int WATER_TEXTURE = 1;
+
 	/** Indoors (a roof taken off): more of the sky's light, as through windows and doors. */
 	static final float INDOOR_SKY = 1.3f;
 
@@ -1262,6 +1265,18 @@ final class GpuScene {
 		+ "  vec3 b = texelFetch(palette, ivec2(hi & 255, hi >> 8), 0).rgb;\n"
 		+ "  return clamp(mix(a, b, fract(lit)) * hdTint(l), 0.0, 1.0);\n"
 		+ "}\n"
+		// WATER (texture 1 - the Lumbridge river and the Varrock fountain are all of it): the sun's
+		// glint where its reflection meets the eye, where the sun reaches, and a little of the sky
+		// at a glancing look across it.
+		+ "uniform vec3 fogColour;\n"
+		+ "vec3 hdWater(vec3 c) {\n"
+		+ "  vec3 n = length(nrm) > 0.001 ? normalize(nrm) : vec3(0.0, -1.0, 0.0);\n"
+		+ "  vec3 eye = normalize(-rel);\n"
+		+ "  float glint = pow(max(dot(reflect(-sunDir, n), eye), 0.0), 60.0) * sunShadow();\n"
+		+ "  float glance = pow(1.0 - max(dot(n, eye), 0.0), 4.0);\n"
+		+ "  vec3 sunTint = sunColour / max(0.001, dot(sunColour, vec3(0.2126, 0.7152, 0.0722)));\n"
+		+ "  return clamp(mix(c, fogColour, glance * 0.35) + sunTint * glint * 0.8 * min(1.0, length(sunColour) * 4.0), 0.0, 1.0);\n"
+		+ "}\n"
 		// A texel: the game shades textures by scaling their colour, so the light scales it here.
 		+ "vec3 hdTexel(vec3 rgb) {\n"
 		+ "  vec3 l = hdLightAt();\n"
@@ -1340,7 +1355,7 @@ final class GpuScene {
 		+ "}\n";
 
 	static final String FRAGMENT_HD = FRAGMENT
-		.replace("out vec4 colour;\n", "out vec4 colour;\n" + HD_LIGHT + "uniform vec3 fogColour;\n")
+		.replace("out vec4 colour;\n", "out vec4 colour;\n" + HD_LIGHT)
 		// the fog fades into the sky rather than to black (black underground, where the sky is)
 		.replace("  if (fog.y > fog.x) colour.rgb *= 1.0 - clamp((tiles - fog.x) / (fog.y - fog.x), 0.0, 1.0);\n",
 			"  if (fog.y > fog.x) colour.rgb = mix(colour.rgb, fogColour, clamp((tiles - fog.x) / (fog.y - fog.x), 0.0, 1.0));\n")
@@ -1356,7 +1371,8 @@ final class GpuScene {
 		// a texel lit here, not shaded by the game's four steps
 		.replace("    int s = clamp(int(shade), 0, 127);\n", "    int s = 0;\n")
 		.replace("    colour = vec4(float((c >> 16) & 255u), float((c >> 8) & 255u), float(c & 255u), 255.0) / 255.0;\n",
-			"    colour = vec4(hdTexel(vec3(float((c >> 16) & 255u), float((c >> 8) & 255u), float(c & 255u)) / 255.0), 1.0);\n");
+			"    colour = vec4(hdTexel(vec3(float((c >> 16) & 255u), float((c >> 8) & 255u), float(c & 255u)) / 255.0), 1.0);\n"
+			+ "    if (tex == " + WATER_TEXTURE + ") colour.rgb = hdWater(colour.rgb);\n");
 
 	/** The HD plugin's light, or null when it is off: read on the render thread every frame. */
 	static volatile HdLight hd;

@@ -61,6 +61,8 @@ MUTS = [
     (SCENE, 'HD\'s fog fading to black again',
      '"  if (fog.y > fog.x) colour.rgb = mix(colour.rgb, fogColour, clamp((tiles - fog.x) / (fog.y - fog.x), 0.0, 1.0));\\n")',
      '"  if (fog.y > fog.x) colour.rgb *= 1.0 - clamp((tiles - fog.x) / (fog.y - fog.x), 0.0, 1.0);\\n")'),
+    (SCENE, 'water drawn like any other texture',
+     '+ "    if (tex == " + WATER_TEXTURE + ") colour.rgb = hdWater(colour.rgb);\\n");', ');'),
 ]
 
 def main():
