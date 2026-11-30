@@ -1,16 +1,72 @@
 HD textures for the HD plugin's "HD textures" setting.
 
-Each is a material from ambientCG (https://ambientcg.com), released under the
-Creative Commons CC0 1.0 Universal licence (public domain dedication):
-https://creativecommons.org/publicdomain/zero/1.0/
+Each was resized to 256 x 256. A texture standing in for one of the game's is
+tinted to that game texture's average colour and contrast (lava keeps its own
+colours); a ground_* texture is made grey and balanced on the middle (sand a
+little flatter than the rest), as detail the game's own ground colour is
+multiplied by.
 
-They were resized to 256 x 256 and tinted to the average colour and contrast of
-the game texture each one stands in for.
+From ambientCG (https://ambientcg.com), CC0 1.0 Universal
+(https://creativecommons.org/publicdomain/zero/1.0/):
 
-  wall.jpg         Bricks113A         https://ambientcg.com/view?id=Bricks113A
-  wood2.jpg        Wood095            https://ambientcg.com/view?id=Wood095
-  thatched.jpg     ThatchedRoof001A   https://ambientcg.com/view?id=ThatchedRoof001A
-  bark.jpg         Bark012            https://ambientcg.com/view?id=Bark012
-  marble.jpg       Marble012          https://ambientcg.com/view?id=Marble012
-  stone_tiles.jpg  Tiles139           https://ambientcg.com/view?id=Tiles139
-  roof.jpg         RoofingTiles006    https://ambientcg.com/view?id=RoofingTiles006
+  wall.jpg           Bricks113A        https://ambientcg.com/view?id=Bricks113A
+  roof.jpg           RoofingTiles006   https://ambientcg.com/view?id=RoofingTiles006
+  ground_sand.jpg    Ground097         https://ambientcg.com/view?id=Ground097
+
+From 117HD (https://github.com/117HD/RLHD, release 1.6.0.2), whose own notice
+(src/main/resources/rs117/hd/scene/textures/000_licenses.txt there) gives these
+sources and licences:
+
+  wood2.jpg          wood_grain_3        CC0 1.0 - from ambientCG Wood060, altered by 117HD
+  thatched.jpg       hd_hay              CC0 1.0 - from ambientCG ThatchedRoof002A
+  bark.jpg           bark                CC0 1.0 - from ambientCG Bark012
+  cargonet.jpg       rope                CC0 1.0 - from TextureCan (https://www.texturecan.com/details/424/)
+  ground_snow.jpg    snow_1              CC0 1.0 - from ambientCG Snow001
+  ground_gravel.jpg  gravel              CC0 1.0 - from ambientCG Rocks022
+  darkwood.jpg       wood_grain          BSD-2-Clause - made by j-meds, 2021
+  rockwall.jpg       rock_1              BSD-2-Clause - 117HD
+  marble.jpg         marble_1            BSD-2-Clause - 117HD
+  stone_tiles.jpg    worn_tiles          BSD-2-Clause - 117HD
+  pebblefloor.jpg    jagged_stone_tile   BSD-2-Clause - 117HD
+  canvas.jpg         burlap              BSD-2-Clause - 117HD
+  lava.jpg           hd_lava_1           BSD-2-Clause - 117HD
+  ground_grass.jpg   grass_1             BSD-2-Clause - 117HD
+  ground_dirt.jpg    dirt_1              BSD-2-Clause - 117HD
+
+None of 117HD's textures that its notice lists as derived from Jagex's work, or
+that come with other terms, are included.
+
+The BSD-2-Clause textures above are under 117HD's licence, reproduced here as it
+requires:
+
+---------------------------------------------------------------------------
+BSD 2-Clause License
+
+Copyright (c) 2021, 117
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+---
+
+NOTE: This repository contains third-party assets not covered by the license
+above. See src/main/rs117.hd/scene/textures/000_licenses.txt for details.

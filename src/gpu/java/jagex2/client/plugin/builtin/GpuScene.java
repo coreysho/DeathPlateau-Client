@@ -305,11 +305,21 @@ final class GpuScene {
 	 * THE HD TEXTURES (the HD plugin's "HD textures" setting): CC0 materials from ambientCG, each tinted
 	 * to the colour and contrast of the game texture it stands in for. Where they come from is in
 	 * src/main/resources/deathplateau/hd/textures/NOTICE.txt. Game texture ids, and the file for each.
-	 * Not the planks: a photo's joints are faint, and a floor seen from the camera's distance blurred
-	 * to plain brown where the game's planks show every board (Bob's axes, 30 Nov 2026).
+	 * 117HD's own where one fits (CC0 and BSD-2-Clause, see the notice), ambientCG's otherwise. Not the
+	 * planks: from the camera's distance any photo's boards blur to plain brown, where the game's show
+	 * every one (Bob's axes, 30 Nov 2026).
 	 */
-	static final int[] HD_TEXTURE_IDS = { 2, 6, 15, 16, 18, 32, 43 };
-	static final String[] HD_TEXTURE_FILES = { "wall", "roof", "marble", "wood2", "thatched", "bark", "stone_tiles" };
+	static final int[] HD_TEXTURE_IDS = { 2, 5, 6, 15, 16, 18, 19, 31, 32, 43, 46, 47, 49 };
+	static final String[] HD_TEXTURE_FILES = { "wall", "darkwood", "roof", "marble", "wood2", "thatched", "cargonet", "lava", "bark",
+		"stone_tiles", "pebblefloor", "rockwall", "canvas" };
+	/**
+	 * THE GROUND'S DETAIL (the same setting): grey, balanced on the middle, multiplied into the game's
+	 * own ground colour as 117HD does, so the colours stay the game's. Which one by the ground's unlit
+	 * colour (see hdGround), after the layers above.
+	 */
+	static final String[] HD_GROUND_FILES = { "ground_grass", "ground_dirt", "ground_sand", "ground_snow", "ground_gravel" };
+	/** Lava: the game moves it down its texture, so the HD one moves too, this much a second. */
+	static final float HD_LAVA_SCROLL = 0.05f;
 	static final int HD_TEXTURE_SIZE = 256;
 
 	/**
@@ -789,7 +799,9 @@ final class GpuScene {
 						// tops of the walls and doors of the floor below, and pushed back past them they
 						// drew through it, across Lumbridge castle's upstairs (the owner, 30 Nov 2026).
 						int own = s == squares[x][z] ? s.field1383 : 0;
-						t.nudge = own == 0 ? GROUND_SINK : 0f;
+						// (An upper floor's -0.01 changes nothing in depth; it is how the HD shader knows
+						// ground from a model - isGround, look.w below 0 - so it is lit as ground.)
+						t.nudge = own == 0 ? GROUND_SINK : -0.01f;
 						if (s.field1384 != null) {
 							// Each square on its OWN level's heights (field1383), as World3D.draw
 							// calls method315 with it - not the slot it sits in: a bridge's walkway
@@ -1571,7 +1583,11 @@ final class GpuScene {
 		// wrapped as the game's, mipmapped, and smooth. Whether there is a hole is still the game's.
 		+ "vec3 hdSample(vec2 uv, uint nearest) {\n"
 		+ "  int layer = hdTexturesOn == 1 ? hdLayerOf(tex) : -1;\n"
-		+ "  if (layer >= 0) return texture(hdTextures, vec3(clamp(uv.x, 0.0, 1.0), uv.y, float(layer))).rgb;\n"
+		+ "  if (layer >= 0) {\n"
+		+ "    float down = tex == 31 ? time * " + HD_LAVA_SCROLL + " : 0.0;\n"
+		+ "    return texture(hdTextures, vec3(clamp(uv.x, 0.5 / " + HD_TEXTURE_SIZE + ".0, 1.0 - 0.5 / " + HD_TEXTURE_SIZE
+			+ ".0), uv.y + down, float(layer))).rgb;\n"
+		+ "  }\n"
 		+ "  if (smoothTextures == 0) return hdRgb(nearest);\n"
 		+ "  vec2 f = uv * 128.0 - 0.5;\n"
 		+ "  ivec2 b = ivec2(floor(f));\n"
@@ -1589,6 +1605,25 @@ final class GpuScene {
 		+ "    }\n"
 		+ "  }\n"
 		+ "  return total > 0.0 ? sum / total : hdRgb(nearest);\n"
+		+ "}\n"
+		// THE GROUND'S DETAIL. The game's ground is colour alone; which ground it is, is read from that
+		// colour as the game's own maps use it: grey is road and rock, near white snow, green grass,
+		// and the browns dirt below a lightness and sand above. Each blends into the next, as the
+		// colours do across a tile, and the detail only darkens and lightens the game's colour.
+		+ "vec3 hdGround(vec3 c, int hsl) {\n"
+		+ "  float h = float(hsl >> 10), s = float((hsl >> 7) & 7), l = float(hsl & 127);\n"
+		+ "  float snow = smoothstep(92.0, 108.0, l) * (1.0 - smoothstep(2.0, 4.0, s));\n"
+		+ "  float rock = (1.0 - smoothstep(1.0, 2.5, s)) * (1.0 - snow);\n"
+		+ "  float colourful = 1.0 - snow - rock;\n"
+		+ "  float green = smoothstep(9.5, 12.5, h) * (1.0 - smoothstep(24.0, 30.0, h));\n"
+		+ "  float light = smoothstep(40.0, 55.0, l);\n"
+		+ "  float grass = colourful * green, sand = colourful * (1.0 - green) * light, dirt = colourful * (1.0 - green) * (1.0 - light);\n"
+		+ "  vec2 uv = world.xz / 256.0;\n"
+		+ "  float base = " + HD_TEXTURE_FILES.length + ".0;\n"
+		+ "  float d = grass * texture(hdTextures, vec3(uv, base)).r + dirt * texture(hdTextures, vec3(uv, base + 1.0)).r\n"
+		+ "      + sand * texture(hdTextures, vec3(uv, base + 2.0)).r + snow * texture(hdTextures, vec3(uv, base + 3.0)).r\n"
+		+ "      + rock * texture(hdTextures, vec3(uv, base + 4.0)).r;\n"
+		+ "  return clamp(c * mix(1.0, d * 2.0, 0.6), 0.0, 1.0);\n"
 		+ "}\n"
 		// SHINE: the sun's highlight on a polished face, broader than water's glint.
 		+ "vec3 hdShine(vec3 c) {\n"
@@ -1622,6 +1657,7 @@ final class GpuScene {
 			+ "    colour = texelFetch(palette, ivec2(i & 255, i >> 8), 0);\n",
 			"    if (unlitColour >= 0) {\n"
 			+ "      colour = vec4(hdPalette(clamp(unlitColour, 0, 65535)), 1.0);\n"
+			+ "      if (hdTexturesOn == 1 && isGround == 1) colour.rgb = hdGround(colour.rgb, unlitColour);\n"
 			+ "    } else {\n"
 			+ "      int i = clamp(int(shade + 0.25), 0, 65535);\n"
 			+ "      colour = texelFetch(palette, ivec2(i & 255, i >> 8), 0);\n"
@@ -1715,15 +1751,17 @@ final class GpuScene {
 	}
 
 	/**
-	 * The HD textures into one array, with mipmaps: across clamped (the shader clamps too), down
-	 * repeated, as the game's. A file missing or unreadable leaves the setting doing nothing (-1),
+	 * The HD textures into one array, with mipmaps, repeated both ways (see the wrap below). A file missing or unreadable leaves the setting doing nothing (-1),
 	 * with a line in the log, rather than stopping the scene.
 	 */
 	static int loadHdTextures() {
-		int n = HD_TEXTURE_FILES.length, size = HD_TEXTURE_SIZE;
+		String[] files = new String[HD_TEXTURE_FILES.length + HD_GROUND_FILES.length];
+		System.arraycopy(HD_TEXTURE_FILES, 0, files, 0, HD_TEXTURE_FILES.length);
+		System.arraycopy(HD_GROUND_FILES, 0, files, HD_TEXTURE_FILES.length, HD_GROUND_FILES.length);
+		int n = files.length, size = HD_TEXTURE_SIZE;
 		java.nio.ByteBuffer pixels = BufferUtils.createByteBuffer(size * size * 4 * n);
 		try {
-			for (String name : HD_TEXTURE_FILES) {
+			for (String name : files) {
 				java.io.InputStream in = GpuScene.class.getResourceAsStream("/deathplateau/hd/textures/" + name + ".jpg");
 				if (in == null) {
 					throw new java.io.IOException(name + ".jpg is not in the client");
@@ -1755,7 +1793,9 @@ final class GpuScene {
 		glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
 		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
 		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+		// Repeated both ways: the ground's detail runs on across the map. The game textures' swaps
+		// are held across in the shader instead (hdSample), half a texel inside, as the game's are.
+		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT);
 		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT);
 		glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
 		return tex;

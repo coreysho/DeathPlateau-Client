@@ -75,8 +75,8 @@ public final class HdPlugin extends Plugin {
 	public boolean smoothTextures = true;
 
 	@ConfigItem(keyName = "hdTextures", name = "HD textures",
-		description = "Detailed textures for stone walls, planks, wood, thatch, bark, marble, tiles and red roofs,"
-			+ " tinted to the game's colours. Free (CC0) materials from ambientCG")
+		description = "Detailed textures for grass, dirt, sand, snow and roads, and for walls, roofs, wood, thatch, rock,"
+			+ " marble, tiles and lava, in the game's colours. From 117HD (CC0 and BSD) and ambientCG (CC0)")
 	public boolean hdTextures = false;
 
 	/** The settings last handed to the scene, so a new light is made only when one changes. */

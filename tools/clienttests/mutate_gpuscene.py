@@ -53,7 +53,7 @@ MUTS = [
      'return Math.max(Math.abs(a[0] - ccx), Math.abs(a[1] - ccz)) - Math.max(Math.abs(b[0] - ccx), Math.abs(b[1] - ccz));',
      'return Math.max(Math.abs(b[0] - ccx), Math.abs(b[1] - ccz)) - Math.max(Math.abs(a[0] - ccx), Math.abs(a[1] - ccz));'),
     (SCENE, 'the ground not pushed back, so a dragon\'s legs sink into a slope again',
-     't.nudge = own == 0 ? GROUND_SINK : 0f;', 't.nudge = 0f;'),
+     't.nudge = own == 0 ? GROUND_SINK : -0.01f;', 't.nudge = -0.01f;'),
     (SCENE, 'a face priority step too small to see, so the star on Lumbridge castle\'s rugs is hidden again',
      'static final float PRIORITY_STEP = 0.25f;', 'static final float PRIORITY_STEP = 0.01f;'),
     (SCENE, 'a face priority step so big a priority-11 face jumps a wall decoration',
@@ -68,8 +68,10 @@ MUTS = [
      'depth > max(nudge, 0.0) + 1.0 ?', 'depth > nudge + 1.0 ?'),
     (SCENE, 'wall decorations nudged only 4 again, so the kitchen pans lose their backs into the wall',
      'static final float[] NUDGE = { 0f, 0f, 1f, 16f };', 'static final float[] NUDGE = { 0f, 0f, 1f, 4f };'),
+    (SCENE, 'an upstairs floor no longer marked as ground, so HD lights it as a model\'s side',
+     't.nudge = own == 0 ? GROUND_SINK : -0.01f;', 't.nudge = own == 0 ? GROUND_SINK : 0f;'),
     (SCENE, 'every floor pushed back, so the walls and doors below show through an upstairs floor',
-     't.nudge = own == 0 ? GROUND_SINK : 0f;', 't.nudge = GROUND_SINK;'),
+     't.nudge = own == 0 ? GROUND_SINK : -0.01f;', 't.nudge = GROUND_SINK;'),
 ]
 
 

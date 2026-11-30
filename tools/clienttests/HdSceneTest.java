@@ -231,20 +231,24 @@ public class HdSceneTest {
 		int[] hdIds = (int[]) staticField("HD_TEXTURE_IDS");
 		String[] hdFiles = (String[]) staticField("HD_TEXTURE_FILES");
 		String notice = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(System.getProperty("client.root"), "src/main/resources/deathplateau/hd/textures/NOTICE.txt")), "UTF-8");
+		String[] groundFiles = (String[]) staticField("HD_GROUND_FILES");
+		java.util.List<String> allFiles = new java.util.ArrayList<String>(java.util.Arrays.asList(hdFiles));
+		allFiles.addAll(java.util.Arrays.asList(groundFiles));
 		java.util.List<String> badFiles = new java.util.ArrayList<String>();
-		for (String name : hdFiles) {
+		for (String name : allFiles) {
 			java.io.File file = new java.io.File(System.getProperty("client.root"), "src/main/resources/deathplateau/hd/textures/" + name + ".jpg");
 			java.awt.image.BufferedImage im = file.isFile() ? javax.imageio.ImageIO.read(file) : null;
 			if (im == null || im.getWidth() != 256 || im.getHeight() != 256 || !notice.contains(name + ".jpg")) {
 				badFiles.add(name);
 			}
 		}
-		check("every HD texture is in the client, 256 x 256, and in the notice (" + hdFiles.length + ")",
+		check("every HD texture is in the client, 256 x 256, and in the notice (" + allFiles.size() + ")",
 			hdIds.length == hdFiles.length && hdFiles.length > 0 && badFiles.isEmpty(), "bad " + badFiles);
 		// The game's own names for those ids (DeathPlateau-Content pack/texture.pack), so each HD texture
 		// stands in for the texture it was tinted to.
 		java.util.Map<Integer, String> gameNames = new java.util.HashMap<Integer, String>();
-		String[] packed = { "2=wall", "6=roof", "15=marble", "16=wood2", "18=thatched", "32=bark", "43=stone_tiles" };
+		String[] packed = { "2=wall", "5=darkwood", "6=roof", "15=marble", "16=wood2", "18=thatched", "19=cargonet",
+			"31=lava", "32=bark", "43=stone_tiles", "46=pebblefloor", "47=rockwall", "49=canvas" };
 		for (String line : packed) {
 			gameNames.put(Integer.valueOf(line.substring(0, line.indexOf('='))), line.substring(line.indexOf('=') + 1));
 		}
@@ -253,7 +257,13 @@ public class HdSceneTest {
 			named &= hdFiles[i].equals(gameNames.get(Integer.valueOf(hdIds[i])));
 		}
 		check("each HD texture is for the game texture of its own name", named, "");
-		check("the notice says they are CC0, from ambientCG", notice.contains("CC0 1.0 Universal") && notice.contains("ambientcg.com"), "");
+		check("the notice gives each one's source and licence, and 117HD's BSD licence in full as it asks",
+			notice.contains("CC0 1.0 Universal") && notice.contains("ambientcg.com") && notice.contains("BSD 2-Clause License")
+				&& notice.contains("Copyright (c) 2021, 117") && notice.contains("Redistributions in binary form must reproduce"), "");
+		check("the ground's detail is picked by its colour and multiplied into it, only with the setting on",
+			fhd.contains("if (hdTexturesOn == 1 && isGround == 1) colour.rgb = hdGround(colour.rgb, unlitColour);")
+				&& fhd.contains("return clamp(c * mix(1.0, d * 2.0, 0.6), 0.0, 1.0);")
+				&& fhd.contains("float base = " + hdFiles.length + ".0;"), "");
 		boolean mapped = true;
 		for (int i = 0; i < hdIds.length; i++) {
 			mapped &= fhd.contains("  if (t == " + hdIds[i] + ") return " + i + ";\n");

@@ -92,7 +92,12 @@ MUTS = [
     (SCENE, 'HD textures drawn whether the setting is on or not',
      '+ "  int layer = hdTexturesOn == 1 ? hdLayerOf(tex) : -1;\\n"', '+ "  int layer = hdLayerOf(tex);\\n"'),
     (SCENE, 'an HD texture on the wrong game texture',
-     'static final int[] HD_TEXTURE_IDS = { 2, 6, 15, 16, 18, 32, 43 };', 'static final int[] HD_TEXTURE_IDS = { 6, 2, 15, 16, 18, 32, 43 };'),
+     'static final int[] HD_TEXTURE_IDS = { 2, 5, 6, 15, 16, 18, 19, 31, 32, 43, 46, 47, 49 };',
+     'static final int[] HD_TEXTURE_IDS = { 5, 2, 6, 15, 16, 18, 19, 31, 32, 43, 46, 47, 49 };'),
+    (SCENE, 'no ground detail with HD textures on',
+     '+ "      if (hdTexturesOn == 1 && isGround == 1) colour.rgb = hdGround(colour.rgb, unlitColour);\\n"', ''),
+    (SCENE, 'the ground\'s detail read from the wrong layers (the game-texture swaps\')',
+     '+ "  float base = " + HD_TEXTURE_FILES.length + ".0;\\n"', '+ "  float base = 0.0;\\n"'),
 ]
 
 def main():

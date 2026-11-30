@@ -76,6 +76,14 @@ public class GpuSceneTest {
 		// below, and pushed back past them those drew through the floor (Lumbridge castle, 30 Nov 2026).
 		check("an upper floor and a bridge's walkway are not pushed back (" + highSunk + " of " + high + " corners)",
 			high > 0 && highSunk == 0, "");
+		// yet still marked as ground (a nudge below 0), so the HD shader lights them as ground, not as
+		// a model's side (which took a third off an upstairs floor's sky light)
+		int marked = 0;
+		for (int[] p : ground) {
+			marked += p[4];
+		}
+		check("every floor, upstairs too, is marked as ground for HD's light (" + marked + " of " + ground.size() + " corners)",
+			marked == ground.size() && !ground.isEmpty(), "");
 
 		// A FACE PRIORITY STEP the graphics card can tell apart (PRIORITY_STEP): the star on Lumbridge
 		// castle's blue rugs is priority 1 in the rug's own plane, and at 0.01 a step the rug hid it.
@@ -354,7 +362,7 @@ public class GpuSceneTest {
 		int stride = floats.getInt(null);
 		List<int[]> out = new ArrayList<int[]>();
 		for (int i = 0; i + stride <= n; i += stride) {
-			out.add(new int[] { Math.round(v[i]), Math.round(v[i + 1]), Math.round(v[i + 2]), Math.round(v[i + 6]) });
+			out.add(new int[] { Math.round(v[i]), Math.round(v[i + 1]), Math.round(v[i + 2]), Math.round(v[i + 6]), v[i + 6] < 0f ? 1 : 0 });
 		}
 		return out;
 	}
