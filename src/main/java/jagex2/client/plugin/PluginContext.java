@@ -2469,4 +2469,57 @@ public final class PluginContext {
 		this.client.redrawChatback = true;
 		return true;
 	}
+
+	// ------------------------------------------------------------------ level 19: Animation Smoothing
+
+	/**
+	 * Whether players are posed between the frames of their animations - and the spot animations
+	 * on them - rather than jumping from frame to frame. RuneLite's setInterpolatePlayerAnimations.
+	 *
+	 * A SETTING THE MODEL CODE READS, like setDragDelay: posing happens deep in the renderer, so a
+	 * plugin says what it wants and the client reads it. A plugin that turns it on must turn it off
+	 * when it stops. Off, every model is posed exactly as it always was.
+	 */
+	public void setInterpolatePlayerAnimations(boolean interpolate) {
+		jagex2.dash3d.Model.smoothPlayers = interpolate;
+	}
+
+	/** Whether player animations are posed between frames. */
+	public boolean isInterpolatePlayerAnimations() {
+		return jagex2.dash3d.Model.smoothPlayers;
+	}
+
+	/** The same for npcs and the spot animations on them. RuneLite's setInterpolateNpcAnimations. */
+	public void setInterpolateNpcAnimations(boolean interpolate) {
+		jagex2.dash3d.Model.smoothNpcs = interpolate;
+	}
+
+	/** Whether npc animations are posed between frames. */
+	public boolean isInterpolateNpcAnimations() {
+		return jagex2.dash3d.Model.smoothNpcs;
+	}
+
+	/**
+	 * The same for animated scenery - RuneLite's setInterpolateObjectAnimations, which covers its
+	 * animated objects and not projectiles or spot animations on the ground, and neither does this.
+	 * Dearer than the other three: see LocType.method569.
+	 */
+	public void setInterpolateObjectAnimations(boolean interpolate) {
+		jagex2.dash3d.Model.smoothLocs = interpolate;
+	}
+
+	/** Whether animated scenery is posed between frames. */
+	public boolean isInterpolateObjectAnimations() {
+		return jagex2.dash3d.Model.smoothLocs;
+	}
+
+	/** The same for models on interfaces, such as the chat heads. RuneLite's setInterpolateWidgetAnimations. */
+	public void setInterpolateWidgetAnimations(boolean interpolate) {
+		jagex2.dash3d.Model.smoothWidgets = interpolate;
+	}
+
+	/** Whether interface models are posed between frames. */
+	public boolean isInterpolateWidgetAnimations() {
+		return jagex2.dash3d.Model.smoothWidgets;
+	}
 }

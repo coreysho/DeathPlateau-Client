@@ -14752,7 +14752,14 @@ public class Client extends GameShell implements PixMap.Target {
 							var52 = var14.getModel(-1, -1, var50);
 						} else {
 							SeqType var53 = SeqType.field775[var51];
-							var52 = var14.getModel(var53.field777[var14.field717], var53.field778[var14.field717], var50);
+							// Animation Smoothing: an interface model (a chat head) part way to its next frame.
+							int smoothNext = Model.smoothWidgets ? var53.smoothNext(var14.field717, true, 0) : -1;
+							if (smoothNext >= 0) {
+								var52 = var14.getModel(var53.field777[var14.field717], var53.field778[var14.field717], var50,
+									var53.field777[smoothNext], var53.field778[smoothNext], var14.field709, var53.method214(var14.field717));
+							} else {
+								var52 = var14.getModel(var53.field777[var14.field717], var53.field778[var14.field717], var50);
+							}
 						}
 						if (var52 != null) {
 							// Bank tabs: centre obj icons on their own geometry.
@@ -15680,6 +15687,11 @@ public class Client extends GameShell implements PixMap.Target {
 				if (var9 != -1) {
 					SeqType var10 = SeqType.field775[var9];
 					var7.field709 += arg0;
+					// Animation Smoothing: a model between frames changes every cycle, not only when its
+					// frame does, so the chatbox or side tab it is on has to be drawn again each time.
+					if (Model.smoothWidgets && arg0 > 0) {
+						var4 = true;
+					}
 					while (var7.field709 > var10.method214(var7.field717)) {
 						var7.field709 -= var10.method214(var7.field717);
 						var7.field717++;
