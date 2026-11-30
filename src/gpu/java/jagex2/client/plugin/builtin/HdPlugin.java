@@ -1,0 +1,100 @@
+package jagex2.client.plugin.builtin;
+
+import jagex2.client.GpuHost;
+import jagex2.client.plugin.ConfigItem;
+import jagex2.client.plugin.Plugin;
+import jagex2.client.plugin.PluginDescriptor;
+import jagex2.client.plugin.Subscribe;
+import jagex2.client.plugin.event.ClientTick;
+
+/**
+ * HD (DeathPlateau-Bugs#146): the GPU plugin's scene lit as 117HD lights RuneLite's - per pixel, by a
+ * sun and the sky - instead of with the light the game bakes into every colour when it loads a
+ * model or a map.
+ *
+ * WHAT DOES WHAT. The GPU plugin (GpuScene) draws the scene either way; this plugin only gives it a
+ * light (GpuScene.hd) and takes it away again. Every surface's unlit colour and normal go to the
+ * GPU in its vertex data (kept by Model.faceColourUnlit and World3D's ground tables, which the game
+ * used to throw away), and the HD shader lights them. A surface whose unlit colour is not known keeps
+ * its baked one, so nothing goes missing. With GPU off there is nothing to light: this says so.
+ *
+ * NOT RELEASED to players until the owner says it is ready (DeathPlateau-Bugs#146).
+ */
+@PluginDescriptor(
+	name = "HD",
+	description = "Real lighting for the GPU plugin: sunlight and shade on every surface, worked out per pixel. Needs GPU on",
+	key = "hd",
+	enabledByDefault = false
+)
+public final class HdPlugin extends Plugin {
+
+	@ConfigItem(keyName = "brightness", name = "Brightness",
+		description = "The whole picture, brighter or darker. 100 is normal")
+	public int brightness = 100;
+
+	@ConfigItem(keyName = "sunStrength", name = "Sunlight",
+		description = "How strongly the sun lights what faces it. 100 is normal")
+	public int sunStrength = 100;
+
+	@ConfigItem(keyName = "ambientStrength", name = "Sky light",
+		description = "How light the shade is: the sky's light that reaches everything. 100 is normal")
+	public int ambientStrength = 100;
+
+	@ConfigItem(keyName = "sunHeight", name = "Sun height",
+		description = "How high the sun stands, in degrees: low gives long shading, high gives midday light")
+	public int sunHeight = 50;
+
+	@ConfigItem(keyName = "sunDirection", name = "Sun direction",
+		description = "Where the sun stands, in degrees round the compass. 225 is the game's own light's side")
+	public int sunDirection = 225;
+
+	/** The settings last handed to the scene, so a new light is made only when one changes. */
+	private int[] applied;
+
+	protected void startUp() {
+		if (!GpuHost.installed() && this.ctx != null) {
+			this.ctx.addChatMessage("HD: turn on the GPU plugin as well - HD lights the GPU's picture.");
+		}
+		this.applied = null;
+		this.apply();
+	}
+
+	protected void shutDown() {
+		GpuScene.hd = null;
+		this.applied = null;
+	}
+
+	@Subscribe
+	public void onClientTick(ClientTick event) {
+		this.apply();
+	}
+
+	/** The settings as a light for the scene; made again only when one of them changed. */
+	void apply() {
+		int[] now = { this.brightness, this.sunStrength, this.ambientStrength, this.sunHeight, this.sunDirection };
+		if (this.applied != null && java.util.Arrays.equals(now, this.applied)) {
+			return;
+		}
+		this.applied = now;
+		GpuScene.hd = light(this.brightness, this.sunStrength, this.ambientStrength, this.sunHeight, this.sunDirection);
+	}
+
+	/**
+	 * The light for these settings. The sun's direction is towards it, in the game's axes (y is down,
+	 * so up is -y); direction 225 is the side the game's own light comes from, (-50, -10, -50).
+	 */
+	static GpuScene.HdLight light(int brightness, int sun, int ambient, int height, int direction) {
+		double up = Math.toRadians(Math.max(5, Math.min(90, height)));
+		double round = Math.toRadians(((direction % 360) + 360) % 360);
+		float[] towards = { (float) (Math.sin(round) * Math.cos(up)), (float) -Math.sin(up), (float) (Math.cos(round) * Math.cos(up)) };
+		float s = clamp(sun, 0, 300) / 100f * 0.34f;
+		float a = clamp(ambient, 0, 300) / 100f * 0.17f;
+		float[] sunColour = { 1.00f * s, 0.95f * s, 0.86f * s };
+		float[] skyColour = { 0.88f * a, 0.93f * a, 1.00f * a };
+		return new GpuScene.HdLight(towards, sunColour, skyColour, clamp(brightness, 10, 300) / 100f, true);
+	}
+
+	private static int clamp(int v, int lo, int hi) {
+		return Math.max(lo, Math.min(hi, v));
+	}
+}

@@ -374,6 +374,7 @@ public class World3D {
 			this.field1018[arg0][arg1][arg2].field1384 = var21;
 		} else if (arg3 == 1) {
 			QuickGround var23 = new QuickGround(arg14, arg15, arg16, arg17, arg5, arg19, arg6 == arg7 && arg6 == arg8 && arg6 == arg9);
+			var23.overlay = true;
 			for (int var24 = arg0; var24 >= 0; var24--) {
 				if (this.field1018[var24][arg1][arg2] == null) {
 					this.field1018[var24][arg1][arg2] = new Square(var24, arg1, arg2);

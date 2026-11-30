@@ -61,7 +61,10 @@ final class GpuScene {
 	static final int TILES = 104;                          // World3D's scene, as MapSquare.SCENE
 	static final int CHUNK = 8;
 	static final int CHUNKS = TILES / CHUNK;
-	static final int FLOATS = 19;                          // see Mesh
+	static final int FLOATS = 24;                          // see Mesh
+
+	/** Straight up, in the game's axes (y is down). */
+	static final float[] UP = { 0f, -1f, 0f };
 
 	static final int LAYER_GROUND = 0;
 	static final int LAYER_WALL = 1;                       // walls and locs
@@ -116,7 +119,7 @@ final class GpuScene {
 		}
 
 		void put(int[] p, float colour, float opacity, int tex, float nudge, int tileX, int tileZ, int level, int[] tp, int[] tm,
-			int[] tn) {
+			int[] tn, float[] normal, float unlit, float shadow) {
 			if (this.n + FLOATS > this.v.length) {
 				this.v = Arrays.copyOf(this.v, this.v.length * 2);
 			}
@@ -143,10 +146,18 @@ final class GpuScene {
 				a[i + 17] = tn[1];
 				a[i + 18] = tn[2];
 			} else {
-				for (int k = 10; k < FLOATS; k++) {
+				for (int k = 10; k < 19; k++) {
 					a[i + k] = 0f;
 				}
 			}
+			// FOR THE HD PLUGIN (DeathPlateau-Bugs#146), ignored by the plain GPU shader: the surface's
+			// normal (world axes, y down, pointing out of the surface), its unlit 16-bit HSL colour
+			// (-1: none known, the baked colour is used), and the ground's baked loc shadow.
+			a[i + 19] = normal[0];
+			a[i + 20] = normal[1];
+			a[i + 21] = normal[2];
+			a[i + 22] = unlit;
+			a[i + 23] = shadow;
 			this.n = i + FLOATS;
 		}
 	}
@@ -161,6 +172,17 @@ final class GpuScene {
 		int tileZ;
 		int level;
 		float nudge;
+		/** The next triangle's normals, unlit colour and baked shadows, for the HD shader. */
+		float[] na = UP, nb = UP, nc = UP;
+		float unlit = -1f;
+		float sa, sb, sc;
+
+		/** No HD data: straight up, no unlit colour, no shadow. */
+		void plain() {
+			this.na = this.nb = this.nc = UP;
+			this.unlit = -1f;
+			this.sa = this.sb = this.sc = 0f;
+		}
 
 		void reset() {
 			this.ground.reset();
@@ -172,9 +194,9 @@ final class GpuScene {
 		void tri(Mesh to, int[] a, int[] b, int[] c, float ca, float cb, float cc, float opacity, int tex, int[] p, int[] m,
 			int[] n) {
 			boolean textured = tex >= 0;
-			to.put(a, ca, opacity, tex, this.nudge, this.tileX, this.tileZ, this.level, textured ? p : null, m, n);
-			to.put(b, cb, opacity, tex, this.nudge, this.tileX, this.tileZ, this.level, textured ? p : null, m, n);
-			to.put(c, cc, opacity, tex, this.nudge, this.tileX, this.tileZ, this.level, textured ? p : null, m, n);
+			to.put(a, ca, opacity, tex, this.nudge, this.tileX, this.tileZ, this.level, textured ? p : null, m, n, this.na, this.unlit, this.sa);
+			to.put(b, cb, opacity, tex, this.nudge, this.tileX, this.tileZ, this.level, textured ? p : null, m, n, this.nb, this.unlit, this.sb);
+			to.put(c, cc, opacity, tex, this.nudge, this.tileX, this.tileZ, this.level, textured ? p : null, m, n, this.nc, this.unlit, this.sc);
 		}
 	}
 
@@ -289,6 +311,10 @@ final class GpuScene {
 	private final int[] groundVertices = new int[CHUNKS * CHUNKS];
 	private final int[] solidVertices = new int[CHUNKS * CHUNKS];
 	private int program;
+	/** The HD shader (#146), 0 when it would not compile. */
+	private int hdProgram;
+	/** Whether the last frame was drawn with it - for the live harness and the frame-timings panel. */
+	volatile boolean drewHd;
 	/** Render thread: init has run once already. */
 	private boolean initialised;
 	/** Set by the render thread's init, read by the game thread's prepare: build every chunk again. */
@@ -480,7 +506,7 @@ final class GpuScene {
 							flat(scene, t, s.field1384, s == squares[x][z] ? s.field1383 : 0, x, z);
 						}
 						if (s.field1385 != null) {
-							shaped(t, s.field1385);
+							shaped(scene, t, s.field1385, s == squares[x][z] ? s.field1383 : 0, x, z);
 						}
 						this.scenery(t, c, s, x, z);
 					}
@@ -572,11 +598,23 @@ final class GpuScene {
 			at[1] = y + model.field1197[i];
 			at[2] = z + pz;
 		}
+		normals(model, v);
+		int[] unlitColours = model.faceColourUnlit;
 		for (int f = 0; f < model.field1199; f++) {
 			int info = model.field1206 == null ? 0 : model.field1206[f];
 			if (info == -1) {
 				continue;                                   // Model.method382 skips these
 			}
+			int ia = model.field1200[f], ib = model.field1201[f], ic = model.field1202[f];
+			if ((info & 1) == 1) {
+				t.na = t.nb = t.nc = faceNormal(f);
+			} else {
+				t.na = vertexNormal(ia);
+				t.nb = vertexNormal(ib);
+				t.nc = vertexNormal(ic);
+			}
+			// The face's own colour before lighting; a textured face's array slot is its texture.
+			t.unlit = unlitColours != null && (info & 2) == 0 && unlitColours[f] >= 0 ? unlitColours[f] : -1f;
 			float opacity = model.field1208 == null ? 1f : (256 - (model.field1208[f] & 0xFF)) / 256f;
 			t.nudge = NUDGE[layer] + 0.01f * (model.field1207 == null ? 0 : model.field1207[f]);
 			Mesh to = opacity < 1f ? t.alpha : t.solid;
@@ -597,6 +635,84 @@ final class GpuScene {
 			}
 		}
 		t.nudge = 0f;
+		t.plain();
+	}
+
+	/**
+	 * NORMALS, as Model.calculateNormals makes them - (b - a) x (c - a), out of the face - but from the
+	 * placed vertices: turned with the placement, and posed with an animation, so the light follows
+	 * both (the game lights a model once, unturned and in its rest pose). A smooth face's corner takes
+	 * the sum over the smooth faces that share the vertex; a flat face its own. Game thread only.
+	 */
+	private static float[][] faceNormals = new float[0][];
+	private static float[][] vertexNormals = new float[0][];
+
+	static void normals(Model model, int[][] v) {
+		int faces = model.field1199, verts = model.field1195;
+		faceNormals = grow(faceNormals, faces);
+		vertexNormals = grow(vertexNormals, verts);
+		for (int i = 0; i < verts; i++) {
+			float[] n = vertexNormals[i];
+			n[0] = n[1] = n[2] = 0f;
+		}
+		for (int f = 0; f < faces; f++) {
+			int[] a = v[model.field1200[f]], b = v[model.field1201[f]], c = v[model.field1202[f]];
+			float ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+			float wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2];
+			float nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+			float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+			float[] fn = faceNormals[f];
+			if (len > 0f) {
+				fn[0] = nx / len;
+				fn[1] = ny / len;
+				fn[2] = nz / len;
+			} else {
+				fn[0] = UP[0];
+				fn[1] = UP[1];
+				fn[2] = UP[2];
+			}
+			int info = model.field1206 == null ? 0 : model.field1206[f];
+			if (info != -1 && (info & 1) == 0) {
+				add(vertexNormals[model.field1200[f]], fn);
+				add(vertexNormals[model.field1201[f]], fn);
+				add(vertexNormals[model.field1202[f]], fn);
+			}
+		}
+		for (int i = 0; i < verts; i++) {
+			float[] n = vertexNormals[i];
+			float len = (float) Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+			if (len > 0f) {
+				n[0] /= len;
+				n[1] /= len;
+				n[2] /= len;
+			}
+		}
+	}
+
+	static float[] faceNormal(int f) {
+		return faceNormals[f];
+	}
+
+	static float[] vertexNormal(int i) {
+		return vertexNormals[i];
+	}
+
+	private static void add(float[] to, float[] n) {
+		to[0] += n[0];
+		to[1] += n[1];
+		to[2] += n[2];
+	}
+
+	private static float[][] grow(float[][] a, int n) {
+		if (a.length >= n) {
+			return a;
+		}
+		float[][] grown = new float[Math.max(n, a.length * 2)][];
+		System.arraycopy(a, 0, grown, 0, a.length);
+		for (int i = a.length; i < grown.length; i++) {
+			grown[i] = new float[3];
+		}
+		return grown;
 	}
 
 	/**
@@ -628,7 +744,18 @@ final class GpuScene {
 		if (tex == -1 && g.field60 == 12345678 && g.field58 == 12345678) {
 			return;
 		}
+		// For the HD shader: each corner's normal and baked shadow, and the tile's unlit colour.
+		float[] nsw = cornerNormal(scene, level, x, z), nse = cornerNormal(scene, level, x + 1, z);
+		float[] nne = cornerNormal(scene, level, x + 1, z + 1), nnw = cornerNormal(scene, level, x, z + 1);
+		int[][] shadow = scene.groundShadow[level];
+		t.unlit = unlitGround(scene, level, x, z, g.overlay);
 		if (tex != -1 || g.field60 != 12345678) {
+			t.na = nne;
+			t.nb = nnw;
+			t.nc = nse;
+			t.sa = shadow[x + 1][z + 1];
+			t.sb = shadow[x][z + 1];
+			t.sc = shadow[x + 1][z];
 			if (tex == -1) {
 				t.tri(t.ground, ne, nw, se, g.field60, g.field61, g.field59, 1f, -1, null, null, null);
 			} else if (g.field63) {
@@ -638,12 +765,43 @@ final class GpuScene {
 			}
 		}
 		if (tex != -1 || g.field58 != 12345678) {
+			t.na = nsw;
+			t.nb = nse;
+			t.nc = nnw;
+			t.sa = shadow[x][z];
+			t.sb = shadow[x + 1][z];
+			t.sc = shadow[x][z + 1];
 			t.tri(t.ground, sw, se, nw, g.field58, g.field59, g.field61, 1f, tex, sw, se, nw);
 		}
+		t.plain();
+	}
+
+	/**
+	 * The ground's normal at a tile corner, from the heightmap as World.build takes its slope - the
+	 * heights a tile either side - but pointing up out of the ground (World's own has its up part
+	 * the other way round, which darkens flat ground a touch; the HD light is a real light).
+	 */
+	static float[] cornerNormal(World3D scene, int level, int x, int z) {
+		int[][] h = scene.field1017[level];
+		int last = h.length - 1;
+		int dx = h[Math.min(x + 1, last)][z] - h[Math.max(x - 1, 0)][z];
+		int dz = h[x][Math.min(z + 1, h[x].length - 1)] - h[x][Math.max(z - 1, 0)];
+		float len = (float) Math.sqrt((double) dx * dx + (double) dz * dz + 65536.0);
+		return new float[] { dx / len, -256f / len, dz / len };
+	}
+
+	/** A tile's colour before lighting, underlay or overlay as it is drawn; -1 when there is none to light. */
+	static float unlitGround(World3D scene, int level, int x, int z, boolean overlay) {
+		int c = overlay ? scene.groundOver[level][x][z] : scene.groundUnder[level][x][z];
+		return c >= 0 ? c : -1f;
 	}
 
 	/** World3D.method316's triangles, from the Ground's own world-space vertices. */
-	static void shaped(Target t, Ground g) {
+	static void shaped(World3D scene, Target t, Ground g, int level, int x, int z) {
+		float[][] corner = { cornerNormal(scene, level, x, z), cornerNormal(scene, level, x + 1, z),
+			cornerNormal(scene, level, x + 1, z + 1), cornerNormal(scene, level, x, z + 1) };
+		int[][] shadow = scene.groundShadow[level];
+		float[] cornerShadow = { shadow[x][z], shadow[x + 1][z], shadow[x + 1][z + 1], shadow[x][z + 1] };
 		for (int i = 0; i < g.field908.length; i++) {
 			int tex = g.field911 == null ? -1 : g.field911[i];
 			if (tex == -1 && g.field905[i] == 12345678) {
@@ -653,6 +811,15 @@ final class GpuScene {
 			int[] pa = { g.field902[a], g.field903[a], g.field904[a] };
 			int[] pb = { g.field902[b], g.field903[b], g.field904[b] };
 			int[] pc = { g.field902[c], g.field903[c], g.field904[c] };
+			// A shaped tile's points lie anywhere on it: each takes its normal and shadow from the
+			// tile's four corners, weighted by where it is.
+			t.na = blend(corner, pa, x, z);
+			t.nb = blend(corner, pb, x, z);
+			t.nc = blend(corner, pc, x, z);
+			t.sa = blend(cornerShadow, pa, x, z);
+			t.sb = blend(cornerShadow, pb, x, z);
+			t.sc = blend(cornerShadow, pc, x, z);
+			t.unlit = unlitGround(scene, level, x, z, g.overlay != null && g.overlay[i]);
 			if (tex == -1) {
 				t.tri(t.ground, pa, pb, pc, g.field905[i], g.field906[i], g.field907[i], 1f, -1, null, null, null);
 			} else if (g.field912) {
@@ -663,6 +830,34 @@ final class GpuScene {
 				t.tri(t.ground, pa, pb, pc, g.field905[i], g.field906[i], g.field907[i], 1f, tex, pa, pb, pc);
 			}
 		}
+		t.plain();
+	}
+
+	/** Corners SW, SE, NE, NW blended at a point on tile x, z. */
+	static float[] blend(float[][] corner, int[] p, int x, int z) {
+		float fx = Math.max(0f, Math.min(1f, (p[0] - (x << 7)) / 128f));
+		float fz = Math.max(0f, Math.min(1f, (p[2] - (z << 7)) / 128f));
+		float[] out = new float[3];
+		for (int k = 0; k < 3; k++) {
+			float south = corner[0][k] + (corner[1][k] - corner[0][k]) * fx;
+			float north = corner[3][k] + (corner[2][k] - corner[3][k]) * fx;
+			out[k] = south + (north - south) * fz;
+		}
+		float len = (float) Math.sqrt(out[0] * out[0] + out[1] * out[1] + out[2] * out[2]);
+		if (len > 0f) {
+			out[0] /= len;
+			out[1] /= len;
+			out[2] /= len;
+		}
+		return out;
+	}
+
+	static float blend(float[] corner, int[] p, int x, int z) {
+		float fx = Math.max(0f, Math.min(1f, (p[0] - (x << 7)) / 128f));
+		float fz = Math.max(0f, Math.min(1f, (p[2] - (z << 7)) / 128f));
+		float south = corner[0] + (corner[1] - corner[0]) * fx;
+		float north = corner[3] + (corner[2] - corner[3]) * fx;
+		return south + (north - south) * fz;
 	}
 
 	// ----------------------------------------------------------------------- OpenGL, context current
@@ -801,6 +996,94 @@ final class GpuScene {
 		+ "  colour.a = alpha;\n"
 		+ "}\n";
 
+	// ------------------------------------------------------------------ the HD shader (#146), phase 1
+
+	/**
+	 * THE HD SHADER: the plain one, lit by the HD plugin's light instead of the game's baked one. The
+	 * vertex shader is the plain one with the normal, the unlit colour and the baked shadow passed
+	 * on; the fragment shader takes the unlit colour (or the texel, unshaded), and lights it per
+	 * pixel - ambient, plus the sun by the angle it meets the surface at, darkened by the ground's
+	 * baked loc shadow - in linear light, then back to the screen's. A face with no unlit colour
+	 * known keeps its baked one, unlit again, so nothing goes missing.
+	 */
+	static final String VERTEX_HD = VERTEX
+		.replace("layout(location = 5) in vec3 tn;\n",
+			"layout(location = 5) in vec3 tn;\n"
+			+ "layout(location = 6) in vec3 normal;\n"
+			+ "layout(location = 7) in vec2 hd;\n"
+			+ "out vec3 nrm;\n"
+			+ "flat out int unlitColour;\n"
+			+ "out float bakedShadow;\n"
+			+ "out vec3 world;\n")
+		.replace("  tiles = max(abs(d.x), abs(d.z)) / 128.0;\n}\n",
+			"  tiles = max(abs(d.x), abs(d.z)) / 128.0;\n"
+			+ "  nrm = normal;\n"
+			+ "  unlitColour = int(hd.x);\n"
+			+ "  bakedShadow = hd.y;\n"
+			+ "  world = pos;\n"
+			+ "}\n");
+
+	static final String HD_LIGHT = ""
+		+ "in vec3 nrm;\n"
+		+ "flat in int unlitColour;\n"
+		+ "in float bakedShadow;\n"
+		+ "in vec3 world;\n"
+		+ "uniform vec3 sunDir;\n"                        // towards the sun, game axes (y down)
+		+ "uniform vec3 sunColour;\n"                     // sun strength folded in
+		+ "uniform vec3 ambientColour;\n"                 // ambient strength folded in
+		+ "uniform float brightness;\n"
+		+ "uniform float bakedShadowStrength;\n"          // 0 when real shadows take over
+		+ "float sunShadow();\n"
+		+ "vec3 hdLight(vec3 base) {\n"
+		+ "  vec3 n = length(nrm) > 0.001 ? normalize(nrm) : vec3(0.0, -1.0, 0.0);\n"
+		+ "  float sun = max(dot(n, sunDir), 0.0) * sunShadow();\n"
+		+ "  float baked = 1.0 - clamp(bakedShadow * bakedShadowStrength / 160.0, 0.0, 0.7);\n"
+		+ "  vec3 lin = pow(base, vec3(2.2));\n"
+		+ "  vec3 lit = lin * (ambientColour + sunColour * sun) * baked * brightness;\n"
+		+ "  return pow(clamp(lit, 0.0, 1.0), vec3(1.0 / 2.2));\n"
+		+ "}\n"
+		+ "float sunShadow() {\n"
+		+ "  return 1.0;\n"
+		+ "}\n";
+
+	static final String FRAGMENT_HD = FRAGMENT
+		.replace("out vec4 colour;\n", "out vec4 colour;\n" + HD_LIGHT)
+		// the unlit colour where there is one, lit here; the baked one otherwise
+		.replace("    int i = clamp(int(shade + 0.25), 0, 65535);\n"
+			+ "    colour = texelFetch(palette, ivec2(i & 255, i >> 8), 0);\n",
+			"    if (unlitColour >= 0) {\n"
+			+ "      int u = clamp(unlitColour, 0, 65535);\n"
+			+ "      colour = vec4(hdLight(texelFetch(palette, ivec2(u & 255, u >> 8), 0).rgb), 1.0);\n"
+			+ "    } else {\n"
+			+ "      int i = clamp(int(shade + 0.25), 0, 65535);\n"
+			+ "      colour = texelFetch(palette, ivec2(i & 255, i >> 8), 0);\n"
+			+ "    }\n")
+		// a texel lit here, not shaded by the game's four steps
+		.replace("    int s = clamp(int(shade), 0, 127);\n", "    int s = 0;\n")
+		.replace("    colour = vec4(float((c >> 16) & 255u), float((c >> 8) & 255u), float(c & 255u), 255.0) / 255.0;\n",
+			"    colour = vec4(hdLight(vec3(float((c >> 16) & 255u), float((c >> 8) & 255u), float(c & 255u)) / 255.0), 1.0);\n");
+
+	/** The HD plugin's light, or null when it is off: read on the render thread every frame. */
+	static volatile HdLight hd;
+
+	/** The HD plugin's settings, as the shader takes them. */
+	static final class HdLight {
+
+		final float[] sunDir;
+		final float[] sunColour;
+		final float[] ambientColour;
+		final float brightness;
+		final boolean bakedShadows;
+
+		HdLight(float[] sunDir, float[] sunColour, float[] ambientColour, float brightness, boolean bakedShadows) {
+			this.sunDir = sunDir;
+			this.sunColour = sunColour;
+			this.ambientColour = ambientColour;
+			this.brightness = brightness;
+			this.bakedShadows = bakedShadows;
+		}
+	}
+
 	void init() {
 		if (this.initialised) {
 			// A SECOND CONTEXT for the same scene: the old one's buffers went with it, and the
@@ -811,6 +1094,13 @@ final class GpuScene {
 		}
 		this.initialised = true;
 		this.program = GpuPresenter.Canvas.program(VERTEX, FRAGMENT);
+		try {
+			this.hdProgram = GpuPresenter.Canvas.program(VERTEX_HD, FRAGMENT_HD);
+		} catch (RuntimeException refused) {
+			// A driver that will not take the HD shader still draws plain GPU.
+			this.hdProgram = 0;
+			jagex2.client.DevLog.log("GPU", "the HD shader would not compile: " + refused.getMessage());
+		}
 		this.vao = glGenVertexArrays();
 		this.frameVbo = glGenBuffers();
 		this.alphaVbo = glGenBuffers();
@@ -906,24 +1196,35 @@ final class GpuScene {
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 		glEnable(GL_DEPTH_TEST);
 		glDepthFunc(GL_LESS);
-		glUseProgram(this.program);
-		glUniform3i(glGetUniformLocation(this.program, "cam"), f.camX, f.camY, f.camZ);
-		glUniform4f(glGetUniformLocation(this.program, "rot"), Model.sinTable[f.pitch] / 65536f,
+		HdLight light = hd;
+		int prog = light != null && this.hdProgram != 0 ? this.hdProgram : this.program;
+		this.drewHd = prog == this.hdProgram && prog != 0;
+		glUseProgram(prog);
+		glUniform3i(glGetUniformLocation(prog, "cam"), f.camX, f.camY, f.camZ);
+		glUniform4f(glGetUniformLocation(prog, "rot"), Model.sinTable[f.pitch] / 65536f,
 			Model.cosTable[f.pitch] / 65536f, Model.sinTable[f.yaw] / 65536f, Model.cosTable[f.yaw] / 65536f);
-		glUniform3f(glGetUniformLocation(this.program, "view"), f.vpW, f.vpH, f.zoom);
-		glUniform2f(glGetUniformLocation(this.program, "centre"), f.centreX, f.centreY);
-		glUniform4i(glGetUniformLocation(this.program, "reach"), f.camX >> 7, f.camZ >> 7, f.reach, f.topLevel);
+		glUniform3f(glGetUniformLocation(prog, "view"), f.vpW, f.vpH, f.zoom);
+		glUniform2f(glGetUniformLocation(prog, "centre"), f.centreX, f.centreY);
+		glUniform4i(glGetUniformLocation(prog, "reach"), f.camX >> 7, f.camZ >> 7, f.reach, f.topLevel);
 		int fogDepth = Math.max(0, Math.min(f.fogTiles, f.reach));
-		glUniform2f(glGetUniformLocation(this.program, "fog"), f.reach - fogDepth, f.reach);
-		glUniform1i(glGetUniformLocation(this.program, "palette"), 0);
-		glUniform1i(glGetUniformLocation(this.program, "texels"), 1);
+		glUniform2f(glGetUniformLocation(prog, "fog"), f.reach - fogDepth, f.reach);
+		glUniform1i(glGetUniformLocation(prog, "palette"), 0);
+		glUniform1i(glGetUniformLocation(prog, "texels"), 1);
 		glActiveTexture(GL_TEXTURE0);
 		glBindTexture(GL_TEXTURE_2D, this.palette);
 		glActiveTexture(GL_TEXTURE1);
 		glBindTexture(GL_TEXTURE_2D_ARRAY, this.texels);
 		glActiveTexture(GL_TEXTURE0);
 		glBindVertexArray(this.vao);
-		int dropNear = glGetUniformLocation(this.program, "dropNear");
+		int dropNear = glGetUniformLocation(prog, "dropNear");
+		if (this.drewHd) {
+			glUniform3f(glGetUniformLocation(prog, "sunDir"), light.sunDir[0], light.sunDir[1], light.sunDir[2]);
+			glUniform3f(glGetUniformLocation(prog, "sunColour"), light.sunColour[0], light.sunColour[1], light.sunColour[2]);
+			glUniform3f(glGetUniformLocation(prog, "ambientColour"), light.ambientColour[0], light.ambientColour[1],
+				light.ambientColour[2]);
+			glUniform1f(glGetUniformLocation(prog, "brightness"), light.brightness);
+			glUniform1f(glGetUniformLocation(prog, "bakedShadowStrength"), light.bakedShadows ? 1f : 0f);
+		}
 
 		// The kept chunks: ground without culling and with near tiles dropped, then models culled as
 		// Model.method382 culls them (counter-clockwise is the face it draws, with this projection).
@@ -1044,6 +1345,10 @@ final class GpuScene {
 		glEnableVertexAttribArray(4);
 		glVertexAttribPointer(5, 3, GL_FLOAT, false, stride, 64L);  // N
 		glEnableVertexAttribArray(5);
+		glVertexAttribPointer(6, 3, GL_FLOAT, false, stride, 76L);  // HD: normal
+		glEnableVertexAttribArray(6);
+		glVertexAttribPointer(7, 2, GL_FLOAT, false, stride, 88L);  // HD: unlit colour, baked shadow
+		glEnableVertexAttribArray(7);
 	}
 
 	/** See-through triangles, farthest first by the depth of their middle - Model.method382's order. */

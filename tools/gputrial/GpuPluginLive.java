@@ -553,6 +553,15 @@ public class GpuPluginLive extends CourseCam {
 			}
 		}
 		final PluginManager.Entry entry = gpu;
+		PluginManager.Entry hd = null;
+		if (Boolean.getBoolean("gpu.hd")) {
+			for (PluginManager.Entry e : pm.getPlugins()) {
+				if (e.key.equals("hd")) {
+					hd = e;
+				}
+			}
+			say("  HD pictures too: " + (hd == null ? "NO HD PLUGIN IN THIS CLIENT" : "on"));
+		}
 		pinCamera = true;
 		int n = 0;
 		for (String spot : spots.split(";")) {
@@ -601,6 +610,14 @@ public class GpuPluginLive extends CourseCam {
 				String name = "probe-" + n + "-" + yaw;
 				ImageIO.write(soft, "png", new File(out, name + "-software.png"));
 				ImageIO.write(shown, "png", new File(out, name + "-gpu.png"));
+				// -Dgpu.hd=true: the HD plugin's picture of the same view too (DeathPlateau-Bugs#146).
+				if (hd != null) {
+					setOn(pm, hd, true);
+					waitFrames(40);
+					ImageIO.write(screen(), "png", new File(out, name + "-hd.png"));
+					setOn(pm, hd, false);
+					waitFrames(10);
+				}
 				ImageIO.write(diff, "png", new File(out, name + "-diff.png"));
 				say(String.format("  %s at %s: %.1f%% of %d viewport pixels differ by more than 24/255", name, spot,
 					100.0 * off / Math.max(1, holes), holes));
@@ -711,6 +728,17 @@ public class GpuPluginLive extends CourseCam {
 			}
 		});
 		waitFor("the GPU plugin " + (on ? "on" : "off"), 30000, () -> GpuHost.installed() == on);
+	}
+
+	/** Any plugin on or off, on the client thread, as its panel switch does it. */
+	static void setOn(final PluginManager pm, final PluginManager.Entry entry, final boolean on) throws Exception {
+		pm.invokeOnClientThread(new Runnable() {
+
+			public void run() {
+				pm.setEnabled(entry, on);
+			}
+		});
+		waitFrames(5);
 	}
 
 	/** The draw distance, set the way the F9 row sets it, between frames. */

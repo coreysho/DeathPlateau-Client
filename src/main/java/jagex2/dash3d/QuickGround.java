@@ -7,6 +7,9 @@ public class QuickGround {
 	@ObfuscatedName("AYYYSATX.f")
 	public boolean field63 = true;
 
+	/** An overlay's whole tile rather than the underlay's: which unlit colour the HD plugin lights it with (DeathPlateau-Bugs#146). */
+	public boolean overlay;
+
 	@ObfuscatedName("AYYYSATX.a")
 	public int field58;
 

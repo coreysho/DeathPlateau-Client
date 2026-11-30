@@ -115,7 +115,9 @@ public final class PluginManager {
 		"jagex2.client.plugin.builtin.WarriorsGuildPlugin",
 		// In src/gpu/java with LWJGL (DeathPlateau-Bugs#131). Loaded by name like the rest, so a build
 		// without it - every test runner that compiles src/main/java alone - just has no GPU row.
-		"jagex2.client.plugin.builtin.GpuPlugin"
+		"jagex2.client.plugin.builtin.GpuPlugin",
+		// HD lighting on the GPU plugin's pipeline (DeathPlateau-Bugs#146), in src/gpu/java beside it.
+		"jagex2.client.plugin.builtin.HdPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */

@@ -53,6 +53,9 @@ public class Ground {
 	@ObfuscatedName("JQCVNYYR.k")
 	public int[] field911;
 
+	/** Which triangles are the overlay's rather than the underlay's: the HD plugin lights each with its own unlit colour (DeathPlateau-Bugs#146). */
+	public boolean[] overlay;
+
 	@ObfuscatedName("JQCVNYYR.q")
 	public static int[] field917 = new int[6];
 
@@ -229,6 +232,7 @@ public class Ground {
 		int[] var32 = field926[arg12];
 		int var33 = var32.length / 4;
 		this.field908 = new int[var33];
+		this.overlay = new boolean[var33];
 		this.field909 = new int[var33];
 		this.field910 = new int[var33];
 		this.field905 = new int[var33];
@@ -256,6 +260,7 @@ public class Ground {
 			this.field908[var35] = var41;
 			this.field909[var35] = var42;
 			this.field910[var35] = var43;
+			this.overlay[var35] = var40 != 0;
 			if (var40 == 0) {
 				this.field905[var35] = var27[var41];
 				this.field906[var35] = var27[var42];
