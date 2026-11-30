@@ -23,6 +23,11 @@ import jagex2.client.plugin.event.ClientTick;
  * always used: no OpenGL, no context, a driver that throws mid-frame, the browser build (which has no
  * natives to load).
  *
+ * FRAME PACING (phase 5). GpuPresenter draws on a render thread of its own: the game thread hands each
+ * frame over and goes back to the game, so a slow graphics card or V-sync slows the pictures and never
+ * the game. "Show frame timings" says how evenly frames reach the screen, and how many were dropped
+ * because a newer one was ready first.
+ *
  * SETTINGS (phase 5). Anti-aliasing and V-sync are properties of the OpenGL context, so changing one
  * makes a new canvas - between frames, on the game thread, a moment's flicker. A driver that will not
  * give one is told no once: the plugin carries on without it and says so in chat, and does not ask
@@ -104,6 +109,7 @@ public final class GpuPlugin extends Plugin {
 			String.format("%.0f frames a second", t[0]),
 			String.format("Gap: %.1f ms, worst %.1f", t[1], t[2]),
 			String.format("On screen: %.1f ms, worst %.1f", t[3], t[4]),
+			"Dropped: " + p.dropped + " (a newer frame came first)",
 			"Scene: prepare " + scene[0] + " ms, draw " + scene[1] + " ms",
 			(p.samples > 1 ? p.samples + "x AA" : "No AA") + ", V-sync " + (p.vsync ? "on" : "off"),
 		};
@@ -127,6 +133,16 @@ public final class GpuPlugin extends Plugin {
 	public void onClientTick(ClientTick event) {
 		GpuPresenter p = this.presenter;
 		if (p == null) {
+			return;
+		}
+		if (!GpuHost.installed()) {
+			// GpuHost let go of it: a frame it was handed threw - the render thread stopped, a driver
+			// gave up. The game is drawn in software already; this says so and frees the canvas.
+			this.presenter = null;
+			p.detach();
+			Throwable why = p.failed;
+			this.say("GPU: drawing stopped" + (why == null ? "" : " (" + reason(why) + ")")
+				+ " - the game is drawn in software. Switch the plugin off and on to try again.");
 			return;
 		}
 		p.setFog(clampFog(this.fogDepth));

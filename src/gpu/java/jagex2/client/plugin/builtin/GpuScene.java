@@ -48,8 +48,13 @@ import jagex2.graphics.Pix3D;
  * the draw distance and the roofs that come off indoors are the vertex shader's decision, made
  * the way World3D.draw makes them, and a chunk never has to be built again because the camera moved.
  *
- * THREADS. prepare() runs on the game thread straight after World3D.draw and touches no OpenGL;
- * draw() runs inside the canvas's render(), also on the game thread, with the context current.
+ * THREADS (phase 5). prepare() runs on the game thread straight after World3D.draw, touches no
+ * OpenGL, and fills a Frame: the camera, a reference to each chunk's mesh as it stands (a chunk's
+ * mesh is never changed once built - a rebuild makes a new one), and this frame's moving things.
+ * draw() runs on the presenter's render thread with the context current and draws one Frame, so
+ * the game thread never waits for the graphics card. Textures go the same way through a queue,
+ * which a dropped frame cannot lose: the game thread reads Pix3D (getTexels changes its caches),
+ * the render thread uploads.
  */
 final class GpuScene {
 
@@ -182,38 +187,70 @@ final class GpuScene {
 		int fingerprint = Integer.MIN_VALUE;
 		/** Whether any of its tiles is within the draw distance this frame; only those are checked and drawn. */
 		boolean near;
-		final Target built = new Target();
+		/** Never changed once built: a rebuild makes a new one, so a Frame's reference stays good. */
+		Target built = new Target();
+		/** Counts rebuilds, so the render thread knows when its copy on the GPU is old. */
+		int version;
 		final List<Moving> moving = new ArrayList<Moving>();
-		boolean upload;
-		int vbo;
-		int groundVertices;
-		int solidVertices;
 	}
+
+	/** One frame's scene, made on the game thread by prepare() and drawn on the render thread. */
+	static final class Frame {
+
+		int camX;
+		int camY;
+		int camZ;
+		int yaw;
+		int pitch;
+		int topLevel;
+		int reach;
+		int zoom;
+		int centreX;
+		int centreY;
+		int vpX;
+		int vpY;
+		int vpW;
+		int vpH;
+		int fogTiles;
+		final boolean[] near = new boolean[CHUNKS * CHUNKS];
+		final Target[] built = new Target[CHUNKS * CHUNKS];
+		final int[] version = new int[CHUNKS * CHUNKS];
+		/** The frame's players, NPCs and everything else posed afresh. Reused: Frames are pooled. */
+		final Target moving = new Target();
+	}
+
+	/**
+	 * Texture layers waiting to go to the GPU, newest per layer. Filled on the game thread, emptied on
+	 * the render thread at the start of each draw - so an animation step reaches the GPU even when
+	 * the frame it was read for is dropped.
+	 */
+	static final class TextureQueue {
+
+		private final java.util.Map<Integer, int[]> waiting = new java.util.HashMap<Integer, int[]>();
+
+		synchronized void put(int layer, int[] texels) {
+			this.waiting.put(Integer.valueOf(layer), texels);
+		}
+
+		synchronized java.util.Map<Integer, int[]> take() {
+			if (this.waiting.isEmpty()) {
+				return java.util.Collections.emptyMap();
+			}
+			java.util.Map<Integer, int[]> out = new java.util.HashMap<Integer, int[]>(this.waiting);
+			this.waiting.clear();
+			return out;
+		}
+	}
+
+	final TextureQueue textureQueue = new TextureQueue();
+	/** Each texture's pixel array as last read; Client.updateTextures swaps in a new one to animate it. Game thread. */
+	private Object[] seenPixels;
 
 	private final Chunk[] chunks = new Chunk[CHUNKS * CHUNKS];
 	private World3D last;
-	private final Target frame = new Target();
 	private final Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
 	private final Set<Object> temporaries = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
 
-	// this frame's camera and viewport, from prepare()
-	int camX;
-	int camY;
-	int camZ;
-	int yaw;
-	int pitch;
-	int topLevel;
-	int reach;
-	int zoom;
-	int centreX;
-	int centreY;
-	int vpX;
-	int vpY;
-	int vpW;
-	int vpH;
-	volatile boolean ready;
-	/** Set by prepare(), taken by the frame that presents it: no scene is drawn for a frame without one. */
-	volatile boolean fresh;
 	int rebuilt;                                           // chunks built again this frame, for the log
 	long lastPrepareMs;
 	/** Of lastPrepareMs, microseconds: checking the chunks, and posing this frame's moving things. */
@@ -223,7 +260,12 @@ final class GpuScene {
 	/** Tiles of fog at the edge of the draw distance; 0 is none. Set by the plugin's settings. */
 	volatile int fogTiles;
 
-	// OpenGL, made in init()
+	// OpenGL, made in init() - render thread only
+	private final int[] vbo = new int[CHUNKS * CHUNKS];
+	private final int[] uploadedVersion = new int[CHUNKS * CHUNKS];
+	private final Target[] uploadedTarget = new Target[CHUNKS * CHUNKS];
+	private final int[] groundVertices = new int[CHUNKS * CHUNKS];
+	private final int[] solidVertices = new int[CHUNKS * CHUNKS];
 	private int program;
 	private int vao;
 	private int frameVbo;
@@ -232,8 +274,6 @@ final class GpuScene {
 	private int texels;
 	private FloatBuffer upload;
 	private float[] sortScratch;
-	/** Each texture's pixel array as last uploaded; Client.updateTextures swaps in a new one to animate it. */
-	private Object[] uploadedPixels;
 	private IntBuffer layer;
 
 	GpuScene() {
@@ -244,24 +284,26 @@ final class GpuScene {
 
 	// ----------------------------------------------------------------------- game thread, no OpenGL
 
-	/** Everything the next draw() needs, read off the scene as World3D.draw left it. */
-	void prepare(World3D scene, int camX, int camY, int camZ, int yaw, int pitch, int topLevel, int reach, int zoom,
+	/** Everything the next draw() needs, read off the scene as World3D.draw left it, into `out`. */
+	void prepare(Frame out, World3D scene, int camX, int camY, int camZ, int yaw, int pitch, int topLevel, int reach, int zoom,
 		int centreX, int centreY, int vpX, int vpY, int vpW, int vpH) {
 		long t0 = System.nanoTime();
-		this.camX = camX;
-		this.camY = camY;
-		this.camZ = camZ;
-		this.yaw = yaw & 0x7FF;
-		this.pitch = pitch & 0x7FF;
-		this.topLevel = topLevel;
-		this.reach = reach;
-		this.zoom = zoom;
-		this.centreX = centreX;
-		this.centreY = centreY;
-		this.vpX = vpX;
-		this.vpY = vpY;
-		this.vpW = vpW;
-		this.vpH = vpH;
+		out.camX = camX;
+		out.camY = camY;
+		out.camZ = camZ;
+		out.yaw = yaw & 0x7FF;
+		out.pitch = pitch & 0x7FF;
+		out.topLevel = topLevel;
+		out.reach = reach;
+		out.zoom = zoom;
+		out.centreX = centreX;
+		out.centreY = centreY;
+		out.vpX = vpX;
+		out.vpY = vpY;
+		out.vpW = vpW;
+		out.vpH = vpH;
+		out.fogTiles = this.fogTiles;
+		this.queueTextures();
 
 		if (scene != this.last) {
 			this.last = scene;
@@ -297,7 +339,6 @@ final class GpuScene {
 				if (fp != c.fingerprint) {
 					c.fingerprint = fp;
 					this.build(scene, cx, cz, c);
-					c.upload = true;
 					this.rebuilt++;
 				}
 			}
@@ -306,9 +347,13 @@ final class GpuScene {
 		long t1 = System.nanoTime();
 		// THE THINGS THAT CHANGE BY THEMSELVES: the frame's players and NPCs, and every model the
 		// chunks set aside as not plain.
-		Target f = this.frame;
+		Target f = out.moving;
 		f.reset();
-		for (Chunk c : this.chunks) {
+		for (int k = 0; k < this.chunks.length; k++) {
+			Chunk c = this.chunks[k];
+			out.near[k] = c.near;
+			out.built[k] = c.built;
+			out.version[k] = c.version;
 			if (!c.near) {
 				continue;
 			}
@@ -332,8 +377,6 @@ final class GpuScene {
 				model(f, LAYER_WALL, e.field80, e.field81, e.field78, e.field77, e.field79);
 			}
 		}
-		this.ready = true;
-		this.fresh = true;
 		long t2 = System.nanoTime();
 		this.lastPrepareMs = (t2 - t0) / 1000000;
 		this.lastCheckUs = (t1 - t0) / 1000;
@@ -381,8 +424,9 @@ final class GpuScene {
 
 	/** One chunk's ground and plain models, into its own meshes; the rest into its moving list. */
 	private void build(World3D scene, int cx, int cz, Chunk c) {
-		Target t = c.built;
-		t.reset();
+		Target t = new Target();
+		c.built = t;
+		c.version++;
 		c.moving.clear();
 		this.seen.clear();
 		for (int level = 0; level < 4; level++) {
@@ -707,62 +751,64 @@ final class GpuScene {
 			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 		}
+		// Room for every texture, filled from the queue: the game thread queues all of them on its
+		// first prepare(), and each animated one again as it moves.
 		this.texels = glGenTextures();
-		this.uploadTextures();
-	}
-
-	/**
-	 * Every texture at 128 x 128, its first brightness step as Pix3D.getTexels builds it. In low
-	 * detail getTexels makes them 64 x 64, and each texel is then drawn as a 2 x 2 block.
-	 */
-	void uploadTextures() {
-		int count = Pix3D.TEXTURE_COUNT;
-		this.uploadedPixels = new Object[count];
-		IntBuffer all = BufferUtils.createIntBuffer(128 * 128 * count);
-		for (int t = 0; t < count; t++) {
-			this.uploadedPixels[t] = Pix3D.textures[t] == null ? null : Pix3D.textures[t].pixels;
-			texels(t, all);
-		}
-		all.flip();
 		glBindTexture(GL_TEXTURE_2D_ARRAY, this.texels);
-		glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_R32UI, 128, 128, count, 0, GL_RED_INTEGER, GL_UNSIGNED_INT, all);
+		glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_R32UI, 128, 128, Pix3D.TEXTURE_COUNT, 0, GL_RED_INTEGER, GL_UNSIGNED_INT,
+			(IntBuffer) null);
 		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 	}
 
-	/** One texture's 128 x 128 texels, from Pix3D.getTexels, onto the end of `to`. */
-	private static void texels(int t, IntBuffer to) {
-		int[] from = Pix3D.getTexels(t);
-		boolean small = from.length < 65536;
-		for (int y = 0; y < 128; y++) {
-			for (int x = 0; x < 128; x++) {
-				to.put(small ? from[(y >> 1) * 64 + (x >> 1)] : from[y * 128 + x]);
+	/**
+	 * THE TEXTURES, read on the game thread: every one the first time, and after that each animated one
+	 * - water, lava, the fountain - whose pixel array Client.updateTextures has swapped. Each goes on
+	 * the queue as its 128 x 128 texels, its first brightness step as Pix3D.getTexels builds it (in low
+	 * detail getTexels makes them 64 x 64, and each texel is then drawn as a 2 x 2 block).
+	 */
+	private void queueTextures() {
+		int count = Pix3D.TEXTURE_COUNT;
+		boolean first = this.seenPixels == null;
+		if (first) {
+			this.seenPixels = new Object[count];
+		}
+		for (int t = 0; t < count; t++) {
+			Object now = Pix3D.textures[t] == null ? null : Pix3D.textures[t].pixels;
+			if (first || now != this.seenPixels[t]) {
+				this.seenPixels[t] = now;
+				this.textureQueue.put(t, texels(t));
 			}
 		}
 	}
 
-	/**
-	 * THE ANIMATED TEXTURES - water, lava, the fountain. Client.updateTextures moves their pixels on
-	 * each frame by swapping in a new array and calling Pix3D.pushTexture; a texture whose array is
-	 * not the one uploaded has moved, and that one layer goes up again.
-	 */
-	private void refreshTextures() {
-		if (this.uploadedPixels == null) {
+	/** One texture's 128 x 128 texels, from Pix3D.getTexels. Game thread. */
+	private static int[] texels(int t) {
+		int[] from = Pix3D.getTexels(t);
+		int[] out = new int[128 * 128];
+		boolean small = from.length < 65536;
+		for (int y = 0; y < 128; y++) {
+			for (int x = 0; x < 128; x++) {
+				out[y * 128 + x] = small ? from[(y >> 1) * 64 + (x >> 1)] : from[y * 128 + x];
+			}
+		}
+		return out;
+	}
+
+	/** The layers the game thread has queued, onto the GPU. Render thread. */
+	private void uploadTextures() {
+		java.util.Map<Integer, int[]> layers = this.textureQueue.take();
+		if (layers.isEmpty()) {
 			return;
 		}
-		for (int t = 0; t < this.uploadedPixels.length; t++) {
-			Object now = Pix3D.textures[t] == null ? null : Pix3D.textures[t].pixels;
-			if (now != this.uploadedPixels[t]) {
-				this.uploadedPixels[t] = now;
-				if (this.layer == null) {
-					this.layer = BufferUtils.createIntBuffer(128 * 128);
-				}
-				this.layer.clear();
-				texels(t, this.layer);
-				this.layer.flip();
-				glBindTexture(GL_TEXTURE_2D_ARRAY, this.texels);
-				glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, t, 128, 128, 1, GL_RED_INTEGER, GL_UNSIGNED_INT, this.layer);
-			}
+		if (this.layer == null) {
+			this.layer = BufferUtils.createIntBuffer(128 * 128);
+		}
+		glBindTexture(GL_TEXTURE_2D_ARRAY, this.texels);
+		for (java.util.Map.Entry<Integer, int[]> e : layers.entrySet()) {
+			this.layer.clear();
+			this.layer.put(e.getValue()).flip();
+			glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, e.getKey().intValue(), 128, 128, 1, GL_RED_INTEGER, GL_UNSIGNED_INT, this.layer);
 		}
 	}
 
@@ -770,12 +816,12 @@ final class GpuScene {
 	 * Draws the prepared scene into the window rectangle (x, y, w, h) - framebuffer pixels, y from
 	 * the top - that the viewport covers on the screen.
 	 */
-	void draw(int x, int y, int w, int h, int framebufferH) {
-		if (!this.ready || w <= 0 || h <= 0) {
+	void draw(Frame f, int x, int y, int w, int h, int framebufferH) {
+		if (f == null || w <= 0 || h <= 0) {
 			return;
 		}
 		long t0 = System.nanoTime();
-		this.refreshTextures();
+		this.uploadTextures();
 		glEnable(GL_SCISSOR_TEST);
 		glViewport(x, framebufferH - y - h, w, h);
 		glScissor(x, framebufferH - y - h, w, h);
@@ -784,14 +830,14 @@ final class GpuScene {
 		glEnable(GL_DEPTH_TEST);
 		glDepthFunc(GL_LESS);
 		glUseProgram(this.program);
-		glUniform3i(glGetUniformLocation(this.program, "cam"), this.camX, this.camY, this.camZ);
-		glUniform4f(glGetUniformLocation(this.program, "rot"), Model.sinTable[this.pitch] / 65536f,
-			Model.cosTable[this.pitch] / 65536f, Model.sinTable[this.yaw] / 65536f, Model.cosTable[this.yaw] / 65536f);
-		glUniform3f(glGetUniformLocation(this.program, "view"), this.vpW, this.vpH, this.zoom);
-		glUniform2f(glGetUniformLocation(this.program, "centre"), this.centreX, this.centreY);
-		glUniform4i(glGetUniformLocation(this.program, "reach"), this.camX >> 7, this.camZ >> 7, this.reach, this.topLevel);
-		int fogDepth = Math.max(0, Math.min(this.fogTiles, this.reach));
-		glUniform2f(glGetUniformLocation(this.program, "fog"), this.reach - fogDepth, this.reach);
+		glUniform3i(glGetUniformLocation(this.program, "cam"), f.camX, f.camY, f.camZ);
+		glUniform4f(glGetUniformLocation(this.program, "rot"), Model.sinTable[f.pitch] / 65536f,
+			Model.cosTable[f.pitch] / 65536f, Model.sinTable[f.yaw] / 65536f, Model.cosTable[f.yaw] / 65536f);
+		glUniform3f(glGetUniformLocation(this.program, "view"), f.vpW, f.vpH, f.zoom);
+		glUniform2f(glGetUniformLocation(this.program, "centre"), f.centreX, f.centreY);
+		glUniform4i(glGetUniformLocation(this.program, "reach"), f.camX >> 7, f.camZ >> 7, f.reach, f.topLevel);
+		int fogDepth = Math.max(0, Math.min(f.fogTiles, f.reach));
+		glUniform2f(glGetUniformLocation(this.program, "fog"), f.reach - fogDepth, f.reach);
 		glUniform1i(glGetUniformLocation(this.program, "palette"), 0);
 		glUniform1i(glGetUniformLocation(this.program, "texels"), 1);
 		glActiveTexture(GL_TEXTURE0);
@@ -806,55 +852,57 @@ final class GpuScene {
 		// Model.method382 culls them (counter-clockwise is the face it draws, with this projection).
 		glFrontFace(GL_CCW);
 		glCullFace(GL_BACK);
-		for (Chunk c : this.chunks) {
-			if (!c.near) {
+		for (int k = 0; k < f.near.length; k++) {
+			if (!f.near[k] || f.built[k] == null) {
 				continue;
 			}
-			if (c.upload) {
-				this.uploadChunk(c);
+			// A chunk built again since it went up - or one never sent - goes up now. The Target is
+			// the Frame's, which nobody changes, so the game thread building the next one is no race.
+			if (this.uploadedTarget[k] != f.built[k] || this.uploadedVersion[k] != f.version[k]) {
+				this.uploadChunk(k, f.built[k], f.version[k]);
 			}
-			if (c.groundVertices + c.solidVertices == 0) {
+			if (this.groundVertices[k] + this.solidVertices[k] == 0) {
 				continue;
 			}
-			glBindBuffer(GL_ARRAY_BUFFER, c.vbo);
+			glBindBuffer(GL_ARRAY_BUFFER, this.vbo[k]);
 			attributes();
 			glDisable(GL_CULL_FACE);
 			glUniform1i(dropNear, 1);
-			glDrawArrays(GL_TRIANGLES, 0, c.groundVertices);
+			glDrawArrays(GL_TRIANGLES, 0, this.groundVertices[k]);
 			glEnable(GL_CULL_FACE);
 			glUniform1i(dropNear, 0);
-			glDrawArrays(GL_TRIANGLES, c.groundVertices, c.solidVertices);
+			glDrawArrays(GL_TRIANGLES, this.groundVertices[k], this.solidVertices[k]);
 		}
 
 		// This frame's moving things.
-		Target f = this.frame;
-		if (f.solid.n > 0) {
+		Target m = f.moving;
+		if (m.solid.n > 0) {
 			glBindBuffer(GL_ARRAY_BUFFER, this.frameVbo);
-			glBufferData(GL_ARRAY_BUFFER, this.buffer(f.solid.v, f.solid.n), GL_STREAM_DRAW);
+			glBufferData(GL_ARRAY_BUFFER, this.buffer(m.solid.v, m.solid.n), GL_STREAM_DRAW);
 			attributes();
-			glDrawArrays(GL_TRIANGLES, 0, f.solid.vertices());
+			glDrawArrays(GL_TRIANGLES, 0, m.solid.vertices());
 		}
 
 		// See-through faces last, farthest first, blended, without writing depth.
-		int alphaFloats = f.alpha.n;
-		for (Chunk c : this.chunks) {
-			alphaFloats += c.near ? c.built.alpha.n : 0;
+		int alphaFloats = m.alpha.n;
+		for (int k = 0; k < f.near.length; k++) {
+			alphaFloats += f.near[k] && f.built[k] != null ? f.built[k].alpha.n : 0;
 		}
 		if (alphaFloats > 0) {
 			float[] all = this.sortScratch == null || this.sortScratch.length < alphaFloats ? new float[alphaFloats] : this.sortScratch;
 			this.sortScratch = all;
 			int at = 0;
-			for (Chunk c : this.chunks) {
-				if (!c.near) {
+			for (int k = 0; k < f.near.length; k++) {
+				if (!f.near[k] || f.built[k] == null) {
 					continue;
 				}
-				System.arraycopy(c.built.alpha.v, 0, all, at, c.built.alpha.n);
-				at += c.built.alpha.n;
+				System.arraycopy(f.built[k].alpha.v, 0, all, at, f.built[k].alpha.n);
+				at += f.built[k].alpha.n;
 			}
-			System.arraycopy(f.alpha.v, 0, all, at, f.alpha.n);
-			at += f.alpha.n;
+			System.arraycopy(m.alpha.v, 0, all, at, m.alpha.n);
+			at += m.alpha.n;
 			glBindBuffer(GL_ARRAY_BUFFER, this.alphaVbo);
-			glBufferData(GL_ARRAY_BUFFER, this.backToFront(all, at), GL_STREAM_DRAW);
+			glBufferData(GL_ARRAY_BUFFER, this.backToFront(f, all, at), GL_STREAM_DRAW);
 			attributes();
 			glEnable(GL_BLEND);
 			glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -869,18 +917,18 @@ final class GpuScene {
 		this.lastDrawMs = (System.nanoTime() - t0) / 1000000;
 	}
 
-	private void uploadChunk(Chunk c) {
-		c.upload = false;
-		Target t = c.built;
-		c.groundVertices = t.ground.vertices();
-		c.solidVertices = t.solid.vertices();
-		if (c.vbo == 0) {
-			c.vbo = glGenBuffers();
+	private void uploadChunk(int k, Target t, int version) {
+		this.uploadedTarget[k] = t;
+		this.uploadedVersion[k] = version;
+		this.groundVertices[k] = t.ground.vertices();
+		this.solidVertices[k] = t.solid.vertices();
+		if (this.vbo[k] == 0) {
+			this.vbo[k] = glGenBuffers();
 		}
 		int n = t.ground.n + t.solid.n;
 		FloatBuffer fb = BufferUtils.createFloatBuffer(Math.max(1, n));
 		fb.put(t.ground.v, 0, t.ground.n).put(t.solid.v, 0, t.solid.n).flip();
-		glBindBuffer(GL_ARRAY_BUFFER, c.vbo);
+		glBindBuffer(GL_ARRAY_BUFFER, this.vbo[k]);
 		glBufferData(GL_ARRAY_BUFFER, fb, GL_STATIC_DRAW);
 	}
 
@@ -906,20 +954,20 @@ final class GpuScene {
 	}
 
 	/** See-through triangles, farthest first by the depth of their middle - Model.method382's order. */
-	private FloatBuffer backToFront(float[] all, int n) {
+	private FloatBuffer backToFront(Frame f, float[] all, int n) {
 		final int per = FLOATS * 3;
 		int tris = n / per;
 		Integer[] order = new Integer[tris];
 		final float[] depth = new float[tris];
-		float ps = Model.sinTable[this.pitch] / 65536f, pc = Model.cosTable[this.pitch] / 65536f;
-		float ys = Model.sinTable[this.yaw] / 65536f, yc = Model.cosTable[this.yaw] / 65536f;
+		float ps = Model.sinTable[f.pitch] / 65536f, pc = Model.cosTable[f.pitch] / 65536f;
+		float ys = Model.sinTable[f.yaw] / 65536f, yc = Model.cosTable[f.yaw] / 65536f;
 		for (int t = 0; t < tris; t++) {
 			order[t] = t;
 			float dx = 0, dy = 0, dz = 0;
 			for (int v = 0; v < 3; v++) {
-				dx += all[t * per + v * FLOATS] - this.camX;
-				dy += all[t * per + v * FLOATS + 1] - this.camY;
-				dz += all[t * per + v * FLOATS + 2] - this.camZ;
+				dx += all[t * per + v * FLOATS] - f.camX;
+				dy += all[t * per + v * FLOATS + 1] - f.camY;
+				dz += all[t * per + v * FLOATS + 2] - f.camZ;
 			}
 			depth[t] = ps * dy + pc * (yc * dz - ys * dx);
 		}

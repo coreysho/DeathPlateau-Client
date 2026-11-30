@@ -198,6 +198,22 @@ public class GpuPluginLive extends CourseCam {
 		check(t == null ? "and has numbers" : String.format("and its numbers are this run's: %.0f frames a second, gap %.1f ms"
 			+ " (worst %.1f), on screen %.1f ms (worst %.1f)", t[0], t[1], t[2], t[3], t[4]), t != null && t[0] > 1 && t[0] < 200, "");
 		set(plugin, "frameTimings", Boolean.FALSE);
+
+		// FRAME PACING: the game loop keeps its 50 a second however long the GPU takes over a frame,
+		// because the frame is drawn on the render thread. Here - software OpenGL, 52 tiles - the GPU
+		// is slower than that, which is the case this is for: before the render thread, the game's
+		// own loop ran at the GPU's pace.
+		int loops0 = frames;
+		Object presenter = field(plugin, "presenter");
+		Object tim = field(presenter, "timings");
+		long t0 = System.nanoTime();
+		Thread.sleep(3000);
+		double secs = (System.nanoTime() - t0) / 1e9;
+		int loops = frames - loops0;
+		double[] after = (double[]) summary.invoke(tim);
+		double shown = after == null ? 0 : after[0];
+		check(String.format("the game loop keeps its pace while the GPU lags behind it (%.0f loops a second, %.0f frames"
+			+ " a second on the screen, %s dropped)", loops / secs, shown, field(presenter, "dropped")), loops / secs > 40, "");
 	}
 
 	/** The mean brightness of the top fifth of the viewport: with the camera on the horizon, the far tiles. */

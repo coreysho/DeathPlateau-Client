@@ -36,10 +36,15 @@ import jagex2.client.GpuHost;
  * the one assembled frame this takes, so the canvas hides on the title screen and the game draws it
  * as it always has.
  *
- * ONE THREAD DRAWS. The game thread calls present() once a frame and renders inside it. AWT also asks
- * a canvas to repaint itself, on its own thread, whenever the window is exposed; two threads in one
- * OpenGL context is a crash, so those requests are ignored - the next game frame, a few milliseconds
- * away, repaints it.
+ * ONE THREAD DRAWS, AND IT IS NOT THE GAME'S (phase 5, frame pacing). The game thread hands each
+ * frame over - a copy of its pixels, where they go, and the scene GpuScene.prepare read off World3D -
+ * and goes straight back to the game. A render thread of this presenter's own owns the OpenGL work:
+ * it draws the newest frame it has been handed and swaps it onto the screen, so a slow graphics card,
+ * or V-sync waiting for the screen, slows only the pictures and never the game loop. A frame handed
+ * over while the last is still waiting replaces it (the waiting one is dropped, and counted): the
+ * screen always gets the newest. AWT also asks a canvas to repaint itself, on its own thread, when
+ * the window is exposed; two threads in one OpenGL context is a crash, so those requests are ignored
+ * - the next frame, a few milliseconds away, repaints it.
  */
 final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 
@@ -132,6 +137,9 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 			p.detach();
 			throw new IllegalStateException("no OpenGL 3.3 context: " + error, error);
 		}
+		// From here on every frame is drawn on the render thread, whose own function table
+		// Canvas.initGL makes on its first frame.
+		p.start();
 		return p;
 	}
 
@@ -149,8 +157,9 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 		this.canvas.scene.fogTiles = tiles;
 	}
 
-	/** Takes the canvas back out, on the AWT thread, and frees its context. */
+	/** Stops drawing, takes the canvas back out on the AWT thread, and frees its context. */
 	void detach() {
+		this.stop();
 		Runnable remove = new Runnable() {
 
 			public void run() {
@@ -197,11 +206,147 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 		if (!ingame || !this.canvas.isDisplayable() || this.canvas.getWidth() <= 0) {
 			return false;
 		}
-		this.canvas.frame(pixels, width, height, dx, dy, dw, dh, smooth);
-		long start = System.nanoTime();
-		this.canvas.render();
-		this.timings.add(start, System.nanoTime());
+		Throwable failed = this.failed;
+		if (failed != null) {
+			// GpuHost takes a throw as the presenter gone, says why in the log, and draws in software.
+			throw new IllegalStateException("the GPU's render thread stopped", failed);
+		}
+		// THE FRAME, COPIED: the client draws the next one into the same array while this one is
+		// still on its way to the screen.
+		Shot shot = this.takeShot();
+		int n = width * height;
+		if (shot.pixels == null || shot.pixels.length < n) {
+			shot.pixels = new int[n];
+		}
+		System.arraycopy(pixels, 0, shot.pixels, 0, n);
+		shot.width = width;
+		shot.height = height;
+		shot.dx = dx;
+		shot.dy = dy;
+		shot.dw = dw;
+		shot.dh = dh;
+		shot.smooth = smooth;
+		shot.scene = this.prepared;
+		this.prepared = null;
+		synchronized (this.lock) {
+			if (this.pending != null) {
+				this.dropped++;                             // never drawn: this one is newer
+				this.recycleLocked(this.pending);
+			}
+			this.pending = shot;
+			this.lock.notifyAll();
+		}
 		return true;
+	}
+
+	/** One frame on its way to the screen: the client's pixels and where they go, and its scene (or null). */
+	static final class Shot {
+
+		int[] pixels;
+		int width;
+		int height;
+		int dx;
+		int dy;
+		int dw;
+		int dh;
+		boolean smooth;
+		GpuScene.Frame scene;
+	}
+
+	private final Object lock = new Object();
+	/** Handed over, not yet drawn. Under lock. */
+	private Shot pending;
+	private final java.util.ArrayDeque<Shot> freeShots = new java.util.ArrayDeque<Shot>();
+	private final java.util.ArrayDeque<GpuScene.Frame> freeFrames = new java.util.ArrayDeque<GpuScene.Frame>();
+	/** This frame's scene, from sceneDrawn, for present to hand over with the pixels. Game thread. */
+	private GpuScene.Frame prepared;
+	private Thread renderThread;
+	private volatile boolean running;
+	/** Why the render thread stopped, if it did; the next present() throws it. */
+	volatile Throwable failed;
+	/** Frames handed over and replaced by a newer one before they were drawn. */
+	volatile int dropped;
+
+	private Shot takeShot() {
+		synchronized (this.lock) {
+			Shot s = this.freeShots.poll();
+			return s != null ? s : new Shot();
+		}
+	}
+
+	private GpuScene.Frame takeFrame() {
+		synchronized (this.lock) {
+			GpuScene.Frame f = this.freeFrames.poll();
+			return f != null ? f : new GpuScene.Frame();
+		}
+	}
+
+	private void recycleLocked(Shot s) {
+		if (s.scene != null) {
+			this.freeFrames.push(s.scene);
+			s.scene = null;
+		}
+		this.freeShots.push(s);
+	}
+
+	/** The render thread: the newest frame handed over, drawn and swapped, until stop(). */
+	private void start() {
+		this.running = true;
+		this.renderThread = new Thread(new Runnable() {
+
+			public void run() {
+				GpuPresenter.this.renderLoop();
+			}
+		}, "GPU render");
+		this.renderThread.setDaemon(true);
+		this.renderThread.start();
+	}
+
+	private void renderLoop() {
+		try {
+			while (true) {
+				Shot shot;
+				synchronized (this.lock) {
+					while (this.running && this.pending == null) {
+						this.lock.wait();
+					}
+					if (!this.running) {
+						return;
+					}
+					shot = this.pending;
+					this.pending = null;
+				}
+				this.canvas.current = shot;
+				long start = System.nanoTime();
+				this.canvas.render();
+				this.timings.add(start, System.nanoTime());
+				this.canvas.current = null;
+				synchronized (this.lock) {
+					this.recycleLocked(shot);
+				}
+			}
+		} catch (InterruptedException stopping) {
+			// stop() gave up waiting
+		} catch (Throwable error) {
+			this.failed = error;
+			jagex2.client.DevLog.log("GPU", "the render thread stopped", error);
+		}
+	}
+
+	/** Stops the render thread and waits a moment for it, so nothing draws while the canvas goes. */
+	private void stop() {
+		Thread t = this.renderThread;
+		synchronized (this.lock) {
+			this.running = false;
+			this.lock.notifyAll();
+		}
+		if (t != null && t != Thread.currentThread()) {
+			try {
+				t.join(2000);
+			} catch (InterruptedException ignored) {
+				Thread.currentThread().interrupt();
+			}
+		}
 	}
 
 	/** The last couple of seconds of presented frames, for the plugin's "Show frame timings". */
@@ -210,7 +355,8 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 	/**
 	 * FRAME PACING, MEASURED. When each frame went to the screen and how long putting it there took
 	 * (the GPU's scene, the interface on top, and the buffer swap - which is where V-sync waits). Kept
-	 * for the last 100 frames, two seconds at the game's 50 a second. Game thread only.
+	 * for the last 100 frames, two seconds at the game's 50 a second. Added on the render thread, read
+	 * on the game thread.
 	 */
 	static final class Timings {
 
@@ -220,7 +366,7 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 		private int next;
 		private int count;
 
-		void add(long start, long end) {
+		synchronized void add(long start, long end) {
 			this.at[this.next] = start;
 			this.took[this.next] = end - start;
 			this.next = (this.next + 1) % KEEP;
@@ -231,7 +377,7 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 		 * { frames a second, mean gap ms, worst gap ms, mean present ms, worst present ms }, over the
 		 * frames kept; null until there are two.
 		 */
-		double[] summary() {
+		synchronized double[] summary() {
 			if (this.count < 2) {
 				return null;
 			}
@@ -269,10 +415,18 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 
 	public boolean sceneDrawn(jagex2.dash3d.World3D scene, int camX, int camY, int camZ, int yaw, int pitch, int topLevel,
 		int reach, int zoom, int centreX, int centreY, int vpX, int vpY, int vpW, int vpH) {
-		if (!this.drawsScene()) {
+		if (!this.drawsScene() || this.failed != null) {
 			return false;
 		}
-		this.canvas.scene.prepare(scene, camX, camY, camZ, yaw, pitch, topLevel, reach, zoom, centreX, centreY, vpX, vpY, vpW, vpH);
+		GpuScene.Frame frame = this.takeFrame();
+		this.canvas.scene.prepare(frame, scene, camX, camY, camZ, yaw, pitch, topLevel, reach, zoom, centreX, centreY, vpX, vpY,
+			vpW, vpH);
+		if (this.prepared != null) {
+			synchronized (this.lock) {
+				this.freeFrames.push(this.prepared);        // prepared, but its frame never went out
+			}
+		}
+		this.prepared = frame;
 		return true;
 	}
 
@@ -331,14 +485,8 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 		private int texW;
 		private int texH;
 		private IntBuffer upload;
-		private int[] pixels;
-		private int width;
-		private int height;
-		private int dx;
-		private int dy;
-		private int dw;
-		private int dh;
-		private boolean smooth;
+		/** What the render() under way draws. Render thread. */
+		volatile Shot current;
 
 		int samplesGiven() {
 			return this.effective == null ? 0 : this.effective.samples;
@@ -346,18 +494,6 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 
 		Canvas(GLData data) {
 			super(data);
-		}
-
-		/** What the next render() draws. Game thread. */
-		void frame(int[] pixels, int width, int height, int dx, int dy, int dw, int dh, boolean smooth) {
-			this.pixels = pixels;
-			this.width = width;
-			this.height = height;
-			this.dx = dx;
-			this.dy = dy;
-			this.dw = dw;
-			this.dh = dh;
-			this.smooth = smooth;
 		}
 
 		public void initGL() {
@@ -385,48 +521,52 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 			glViewport(0, 0, fw, fh);
 			glClearColor(0f, 0f, 0f, 1f);
 			glClear(GL_COLOR_BUFFER_BIT);
-			int[] px = this.pixels;
+			Shot shot = this.current;
+			if (shot == null) {
+				return;
+			}
+			int[] px = shot.pixels;
+			int width = shot.width, height = shot.height, dx = shot.dx, dy = shot.dy, dw = shot.dw, dh = shot.dh;
 			// The window may be drawn at a different size than AWT reports it (HiDPI), so the
 			// rectangle is scaled from AWT's size to the framebuffer's.
 			float sx = fw / (float) Math.max(1, this.getWidth());
 			float sy = fh / (float) Math.max(1, this.getHeight());
 			// THE SCENE FIRST, where the viewport lands on the screen: the frame is drawn at (dx, dy)
 			// scaled by dw / width, and the viewport sits at (vpX, vpY) inside the frame.
-			GpuScene sc = this.scene;
-			if (sc.fresh && px != null && this.width > 0 && this.height > 0) {
-				sc.fresh = false;
-				float kx = this.dw / (float) this.width;
-				float ky = this.dh / (float) this.height;
-				int x = Math.round((this.dx + sc.vpX * kx) * sx);
-				int y = Math.round((this.dy + sc.vpY * ky) * sy);
-				int w = Math.round(sc.vpW * kx * sx);
-				int h = Math.round(sc.vpH * ky * sy);
-				sc.draw(x, y, w, h, fh);
+			GpuScene.Frame sf = shot.scene;
+			if (sf != null && px != null && width > 0 && height > 0) {
+				float kx = dw / (float) width;
+				float ky = dh / (float) height;
+				int x = Math.round((dx + sf.vpX * kx) * sx);
+				int y = Math.round((dy + sf.vpY * ky) * sy);
+				int w = Math.round(sf.vpW * kx * sx);
+				int h = Math.round(sf.vpH * ky * sy);
+				this.scene.draw(sf, x, y, w, h, fh);
 				glViewport(0, 0, fw, fh);
 			}
-			if (px != null && this.width > 0 && this.height > 0) {
+			if (px != null && width > 0 && height > 0) {
 				glActiveTexture(GL_TEXTURE0);
 				glBindTexture(GL_TEXTURE_2D, this.texture);
-				int n = this.width * this.height;
+				int n = width * height;
 				if (this.upload == null || this.upload.capacity() < n) {
 					this.upload = BufferUtils.createIntBuffer(n);
 				}
 				this.upload.clear();
 				this.upload.put(px, 0, n).flip();
-				if (this.texW != this.width || this.texH != this.height) {
-					this.texW = this.width;
-					this.texH = this.height;
-					glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, this.width, this.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, this.upload);
+				if (this.texW != width || this.texH != height) {
+					this.texW = width;
+					this.texH = height;
+					glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, this.upload);
 				} else {
-					glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, this.width, this.height, GL_RGBA, GL_UNSIGNED_BYTE, this.upload);
+					glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, this.upload);
 				}
-				int filter = this.smooth && (this.dw != this.width || this.dh != this.height) ? GL_LINEAR : GL_NEAREST;
+				int filter = shot.smooth && (dw != width || dh != height) ? GL_LINEAR : GL_NEAREST;
 				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
 				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
 				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
 				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 				glUseProgram(this.program);
-				glUniform4f(glGetUniformLocation(this.program, "rect"), this.dx * sx, this.dy * sy, this.dw * sx, this.dh * sy);
+				glUniform4f(glGetUniformLocation(this.program, "rect"), dx * sx, dy * sy, dw * sx, dh * sy);
 				glUniform2f(glGetUniformLocation(this.program, "window"), fw, fh);
 				glUniform1i(glGetUniformLocation(this.program, "frame"), 0);
 				glBindVertexArray(this.vao);
@@ -438,7 +578,7 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 			this.swapBuffers();
 		}
 
-		/** AWT's repaints are the game thread's job; see the class note. */
+		/** AWT's repaints are the render thread's job; see the class note. */
 		public void paint(Graphics g) {
 		}
 
