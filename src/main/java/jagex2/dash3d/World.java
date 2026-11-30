@@ -81,6 +81,12 @@ public class World {
 	@ObfuscatedName("CHEOPWNH.F")
 	public static boolean lowMem = true;
 
+	/**
+	 * Set while FarScene builds its draw-only scene: no occluders go into World3D's static lists, which
+	 * are the live scene's (and hold 500 a level, which a wider scene could overrun).
+	 */
+	public static boolean noOccluders;
+
 	@ObfuscatedName("CHEOPWNH.y")
 	public static int field125;
 
@@ -117,7 +123,7 @@ public class World {
 		int var14 = arg10[arg1][arg6][arg3 + 1];
 		int var15 = var11 + var12 + var13 + var14 >> 2;
 		LocType var16 = LocType.method561(arg0);
-		int var17 = (arg0 << 14) + (arg3 << 7) + arg6 + 1073741824;
+		int var17 = (arg0 << 14) + ((arg3 & 0x7F) << 7) + (arg6 & 0x7F) + 1073741824;
 		if (!var16.field1613) {
 			var17 += Integer.MIN_VALUE;
 		}
@@ -378,6 +384,8 @@ public class World {
 					int var108 = (var53 * var107 + var51 * var105 + var52 * var106) / var55 + var49;
 					int var109 = (var48[var101][var56] >> 1) + (var48[var101][var56 + 1] >> 3) + (var48[var101][var56 - 1] >> 2) + (var48[var101 - 1][var56] >> 2) + (var48[var101 + 1][var56] >> 3);
 					this.field128[var101][var56] = var108 - var109;
+					arg2.groundLight[var5][var101][var56] = var108;     // kept apart for the HD plugin
+					arg2.groundShadow[var5][var101][var56] = var109;
 				}
 			}
 			for (int var57 = 0; var57 < this.field115; var57++) {
@@ -485,6 +493,8 @@ public class World {
 								if (var80 != -1) {
 									var88 = Pix3D.colourTable[method19(var81, 96)];
 								}
+								arg2.groundUnder[var5][var58][var67] = var80;
+								arg2.groundOver[var5][var58][var67] = World3D.NO_OVERLAY;
 								if (var71 == 0) {
 									arg2.method279(var5, var58, var67, 0, 0, -1, var72, var73, var74, var75, method19(var80, var76), method19(var80, var77), method19(var80, var78), method19(var80, var79), 0, 0, 0, 0, var88, 0);
 								} else {
@@ -505,6 +515,7 @@ public class World {
 										var94 = this.method25(var91.field802, var91.field803, var91.field804);
 										var93 = Pix3D.colourTable[this.method30(var91.field807, 96)];
 									}
+									arg2.groundOver[var5][var58][var67] = var94;
 									arg2.method279(var5, var58, var67, var89, var90, var92, var72, var73, var74, var75, method19(var80, var76), method19(var80, var77), method19(var80, var78), method19(var80, var79), this.method30(var94, var76), this.method30(var94, var77), this.method30(var94, var78), this.method30(var94, var79), var88, var93);
 								}
 							}
@@ -570,7 +581,7 @@ public class World {
 								short var21 = 240;
 								int var22 = this.field112[var17][var13][var14] - var21;
 								int var23 = this.field112[var16][var13][var14];
-								World3D.method277(-8967, var13 * 128, var23, var13 * 128, var15 * 128 + 128, var10, var14 * 128, var22, 1);
+								if (!noOccluders) World3D.method277(-8967, var13 * 128, var23, var13 * 128, var15 * 128 + 128, var10, var14 * 128, var22, 1);
 								for (int var24 = var16; var24 <= var17; var24++) {
 									for (int var25 = var14; var25 <= var15; var25++) {
 										this.field131[var24][var13][var25] &= ~var7;
@@ -610,7 +621,7 @@ public class World {
 								short var33 = 240;
 								int var34 = this.field112[var29][var26][var12] - var33;
 								int var35 = this.field112[var28][var26][var12];
-								World3D.method277(-8967, var26 * 128, var35, var27 * 128 + 128, var12 * 128, var10, var12 * 128, var34, 2);
+								if (!noOccluders) World3D.method277(-8967, var26 * 128, var35, var27 * 128 + 128, var12 * 128, var10, var12 * 128, var34, 2);
 								for (int var36 = var28; var36 <= var29; var36++) {
 									for (int var37 = var26; var37 <= var27; var37++) {
 										this.field131[var36][var37][var12] &= ~var8;
@@ -647,7 +658,7 @@ public class World {
 							}
 							if ((var39 - var38 + 1) * (var41 - var40 + 1) >= 4) {
 								int var44 = this.field112[var11][var38][var40];
-								World3D.method277(-8967, var38 * 128, var44, var39 * 128 + 128, var41 * 128 + 128, var10, var40 * 128, var44, 4);
+								if (!noOccluders) World3D.method277(-8967, var38 * 128, var44, var39 * 128 + 128, var41 * 128 + 128, var10, var40 * 128, var44, 4);
 								for (int var45 = var38; var45 <= var39; var45++) {
 									for (int var46 = var40; var46 <= var41; var46++) {
 										this.field131[var11][var45][var46] &= ~var9;
@@ -793,7 +804,9 @@ public class World {
 		int var13 = this.field112[arg3][arg4][arg2 + 1];
 		int var14 = var10 + var11 + var12 + var13 >> 2;
 		LocType var15 = LocType.method561(arg8);
-		int var16 = (arg8 << 14) + (arg2 << 7) + arg4 + 1073741824;
+		// Seven bits a tile axis: masked, so a draw-only scene wider than 128 tiles (FarScene) keeps the
+		// loc id - which the wall decorations read back - right. Nothing changes under 128.
+		int var16 = (arg8 << 14) + ((arg2 & 0x7F) << 7) + (arg4 & 0x7F) + 1073741824;
 		if (!var15.field1613) {
 			var16 += Integer.MIN_VALUE;
 		}
@@ -1183,7 +1196,7 @@ public class World {
 				int var17 = var15 & 0x3;
 				int var18 = arg2 + var13;
 				int var19 = arg0 + var12;
-				if (var18 > 0 && var19 > 0 && var18 < 103 && var19 < 103) {
+				if (var18 > 0 && var19 > 0 && var18 < this.field114 - 1 && var19 < this.field115 - 1) {
 					int var20 = var14;
 					if ((this.field101[1][var18][var19] & 0x2) == 2) {
 						var20 = var14 - 1;
@@ -1223,6 +1236,11 @@ public class World {
 
 	@ObfuscatedName("CHEOPWNH.a(II[BI)Z")
 	public static boolean method29(int arg0, int arg1, byte[] arg2) {
+		return method29(arg0, arg1, arg2, 104);
+	}
+
+	/** method29 for a scene this many tiles a side (FarScene's draw-only scene is wider than 104). */
+	public static boolean method29(int arg0, int arg1, byte[] arg2, int size) {
 		boolean var4 = true;
 		Packet var5 = new Packet(arg2);
 		int var6 = -1;
@@ -1246,7 +1264,7 @@ public class World {
 					int var14 = var5.g1() >> 2;
 					int var15 = arg0 + var13;
 					int var16 = arg1 + var12;
-					if (var15 > 0 && var16 > 0 && var15 < 103 && var16 < 103) {
+					if (var15 > 0 && var16 > 0 && var15 < size - 1 && var16 < size - 1) {
 						LocType var17 = LocType.method561(var6);
 						if (var14 != 22 || !lowMem || var17.field1613 || var17.field1619) {
 							var4 &= var17.method566();
@@ -1287,7 +1305,7 @@ public class World {
 
 	@ObfuscatedName("CHEOPWNH.a(IBILMFMVIYHT;IIII)V")
 	public void method31(int arg0, int arg2, Packet arg3, int arg4, int arg5, int arg6, int arg7) {
-		if (arg5 < 0 || arg5 >= 104 || arg7 < 0 || arg7 >= 104) {
+		if (arg5 < 0 || arg5 >= this.field114 || arg7 < 0 || arg7 >= this.field115) {
 			while (true) {
 				int var11 = arg3.g1();
 				if (var11 == 0) {

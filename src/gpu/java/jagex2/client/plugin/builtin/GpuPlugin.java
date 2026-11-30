@@ -43,7 +43,7 @@ public final class GpuPlugin extends Plugin {
 
 	@ConfigItem(keyName = "antiAliasing", name = "Anti-aliasing",
 		description = "Smooths the jagged edges of the 3D world. Higher asks more of your graphics card",
-		choices = { "Off", "2x", "4x", "8x" })
+		choices = { "Off", "2x", "4x", "8x", "16x" })
 	public String antiAliasing = "Off";
 
 	@ConfigItem(keyName = "drawDistance", name = "Draw distance",
@@ -51,6 +51,12 @@ public final class GpuPlugin extends Plugin {
 			+ " of your graphics card and needs more memory",
 		choices = { "25", "35", "45", "52" })                 // DisplaySettings.DRAW_DISTANCES; run_gpuscenetest checks
 	public String drawDistance = "25";
+
+	@ConfigItem(keyName = "extendedMapLoading", name = "Extended map loading",
+		description = "Draws this many tiles of scenery past the edge of the area the game loads, on top of the draw distance:"
+			+ " further views. Only scenery - nothing out there can be clicked. Needs more memory (not on a 32-bit Java)",
+		choices = { "Off", "8", "16", "24", "32", "40" })
+	public String extendedMapLoading = "Off";
 
 	@ConfigItem(keyName = "vsync", name = "V-sync",
 		description = "Shows each frame when your screen refreshes, so there is no tearing. The game runs at 50 frames a"
@@ -61,6 +67,21 @@ public final class GpuPlugin extends Plugin {
 		description = "How many tiles at the edge of your draw distance fade to black, so the world does not end at a"
 			+ " hard line. 0 is off; most useful at long draw distances (F9)")
 	public int fogDepth = 0;
+
+	@ConfigItem(keyName = "smoothBanding", name = "Remove colour banding",
+		description = "The game shades faces in whole steps, which shows as bands on big smooth slopes; this blends"
+			+ " between them")
+	public boolean smoothBanding = false;
+
+	@ConfigItem(keyName = "colourBlindness", name = "Colour blindness",
+		description = "Moves the colours you would not tell apart into ones you can: for red-weak (protanopia),"
+			+ " green-weak (deuteranopia) or blue-weak (tritanopia) sight",
+		choices = { "None", "Protanopia", "Deuteranopia", "Tritanopia" })
+	public String colourBlindness = "None";
+
+	@ConfigItem(keyName = "colourBlindIntensity", name = "Colour blindness strength",
+		description = "How strongly the colour blindness correction is applied, 0 to 100")
+	public int colourBlindIntensity = 100;
 
 	@ConfigItem(keyName = "frameTimings", name = "Show frame timings",
 		description = "A small panel with how evenly frames reach your screen and how long the graphics card takes over"
@@ -130,6 +151,7 @@ public final class GpuPlugin extends Plugin {
 	}
 
 	protected void shutDown() {
+		GpuHost.setExtendedView(0);
 		GpuPresenter p = this.presenter;
 		this.presenter = null;
 		if (p != null) {
@@ -144,6 +166,16 @@ public final class GpuPlugin extends Plugin {
 	 */
 	@Subscribe
 	public void onClientTick(ClientTick event) {
+		GpuScene.look = look(this.smoothBanding, this.colourBlindness, this.colourBlindIntensity);
+		int extended = extendedTiles(this.extendedMapLoading);
+		if (extended > 0 && !GpuHost.roomForExtendedView()) {
+			if (!this.toldNoRoom && this.ctx != null) {
+				this.ctx.addChatMessage("GPU: extended map loading needs more memory than this Java has (a 64-bit Java gives it).");
+			}
+			this.toldNoRoom = true;
+			extended = 0;
+		}
+		GpuHost.setExtendedView(extended);
 		this.syncDistance();
 		GpuPresenter p = this.presenter;
 		if (p == null) {
@@ -282,11 +314,35 @@ public final class GpuPlugin extends Plugin {
 	}
 
 	/** "4x" -> 4; anything else, "Off" included, is 0. */
+	/** The look settings as the scene takes them; one object, swapped whole, read on the render thread. */
+	static GpuScene.Look look(boolean smoothBanding, String colourBlindness, int intensity) {
+		GpuScene.Look now = GpuScene.look;
+		int mode = "Protanopia".equals(colourBlindness) ? 1 : "Deuteranopia".equals(colourBlindness) ? 2
+			: "Tritanopia".equals(colourBlindness) ? 3 : 0;
+		float strength = Math.max(0, Math.min(100, intensity)) / 100f;
+		if (now != null && now.smoothBanding == smoothBanding && now.colourBlind == mode && now.colourBlindStrength == strength) {
+			return now;
+		}
+		return new GpuScene.Look(smoothBanding, mode, strength);
+	}
+
+	/** "16" -> 16 tiles; "Off" or anything else -> 0. */
+	static int extendedTiles(String choice) {
+		try {
+			return Math.max(0, Math.min(jagex2.client.FarScene.MAX_MARGIN, Integer.parseInt(choice.trim())));
+		} catch (RuntimeException notANumber) {
+			return 0;
+		}
+	}
+
+	/** Said once a session: the far scene would not fit this Java. */
+	private boolean toldNoRoom;
+
 	static int samples(String choice) {
 		if (choice != null && choice.endsWith("x")) {
 			try {
 				int n = Integer.parseInt(choice.substring(0, choice.length() - 1));
-				return n == 2 || n == 4 || n == 8 ? n : 0;
+				return n == 2 || n == 4 || n == 8 || n == 16 ? n : 0;
 			} catch (NumberFormatException notANumber) {
 				return 0;
 			}

@@ -13,6 +13,8 @@ from mutate_guard import read_source, workspace  # noqa: E402  (after the sys.pa
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
+WORLD = os.path.join(ROOT, 'src/main/java/jagex2/dash3d/World.java')
+FARSCENE = os.path.join(ROOT, 'src/main/java/jagex2/client/FarScene.java')
 SCENE = os.path.join(ROOT, 'src/gpu/java/jagex2/client/plugin/builtin/GpuScene.java')
 RUNNER = os.path.join(HERE, 'run_gpuscenetest.py')
 HOST = os.path.join(ROOT, 'src/main/java/jagex2/client/GpuHost.java')
@@ -20,11 +22,11 @@ PLUGIN = os.path.join(ROOT, 'src/gpu/java/jagex2/client/plugin/builtin/GpuPlugin
 
 MUTS = [
     (SCENE, 'a square drawn on the heights of the slot it sits in, so a bridge\'s walkway sinks under the river',
-     'flat(scene, t, s.field1384, s == squares[x][z] ? s.field1383 : 0, x, z);',
-     'flat(scene, t, s.field1384, s == squares[x][z] ? level : 0, x, z);'),
+     'int own = s == squares[x][z] ? s.field1383 : 0;',
+     'int own = s == squares[x][z] ? level : 0;'),
     (SCENE, 'the ground under a bridge raised to the walkway',
-     'flat(scene, t, s.field1384, s == squares[x][z] ? s.field1383 : 0, x, z);',
-     'flat(scene, t, s.field1384, s.field1383 + (s == squares[x][z] ? 0 : 1), x, z);'),
+     'int own = s == squares[x][z] ? s.field1383 : 0;',
+     'int own = s.field1383 + (s == squares[x][z] ? 0 : 1);'),
     # WHY DRAWING STOPPED: kept by GpuHost, cleared for a new presenter, read by the plugin.
     (HOST, 'GpuHost forgetting why it let a presenter go',
      '\t\tlastFailure = error;\n', ''),
@@ -46,6 +48,42 @@ MUTS = [
      '\t\t\tGpuHost.setDrawDistance(want);\n', ''),
     (PLUGIN, 'a profile switch won by the plugin\'s old setting',
      '\t\tif (now != this.seenDistance) {\n', '\t\tif (now != this.seenDistance && this.drawDistance.equals(this.seenSetting)) {\n'),
+    # AT MOST BUILD_BUDGET CHUNKS A FRAME
+    (SCENE, 'every changed chunk built in one frame again (all their meshes in memory at once)',
+     '\t\t\tif (i < BUILD_BUDGET) {\n', '\t\t\tif (true) {\n'),
+    (SCENE, 'the far chunks built before the camera\'s own',
+     'return Math.max(Math.abs(a[0] - ccx), Math.abs(a[1] - ccz)) - Math.max(Math.abs(b[0] - ccx), Math.abs(b[1] - ccz));',
+     'return Math.max(Math.abs(b[0] - ccx), Math.abs(b[1] - ccz)) - Math.max(Math.abs(a[0] - ccx), Math.abs(a[1] - ccz));'),
+    (SCENE, 'the ground not pushed back, so a dragon\'s legs sink into a slope again',
+     't.nudge = own == 0 ? GROUND_SINK : -0.01f;', 't.nudge = -0.01f;'),
+    (SCENE, 'a face priority step too small to see, so the star on Lumbridge castle\'s rugs is hidden again',
+     'static final float PRIORITY_STEP = 0.25f;', 'static final float PRIORITY_STEP = 0.01f;'),
+    (SCENE, 'a face priority step so big a priority-11 face jumps a wall decoration',
+     'static final float PRIORITY_STEP = 0.25f;', 'static final float PRIORITY_STEP = 1.5f;'),
+    (SCENE, 'face priority ignored again',
+     't.nudge = NUDGE[layer] + PRIORITY_STEP * (model.field1207 == null ? 0 : model.field1207[f]);', 't.nudge = NUDGE[layer];'),
+    (SCENE, 'the tiles in no paint order, so the ship\'s porthole glass is hidden again',
+     ' - " + TILE_STEP + " * float(max(abs(t.x - reach.x), abs(t.y - reach.y)));', ';'),
+    (SCENE, 'a tile step too small for the porthole',
+     'static final float TILE_STEP = 8f;', 'static final float TILE_STEP = 4f;'),
+    (SCENE, 'a nudge behind the camera again, so the ground is flung across the screen',
+     'depth > max(nudge, 0.0) + 1.0 ?', 'depth > nudge + 1.0 ?'),
+    (SCENE, 'wall decorations nudged only 4 again, so the kitchen pans lose their backs into the wall',
+     'static final float[] NUDGE = { 0f, 0f, 1f, 16f };', 'static final float[] NUDGE = { 0f, 0f, 1f, 4f };'),
+    (SCENE, 'an upstairs floor no longer marked as ground, so HD lights it as a model\'s side',
+     't.nudge = own == 0 ? GROUND_SINK : -0.01f;', 't.nudge = own == 0 ? GROUND_SINK : 0f;'),
+    (WORLD, 'a tile past 103 dropped again, so the far scene has holes',
+     'if (arg5 < 0 || arg5 >= this.field114 || arg7 < 0 || arg7 >= this.field115) {', 'if (arg5 < 0 || arg5 >= 104 || arg7 < 0 || arg7 >= 104) {'),
+    (SCENE, 'far chunks drawn where they are in the far scene, not moved into the game\'s',
+     '\t\t\tshift(c.built, margin);\n', ''),
+    (SCENE, 'far chunks drawn inside the game\'s scene too, over its own',
+     'boolean inside = x0 >= 0 && x0 < TILES && z0 >= 0 && z0 < TILES;', 'boolean inside = false;'),
+    (FARSCENE, 'the setting taken to the tile, not in chunks',
+     'wanted = Math.max(0, Math.min(MAX_MARGIN, tiles)) / 8 * 8;', 'wanted = Math.max(0, Math.min(MAX_MARGIN, tiles));'),
+    (SCENE, 'the far plane back at 52 tiles',
+     '"  const float N = 50.0, F = 32768.0;', '"  const float N = 50.0, F = 16384.0;'),
+    (SCENE, 'every floor pushed back, so the walls and doors below show through an upstairs floor',
+     't.nudge = own == 0 ? GROUND_SINK : -0.01f;', 't.nudge = GROUND_SINK;'),
 ]
 
 

@@ -1,0 +1,90 @@
+HD textures for the HD plugin's "HD textures" setting.
+
+Each was resized to 256 x 256. A texture standing in for one of the game's is
+tinted to that game texture's average colour and contrast (lava keeps its own
+colours); a ground_* texture is made grey and balanced on the middle (sand a
+little flatter than the rest), as detail the game's own ground colour is
+multiplied by.
+
+From ambientCG (https://ambientcg.com), CC0 1.0 Universal
+(https://creativecommons.org/publicdomain/zero/1.0/):
+
+  wall.jpg           Bricks113A        https://ambientcg.com/view?id=Bricks113A
+  roof.jpg           RoofingTiles006   https://ambientcg.com/view?id=RoofingTiles006
+  ground_sand.jpg    Ground097         https://ambientcg.com/view?id=Ground097
+
+From 117HD (https://github.com/117HD/RLHD, release 1.6.0.2), whose own notice
+(src/main/resources/rs117/hd/scene/textures/000_licenses.txt there) gives these
+sources and licences:
+
+  wood2.jpg          wood_grain_3        CC0 1.0 - from ambientCG Wood060, altered by 117HD
+  thatched.jpg       hd_hay              CC0 1.0 - from ambientCG ThatchedRoof002A
+  bark.jpg           bark                CC0 1.0 - from ambientCG Bark012
+  cargonet.jpg       rope                CC0 1.0 - from TextureCan (https://www.texturecan.com/details/424/)
+  ground_snow.jpg    snow_1              CC0 1.0 - from ambientCG Snow001
+  ground_gravel.jpg  gravel              CC0 1.0 - from ambientCG Rocks022
+  darkwood.jpg       wood_grain          BSD-2-Clause - made by j-meds, 2021
+  rockwall.jpg       rock_1              BSD-2-Clause - 117HD
+  marble.jpg         marble_1            BSD-2-Clause - 117HD
+  stone_tiles.jpg    worn_tiles          BSD-2-Clause - 117HD
+  pebblefloor.jpg    jagged_stone_tile   BSD-2-Clause - 117HD
+  canvas.jpg         burlap              BSD-2-Clause - 117HD
+  lava.jpg           hd_lava_1           BSD-2-Clause - 117HD
+  ground_grass.jpg   grass_1             BSD-2-Clause - 117HD
+  ground_dirt.jpg    dirt_1              BSD-2-Clause - 117HD
+  model_rock.jpg     rock_3              CC0 1.0 - from ambientCG Rock032 (grey detail for stone models)
+  model_grime.jpg    grunge_1            BSD-2-Clause - 117HD (grey wear for brown models)
+
+Normal maps (*_n.png), resized to 256 x 256 (and turned with their texture where
+it is turned), from the same sources and under the same licences:
+
+  wall_n.png, roof_n.png, ground_sand_n.png   ambientCG Bricks113A, RoofingTiles006,
+                                               Ground097 (NormalGL), CC0 1.0
+  wood2_n.png        wood_grain_3_n        CC0 1.0 (117HD, from ambientCG Wood060)
+  thatched_n.png     hd_hay_n              CC0 1.0 (117HD, from ambientCG ThatchedRoof002A)
+  bark_n.png         bark_n                CC0 1.0 (117HD, from ambientCG Bark012)
+  cargonet_n.png     rope_n                CC0 1.0 (117HD, from TextureCan)
+  ground_snow_n.png  snow_1_n              CC0 1.0 (117HD, from ambientCG Snow001)
+  ground_gravel_n.png gravel_n             CC0 1.0 (117HD, from ambientCG Rocks022)
+  stone_tiles_n.png  worn_tiles_n          BSD-2-Clause - 117HD
+  pebblefloor_n.png  jagged_stone_tile_n   BSD-2-Clause - 117HD
+  rockwall_n.png     rock_1_n              BSD-2-Clause - 117HD
+  ground_dirt_n.png  dirt_1_n              BSD-2-Clause - 117HD
+
+None of 117HD's textures that its notice lists as derived from Jagex's work, or
+that come with other terms, are included.
+
+The BSD-2-Clause textures above are under 117HD's licence, reproduced here as it
+requires:
+
+---------------------------------------------------------------------------
+BSD 2-Clause License
+
+Copyright (c) 2021, 117
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+---
+
+NOTE: This repository contains third-party assets not covered by the license
+above. See src/main/rs117.hd/scene/textures/000_licenses.txt for details.

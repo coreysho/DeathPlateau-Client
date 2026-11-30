@@ -141,6 +141,8 @@ jobs:
           - warriorsguild
           - gpunatives
           - gpuscene
+          - hddata
+          - hdscene
           - filestream
           - keyremapping
           - combatlevel

@@ -542,9 +542,266 @@ public class GpuPluginLive extends CourseCam {
 	 * Writes probe-<n>-<yaw>-software.png, -gpu.png and -diff.png, and the share of the viewport that
 	 * differs by more than 24/255.
 	 */
+	/**
+	 * WHICH WAY THE GAME'S MODELS FACE (DeathPlateau-Bugs#146). The HD shader lights a face by its
+	 * normal, (b - a) x (c - a) as Model.calculateNormals makes it; whether that points out of a real
+	 * model or into it depends on how the game's models are wound, which a hand-built cube cannot say.
+	 * Every Model standing in the scene: the share of its faces whose normal points away from its
+	 * middle. Mostly out - the normal is right; mostly in - it must be turned round.
+	 */
+	static void facing() throws Exception {
+		Class<?> gs = Class.forName("jagex2.client.plugin.builtin.GpuScene");
+		java.lang.reflect.Method normals = gs.getDeclaredMethod("normals", Model.class, int[][].class);
+		java.lang.reflect.Method faceNormal = gs.getDeclaredMethod("faceNormal", int.class);
+		normals.setAccessible(true);
+		faceNormal.setAccessible(true);
+		long out = 0, in = 0;
+		int models = 0;
+		java.util.Set<Object> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Object, Boolean>());
+		synchronized (LOCK) {
+			World3D scene = (World3D) get("scene");
+			for (int level = 0; level < 4; level++) {
+				for (int x = 0; x < 104; x++) {
+					for (int z = 0; z < 104; z++) {
+						jagex2.dash3d.Square sq = scene.field1018[level][x][z];
+						if (sq == null) {
+							continue;
+						}
+						java.util.List<Object> sources = new java.util.ArrayList<Object>();
+						if (sq.field1386 != null) {
+							sources.add(sq.field1386.field1537);
+						}
+						for (int i = 0; i < sq.field1390; i++) {
+							if (sq.field1391[i] != null) {
+								sources.add(sq.field1391[i].field80);
+							}
+						}
+						for (Object o : sources) {
+							if (!(o instanceof Model) || !seen.add(o)) {
+								continue;
+							}
+							Model m = (Model) o;
+							if (m.field1195 < 4 || m.field1199 < 4) {
+								continue;
+							}
+							int[][] v = new int[m.field1195][3];
+							float cx = 0, cy = 0, cz = 0;
+							for (int i = 0; i < m.field1195; i++) {
+								v[i][0] = m.field1196[i];
+								v[i][1] = m.field1197[i];
+								v[i][2] = m.field1198[i];
+								cx += v[i][0];
+								cy += v[i][1];
+								cz += v[i][2];
+							}
+							cx /= m.field1195;
+							cy /= m.field1195;
+							cz /= m.field1195;
+							normals.invoke(null, m, v);
+							for (int f = 0; f < m.field1199; f++) {
+								float[] n = (float[]) faceNormal.invoke(null, f);
+								int[] a = v[m.field1200[f]], b = v[m.field1201[f]], c = v[m.field1202[f]];
+								float dx = (a[0] + b[0] + c[0]) / 3f - cx, dy = (a[1] + b[1] + c[1]) / 3f - cy, dz = (a[2] + b[2] + c[2]) / 3f - cz;
+								float d = n[0] * dx + n[1] * dy + n[2] * dz;
+								if (d > 0) {
+									out++;
+								} else if (d < 0) {
+									in++;
+								}
+							}
+							models++;
+						}
+					}
+				}
+			}
+		}
+		check(String.format("the game's models face out the way the HD light takes them: %d models, %.0f%% of their faces point out",
+			models, 100.0 * out / Math.max(1, out + in)), models > 100 && out > (out + in) * 6 / 10, in + " point in");
+	}
+
+	/**
+	 * HD (DeathPlateau-Bugs#146): the HD plugin on the GPU plugin's picture. The same view with GPU
+	 * and with HD, and with HD's shadows off: HD really draws, the interface around the scene is the
+	 * client's own to the pixel, nothing in the scene goes missing, it is about as bright as the game,
+	 * shadows darken it, and HD off is plain GPU again.
+	 */
+	static void hd(final PluginManager pm) throws Exception {
+		say("hd: the HD plugin");
+		PluginManager.Entry hdEntry = null;
+		for (PluginManager.Entry e : pm.getPlugins()) {
+			if (e.key.equals("hd")) {
+				hdEntry = e;
+			}
+		}
+		check("the HD plugin is in the client, off by default", hdEntry != null && !hdEntry.isEnabled(), "");
+		if (hdEntry == null) {
+			return;
+		}
+		java.lang.reflect.Field pf = PluginManager.Entry.class.getDeclaredField("plugin");
+		pf.setAccessible(true);
+		Object hdPlugin = pf.get(hdEntry);
+		call("setDisplayMode", Integer.valueOf(0));        // fixed, which the masks below are for
+		waitFrames(60);
+		command("::tele " + teleArg(3222, 3218, 0));
+		waitFrames(120);
+		pinCamera = true;
+		waitFrames(30);
+		BufferedImage gpu = screen();
+		double gpuMs = sceneMs(60);
+		int[] frame;
+		synchronized (LOCK) {
+			frame = ((int[]) get("frameBuffer")).clone();
+		}
+
+		setOn(pm, hdEntry, true);
+		waitFrames(40);
+		Object scene = field(field(field(gpuPlugin(), "presenter"), "canvas"), "scene");
+		check("with HD on, the scene is drawn with the HD shader", Boolean.TRUE.equals(field(scene, "drewHd")), "");
+		compare("hd");                                     // the interface, against the client's own frame
+		BufferedImage lit = screen();
+		double hdMs = sceneMs(60);
+		ImageIO.write(gpu, "png", new File(out, "hd-gpu.png"));
+		ImageIO.write(lit, "png", new File(out, "hd-on.png"));
+
+		int w = Math.min(765, Math.min(gpu.getWidth(), lit.getWidth())), h = Math.min(503, Math.min(gpu.getHeight(), lit.getHeight()));
+		long around = 0, same = 0, inside = 0, lost = 0;
+		double gpuSum = 0, hdSum = 0;
+		for (int y = 0; y < h; y++) {
+			for (int x = 0; x < w; x++) {
+				int a = gpu.getRGB(x, y) & 0xFFFFFF, b = lit.getRGB(x, y) & 0xFFFFFF;
+				if (frame[y * 765 + x] != GpuHost.HOLE) {
+					around++;
+					same += a == b ? 1 : 0;
+					continue;
+				}
+				inside++;
+				gpuSum += luma(a);
+				hdSum += luma(b);
+				if (luma(a) > 12 && luma(b) < 3) {
+					lost++;                                 // drawn by GPU, black under HD
+				}
+			}
+		}
+		check(String.format("nothing in the scene goes missing under HD (%d of %d pixels drawn by GPU and black with HD)", lost, inside),
+			lost < inside / 200, "");
+		double ratio = hdSum / Math.max(1, gpuSum);
+		check(String.format("HD is about as bright as the game (%.2fx)", ratio), ratio > 0.8 && ratio < 1.4, "");
+		say(String.format("  the scene: %.1f ms a frame with GPU, %.1f ms with HD and its shadows (Medium)", gpuMs, hdMs));
+
+		set(hdPlugin, "shadows", "Off");
+		waitFrames(40);
+		BufferedImage flat = screen();
+		ImageIO.write(flat, "png", new File(out, "hd-noshadows.png"));
+		long changed = 0;
+		double flatSum = 0;
+		for (int y = 0; y < h; y++) {
+			for (int x = 0; x < w; x++) {
+				if (frame[y * 765 + x] != GpuHost.HOLE) {
+					continue;
+				}
+				int a = flat.getRGB(x, y) & 0xFFFFFF, b = lit.getRGB(x, y) & 0xFFFFFF;
+				changed += Math.abs(luma(a) - luma(b)) > 6 ? 1 : 0;
+				flatSum += luma(a);
+			}
+		}
+		check(String.format("the sun's shadows change the picture (%.1f%% of the scene) and darken it (%.0f -> %.0f)",
+			100.0 * changed / Math.max(1, inside), flatSum / Math.max(1, inside), hdSum / Math.max(1, inside)),
+			changed > inside / 100 && hdSum < flatSum, "");
+		set(hdPlugin, "shadows", "Medium");
+
+		// THE SKY (phase 3): towards the horizon at the longest draw distance, past the world's edge
+		// there is sky under HD - the colour the fog fades into - where GPU shows the black void.
+		int pitchWas = pinPitch, zoomWas = pinZoom;
+		pinPitch = 160;
+		pinZoom = -1800;
+		distance(52);
+		waitFrames(40);
+		BufferedImage far = screen();
+		ImageIO.write(far, "png", new File(out, "hd-far.png"));
+		int skyRgb = jagex2.client.plugin.PluginConfig.parseColour((String) field(hdPlugin, "skyColour"));
+		long skyPixels = 0, black = 0, top = 0;
+		for (int y = 4; y < 40; y++) {
+			for (int x = 4; x < 512; x++) {
+				int c = far.getRGB(x, y) & 0xFFFFFF;
+				top++;
+				int d = Math.max(Math.abs((c >> 16 & 255) - (skyRgb >> 16 & 255)),
+					Math.max(Math.abs((c >> 8 & 255) - (skyRgb >> 8 & 255)), Math.abs((c & 255) - (skyRgb & 255))));
+				skyPixels += d < 12 ? 1 : 0;
+				black += luma(c) < 4 ? 1 : 0;
+			}
+		}
+		check(String.format("past the world's edge is the sky, not the black void (top of the view: %.0f%% sky, %.1f%% black)",
+			100.0 * skyPixels / top, 100.0 * black / top), skyPixels > top / 20 && black < top / 100, "");
+		distance(25);
+		pinPitch = pitchWas;
+		pinZoom = zoomWas;
+		waitFrames(20);
+		facing();
+
+		setOn(pm, hdEntry, false);
+		waitFrames(40);
+		check("HD off: the plain GPU shader again", Boolean.FALSE.equals(field(scene, "drewHd")), "");
+		pinCamera = false;
+	}
+
+	/** The point lights the GPU scene found near the camera, by kind: what HD is lighting with. */
+	static String lightsNear() throws Exception {
+		Object scene = field(field(field(gpuPlugin(), "presenter"), "canvas"), "scene");
+		Object[] chunks = (Object[]) field(scene, "chunks");
+		java.util.Map<String, Integer> kinds = new java.util.TreeMap<String, Integer>();
+		int total = 0;
+		for (Object c : chunks) {
+			if (!Boolean.TRUE.equals(field(c, "near"))) {
+				continue;
+			}
+			for (Object o : (java.util.List<?>) field(c, "lights")) {
+				float[] l = (float[]) o;
+				String kind = String.format("reach %.0f, rgb %.2f/%.2f/%.2f", l[3] / 128f, l[4], l[5], l[6]);
+				kinds.put(kind, kinds.containsKey(kind) ? kinds.get(kind) + 1 : 1);
+				total++;
+			}
+		}
+		return "lights near: " + total + " " + kinds;
+	}
+
+	/** The textures on the ground within 4 tiles of the camera's tile, and how many tiles have each. */
+	static String texturesNear() throws Exception {
+		java.util.Map<Integer, Integer> seen = new java.util.TreeMap<Integer, Integer>();
+		synchronized (LOCK) {
+			World3D scene = (World3D) get("scene");
+			int cx = ((Integer) get("cameraX")) >> 7, cz = ((Integer) get("cameraZ")) >> 7;
+			for (int x = Math.max(0, cx - 4); x <= Math.min(103, cx + 4); x++) {
+				for (int z = Math.max(0, cz - 4); z <= Math.min(103, cz + 4); z++) {
+					jagex2.dash3d.Square sq = scene.field1018[0][x][z];
+					if (sq == null) {
+						continue;
+					}
+					if (sq.field1384 != null && sq.field1384.field62 >= 0) {
+						seen.put(sq.field1384.field62, seen.containsKey(sq.field1384.field62) ? seen.get(sq.field1384.field62) + 1 : 1);
+					}
+					if (sq.field1385 != null && sq.field1385.field911 != null) {
+						for (int t : sq.field1385.field911) {
+							if (t >= 0) {
+								seen.put(t, seen.containsKey(t) ? seen.get(t) + 1 : 1);
+							}
+						}
+					}
+				}
+			}
+		}
+		return "ground textures near: " + seen;
+	}
+
+	static double luma(int rgb) {
+		return 0.2126 * (rgb >> 16 & 255) + 0.7152 * (rgb >> 8 & 255) + 0.0722 * (rgb & 255);
+	}
+
 	static void probe(String spots) throws Exception {
 		command("::setvar tutorial 1000");
 		waitFrames(20);
+		if (Boolean.getBoolean("gpu.hd") && !Boolean.getBoolean("gpu.nofacing")) {
+			facing();
+		}
 		final PluginManager pm = (PluginManager) get("plugins");
 		PluginManager.Entry gpu = null;
 		for (PluginManager.Entry e : pm.getPlugins()) {
@@ -553,7 +810,43 @@ public class GpuPluginLive extends CourseCam {
 			}
 		}
 		final PluginManager.Entry entry = gpu;
+		PluginManager.Entry hd = null;
+		if (Boolean.getBoolean("gpu.hd")) {
+			for (PluginManager.Entry e : pm.getPlugins()) {
+				if (e.key.equals("hd")) {
+					hd = e;
+				}
+			}
+			say("  HD pictures too: " + (hd == null ? "NO HD PLUGIN IN THIS CLIENT" : "on"));
+		}
+		// -Dgpu.set="gpu:smoothBanding=true;hd:colourFilter=Sepia": plugin settings for these pictures
+		for (String set : System.getProperty("gpu.set", "").split(";")) {
+			if (set.indexOf(':') < 0 || set.indexOf('=') < 0) {
+				continue;
+			}
+			String key = set.substring(0, set.indexOf(':'));
+			String name = set.substring(set.indexOf(':') + 1, set.indexOf('='));
+			String value = set.substring(set.indexOf('=') + 1);
+			for (PluginManager.Entry e : pm.getPlugins()) {
+				if (e.key.equals(key)) {
+					java.lang.reflect.Field pf = PluginManager.Entry.class.getDeclaredField("plugin");
+					pf.setAccessible(true);
+					Object plugin = pf.get(e);
+					java.lang.reflect.Field f = plugin.getClass().getDeclaredField(name);
+					f.set(plugin, f.getType() == boolean.class ? (Object) Boolean.valueOf(value)
+						: f.getType() == int.class ? (Object) Integer.valueOf(value) : value);
+					say("  set " + key + "." + name + " = " + value);
+				}
+			}
+		}
 		pinCamera = true;
+		// -Dgpu.pitch=160 -Dgpu.zoom=-1800: a low, far camera, for long views (extended map loading)
+		if (System.getProperty("gpu.pitch") != null) {
+			pinPitch = Integer.getInteger("gpu.pitch").intValue();
+		}
+		if (System.getProperty("gpu.zoom") != null) {
+			pinZoom = Integer.getInteger("gpu.zoom").intValue();
+		}
 		int n = 0;
 		for (String spot : spots.split(";")) {
 			String[] p = spot.split(",");
@@ -601,6 +894,30 @@ public class GpuPluginLive extends CourseCam {
 				String name = "probe-" + n + "-" + yaw;
 				ImageIO.write(soft, "png", new File(out, name + "-software.png"));
 				ImageIO.write(shown, "png", new File(out, name + "-gpu.png"));
+				// -Dgpu.hd=true: the HD plugin's picture of the same view too (DeathPlateau-Bugs#146).
+				if (hd != null) {
+					setOn(pm, hd, true);
+					waitFrames(40);
+					if (yaw == 0) {
+						say("  " + lightsNear());
+						say("  " + texturesNear());
+					}
+					ImageIO.write(screen(), "png", new File(out, name + "-hd.png"));
+					// -Dgpu.hdtextures=true: and again with the HD textures setting on
+					if (Boolean.getBoolean("gpu.hdtextures")) {
+						java.lang.reflect.Field pf = PluginManager.Entry.class.getDeclaredField("plugin");
+						pf.setAccessible(true);
+						Object hdPlugin = pf.get(hd);
+						java.lang.reflect.Field on = hdPlugin.getClass().getDeclaredField("hdTextures");
+						on.setBoolean(hdPlugin, true);
+						waitFrames(30);
+						ImageIO.write(screen(), "png", new File(out, name + "-hdtex.png"));
+						on.setBoolean(hdPlugin, false);
+						waitFrames(10);
+					}
+					setOn(pm, hd, false);
+					waitFrames(10);
+				}
 				ImageIO.write(diff, "png", new File(out, name + "-diff.png"));
 				say(String.format("  %s at %s: %.1f%% of %d viewport pixels differ by more than 24/255", name, spot,
 					100.0 * off / Math.max(1, holes), holes));
@@ -713,11 +1030,24 @@ public class GpuPluginLive extends CourseCam {
 		waitFor("the GPU plugin " + (on ? "on" : "off"), 30000, () -> GpuHost.installed() == on);
 	}
 
-	/** The draw distance, set the way the F9 row sets it, between frames. */
+	/** Any plugin on or off, on the client thread, as its panel switch does it. */
+	static void setOn(final PluginManager pm, final PluginManager.Entry entry, final boolean on) throws Exception {
+		pm.invokeOnClientThread(new Runnable() {
+
+			public void run() {
+				pm.setEnabled(entry, on);
+			}
+		});
+		waitFrames(5);
+	}
+
+	/**
+	 * The draw distance, set the way the Display panel sets it: handed to the game thread. Called
+	 * from this thread it raced the game thread's own layout update - both rebuilt World3D's shared
+	 * visibility table at once, and one ran off the end of the other's (a soak, 30 Nov 2026).
+	 */
 	static void distance(int tiles) throws Exception {
-		synchronized (LOCK) {
-			call("setDrawDistance", Integer.valueOf(tiles));
-		}
+		((PluginManager) get("plugins")).setDrawDistance(tiles);
 		waitFrames(40);
 	}
 
@@ -954,6 +1284,7 @@ public class GpuPluginLive extends CourseCam {
 		welcome(pm);
 		crypt(pm, entry);
 		stuckDriver(pm, entry);
+		hd(pm);
 
 		pm.invokeOnClientThread(new Runnable() {
 

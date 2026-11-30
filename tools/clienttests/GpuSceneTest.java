@@ -54,13 +54,172 @@ public class GpuSceneTest {
 		check("and the river under it at level 0's (" + river + " of 6 corners)", river == 6, "heights " + bridge);
 		check("a plain upper floor is at its level's height, as ever", count(floor, DECK) == 6 && count(floor, WATER) == 6,
 			"heights " + floor);
+		// THE GROUND PUSHED BACK in the depth test (GROUND_SINK): its nudge, float 6, is negative, so a
+		// model whose feet reach below a slope still shows them (a blue dragon's legs, Taverly).
+		Field sinkField = Class.forName("jagex2.client.plugin.builtin.GpuScene").getDeclaredField("GROUND_SINK");
+		sinkField.setAccessible(true);
+		float sink = sinkField.getFloat(null);
+		int low = 0, lowSunk = 0, high = 0, highSunk = 0;
+		for (int[] p : ground) {
+			boolean sunk = p[3] == Math.round(sink);
+			if (p[1] == WATER) {
+				low++;
+				lowSunk += sunk ? 1 : 0;
+			} else if (p[1] == DECK) {
+				high++;
+				highSunk += sunk ? 1 : 0;
+			}
+		}
+		check("the ground is pushed back in the depth test (" + sink + "), so feet below a slope still show (" + lowSunk + " of "
+			+ low + " corners)", sink < -16f && low > 0 && lowSunk == low, "");
+		// BUT NOT AN UPPER FLOOR, nor a bridge's walkway: they sit on the tops of the walls and doors
+		// below, and pushed back past them those drew through the floor (Lumbridge castle, 30 Nov 2026).
+		check("an upper floor and a bridge's walkway are not pushed back (" + highSunk + " of " + high + " corners)",
+			high > 0 && highSunk == 0, "");
+		// yet still marked as ground (a nudge below 0), so the HD shader lights them as ground, not as
+		// a model's side (which took a third off an upstairs floor's sky light)
+		int marked = 0;
+		for (int[] p : ground) {
+			marked += p[4];
+		}
+		check("every floor, upstairs too, is marked as ground for HD's light (" + marked + " of " + ground.size() + " corners)",
+			marked == ground.size() && !ground.isEmpty(), "");
 
+		// A FACE PRIORITY STEP the graphics card can tell apart (PRIORITY_STEP): the star on Lumbridge
+		// castle's blue rugs is priority 1 in the rug's own plane, and at 0.01 a step the rug hid it.
+		// And no more than the gap between the decoration layers, so priority 11 reorders nothing.
+		Class<?> gs = Class.forName("jagex2.client.plugin.builtin.GpuScene");
+		Field stepField = gs.getDeclaredField("PRIORITY_STEP");
+		Field nudgeField = gs.getDeclaredField("NUDGE");
+		stepField.setAccessible(true);
+		nudgeField.setAccessible(true);
+		float step = stepField.getFloat(null);
+		float[] nudges = (float[]) nudgeField.get(null);
+		check("a face priority step is big enough to tell coplanar faces apart (" + step + ")", step >= 0.1f, "");
+		check("a wall decoration is drawn whole over its wall, as the game paints it: 16 units, the depth of the kitchen's pans ("
+			+ nudges[3] + ")", nudges[3] >= 16f && nudges[3] <= 32f, "");
+		check("and priority 11 stays under the gap between ground and wall decorations (" + 11 * step + " < "
+			+ (nudges[3] - nudges[2]) + ")", 11 * step < nudges[3] - nudges[2], "");
+		// and a model's face priority reaches its faces: two flat faces, priority 0 and priority 2
+		World3D rugScene = new World3D(new int[4][105][105], 104, 4, 104);
+		jagex2.dash3d.Model rug = new jagex2.dash3d.Model(0);
+		rug.field1195 = 4;
+		rug.field1196 = new int[] { -60, 60, 60, -60 };
+		rug.field1197 = new int[] { 0, 0, 0, 0 };
+		rug.field1198 = new int[] { -60, -60, 60, 60 };
+		rug.field1199 = 2;
+		rug.field1200 = new int[] { 0, 0 };
+		rug.field1201 = new int[] { 1, 2 };
+		rug.field1202 = new int[] { 2, 3 };
+		rug.faceColour = new int[] { 21140, 9145 };
+		rug.field1207 = new int[] { 0, 2 };
+		rug.field1212 = new int[0];
+		rug.field1213 = new int[0];
+		rug.field1214 = new int[0];
+		rug.calculateNormals(64, 768, -50, -10, -50, true);
+		rugScene.method287(0, 51, 52, 1, 1, 51 * 128 + 64, 52 * 128 + 64, 0, rug, 0, false, 0x77, (byte) 0);
+		java.util.Set<Float> faceNudges = new java.util.TreeSet<Float>();
+		Object rugChunk = makeAndBuild(rugScene, 6, 6);
+		Object rugMesh = get(get(rugChunk, "built"), "solid");
+		float[] rv = (float[]) get(rugMesh, "v");
+		int rn = (Integer) get(rugMesh, "n");
+		Field floatsField = gs.getDeclaredField("FLOATS");
+		floatsField.setAccessible(true);
+		int stride = floatsField.getInt(null);
+		for (int i = 0; i + stride <= rn; i += stride) {
+			faceNudges.add(rv[i + 6]);
+		}
+		check("a model's face priority moves its face nearer by that many steps (nudges " + faceNudges + ")",
+			faceNudges.size() == 2 && faceNudges.contains(0f) && faceNudges.contains(2 * step), "");
+
+		// THE TILE PAINT ORDER (TILE_STEP): World3D paints far tiles first, so of two things in all
+		// but the same place the nearer tile's shows - the Port Sarim ships' porthole glass, 4 units
+		// behind the trim of the hull piece on the next tile (2 priority steps more).
+		Field tileField = gs.getDeclaredField("TILE_STEP");
+		tileField.setAccessible(true);
+		float tileStep = tileField.getFloat(null);
+		Field vertexField = gs.getDeclaredField("VERTEX");
+		vertexField.setAccessible(true);
+		String vertex = (String) vertexField.get(null);
+		check("a tile further from the camera is pushed back by TILE_STEP a tile (" + tileStep + ")",
+			vertex.contains("- " + tileStep + " * float(max(abs(t.x - reach.x), abs(t.y - reach.y)))"), "");
+		check("more than the porthole's 4 units and 2 priority steps, and well under a tile", tileStep > 4f + 2 * step && tileStep <= 16f,
+			"TILE_STEP " + tileStep);
+		// and only in front of the camera: behind it a push back flung vertices across the screen
+		check("a nudge moves only vertices in front of the camera", vertex.contains("depth > max(nudge, 0.0) + 1.0 ?"), "");
+
+		far();
 		failures();
 		memory(scene);
 		distance();
 
 		System.out.println(ok + " ok, " + bad + " FAIL");
 		System.exit(bad == 0 ? 0 : 1);
+	}
+
+	/**
+	 * EXTENDED MAP LOADING (FarScene): a draw-only scene wider than the game's 104 tiles. World decodes
+	 * a tile past 103 there (it used to drop it); the GPU draws its chunks outside the game's scene
+	 * only, moved into the game's scene's tiles (west and south of it go negative).
+	 */
+	static void far() throws Exception {
+		int[][][] heights = new int[4][121][121];
+		jagex2.dash3d.World wide = new jagex2.dash3d.World(heights, new byte[4][120][120], 120, 120);
+		wide.method31(0, 0, new jagex2.io.Packet(new byte[] { 1, 10 }), 0, 110, 0, 5);
+		check("a draw-only scene 120 tiles wide keeps a tile at x 110 (height " + heights[0][110][5] + ")", heights[0][110][5] == -80, "");
+		int[][][] narrow = new int[4][105][105];
+		new jagex2.dash3d.World(narrow, new byte[4][104][104], 104, 104).method31(0, 0, new jagex2.io.Packet(new byte[] { 1, 10 }), 0,
+			103, 0, 5);
+		check("and the game's own 104 still keeps x 103 as ever", narrow[0][103][5] == -80, "");
+
+		// a far scene 8 tiles wider each side: a tile at its (2, 2) is the game's (-6, -6); its (60, 60)
+		// is inside the game's scene and not the far scene's to draw
+		int m = 8, size = 104 + 2 * m;
+		int[][][] fh = new int[4][size + 1][size + 1];
+		World3D far = new World3D(fh, size, 4, size);
+		tile(far, 0, 2, 2, 8000);
+		tile(far, 0, 60, 60, 8000);
+		Class<?> gs = Class.forName("jagex2.client.plugin.builtin.GpuScene");
+		Constructor<?> make = gs.getDeclaredConstructor();
+		make.setAccessible(true);
+		Object gpu = make.newInstance();
+		Method prepareFar = gs.getDeclaredMethod("prepareFar", World3D.class, int.class, int.class, int.class, int.class, int.class);
+		prepareFar.setAccessible(true);
+		prepareFar.invoke(gpu, far, m, 1, 0, 0, 60);
+		Object[] chunks = (Object[]) get(gpu, "farChunks");
+		int sideChunks = (Integer) staticGet(gs, "FAR_CHUNKS");
+		Object corner = chunks[0];
+		Object inside = chunks[(60 / 8) * sideChunks + 60 / 8];
+		Object mesh = get(get(corner, "built"), "ground");
+		float[] v = (float[]) get(mesh, "v");
+		int n = (Integer) get(mesh, "n");
+		boolean shifted = n > 0;
+		for (int i = 0; i + 24 <= n; i += 24) {
+			shifted &= v[i] >= -6 * 128 && v[i] <= -5 * 128 && v[i + 2] >= -6 * 128 && v[i + 2] <= -5 * 128 && v[i + 7] == -6 && v[i + 8] == -6;
+		}
+		check("the far scene's corner chunk is drawn, moved into the game's scene's tiles (-6, -6)",
+			Boolean.TRUE.equals(get(corner, "near")) && shifted, n + " floats");
+		check("and a far chunk inside the game's scene is not drawn (the game's own is)", Boolean.FALSE.equals(get(inside, "near")), "");
+		Class<?> fs = Class.forName("jagex2.client.FarScene");
+		Method want = fs.getDeclaredMethod("want", int.class);
+		want.invoke(null, 13);
+		int a = (Integer) staticGet(fs, "wanted");
+		want.invoke(null, 99);
+		int b = (Integer) staticGet(fs, "wanted");
+		want.invoke(null, 0);
+		check("the setting is taken in whole chunks, at most 40 tiles (13 -> " + a + ", 99 -> " + b + ")", a == 8 && b == 40, "");
+		Field vertexField = gs.getDeclaredField("VERTEX");
+		vertexField.setAccessible(true);
+		String vertex = (String) vertexField.get(null);
+		check("the shader draws past the game's 104 tiles, out to the far plane at 92 tiles across a diagonal",
+			vertex.contains("if (t.x < reach.x - reach.z || t.x >= reach.x + reach.z") && !vertex.contains("min(104")
+				&& vertex.contains("F = 32768.0"), "");
+	}
+
+	static Object staticGet(Class<?> c, String name) throws Exception {
+		Field f = c.getDeclaredField(name);
+		f.setAccessible(true);
+		return f.get(null);
 	}
 
 	/**
@@ -127,6 +286,27 @@ public class GpuSceneTest {
 		prepare.invoke(gpu, makeFrame.newInstance(), scene, 50 * 128, -600, 45 * 128, 0, 300, 3, 25, 512, 256, 167, 0, 0, 512, 334);
 		check("a chunk is built once and kept while nothing on it changes (" + built + " builds)", built > 0
 			&& (Integer) get(chunk, "version") == built, "now " + get(chunk, "version"));
+		// AT MOST BUILD_BUDGET CHUNKS A FRAME (#137, #146): a fresh scene builds the nearest first and the
+		// rest over the next frames, so their meshes never all sit in memory at once.
+		Object fresh = make.newInstance();
+		Field rebuiltField = gs.getDeclaredField("rebuilt");
+		rebuiltField.setAccessible(true);
+		Field budgetField = gs.getDeclaredField("BUILD_BUDGET");
+		budgetField.setAccessible(true);
+		int budget = budgetField.getInt(null);
+		prepare.invoke(fresh, makeFrame.newInstance(), scene, 50 * 128, -600, 45 * 128, 0, 300, 3, 25, 512, 256, 167, 0, 0, 512, 334);
+		int first = rebuiltField.getInt(fresh);
+		Object[] freshChunks = (Object[]) get(fresh, "chunks");
+		check("a fresh scene builds at most " + budget + " chunks in its first frame (" + first + ")", first == budget, "");
+		check("the camera's own chunk among them", (Integer) get(freshChunks[6 * 13 + 5], "version") == 1, "");
+		int frames = 1, more;
+		do {
+			prepare.invoke(fresh, makeFrame.newInstance(), scene, 50 * 128, -600, 45 * 128, 0, 300, 3, 25, 512, 256, 167, 0, 0, 512, 334);
+			more = rebuiltField.getInt(fresh);
+			frames++;
+		} while (more > 0 && frames < 50);
+		check("and the rest over the next frames (" + frames + " in all), then nothing more", more == 0 && frames > 2 && frames < 20, "");
+
 		Field again = gs.getDeclaredField("rebuildAll");
 		again.setAccessible(true);
 		again.setBoolean(gpu, true);
@@ -210,6 +390,22 @@ public class GpuSceneTest {
 		scene.method279(level, x, z, 0, 0, -1, 0, 0, 0, 0, hsl, hsl, hsl, hsl, 0, 0, 0, 0, 0x00FF00, 0x00FF00);
 	}
 
+	/** GpuScene's own build of one chunk, the chunk itself. */
+	static Object makeAndBuild(World3D scene, int cx, int cz) throws Exception {
+		Class<?> gs = Class.forName("jagex2.client.plugin.builtin.GpuScene");
+		Class<?> chunkClass = Class.forName("jagex2.client.plugin.builtin.GpuScene$Chunk");
+		Constructor<?> make = gs.getDeclaredConstructor();
+		make.setAccessible(true);
+		Object gpu = make.newInstance();
+		Constructor<?> makeChunk = chunkClass.getDeclaredConstructor();
+		makeChunk.setAccessible(true);
+		Object chunk = makeChunk.newInstance();
+		Method build = gs.getDeclaredMethod("build", World3D.class, int.class, int.class, chunkClass);
+		build.setAccessible(true);
+		build.invoke(gpu, scene, cx, cz, chunk);
+		return chunk;
+	}
+
 	/** GpuScene's own build of one chunk; every ground vertex as { x, y, z }. */
 	static List<int[]> build(World3D scene, int cx, int cz) throws Exception {
 		Class<?> gs = Class.forName("jagex2.client.plugin.builtin.GpuScene");
@@ -232,7 +428,7 @@ public class GpuSceneTest {
 		int stride = floats.getInt(null);
 		List<int[]> out = new ArrayList<int[]>();
 		for (int i = 0; i + stride <= n; i += stride) {
-			out.add(new int[] { Math.round(v[i]), Math.round(v[i + 1]), Math.round(v[i + 2]) });
+			out.add(new int[] { Math.round(v[i]), Math.round(v[i + 1]), Math.round(v[i + 2]), Math.round(v[i + 6]), v[i + 6] < 0f ? 1 : 0 });
 		}
 		return out;
 	}
