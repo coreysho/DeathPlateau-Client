@@ -2377,4 +2377,96 @@ public final class PluginContext {
 			this.client.redrawChatback = true;
 		}
 	}
+
+	// ------------------------------------------------------------------ level 18: Chat history, Chat filter
+
+	/**
+	 * Puts a chat message back in the chatbox as if it had just arrived - wrapped, filtered and
+	 * coloured like any other line - but WITHOUT posting a ChatMessage for it, so nothing notifies,
+	 * answers or records it twice. Chat history's restore after a login. {@code channel} is a clan
+	 * line's channel name (type 11), ignored for every other type. Nothing is sent.
+	 */
+	public void restoreChatMessage(String sender, String message, int type, String channel) {
+		if (this.manager != null && message != null) {
+			this.manager.replayChatMessage(sender, message, type, channel);
+		}
+	}
+
+	/**
+	 * Takes one message out of the chatbox, every line it was wrapped onto, by its
+	 * {@link jagex2.client.plugin.event.ChatMessage#id}. False when it has already gone. On this
+	 * screen only - Chat filter collapsing a repeat into the newest copy.
+	 */
+	public boolean removeChatMessage(int id) {
+		return this.client.removeMessage(id);
+	}
+
+	/**
+	 * Takes every line of these message types out of the chatbox - Chat history's "Clear history".
+	 * Returns how many lines went. On this screen only; nothing is sent.
+	 */
+	public int clearChatMessages(int[] types) {
+		return types == null ? 0 : this.client.clearMessages(types);
+	}
+
+	/** A clan line's channel name, by its message number, or "" for any other line or one gone. */
+	public String getChatChannel(int id) {
+		String channel = this.client.messageChannelOf(id);
+		return channel == null ? "" : channel;
+	}
+
+	/**
+	 * Whether this name is on the player's friend list - only the list: unlike the game's own
+	 * "may their chat reach me", your own name is not a friend. Icon tags and underscores are
+	 * allowed in the name.
+	 */
+	public boolean isFriend(String name) {
+		String plain = displayName(name);
+		return plain.length() > 0 && this.client.isOnFriendList(plain);
+	}
+
+	/** Whether this name is in the clan channel the player is in now. */
+	public boolean isClanMember(String name) {
+		String plain = displayName(name);
+		return plain.length() > 0 && this.client.isClanMember(plain);
+	}
+
+	private static String displayName(String name) {
+		return name == null ? "" : name.replaceAll("@[a-z0-9]{3}@", "").replace('_', ' ').trim();
+	}
+
+	/**
+	 * Who the private message being typed goes to, or "" when no private message is being typed.
+	 * RuneLite's PM target cycling reads it to know where in the list it is.
+	 */
+	public String getPrivateMessageTarget() {
+		if (!this.client.showSocialInput || this.client.socialInputType != 3 || this.client.socialName37 == 0L) {
+			return "";
+		}
+		return jagex2.jstring.JString.formatDisplayName(jagex2.jstring.JString.fromBase37(this.client.socialName37));
+	}
+
+	/**
+	 * Changes who the private message being typed goes to, keeping what has been typed so far, and
+	 * the prompt above it with it. Only while a private message is being typed; false otherwise.
+	 *
+	 * NOTHING IS SENT. The message still goes only when the player presses Enter, to whoever the
+	 * prompt names by then - this changes a box on the screen, the way Tab already opens one to
+	 * the last person who messaged you.
+	 */
+	public boolean setPrivateMessageTarget(String name) {
+		String plain = displayName(name);
+		if (plain.length() == 0 || !this.client.showSocialInput || this.client.socialInputType != 3) {
+			return false;
+		}
+		long name37 = jagex2.jstring.JString.toBase37(plain);
+		if (name37 == 0L) {
+			return false;
+		}
+		this.client.socialName37 = name37;
+		// Client's own wording for the prompt (its Tab reply and the friends list's Message).
+		this.client.socialMessage = "Enter message to send to " + jagex2.jstring.JString.formatDisplayName(jagex2.jstring.JString.fromBase37(name37));
+		this.client.redrawChatback = true;
+		return true;
+	}
 }

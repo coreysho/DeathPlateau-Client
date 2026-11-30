@@ -119,6 +119,10 @@ public final class PluginManager {
 		// Notes round: RuneLite's Friend Notes and Notes.
 		"jagex2.client.plugin.builtin.FriendNotesPlugin",
 		"jagex2.client.plugin.builtin.NotesPlugin",
+		// Chat round: RuneLite's Chat History, Chat Filter and Chat Color.
+		"jagex2.client.plugin.builtin.ChatHistoryPlugin",
+		"jagex2.client.plugin.builtin.ChatFilterPlugin",
+		"jagex2.client.plugin.builtin.ChatColorPlugin",
 		// In src/gpu/java with LWJGL (DeathPlateau-Bugs#131). Loaded by name like the rest, so a build
 		// without it - every test runner that compiles src/main/java alone - just has no GPU row.
 		"jagex2.client.plugin.builtin.GpuPlugin"
@@ -1127,7 +1131,8 @@ public final class PluginManager {
 	}
 
 	public void onChatMessage(String sender, String message, int type) {
-		if (this.idle() || this.postingChat) {
+		if (this.idle() || this.postingChat || this.replayingChat) {
+			// (Chat history: a line put back after a login is not news - replayChatMessage.)
 			// A plugin answering a message with a message of its own re-enters addMessage, which
 			// posts again. Without this guard a handler that replies to everything - including its
 			// own reply - recurses until the stack gives out. The reply still reaches the chatbox;
@@ -1991,5 +1996,126 @@ public final class PluginManager {
 		} catch (Throwable error) {
 			DevLog.log("PLUGIN", "a plugin's text input threw", error);
 		}
+	}
+
+	// ---- Chat history, Chat filter, Chat colour (API 18).
+
+	/** True while Chat history is putting a line back (replayChatMessage): no event, no counting. */
+	private boolean replayingChat;
+
+	/**
+	 * What a message should say in the chatbox, or null to leave it out (Plugin.filterChatMessage),
+	 * each running plugin given the answer of the one before. Asked by Client.addMessage. One that
+	 * throws is logged and skipped - a broken filter must not cost anybody a line of chat.
+	 */
+	public String filterChatMessage(String sender, String message, int type) {
+		if (this.idle() || message == null) {
+			return message;
+		}
+		int id = this.client == null ? 0 : this.client.lastMessageId + 1;
+		String out = message;
+		for (int i = 0; i < this.entries.size() && out != null; i++) {
+			Entry entry = this.entries.get(i);
+			if (!entry.enabled) {
+				continue;
+			}
+			try {
+				out = entry.plugin.filterChatMessage(id, sender == null ? "" : sender, out, type, this.replayingChat);
+			} catch (Throwable error) {
+				DevLog.log("PLUGIN", entry.name + " threw filtering a chat line", error);
+			}
+		}
+		return out;
+	}
+
+	/** The words to show over a player's head, or null for none (Plugin.filterOverheadText). */
+	public String filterOverheadText(String sender, String message) {
+		if (this.idle() || message == null) {
+			return message;
+		}
+		String out = message;
+		for (int i = 0; i < this.entries.size() && out != null; i++) {
+			Entry entry = this.entries.get(i);
+			if (!entry.enabled) {
+				continue;
+			}
+			try {
+				out = entry.plugin.filterOverheadText(sender == null ? "" : sender, out);
+			} catch (Throwable error) {
+				DevLog.log("PLUGIN", entry.name + " threw filtering overhead text", error);
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * The colour one part of a chat line is drawn in, or {@code normal} when no running plugin
+	 * answers (Plugin.chatPartColour). Asked by the client for each line as the chatbox is drawn.
+	 */
+	public int chatPartColour(int type, boolean examine, int part, String sender, int normal) {
+		if (this.idle()) {
+			return normal;
+		}
+		for (int i = 0; i < this.entries.size(); i++) {
+			Entry entry = this.entries.get(i);
+			if (!entry.enabled) {
+				continue;
+			}
+			try {
+				int colour = entry.plugin.chatPartColour(type, examine, part, sender == null ? "" : sender);
+				if (colour >= 0) {
+					return colour & 0xFFFFFF;
+				}
+			} catch (Throwable error) {
+				DevLog.log("PLUGIN", entry.name + " threw colouring a chat line", error);
+			}
+		}
+		return normal;
+	}
+
+	/**
+	 * Puts a message back in the chatbox through the client's own path - wrapped, filtered and
+	 * coloured like any other - without posting ChatMessage for it, so nothing notifies, answers
+	 * or records it a second time. Chat history's restore after a login.
+	 */
+	void replayChatMessage(String sender, String message, int type, String channel) {
+		if (this.client == null || message == null) {
+			return;
+		}
+		boolean was = this.replayingChat;
+		this.replayingChat = true;
+		try {
+			this.client.restoreMessage(sender == null ? "" : sender, message, type, channel);
+		} finally {
+			this.replayingChat = was;
+		}
+	}
+
+	/** Whether a line being added now is a replay (replayChatMessage). */
+	boolean isReplayingChat() {
+		return this.replayingChat;
+	}
+
+	/**
+	 * The rows the running plugins want on the menu over a chat line (tab -1) or a chat button
+	 * (tab 0-5): a {@link jagex2.client.plugin.event.ChatMenuOpening} is posted and whatever was
+	 * added to it is handed back, top first. Asked by the client while it builds the menu.
+	 */
+	public List<String> chatMenuOptions(int tab, int messageId, int type, String sender, String text) {
+		if (this.idle()) {
+			return Collections.<String>emptyList();
+		}
+		jagex2.client.plugin.event.ChatMenuOpening event = new jagex2.client.plugin.event.ChatMenuOpening(
+			tab, messageId, type, sender, text);
+		this.bus.post(event);
+		return event.options();
+	}
+
+	/** One of those rows was chosen. */
+	public void onChatMenuOption(String option, int tab, int messageId, int type, String sender, String text) {
+		if (this.idle()) {
+			return;
+		}
+		this.bus.post(new jagex2.client.plugin.event.ChatMenuOptionClicked(option, tab, messageId, type, sender, text));
 	}
 }

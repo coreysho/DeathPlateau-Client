@@ -247,6 +247,21 @@ package jagex2.client.plugin;
  *         box over the chat (the "Enter name" one), handed back on Enter.</li>
  *     <li>Notes: {@code ConfigList.textArea}, {@code textAreaText} and {@code onTextArea} - a page
  *         that is one box of free text, as RuneLite's Notes panel is.</li>
+ *     <li>Chat history, Chat filter and Chat colour: {@code Plugin.filterChatMessage} (what a
+ *         chat message says in the chatbox, or null to leave it out - asked as it arrives, while
+ *         ChatMessage still reports what really arrived), {@code Plugin.filterOverheadText} (the
+ *         same for the words over a player's head), and {@code Plugin.chatPartColour} with
+ *         {@code Plugin.CHAT_TEXT}, {@code CHAT_NAME} and {@code CHAT_CHANNEL} (the colour of a
+ *         line's words, its name or a clan line's channel, asked as the chatbox is drawn).</li>
+ *     <li>{@link jagex2.client.plugin.event.ChatMenuOpening} and
+ *         {@link jagex2.client.plugin.event.ChatMenuOptionClicked}: rows of a plugin's own on a
+ *         chat line or a button under the chatbox, never the left click and doing nothing in the
+ *         client - Copy to clipboard and Clear history.</li>
+ *     <li>{@code ctx.restoreChatMessage} (a line put back without an event),
+ *         {@code ctx.removeChatMessage}, {@code ctx.clearChatMessages}, {@code ctx.getChatChannel},
+ *         {@code ctx.isFriend}, {@code ctx.isClanMember}, and
+ *         {@code ctx.getPrivateMessageTarget} / {@code setPrivateMessageTarget} for the private
+ *         message being typed. On this screen only: nothing here sends anything.</li>
  *     </ul></dd>
  * </dl>
  */
