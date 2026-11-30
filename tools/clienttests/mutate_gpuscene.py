@@ -32,6 +32,13 @@ MUTS = [
      '\t\tlastFailure = null;\n\t\tpresenter = p;\n', '\t\tpresenter = p;\n'),
     (PLUGIN, 'the plugin saying only the render thread\'s reason',
      'Throwable why = p.failed != null ? p.failed : GpuHost.lastFailure();', 'Throwable why = p.failed;'),
+    # MEMORY: released once uploaded, built again for a new context.
+    (SCENE, 'an uploaded mesh keeping its floats',
+     '\t\t\tthis.v = EMPTY;\n', ''),
+    (SCENE, 'a scene told to build again building nothing',
+     'this.rebuildAll = false;\n\t\t\tfor (Chunk c : this.chunks) {\n\t\t\t\tc.fingerprint = Integer.MIN_VALUE;\n', 'this.rebuildAll = false;\n\t\t\tfor (Chunk c : this.chunks) {\n'),
+    (SCENE, 'the request to build again never cleared, so every frame builds everything',
+     '\t\t\tthis.rebuildAll = false;\n', ''),
 ]
 
 
