@@ -615,8 +615,109 @@ public class GpuPluginLive extends CourseCam {
 				}
 			}
 		}
-		say(String.format("  facing: %d models, %d faces point out of their model, %d into it (%.0f%% out)", models, out, in,
-			100.0 * out / Math.max(1, out + in)));
+		check(String.format("the game's models face out the way the HD light takes them: %d models, %.0f%% of their faces point out",
+			models, 100.0 * out / Math.max(1, out + in)), models > 100 && out > (out + in) * 6 / 10, in + " point in");
+	}
+
+	/**
+	 * HD (DeathPlateau-Bugs#146): the HD plugin on the GPU plugin's picture. The same view with GPU
+	 * and with HD, and with HD's shadows off: HD really draws, the interface around the scene is the
+	 * client's own to the pixel, nothing in the scene goes missing, it is about as bright as the game,
+	 * shadows darken it, and HD off is plain GPU again.
+	 */
+	static void hd(final PluginManager pm) throws Exception {
+		say("hd: the HD plugin");
+		PluginManager.Entry hdEntry = null;
+		for (PluginManager.Entry e : pm.getPlugins()) {
+			if (e.key.equals("hd")) {
+				hdEntry = e;
+			}
+		}
+		check("the HD plugin is in the client, off by default", hdEntry != null && !hdEntry.isEnabled(), "");
+		if (hdEntry == null) {
+			return;
+		}
+		java.lang.reflect.Field pf = PluginManager.Entry.class.getDeclaredField("plugin");
+		pf.setAccessible(true);
+		Object hdPlugin = pf.get(hdEntry);
+		call("setDisplayMode", Integer.valueOf(0));        // fixed, which the masks below are for
+		waitFrames(60);
+		command("::tele " + teleArg(3222, 3218, 0));
+		waitFrames(120);
+		pinCamera = true;
+		waitFrames(30);
+		BufferedImage gpu = screen();
+		double gpuMs = sceneMs(60);
+		int[] frame;
+		synchronized (LOCK) {
+			frame = ((int[]) get("frameBuffer")).clone();
+		}
+
+		setOn(pm, hdEntry, true);
+		waitFrames(40);
+		Object scene = field(field(field(gpuPlugin(), "presenter"), "canvas"), "scene");
+		check("with HD on, the scene is drawn with the HD shader", Boolean.TRUE.equals(field(scene, "drewHd")), "");
+		compare("hd");                                     // the interface, against the client's own frame
+		BufferedImage lit = screen();
+		double hdMs = sceneMs(60);
+		ImageIO.write(gpu, "png", new File(out, "hd-gpu.png"));
+		ImageIO.write(lit, "png", new File(out, "hd-on.png"));
+
+		int w = Math.min(765, Math.min(gpu.getWidth(), lit.getWidth())), h = Math.min(503, Math.min(gpu.getHeight(), lit.getHeight()));
+		long around = 0, same = 0, inside = 0, lost = 0;
+		double gpuSum = 0, hdSum = 0;
+		for (int y = 0; y < h; y++) {
+			for (int x = 0; x < w; x++) {
+				int a = gpu.getRGB(x, y) & 0xFFFFFF, b = lit.getRGB(x, y) & 0xFFFFFF;
+				if (frame[y * 765 + x] != GpuHost.HOLE) {
+					around++;
+					same += a == b ? 1 : 0;
+					continue;
+				}
+				inside++;
+				gpuSum += luma(a);
+				hdSum += luma(b);
+				if (luma(a) > 12 && luma(b) < 3) {
+					lost++;                                 // drawn by GPU, black under HD
+				}
+			}
+		}
+		check(String.format("nothing in the scene goes missing under HD (%d of %d pixels drawn by GPU and black with HD)", lost, inside),
+			lost < inside / 200, "");
+		double ratio = hdSum / Math.max(1, gpuSum);
+		check(String.format("HD is about as bright as the game (%.2fx)", ratio), ratio > 0.8 && ratio < 1.4, "");
+		say(String.format("  the scene: %.1f ms a frame with GPU, %.1f ms with HD and its shadows (Medium)", gpuMs, hdMs));
+
+		set(hdPlugin, "shadows", "Off");
+		waitFrames(40);
+		BufferedImage flat = screen();
+		ImageIO.write(flat, "png", new File(out, "hd-noshadows.png"));
+		long changed = 0;
+		double flatSum = 0;
+		for (int y = 0; y < h; y++) {
+			for (int x = 0; x < w; x++) {
+				if (frame[y * 765 + x] != GpuHost.HOLE) {
+					continue;
+				}
+				int a = flat.getRGB(x, y) & 0xFFFFFF, b = lit.getRGB(x, y) & 0xFFFFFF;
+				changed += Math.abs(luma(a) - luma(b)) > 6 ? 1 : 0;
+				flatSum += luma(a);
+			}
+		}
+		check(String.format("the sun's shadows change the picture (%.1f%% of the scene) and darken it (%.0f -> %.0f)",
+			100.0 * changed / Math.max(1, inside), flatSum / Math.max(1, inside), hdSum / Math.max(1, inside)),
+			changed > inside / 100 && hdSum < flatSum, "");
+		set(hdPlugin, "shadows", "Medium");
+		facing();
+
+		setOn(pm, hdEntry, false);
+		waitFrames(40);
+		check("HD off: the plain GPU shader again", Boolean.FALSE.equals(field(scene, "drewHd")), "");
+		pinCamera = false;
+	}
+
+	static double luma(int rgb) {
+		return 0.2126 * (rgb >> 16 & 255) + 0.7152 * (rgb >> 8 & 255) + 0.0722 * (rgb & 255);
 	}
 
 	static void probe(String spots) throws Exception {
@@ -1062,6 +1163,7 @@ public class GpuPluginLive extends CourseCam {
 		welcome(pm);
 		crypt(pm, entry);
 		stuckDriver(pm, entry);
+		hd(pm);
 
 		pm.invokeOnClientThread(new Runnable() {
 
