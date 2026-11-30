@@ -645,6 +645,48 @@ public class GpuPluginLive extends CourseCam {
 		waitFrames(80);
 	}
 
+	/**
+	 * THE WELCOME SCREEN (the owner, 30 Nov 2026: "gpu off shows the login screen, gpu on does not").
+	 * The live server opens it after every login as a full-screen interface (login.rs2: if_openfull
+	 * inter_353 over inter_313, ids 17511 and 15244), which Client.drawGame draws straight to the
+	 * window. Opened here the same way, in the classic resizable layout: the GPU's canvas must step
+	 * aside for it, and come back with the scene when it closes.
+	 */
+	static void welcome(PluginManager pm) throws Exception {
+		call("setDisplayMode", Integer.valueOf(1));
+		waitFrames(60);
+		pm.invokeOnClientThread(new Runnable() {
+
+			public void run() {
+				set("fullscreenInterfaceId1", Integer.valueOf(15244));
+				set("fullscreenInterfaceId0", Integer.valueOf(17511));
+			}
+		});
+		waitFrames(60);
+		Object plugin = gpuPlugin();
+		Object presenter = field(plugin, "presenter");
+		java.awt.Component c = (java.awt.Component) field(presenter, "canvas");
+		BufferedImage drawn;
+		synchronized (LOCK) {
+			drawn = new BufferedImage(canvas.getWidth(), canvas.getHeight(), BufferedImage.TYPE_INT_RGB);
+			drawn.getGraphics().drawImage(canvas, 0, 0, null);
+		}
+		ImageIO.write(drawn, "png", new File(out, "welcome-software.png"));
+		check("the welcome screen after a login: the GPU's canvas steps aside for it", !c.isVisible() && GpuHost.installed(), "");
+		pm.invokeOnClientThread(new Runnable() {
+
+			public void run() {
+				set("fullscreenInterfaceId0", Integer.valueOf(-1));
+				set("fullscreenInterfaceId1", Integer.valueOf(-1));
+				set("redrawFrame", Boolean.TRUE);
+			}
+		});
+		waitFrames(80);
+		check("and comes back with the scene once it closes", c.isVisible(), "");
+		call("setDisplayMode", Integer.valueOf(0));
+		waitFrames(40);
+	}
+
 	/** The share of the viewport's pixels that differ from all four neighbours while those agree. */
 	static double speckle(BufferedImage img) {
 		int w = Math.min(516, img.getWidth() - 1), h = Math.min(336, img.getHeight() - 1);
@@ -909,6 +951,7 @@ public class GpuPluginLive extends CourseCam {
 
 		soak(pm, entry);
 		logoutAndBack(pm);
+		welcome(pm);
 		crypt(pm, entry);
 		stuckDriver(pm, entry);
 

@@ -207,6 +207,7 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 
 	public boolean present(int[] pixels, int width, int height, int dx, int dy, int dw, int dh, int windowW, int windowH,
 		boolean smooth) {
+		this.lastPresent = System.nanoTime();
 		boolean ingame = this.syncVisibility();
 		if (!ingame || !this.canvas.isVisible() || !this.canvas.isDisplayable() || this.canvas.getWidth() <= 0) {
 			return false;                                   // goes the old way: the canvas is not on the screen
@@ -255,7 +256,11 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 	 * canvas never goes while it is being drawn on. Game thread. Returns whether the game is on.
 	 */
 	boolean syncVisibility() {
-		boolean ingame = GpuHost.ingame();
+		// AND STILL HANDING FRAMES OVER. A path that draws straight to the window and is not
+		// known here - as the welcome screen was - stops calling present(); half a second of
+		// nothing while logged in is that, never a slow frame, and the canvas steps aside until
+		// frames come again (the next present() brings it back).
+		boolean ingame = GpuHost.ingame() && System.nanoTime() - this.lastPresent < 500000000L;
 		if (ingame == this.wantVisible) {
 			return ingame;
 		}
@@ -323,6 +328,9 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 
 	/** When the render under way began, or 0 when none is. Written by the render thread. */
 	private volatile long renderBegan;
+
+	/** When present() was last called, on any frame. Game thread. */
+	private long lastPresent = System.nanoTime();
 
 	/** Whether the canvas has been asked to show. Game thread. */
 	private boolean wantVisible;

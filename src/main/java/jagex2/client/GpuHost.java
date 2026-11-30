@@ -93,10 +93,15 @@ public final class GpuHost {
 		return base instanceof java.awt.Container ? (java.awt.Container) base : null;
 	}
 
-	/** Whether the game is logged in and drawing the world. */
+	/**
+	 * Whether the game is logged in and drawing the world - and handing its frames over. Not while a
+	 * full-screen interface is open: the welcome screen after a login is one, and Client.drawGame draws
+	 * those straight to the window and returns before any frame is handed over, so a GPU canvas left up
+	 * kept the last frame it had over it ("Loading - please wait", the owner, 30 Nov 2026).
+	 */
 	public static boolean ingame() {
 		Client c = client;
-		return c != null && c.ingame;
+		return c != null && c.ingame && c.fullscreenInterfaceId0 == -1;
 	}
 
 	/**
