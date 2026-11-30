@@ -272,8 +272,8 @@ final class GpuScene {
 	static final float INDOOR_SKY = 1.3f;
 
 	/** Underground: no sun, a dim cool sky light, and the torches doing the lighting. */
-	static final float UNDERGROUND_SKY = 0.7f;
-	static final float UNDERGROUND_LIGHTS = 1.3f;
+	static final float UNDERGROUND_SKY = 1.6f;
+	static final float UNDERGROUND_LIGHTS = 0.55f;
 
 	/** As many as the HD shader takes in one frame: the nearest to the camera. */
 	static final int MAX_LIGHTS = 32;
