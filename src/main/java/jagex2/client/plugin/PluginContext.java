@@ -2087,4 +2087,386 @@ public final class PluginContext {
 		int[] tabs = this.client.tabInterfaceId;
 		return tabs == null || tab < 0 || tab >= tabs.length ? -1 : tabs[tab];
 	}
+
+	// ------------------------------------------------------------------ level 18: Key Remapping
+
+	/**
+	 * Whether keys typed now go onto the public chat line: in game, with no other text box taking
+	 * them (see {@link #isTextInputOpen()}), no conversation in the chatbox and no full-screen
+	 * interface. The client's own test, the one its key loop makes before it adds a key to the line.
+	 *
+	 * Safe to ask from {@link Plugin#remapKey}'s input thread: it reads a few fields and changes
+	 * nothing.
+	 */
+	public boolean isChatInputFocused() {
+		return this.client.isChatLineFocused();
+	}
+
+	/**
+	 * Whether a text box OTHER than the chat line is taking typed keys: a friend's name or a
+	 * private message, "Enter amount", a name, the bank search, the report-abuse name, the bank
+	 * PIN keypad, or the in-game plugin and settings panels. A plugin that remaps keys leaves every
+	 * key alone while this is true. (The plugin sidebar's own text boxes never send keys to the
+	 * game at all.) Safe on the input thread.
+	 */
+	public boolean isTextInputOpen() {
+		return this.client.isTypingElsewhere();
+	}
+
+	/** What is typed on the chat line so far, without the "*" cursor. "" when nothing is. */
+	public String getChatInput() {
+		String typed = this.client.chatTyped;
+		return typed == null ? "" : typed;
+	}
+
+	/** Empties the chat line, as sending it does. Nothing is sent. Game thread only. */
+	public void clearChatInput() {
+		this.client.chatTyped = "";
+		this.client.redrawChatback = true;
+	}
+
+	/**
+	 * Shows a side tab, as clicking its icon does - 0 combat, 1 skills, 2 quests, 3 inventory, 4
+	 * worn equipment, 5 prayer, 6 magic, 7 clan chat, 8 friends, 9 ignore, 10 logout, 11 options,
+	 * 12 emotes, 13 music (DeathPlateau-Content scripts/general/configs/tabs.constant). Nothing is
+	 * sent: which tab is showing is the client's business. False for a tab the server has given no
+	 * interface, which has no icon to click either. Game thread only.
+	 */
+	public boolean openTab(int tab) {
+		return this.client.openTab(tab);
+	}
+
+	/** Which side tab is showing, as {@link #openTab} numbers them. */
+	public int getSelectedTab() {
+		return this.client.selectedTab;
+	}
+
+	// ------------------------------------------------------------------ level 18: Combat Level
+
+	/**
+	 * Your own combat level, as the server last sent it with your appearance - the number the
+	 * combat tab's "Combat Lvl:" shows and the one other players see. 0 before there is a player.
+	 */
+	public int getCombatLevel() {
+		ClientPlayer self = Client.localPlayer;
+		return self == null ? 0 : self.field1675;
+	}
+
+	/**
+	 * Where a component of the side panel that is showing is, as {x, y, width, height} in the
+	 * sidebar's own coordinates (an {@link Overlay#LAYER_SIDEBAR} overlay's, and
+	 * {@link #getSidebarMouseX()}'s); null when it is not on the tab that is open. The sidebar
+	 * twin of {@link #getComponentBounds}.
+	 */
+	public int[] getSidebarComponentBounds(int comId) {
+		int root = this.client.sidebarInterfaceId != -1 ? this.client.sidebarInterfaceId
+			: this.client.selectedTab >= 0 && this.client.selectedTab < this.client.tabInterfaceId.length
+				? this.client.tabInterfaceId[this.client.selectedTab] : -1;
+		Component open = root == -1 ? null : component(root);
+		Component com = component(comId);
+		int[] at = new int[2];
+		if (open == null || com == null || !locate(0, 0, open, 0, comId, at)) {
+			return null;
+		}
+		return new int[] { at[0], at[1], com.width, com.height };
+	}
+
+	/**
+	 * The interface the server has laid over the game view with if_openoverlay - the Wilderness
+	 * level, a minigame's scoreboard - or -1 for none.
+	 */
+	public int getOverlayInterfaceId() {
+		return this.client.viewportOverlayInterfaceId;
+	}
+
+	/**
+	 * Where a component of that overlay interface is drawn, as {x, y, width, height} in the
+	 * coordinates an {@link Overlay#LAYER_SCREEN} overlay draws in; null when it is not part of
+	 * the overlay that is open.
+	 *
+	 * IN THE RESIZABLE MODES THE OVERLAY MOVES. The client keeps each of its top-level pieces on the
+	 * side of the view it was laid out on (Client.drawViewportOverlay), so the Wilderness level,
+	 * which sits bottom right of the 512x334 view, stays bottom right of a bigger one. This applies
+	 * the same rule, so a plugin drawing beside such a piece stays beside it.
+	 */
+	public int[] getOverlayComponentBounds(int comId) {
+		Component root = this.client.viewportOverlayInterfaceId == -1 ? null : component(this.client.viewportOverlayInterfaceId);
+		Component com = component(comId);
+		if (root == null || com == null || root.type != 0 || root.children == null || root.childX == null || root.childY == null) {
+			return null;
+		}
+		int[] shift = this.client.viewportOverlayShift();
+		for (int i = 0; i < root.children.length; i++) {
+			Component child = component(root.children[i]);
+			if (child == null) {
+				continue;
+			}
+			int x = root.childX[i];
+			int y = root.childY[i];
+			// Client.drawViewportOverlay: right of the middle moves with the right edge, below it
+			// with the bottom.
+			if (x + child.width / 2 > root.width / 2) {
+				x += shift[0];
+			}
+			if (y + child.height / 2 > root.height / 2) {
+				y += shift[1];
+			}
+			x += child.field710;
+			y += child.field741;
+			if (child.id == comId) {
+				return new int[] { x, y, com.width, com.height };
+			}
+			int[] at = new int[2];
+			if (child.type == 0 && locate(y, x, child, child.field713, comId, at)) {
+				return new int[] { at[0], at[1], com.width, com.height };
+			}
+		}
+		return null;
+	}
+
+	// ------------------------------------------------------------------ level 18: Friend Notes
+
+	/**
+	 * Every name on the friends list, in the order the list shows them, or null while the list is
+	 * not loaded - at login, after a reconnect, on the login screen.
+	 *
+	 * NULL AND NOT EMPTY, because "nobody on the list" and "the list has not arrived yet" are
+	 * different answers, and a plugin that took the second for the first would think every friend
+	 * had just been removed. The client's own friends tab draws nothing in the same state
+	 * (friendlistStatus is not 2).
+	 */
+	public List<String> getFriendNames() {
+		if (!this.isLoggedIn() || this.client.friendlistStatus != 2 || this.client.friendName == null) {
+			return null;
+		}
+		List<String> out = new ArrayList<String>(this.client.friendCount);
+		for (int i = 0; i < this.client.friendCount && i < this.client.friendName.length; i++) {
+			if (this.client.friendName[i] != null) {
+				out.add(this.client.friendName[i]);
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * The names on the friends or ignore list as the sidebar shows them right now, each with where
+	 * it is drawn; empty when neither list is the tab showing.
+	 *
+	 * READ FROM THE COMPONENTS THE CLIENT FILLS IN. friends.if and ignore.if are a scroll layer of
+	 * text components whose client codes say which slot of the client's list each one shows (1-100
+	 * and 701-800 the friends, 401-500 the ignored), the way Client.updateInterfaceContent fills
+	 * them. So a name is wherever the client put it, after the list's scroll and its reordering by
+	 * who is online, and a row the client left blank is not here.
+	 */
+	public List<SocialListRow> getSocialListRows() {
+		List<SocialListRow> out = new ArrayList<SocialListRow>();
+		if (!this.isLoggedIn()) {
+			return out;
+		}
+		int root = this.client.sidebarInterfaceId != -1 ? this.client.sidebarInterfaceId
+			: this.client.selectedTab >= 0 && this.client.tabInterfaceId != null && this.client.selectedTab < this.client.tabInterfaceId.length
+				? this.client.tabInterfaceId[this.client.selectedTab] : -1;
+		Component open = root == -1 ? null : component(root);
+		if (open != null) {
+			this.socialRows(open, 0, 0, 0, 0, SIDEBAR_H, 0, out);
+		}
+		return out;
+	}
+
+	private void socialRows(Component layer, int x, int y, int scroll, int clipTop, int clipBottom, int depth, List<SocialListRow> out) {
+		if (layer.type != 0 || layer.children == null || layer.childX == null || layer.childY == null || depth > 16) {
+			return;
+		}
+		for (int i = 0; i < layer.children.length && i < layer.childX.length && i < layer.childY.length; i++) {
+			Component child = component(layer.children[i]);
+			if (child == null || this.manager != null && this.manager.isComponentHidden(child.id)) {
+				continue;
+			}
+			int cx = layer.childX[i] + x + child.field710;
+			int cy = layer.childY[i] + y - scroll + child.field741;
+			if (child.type == 0) {
+				if (!child.hide) {
+					this.socialRows(child, cx, cy, child.field713, Math.max(clipTop, cy), Math.min(clipBottom, cy + child.height), depth + 1, out);
+				}
+				continue;
+			}
+			if (child.type != 4) {
+				continue;
+			}
+			String name = this.socialName(child.clientCode);
+			if (name == null || name.length() == 0 || cy + child.height <= clipTop || cy >= clipBottom) {
+				continue;
+			}
+			out.add(new SocialListRow(name, child.clientCode >= 401 && child.clientCode <= 500, cx, cy,
+				child.width, child.height, clipTop, clipBottom));
+		}
+	}
+
+	/** The name a friends or ignore list text component shows, or null for any other component. */
+	private String socialName(int code) {
+		if (code >= 1 && code <= 100 || code >= 701 && code <= 800) {
+			int slot = code > 700 ? code - 601 : code - 1;
+			if (this.client.friendlistStatus != 2 || slot >= this.client.friendCount || this.client.friendName == null) {
+				return null;
+			}
+			return this.client.friendName[slot];
+		}
+		if (code >= 401 && code <= 500) {
+			int slot = code - 401;
+			if (this.client.friendlistStatus == 0 || slot >= this.client.ignoreCount || this.client.ignoreName37 == null) {
+				return null;
+			}
+			return jagex2.jstring.JString.formatDisplayName(jagex2.jstring.JString.fromBase37(this.client.ignoreName37[slot]));
+		}
+		return null;
+	}
+
+	/** Whose typed-in line the client's input box is asking for, and what to hand it back to. */
+	private Plugin textInputOwner;
+	private java.util.function.Consumer<String> textInputDone;
+
+	/**
+	 * Opens the client's own input box over the chat - the one "Enter name of friend to add to
+	 * list" uses - asking {@code prompt}, with {@code value} already typed in it. Enter hands the
+	 * line to {@code done} on the game thread. Up to 80 characters, the box's own limit.
+	 */
+	void openTextInput(Plugin owner, String prompt, String value, java.util.function.Consumer<String> done) {
+		if (owner == null || done == null || !this.isLoggedIn()) {
+			return;
+		}
+		String start = value == null ? "" : value;
+		StringBuilder typed = new StringBuilder();
+		for (int i = 0; i < start.length() && typed.length() < Client.PLUGIN_INPUT_MAX; i++) {
+			char c = start.charAt(i);
+			// what the box itself lets a key put in (Client.handleInputKeys: 32 to 122)
+			if (c >= 32 && c <= 122) {
+				typed.append(c);
+			}
+		}
+		this.textInputOwner = owner;
+		this.textInputDone = done;
+		this.client.chatbackInputOpen = 0;
+		this.client.showSocialInput = true;
+		this.client.socialInput = typed.toString();
+		this.client.socialInputType = Client.PLUGIN_INPUT;
+		this.client.socialMessage = prompt == null ? "" : prompt;
+		this.client.redrawChatback = true;
+	}
+
+	/** Enter in a box a plugin opened: the line goes to that plugin if it is still running. */
+	void finishTextInput(String text) {
+		Plugin owner = this.textInputOwner;
+		java.util.function.Consumer<String> done = this.textInputDone;
+		this.textInputOwner = null;
+		this.textInputDone = null;
+		if (owner == null || done == null || !owner.isRunning()) {
+			return;
+		}
+		done.accept(text == null ? "" : text);
+	}
+
+	/** A plugin stopping takes its question away with it: a box it left open is closed. */
+	void cancelTextInput(Plugin owner) {
+		if (owner == null || owner != this.textInputOwner) {
+			return;
+		}
+		this.textInputOwner = null;
+		this.textInputDone = null;
+		if (this.client.showSocialInput && this.client.socialInputType == Client.PLUGIN_INPUT) {
+			this.client.showSocialInput = false;
+			this.client.redrawChatback = true;
+		}
+	}
+
+	// ------------------------------------------------------------------ level 18: Chat history, Chat filter
+
+	/**
+	 * Puts a chat message back in the chatbox as if it had just arrived - wrapped, filtered and
+	 * coloured like any other line - but WITHOUT posting a ChatMessage for it, so nothing notifies,
+	 * answers or records it twice. Chat history's restore after a login. {@code channel} is a clan
+	 * line's channel name (type 11), ignored for every other type. Nothing is sent.
+	 */
+	public void restoreChatMessage(String sender, String message, int type, String channel) {
+		if (this.manager != null && message != null) {
+			this.manager.replayChatMessage(sender, message, type, channel);
+		}
+	}
+
+	/**
+	 * Takes one message out of the chatbox, every line it was wrapped onto, by its
+	 * {@link jagex2.client.plugin.event.ChatMessage#id}. False when it has already gone. On this
+	 * screen only - Chat filter collapsing a repeat into the newest copy.
+	 */
+	public boolean removeChatMessage(int id) {
+		return this.client.removeMessage(id);
+	}
+
+	/**
+	 * Takes every line of these message types out of the chatbox - Chat history's "Clear history".
+	 * Returns how many lines went. On this screen only; nothing is sent.
+	 */
+	public int clearChatMessages(int[] types) {
+		return types == null ? 0 : this.client.clearMessages(types);
+	}
+
+	/** A clan line's channel name, by its message number, or "" for any other line or one gone. */
+	public String getChatChannel(int id) {
+		String channel = this.client.messageChannelOf(id);
+		return channel == null ? "" : channel;
+	}
+
+	/**
+	 * Whether this name is on the player's friend list - only the list: unlike the game's own
+	 * "may their chat reach me", your own name is not a friend. Icon tags and underscores are
+	 * allowed in the name.
+	 */
+	public boolean isFriend(String name) {
+		String plain = displayName(name);
+		return plain.length() > 0 && this.client.isOnFriendList(plain);
+	}
+
+	/** Whether this name is in the clan channel the player is in now. */
+	public boolean isClanMember(String name) {
+		String plain = displayName(name);
+		return plain.length() > 0 && this.client.isClanMember(plain);
+	}
+
+	private static String displayName(String name) {
+		return name == null ? "" : name.replaceAll("@[a-z0-9]{3}@", "").replace('_', ' ').trim();
+	}
+
+	/**
+	 * Who the private message being typed goes to, or "" when no private message is being typed.
+	 * RuneLite's PM target cycling reads it to know where in the list it is.
+	 */
+	public String getPrivateMessageTarget() {
+		if (!this.client.showSocialInput || this.client.socialInputType != 3 || this.client.socialName37 == 0L) {
+			return "";
+		}
+		return jagex2.jstring.JString.formatDisplayName(jagex2.jstring.JString.fromBase37(this.client.socialName37));
+	}
+
+	/**
+	 * Changes who the private message being typed goes to, keeping what has been typed so far, and
+	 * the prompt above it with it. Only while a private message is being typed; false otherwise.
+	 *
+	 * NOTHING IS SENT. The message still goes only when the player presses Enter, to whoever the
+	 * prompt names by then - this changes a box on the screen, the way Tab already opens one to
+	 * the last person who messaged you.
+	 */
+	public boolean setPrivateMessageTarget(String name) {
+		String plain = displayName(name);
+		if (plain.length() == 0 || !this.client.showSocialInput || this.client.socialInputType != 3) {
+			return false;
+		}
+		long name37 = jagex2.jstring.JString.toBase37(plain);
+		if (name37 == 0L) {
+			return false;
+		}
+		this.client.socialName37 = name37;
+		// Client's own wording for the prompt (its Tab reply and the friends list's Message).
+		this.client.socialMessage = "Enter message to send to " + jagex2.jstring.JString.formatDisplayName(jagex2.jstring.JString.fromBase37(name37));
+		this.client.redrawChatback = true;
+		return true;
+	}
 }

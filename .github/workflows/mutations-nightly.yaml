@@ -142,6 +142,13 @@ jobs:
           - gpunatives
           - gpuscene
           - filestream
+          - keyremapping
+          - combatlevel
+          - friendnotes
+          - notes
+          - chathistory
+          - chatfilter
+          - chatcolor
     steps:
     - uses: actions/checkout@v7
       with:

@@ -765,6 +765,8 @@ public class GameShell extends Applet implements Runnable, MouseListener, MouseM
 			ch = KEY_ALT;
 		}
 
+		ch = this.remapKey(code, ch, true); // Key Remapping: WASD as the arrows while chat is locked
+
 		if (ch > 0 && ch < 128) {
 			this.actionKey[ch] = 1;
 		}
@@ -810,6 +812,8 @@ public class GameShell extends Applet implements Runnable, MouseListener, MouseM
 		} else if (code == 18) {
 			ch = KEY_ALT;
 		}
+
+		ch = (char) this.remapKey(code, ch, false); // Key Remapping: releases the arrow it pressed
 
 		if (ch > 0 && ch < 128) {
 			this.actionKey[ch] = 0;
@@ -1069,5 +1073,18 @@ public class GameShell extends Applet implements Runnable, MouseListener, MouseM
 		this.graphics.setFont(bold);
 		this.graphics.setColor(Color.white);
 		this.graphics.drawString(message, (this.canvasWidth - boldMetrics.stringWidth(message)) / 2, y + 22);
+	}
+
+	// ------------------------------------------------------------------ Key Remapping (API 18)
+
+	/**
+	 * The key the game should see for this one, asked on the INPUT THREAD for every press and
+	 * release, after the AWT code has been turned into the client's own (arrows 1-4, F1 1008...).
+	 * Answers ch unchanged here; Client hands it to the plugins, which is how Key Remapping makes
+	 * W the up arrow. 0 swallows the key. Asked here rather than off the key queue because a
+	 * held key is the actionKey table, which only this listener writes.
+	 */
+	protected int remapKey(int code, int ch, boolean pressed) {
+		return ch;
 	}
 }

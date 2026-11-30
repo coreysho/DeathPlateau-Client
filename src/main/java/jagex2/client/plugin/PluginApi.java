@@ -225,6 +225,44 @@ package jagex2.client.plugin;
  *     plugin can tell a real 0 from a varp this server does not send. Ammo and Item charges read the
  *     blowpipe's darts and three items' charges from their varps when they are sent, and count
  *     from chat when they are not.</dd>
+ * <dt>18</dt><dd>Quality of life:
+ *     <ul>
+ *     <li>Key Remapping: {@code Plugin.remapKey}, a key answered as another on the input thread
+ *         (W as the up arrow, 1 as F1; 0 swallows it), and {@code Plugin.chatInputText}, what the
+ *         chat line shows after your name ("Press Enter to Chat..."). {@code ctx.isChatInputFocused}
+ *         (typed keys go onto the chat line), {@code ctx.isTextInputOpen} (another text box has
+ *         them), {@code ctx.getChatInput} / {@code clearChatInput}, and {@code ctx.openTab} /
+ *         {@code getSelectedTab} (a side tab shown as clicking its icon does; nothing sent).</li>
+ *     <li>Combat Level: {@code ctx.getCombatLevel} (yours, as the server sent it),
+ *         {@code ctx.getSidebarComponentBounds} (a component of the open side tab, in sidebar
+ *         coordinates), and {@code ctx.getOverlayInterfaceId} / {@code getOverlayComponentBounds}
+ *         (the interface laid over the game view, such as the Wilderness level, and where its
+ *         pieces are drawn in every display mode).</li>
+ *     <li>Friend Notes: {@link jagex2.client.plugin.event.FriendMenuOpening}, rows of a plugin's own
+ *         on a name in the friends or ignore list (chosen, they arrive as
+ *         {@link jagex2.client.plugin.event.PlayerMenuOptionClicked}); {@code ctx.getSocialListRows},
+ *         the names those lists show right now and where ({@link SocialListRow}, sidebar
+ *         coordinates, after the scroll); {@code ctx.getFriendNames}, the whole friends list or null
+ *         while it loads; and {@code Plugin.openTextInput}, a line typed into the game's own input
+ *         box over the chat (the "Enter name" one), handed back on Enter.</li>
+ *     <li>Notes: {@code ConfigList.textArea}, {@code textAreaText} and {@code onTextArea} - a page
+ *         that is one box of free text, as RuneLite's Notes panel is.</li>
+ *     <li>Chat history, Chat filter and Chat colour: {@code Plugin.filterChatMessage} (what a
+ *         chat message says in the chatbox, or null to leave it out - asked as it arrives, while
+ *         ChatMessage still reports what really arrived), {@code Plugin.filterOverheadText} (the
+ *         same for the words over a player's head), and {@code Plugin.chatPartColour} with
+ *         {@code Plugin.CHAT_TEXT}, {@code CHAT_NAME} and {@code CHAT_CHANNEL} (the colour of a
+ *         line's words, its name or a clan line's channel, asked as the chatbox is drawn).</li>
+ *     <li>{@link jagex2.client.plugin.event.ChatMenuOpening} and
+ *         {@link jagex2.client.plugin.event.ChatMenuOptionClicked}: rows of a plugin's own on a
+ *         chat line or a button under the chatbox, never the left click and doing nothing in the
+ *         client - Copy to clipboard and Clear history.</li>
+ *     <li>{@code ctx.restoreChatMessage} (a line put back without an event),
+ *         {@code ctx.removeChatMessage}, {@code ctx.clearChatMessages}, {@code ctx.getChatChannel},
+ *         {@code ctx.isFriend}, {@code ctx.isClanMember}, and
+ *         {@code ctx.getPrivateMessageTarget} / {@code setPrivateMessageTarget} for the private
+ *         message being typed. On this screen only: nothing here sends anything.</li>
+ *     </ul></dd>
  * </dl>
  */
 public final class PluginApi {
@@ -233,7 +271,7 @@ public final class PluginApi {
 	 * The highest API level this client provides. Compared against
 	 * {@link PluginDescriptor#apiLevel()} before a plugin is constructed.
 	 */
-	public static final int LEVEL = 17;
+	public static final int LEVEL = 18;
 
 	private PluginApi() {
 	}

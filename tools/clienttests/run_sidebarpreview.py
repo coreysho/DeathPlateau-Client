@@ -42,7 +42,9 @@ PAGES = [('list', []), ('config', ['config']), ('ground', ['ground']),
          ('hub', ['hub']), ('empty', []),
          ('xptracker', ['xptracker']),
          ('fairyrings', ['fairyrings']),
-         ('screenshot', ['screenshot']), ('chatcommands', ['chatcommands'])]
+         ('screenshot', ['screenshot']), ('chatcommands', ['chatcommands']),
+         ('keyremapping', ['keyremapping']),
+         ('notes', ['notes']), ('friendnotes', ['friendnotes'])]
 
 
 def run(*cmd, **kwargs):

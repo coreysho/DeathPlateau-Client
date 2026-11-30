@@ -113,6 +113,16 @@ public final class PluginManager {
 		// Kingdom round: RuneLite's Kingdom of Miscellania, and the Warriors' Guild token timer.
 		"jagex2.client.plugin.builtin.KingdomPlugin",
 		"jagex2.client.plugin.builtin.WarriorsGuildPlugin",
+		// Keys round: RuneLite's Key Remapping and Combat Level.
+		"jagex2.client.plugin.builtin.KeyRemappingPlugin",
+		"jagex2.client.plugin.builtin.CombatLevelPlugin",
+		// Notes round: RuneLite's Friend Notes and Notes.
+		"jagex2.client.plugin.builtin.FriendNotesPlugin",
+		"jagex2.client.plugin.builtin.NotesPlugin",
+		// Chat round: RuneLite's Chat History, Chat Filter and Chat Color.
+		"jagex2.client.plugin.builtin.ChatHistoryPlugin",
+		"jagex2.client.plugin.builtin.ChatFilterPlugin",
+		"jagex2.client.plugin.builtin.ChatColorPlugin",
 		// In src/gpu/java with LWJGL (DeathPlateau-Bugs#131). Loaded by name like the rest, so a build
 		// without it - every test runner that compiles src/main/java alone - just has no GPU row.
 		"jagex2.client.plugin.builtin.GpuPlugin"
@@ -946,6 +956,7 @@ public final class PluginManager {
 		}
 		entry.plugin.clearOverlays();
 		entry.plugin.clearInfoBoxes();
+		this.ctx.cancelTextInput(entry.plugin); // Friend Notes (API 18): its open question goes with it
 		this.rebuildOverlays();
 	}
 
@@ -1020,6 +1031,7 @@ public final class PluginManager {
 			this.overlays.addAll(own);
 		}
 		this.overlays.add(this.infoBoxOverlay());
+		this.rebuildKeyPlugins(); // Key Remapping: the input thread's copy of who is running
 		Collections.sort(this.overlays, new Comparator<Overlay>() {
 
 			public int compare(Overlay a, Overlay b) {
@@ -1119,7 +1131,8 @@ public final class PluginManager {
 	}
 
 	public void onChatMessage(String sender, String message, int type) {
-		if (this.idle() || this.postingChat) {
+		if (this.idle() || this.postingChat || this.replayingChat) {
+			// (Chat history: a line put back after a login is not news - replayChatMessage.)
 			// A plugin answering a message with a message of its own re-enters addMessage, which
 			// posts again. Without this guard a handler that replies to everything - including its
 			// own reply - recurses until the stack gives out. The reply still reaches the chatbox;
@@ -1530,6 +1543,10 @@ public final class PluginManager {
 		/** Fairy rings (level 15): ConfigList.searchAsYouType, read on the game thread. */
 		public final boolean searchAsYouType;
 
+		/** Notes (level 18): ConfigList.textArea, and the text the plugin has for it. */
+		public final boolean textArea;
+		public final String textAreaText;
+
 		private final ConfigList list;
 
 		PanelSnapshot(Entry entry, Plugin.Panel panel) {
@@ -1553,6 +1570,14 @@ public final class PluginManager {
 			this.searchHint = hint;
 			this.searchText = text == null ? "" : text;
 			this.searchAsYouType = hint != null && panel.list.searchAsYouType();
+			this.textArea = panel.list.textArea();
+			String note = this.textArea ? panel.list.textAreaText() : null;
+			this.textAreaText = note == null ? "" : note;
+		}
+
+		/** Notes (level 18): the box's text after the player changed it. CALL ON THE GAME THREAD. */
+		public void typeText(String text) {
+			this.list.onTextArea(text == null ? "" : text);
 		}
 
 		/** Enter in the search box. CALL ON THE GAME THREAD. */
@@ -1871,5 +1896,226 @@ public final class PluginManager {
 			}
 		}
 		return false;
+	}
+
+	// ---- Key Remapping (API 18): a key answered as another on the input thread, and the chat line.
+
+	/**
+	 * The running plugins, as the INPUT thread sees them. remapKey is called from AWT's key
+	 * listener, not the game loop, so it cannot walk {@link #entries} while the game thread may be
+	 * starting or stopping something; it reads this array, which is replaced whole whenever the
+	 * running set changes and never edited in place.
+	 */
+	private volatile Plugin[] keyPlugins = new Plugin[0];
+
+	private void rebuildKeyPlugins() {
+		List<Plugin> running = new ArrayList<Plugin>();
+		for (int i = 0; i < this.entries.size(); i++) {
+			Entry entry = this.entries.get(i);
+			if (entry.enabled) {
+				running.add(entry.plugin);
+			}
+		}
+		this.keyPlugins = running.toArray(new Plugin[running.size()]);
+	}
+
+	/**
+	 * The key the game should see, on the input thread (Client.remapKey, from GameShell's key
+	 * listener): each running plugin's Plugin.remapKey in turn, the first that changes it wins.
+	 * One that throws is logged and skipped - a broken remapper must not take the keyboard away.
+	 */
+	public int remapKey(int code, int key, boolean pressed) {
+		Plugin[] plugins = this.keyPlugins;
+		for (int i = 0; i < plugins.length; i++) {
+			Plugin plugin = plugins[i];
+			if (!plugin.isRunning()) {
+				continue;
+			}
+			try {
+				int mapped = plugin.remapKey(code, key, pressed);
+				if (mapped != key) {
+					return mapped;
+				}
+			} catch (Throwable error) {
+				DevLog.log("PLUGIN", plugin.getClass().getSimpleName() + " threw remapping a key", error);
+			}
+		}
+		return key;
+	}
+
+	/**
+	 * What the chatbox's input line shows after the player's name: the typed words and the "*"
+	 * cursor, unless a running plugin answers otherwise (Plugin.chatInputText) - Key Remapping's
+	 * "Press Enter to Chat...".
+	 */
+	public String chatInputText(String typed) {
+		String plain = (typed == null ? "" : typed) + "*";
+		if (this.idle()) {
+			return plain;
+		}
+		for (int i = 0; i < this.entries.size(); i++) {
+			Entry entry = this.entries.get(i);
+			if (!entry.enabled) {
+				continue;
+			}
+			try {
+				String shown = entry.plugin.chatInputText(typed == null ? "" : typed);
+				if (shown != null) {
+					return shown;
+				}
+			} catch (Throwable error) {
+				DevLog.log("PLUGIN", entry.name + " threw drawing the chat line", error);
+			}
+		}
+		return plain;
+	}
+
+	// ---- Friend Notes (API 18): rows on a name in the friends or ignore list, and a plugin's question.
+
+	/**
+	 * The rows the running plugins want on this name's menu in the friends or ignore list, top
+	 * first: a {@link jagex2.client.plugin.event.FriendMenuOpening} is posted and whatever was added
+	 * to it is handed back. Asked by the client while it builds the menu over the name.
+	 */
+	public List<String> friendMenuOptions(String name, boolean ignoreList) {
+		if (this.idle() || name == null || name.length() == 0) {
+			return Collections.<String>emptyList();
+		}
+		jagex2.client.plugin.event.FriendMenuOpening event = new jagex2.client.plugin.event.FriendMenuOpening(name, ignoreList);
+		this.bus.post(event);
+		return event.rows();
+	}
+
+	/**
+	 * Enter in the client's input box while it was asking a plugin's question
+	 * (Plugin.openTextInput): the line typed goes to the plugin that asked, if it is still running.
+	 */
+	public void onTextInput(String text) {
+		try {
+			this.ctx.finishTextInput(text);
+		} catch (Throwable error) {
+			DevLog.log("PLUGIN", "a plugin's text input threw", error);
+		}
+	}
+
+	// ---- Chat history, Chat filter, Chat colour (API 18).
+
+	/** True while Chat history is putting a line back (replayChatMessage): no event, no counting. */
+	private boolean replayingChat;
+
+	/**
+	 * What a message should say in the chatbox, or null to leave it out (Plugin.filterChatMessage),
+	 * each running plugin given the answer of the one before. Asked by Client.addMessage. One that
+	 * throws is logged and skipped - a broken filter must not cost anybody a line of chat.
+	 */
+	public String filterChatMessage(String sender, String message, int type) {
+		if (this.idle() || message == null) {
+			return message;
+		}
+		int id = this.client == null ? 0 : this.client.lastMessageId + 1;
+		String out = message;
+		for (int i = 0; i < this.entries.size() && out != null; i++) {
+			Entry entry = this.entries.get(i);
+			if (!entry.enabled) {
+				continue;
+			}
+			try {
+				out = entry.plugin.filterChatMessage(id, sender == null ? "" : sender, out, type, this.replayingChat);
+			} catch (Throwable error) {
+				DevLog.log("PLUGIN", entry.name + " threw filtering a chat line", error);
+			}
+		}
+		return out;
+	}
+
+	/** The words to show over a player's head, or null for none (Plugin.filterOverheadText). */
+	public String filterOverheadText(String sender, String message) {
+		if (this.idle() || message == null) {
+			return message;
+		}
+		String out = message;
+		for (int i = 0; i < this.entries.size() && out != null; i++) {
+			Entry entry = this.entries.get(i);
+			if (!entry.enabled) {
+				continue;
+			}
+			try {
+				out = entry.plugin.filterOverheadText(sender == null ? "" : sender, out);
+			} catch (Throwable error) {
+				DevLog.log("PLUGIN", entry.name + " threw filtering overhead text", error);
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * The colour one part of a chat line is drawn in, or {@code normal} when no running plugin
+	 * answers (Plugin.chatPartColour). Asked by the client for each line as the chatbox is drawn.
+	 */
+	public int chatPartColour(int type, boolean examine, int part, String sender, int normal) {
+		if (this.idle()) {
+			return normal;
+		}
+		for (int i = 0; i < this.entries.size(); i++) {
+			Entry entry = this.entries.get(i);
+			if (!entry.enabled) {
+				continue;
+			}
+			try {
+				int colour = entry.plugin.chatPartColour(type, examine, part, sender == null ? "" : sender);
+				if (colour >= 0) {
+					return colour & 0xFFFFFF;
+				}
+			} catch (Throwable error) {
+				DevLog.log("PLUGIN", entry.name + " threw colouring a chat line", error);
+			}
+		}
+		return normal;
+	}
+
+	/**
+	 * Puts a message back in the chatbox through the client's own path - wrapped, filtered and
+	 * coloured like any other - without posting ChatMessage for it, so nothing notifies, answers
+	 * or records it a second time. Chat history's restore after a login.
+	 */
+	void replayChatMessage(String sender, String message, int type, String channel) {
+		if (this.client == null || message == null) {
+			return;
+		}
+		boolean was = this.replayingChat;
+		this.replayingChat = true;
+		try {
+			this.client.restoreMessage(sender == null ? "" : sender, message, type, channel);
+		} finally {
+			this.replayingChat = was;
+		}
+	}
+
+	/** Whether a line being added now is a replay (replayChatMessage). */
+	boolean isReplayingChat() {
+		return this.replayingChat;
+	}
+
+	/**
+	 * The rows the running plugins want on the menu over a chat line (tab -1) or a chat button
+	 * (tab 0-5): a {@link jagex2.client.plugin.event.ChatMenuOpening} is posted and whatever was
+	 * added to it is handed back, top first. Asked by the client while it builds the menu.
+	 */
+	public List<String> chatMenuOptions(int tab, int messageId, int type, String sender, String text) {
+		if (this.idle()) {
+			return Collections.<String>emptyList();
+		}
+		jagex2.client.plugin.event.ChatMenuOpening event = new jagex2.client.plugin.event.ChatMenuOpening(
+			tab, messageId, type, sender, text);
+		this.bus.post(event);
+		return event.options();
+	}
+
+	/** One of those rows was chosen. */
+	public void onChatMenuOption(String option, int tab, int messageId, int type, String sender, String text) {
+		if (this.idle()) {
+			return;
+		}
+		this.bus.post(new jagex2.client.plugin.event.ChatMenuOptionClicked(option, tab, messageId, type, sender, text));
 	}
 }
