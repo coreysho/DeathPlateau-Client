@@ -248,6 +248,101 @@ public class GpuPluginLive extends CourseCam {
 		f.set(on, value);
 	}
 
+	/**
+	 * THE RENDER THREAD UNDER LOAD (phase 5). Everything that changes what it is handed, while it is
+	 * drawing: whole new regions (every chunk built again), layouts, settings that make a new context,
+	 * the draw distance, and the plugin switched off and on - and at the end it is still drawing, it
+	 * never stopped, and no render thread is left behind from the presenters that went.
+	 */
+	static void soak(final PluginManager pm, final PluginManager.Entry entry) throws Exception {
+		int[][] places = { { 3222, 3218 }, { 3093, 3493 }, { 2964, 3380 }, { 3213, 3428 } };
+		int hops = 0;
+		for (int round = 0; round < 2; round++) {
+			for (int[] at : places) {
+				command("::tele " + teleArg(at[0], at[1], 0));
+				waitFrames(40);
+				hops++;
+				Object plugin = gpuPlugin();
+				set(plugin, "fogDepth", Integer.valueOf(hops % 3 == 0 ? 10 : 0));
+				set(plugin, "antiAliasing", hops % 2 == 0 ? "2x" : "Off");
+				distance(hops % 2 == 0 ? 52 : 25);
+				call("setDisplayMode", Integer.valueOf(hops % 3));
+				waitFrames(30);
+			}
+			// OFF AND ON: a presenter goes, a new one comes.
+			pm.invokeOnClientThread(new Runnable() {
+
+				public void run() {
+					pm.setEnabled(entry, false);
+				}
+			});
+			waitFrames(20);
+			pm.invokeOnClientThread(new Runnable() {
+
+				public void run() {
+					pm.setEnabled(entry, true);
+				}
+			});
+			waitFrames(40);
+		}
+		call("setDisplayMode", Integer.valueOf(0));
+		distance(25);
+		waitFrames(40);
+		Object plugin = gpuPlugin();
+		set(plugin, "antiAliasing", "Off");
+		set(plugin, "fogDepth", Integer.valueOf(0));
+		waitFrames(30);
+		Object presenter = field(plugin, "presenter");
+		Object failed = presenter == null ? null : field(presenter, "failed");
+		int renderThreads = 0;
+		for (Thread t : Thread.getAllStackTraces().keySet()) {
+			if (t.getName().equals("GPU render") && t.isAlive()) {
+				renderThreads++;
+			}
+		}
+		check("after " + hops + " region changes, layout and setting changes and two restarts the GPU is still drawing ("
+			+ (presenter != null && GpuHost.installed() ? "it is" : "it is not") + (failed == null ? "" : ", stopped: " + failed) + ")",
+			presenter != null && GpuHost.installed() && failed == null, "");
+		check("and exactly one render thread is running (" + renderThreads + ")", renderThreads == 1, "");
+		compare("after-soak");
+		waitFrames(5);
+		int[] frame;
+		synchronized (LOCK) {
+			frame = ((int[]) get("frameBuffer")).clone();
+		}
+		BufferedImage shown = screen();
+		ImageIO.write(shown, "png", new File(out, "after-soak-screen.png"));
+		int holes = 0, lit = 0;
+		for (int i = 0; i < frame.length; i++) {
+			if (frame[i] == GpuHost.HOLE) {
+				holes++;
+				lit += (shown.getRGB(i % 765, i / 765) & 0xFFFFFF) != 0 ? 1 : 0;
+			}
+		}
+		check("and the scene is drawn, not left black (" + lit + " of " + holes + " pixels lit)", holes > 100000 && lit > holes / 2, "");
+	}
+
+	/**
+	 * THE PLUGIN AS A NEW PLAYER HAS IT. Plugins keep their on/off and their settings in the client's
+	 * cache folder, which every run shares - a run that ended (or crashed) with the GPU plugin on
+	 * started the next with it on, and that run's "software" reference picture was the GPU's. The GPU
+	 * plugin's lines go before the client starts; every other plugin's stay as they are.
+	 */
+	static void forgetGpuSettings() throws Exception {
+		String dir = signlink.findcachedir();
+		File store = dir == null ? null : new File(dir, "plugins.dat");
+		if (store == null || !store.isFile()) {
+			return;
+		}
+		java.util.List<String> keep = new java.util.ArrayList<String>();
+		for (String line : java.nio.file.Files.readAllLines(store.toPath(), java.nio.charset.StandardCharsets.ISO_8859_1)) {
+			if (!line.startsWith("gpu.")) {
+				keep.add(line);
+			}
+		}
+		java.nio.file.Files.write(store.toPath(), keep, java.nio.charset.StandardCharsets.ISO_8859_1);
+	}
+
 	/** The draw distance, set the way the F9 row sets it, between frames. */
 	static void distance(int tiles) throws Exception {
 		synchronized (LOCK) {
@@ -313,6 +408,7 @@ public class GpuPluginLive extends CourseCam {
 		Client.setHighMem();
 		Client.membersWorld = true;
 		signlink.storeid = 33;
+		forgetGpuSettings();
 		signlink.startpriv(InetAddress.getLocalHost());
 
 		app = new GpuPluginLive();
@@ -475,6 +571,8 @@ public class GpuPluginLive extends CourseCam {
 		waitFrames(60);
 		compare("modern");
 
+		soak(pm, entry);
+
 		pm.invokeOnClientThread(new Runnable() {
 
 			public void run() {
@@ -511,6 +609,9 @@ public class GpuPluginLive extends CourseCam {
 		}
 		BufferedImage shown = screen();
 		ImageIO.write(shown, "png", new File(out, name + "-gpu-screen.png"));
+		if (!fits(name, shown, reference)) {
+			return;
+		}
 		int holes = 0, near = 0, same = 0;
 		int[] diff = new int[765 * 503];
 		for (int y = 0; y < 503; y++) {
@@ -610,6 +711,9 @@ public class GpuPluginLive extends CourseCam {
 			frame = ((int[]) get("frameBuffer")).clone();
 		}
 		BufferedImage shown = screen();
+		if (!fits(name + " (4x4)", shown, reference)) {
+			return;
+		}
 		int blocks = 0, near = 0;
 		for (int by = 0; by + 4 <= 503; by += 4) {
 			for (int bx = 0; bx + 4 <= 765; bx += 4) {
@@ -639,6 +743,17 @@ public class GpuPluginLive extends CourseCam {
 		double pct = blocks == 0 ? 0 : 100.0 * near / blocks;
 		check(name + ": 4x4 pixels at a time, the GPU's scene holds what the software one does (" + String.format("%.1f%%", pct)
 			+ " of " + blocks + " blocks within 16/255)", pct > 85.0, "");
+	}
+
+	/** Both pictures at least the fixed frame's size, or a FAIL saying what they were instead of a crash. */
+	static boolean fits(String name, BufferedImage shown, BufferedImage reference) {
+		boolean ok = shown.getWidth() >= 765 && shown.getHeight() >= 503 && reference.getWidth() >= 765 && reference.getHeight() >= 503;
+		if (!ok) {
+			check(name + ": the screen and the reference are the frame's size", false, "screen " + shown.getWidth() + "x"
+				+ shown.getHeight() + ", reference " + reference.getWidth() + "x" + reference.getHeight() + ", window "
+				+ app.getWidth() + "x" + app.getHeight());
+		}
+		return ok;
 	}
 
 	/** The screen against the frame the client handed over, pixel for pixel. */
