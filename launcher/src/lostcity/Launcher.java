@@ -1022,6 +1022,9 @@ public final class Launcher {
                 // LAST time I started it", and runs otherwise run together.
                 append(System.lineSeparator() + "---- " + stamp() + "  launcher " + VERSION
                     + "  java " + System.getProperty("java.version")
+                    // Which Java, by processor and width: the client runs on this same Java, and the
+                    // GPU plugin's native library has to match it (DeathPlateau-Bugs#137).
+                    + " " + System.getProperty("os.arch") + " " + System.getProperty("sun.arch.data.model", "?") + "-bit"
                     + "  " + System.getProperty("os.name") + System.lineSeparator());
             }
             append(stamp() + "  " + text + System.lineSeparator());
