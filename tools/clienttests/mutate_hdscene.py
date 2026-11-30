@@ -63,6 +63,8 @@ MUTS = [
      '"  if (fog.y > fog.x) colour.rgb *= 1.0 - clamp((tiles - fog.x) / (fog.y - fog.x), 0.0, 1.0);\\n")'),
     (SCENE, 'water drawn like any other texture',
      '+ "    if (tex == " + WATER_TEXTURE + ") colour.rgb = hdWater(colour.rgb);\\n");', ');'),
+    (SCENE, 'Morytania lit and fogged like Lumbridge',
+     '\t\t{ 3400, 3200, 3900, 3600, 0.40f, 0.44f, 0.40f, 14, 0.7f, 1f },\n', ''),
 ]
 
 def main():

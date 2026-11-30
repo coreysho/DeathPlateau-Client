@@ -77,6 +77,14 @@ final class GpuScene {
 	 * 0.01 a step. Both far smaller than any real gap between two things.
 	 */
 	static final float[] NUDGE = { 0f, 0f, 1f, 4f };
+	/**
+	 * THE GROUND, PUSHED BACK in the depth test only (not on the screen), by this much. World3D paints
+	 * a tile's ground first and what stands on it after, so a model whose feet reach below a slope -
+	 * a blue dragon's front legs on Taverly's slopes (a player, 30 Nov 2026) - is still drawn whole.
+	 * With a depth test the ground hid them. A quarter-and-a-bit of a tile; something that far behind
+	 * a crest of ground can show over it, which World3D's painting does too.
+	 */
+	static final float GROUND_SINK = -48f;
 
 	/**
 	 * Nineteen floats a vertex: x, y, z, colour, opacity, texture, nudge, tile x, tile z, level, and the
@@ -268,12 +276,43 @@ final class GpuScene {
 	/** The game's water texture: every river, pond and fountain the live probes looked at is it. */
 	static final int WATER_TEXTURE = 1;
 
+	/**
+	 * AREAS (phase 3): where the sky and the fog are not the plain day's. Each: west, south, east, north
+	 * in world tiles; sky red, green, blue (0-1); fog depth in tiles; the sun's and the sky light's share.
+	 * The first that holds the camera counts; anywhere else is the HD plugin's own Sky colour and Fog.
+	 */
+	static final float[][] AREAS = {
+		// Morytania: Canifis, Mort Myre, the Barrows, Port Phasmatys - grey-green and murky
+		{ 3400, 3200, 3900, 3600, 0.40f, 0.44f, 0.40f, 14, 0.7f, 1f },
+		// the Wilderness, north of the ditch - a dull, smoky sky
+		{ 2944, 3523, 3392, 3968, 0.50f, 0.46f, 0.43f, 10, 0.8f, 1f },
+		// the Kharidian desert, south of Al Kharid's gate - a hot, pale haze
+		{ 3136, 2752, 3520, 3160, 0.82f, 0.78f, 0.66f, 10, 1.05f, 1.05f },
+	};
+
+	/** The area holding a world tile, or null for the plain day. */
+	static float[] area(int worldX, int worldZ) {
+		for (float[] a : AREAS) {
+			if (worldX >= a[0] && worldZ >= a[1] && worldX < a[2] && worldZ < a[3]) {
+				return a;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * UNDERGROUND the sun's light still comes, at this share and without its shadows: the game lights a
+	 * cave's walls from the side as it lights a hill's, and with only the even sky light they lost the
+	 * faces that give them their shape (Taverly dungeon, the owner, 30 Nov 2026).
+	 */
+	static final float UNDERGROUND_SUN = 0.75f;
+
 	/** Indoors (a roof taken off): more of the sky's light, as through windows and doors. */
-	static final float INDOOR_SKY = 1.3f;
+	static final float INDOOR_SKY = 1.7f;
 
 	/** Underground: no sun, a dim cool sky light, and the torches doing the lighting. */
-	static final float UNDERGROUND_SKY = 1.6f;
-	static final float UNDERGROUND_LIGHTS = 0.55f;
+	static final float UNDERGROUND_SKY = 1.35f;
+	static final float UNDERGROUND_LIGHTS = 0.4f;
 
 	/** As many as the HD shader takes in one frame: the nearest to the camera. */
 	static final int MAX_LIGHTS = 32;
@@ -422,6 +461,9 @@ final class GpuScene {
 		 * the map past world z 6400, as the game lays out every underground area. No sky there.
 		 */
 		boolean underground;
+		/** The camera's world tile, for the area it is in (sky, fog: phase 3). */
+		int worldX;
+		int worldZ;
 		/** This frame's point lights, nearest the camera first: LIGHT floats each. */
 		final float[] lights = new float[MAX_LIGHTS * LIGHT];
 		int lightCount;
@@ -607,6 +649,8 @@ final class GpuScene {
 
 		this.gatherLights(out, camX, camZ, topLevel);
 		out.underground = underground(jagex2.client.GpuHost.sceneBaseZ(), camZ);
+		out.worldX = jagex2.client.GpuHost.sceneBaseX() + (camX >> 7);
+		out.worldZ = jagex2.client.GpuHost.sceneBaseZ() + (camZ >> 7);
 
 		long t1 = System.nanoTime();
 		// THE THINGS THAT CHANGE BY THEMSELVES: the frame's players and NPCs, and every model the
@@ -703,7 +747,7 @@ final class GpuScene {
 						t.tileX = x;
 						t.tileZ = z;
 						t.level = s.field1394;
-						t.nudge = 0f;
+						t.nudge = GROUND_SINK;
 						if (s.field1384 != null) {
 							// Each square on its OWN level's heights (field1383), as World3D.draw
 							// calls method315 with it - not the slot it sits in: a bridge's walkway
@@ -716,6 +760,7 @@ final class GpuScene {
 						if (s.field1385 != null) {
 							shaped(scene, t, s.field1385, s == squares[x][z] ? s.field1383 : 0, x, z);
 						}
+						t.nudge = 0f;
 						this.scenery(t, c, s, x, z);
 					}
 				}
@@ -1561,7 +1606,10 @@ final class GpuScene {
 		glScissor(x, framebufferH - y - h, w, h);
 		HdLight skyLight = hd;
 		boolean skyBehind = skyLight != null && this.hdProgram != 0 && !f.underground;
-		if (skyBehind) {
+		float[] skyArea = skyBehind ? area(f.worldX, f.worldZ) : null;
+		if (skyArea != null) {
+			glClearColor(skyArea[4], skyArea[5], skyArea[6], 1f);
+		} else if (skyBehind) {
 			glClearColor(skyLight.sky[0], skyLight.sky[1], skyLight.sky[2], 1f);
 		} else {
 			glClearColor(0f, 0f, 0f, 1f);
@@ -1579,7 +1627,9 @@ final class GpuScene {
 		glUniform3f(glGetUniformLocation(prog, "view"), f.vpW, f.vpH, f.zoom);
 		glUniform2f(glGetUniformLocation(prog, "centre"), f.centreX, f.centreY);
 		glUniform4i(glGetUniformLocation(prog, "reach"), f.camX >> 7, f.camZ >> 7, f.reach, f.topLevel);
-		int fogDepth = Math.max(0, Math.min(light != null && this.drewHd ? Math.max(f.fogTiles, light.fogTiles) : f.fogTiles, f.reach));
+		float[] fogArea = light != null && this.drewHd && !f.underground ? area(f.worldX, f.worldZ) : null;
+		int hdFog = light == null ? 0 : fogArea != null ? Math.max(light.fogTiles, (int) fogArea[7]) : light.fogTiles;
+		int fogDepth = Math.max(0, Math.min(light != null && this.drewHd ? Math.max(f.fogTiles, hdFog) : f.fogTiles, f.reach));
 		glUniform2f(glGetUniformLocation(prog, "fog"), f.reach - fogDepth, f.reach);
 		glUniform1i(glGetUniformLocation(prog, "palette"), 0);
 		glUniform1i(glGetUniformLocation(prog, "texels"), 1);
@@ -1592,10 +1642,11 @@ final class GpuScene {
 		int dropNear = glGetUniformLocation(prog, "dropNear");
 		if (this.drewHd) {
 			glUniform3f(glGetUniformLocation(prog, "sunDir"), light.sunDir[0], light.sunDir[1], light.sunDir[2]);
-			float sun = f.underground ? 0f : 1f;
+			float[] where = f.underground ? null : area(f.worldX, f.worldZ);
+			float sun = f.underground ? UNDERGROUND_SUN : where != null ? where[8] : 1f;
 			// Indoors - the game has taken a roof off (top level under 3) - the roof's shade keeps the sun
 			// off, and the light through windows and doors is the sky's: a little more of it.
-			float sky = f.underground ? UNDERGROUND_SKY : f.topLevel < 3 ? INDOOR_SKY : 1f;
+			float sky = (f.underground ? UNDERGROUND_SKY : f.topLevel < 3 ? INDOOR_SKY : 1f) * (where != null ? where[9] : 1f);
 			glUniform3f(glGetUniformLocation(prog, "sunColour"), light.sunColour[0] * sun, light.sunColour[1] * sun, light.sunColour[2] * sun);
 			glUniform3f(glGetUniformLocation(prog, "ambientColour"), light.ambientColour[0] * sky, light.ambientColour[1] * sky,
 				light.ambientColour[2] * sky * 1.08f);
@@ -1603,6 +1654,8 @@ final class GpuScene {
 			glUniform1f(glGetUniformLocation(prog, "lightScale"), LIGHT_SCALE);
 			if (f.underground) {
 				glUniform3f(glGetUniformLocation(prog, "fogColour"), 0f, 0f, 0f);
+			} else if (where != null) {
+				glUniform3f(glGetUniformLocation(prog, "fogColour"), where[4], where[5], where[6]);
 			} else {
 				glUniform3f(glGetUniformLocation(prog, "fogColour"), light.sky[0], light.sky[1], light.sky[2]);
 			}

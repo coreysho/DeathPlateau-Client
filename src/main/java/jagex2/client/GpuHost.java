@@ -103,6 +103,12 @@ public final class GpuHost {
 		return presenter != null;
 	}
 
+	/** The world tile the scene's south-west corner is, x (east-west); 0 before the client exists. */
+	public static int sceneBaseX() {
+		Client c = client;
+		return c == null ? 0 : c.sceneBaseTileX;
+	}
+
 	/** The world tile the scene's south-west corner is, z (north-south); 0 before the client exists. */
 	public static int sceneBaseZ() {
 		Client c = client;

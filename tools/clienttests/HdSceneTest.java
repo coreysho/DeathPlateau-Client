@@ -312,6 +312,18 @@ public class HdSceneTest {
 		check("the Barrows crypt is underground and Lumbridge is not",
 			(Boolean) under.invoke(null, 9648, 50 * 128) && !(Boolean) under.invoke(null, 3168, 50 * 128), "");
 		check("underground starts at world z 6400", (Boolean) under.invoke(null, 6352, 48 * 128) && !(Boolean) under.invoke(null, 6352, 47 * 128), "");
+		check("underground the sun's light still comes (without shadows), so cave walls keep their faces",
+			(Float) staticField("UNDERGROUND_SUN") > 0.3f, "UNDERGROUND_SUN " + staticField("UNDERGROUND_SUN"));
+
+		// AREAS (phase 3): their own sky and fog.
+		Method area = gs.getDeclaredMethod("area", int.class, int.class);
+		area.setAccessible(true);
+		float[] canifis = (float[]) area.invoke(null, 3495, 3480), lumbridge = (float[]) area.invoke(null, 3222, 3218);
+		float[] desert = (float[]) area.invoke(null, 3300, 3100), wilderness = (float[]) area.invoke(null, 3100, 3700);
+		check("Canifis is Morytania's grey-green gloom, with more fog", canifis != null && canifis[5] > canifis[6] && canifis[7] >= 12, "");
+		check("the desert south of Al Kharid has its haze, the Wilderness its smoke", desert != null && desert[4] > desert[6]
+			&& wilderness != null && wilderness != desert, "");
+		check("and Lumbridge is the plain day (the HD plugin's own sky)", lumbridge == null, "");
 	}
 
 	static Object staticField(String name) throws Exception {

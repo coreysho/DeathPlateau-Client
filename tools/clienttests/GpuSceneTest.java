@@ -54,6 +54,16 @@ public class GpuSceneTest {
 		check("and the river under it at level 0's (" + river + " of 6 corners)", river == 6, "heights " + bridge);
 		check("a plain upper floor is at its level's height, as ever", count(floor, DECK) == 6 && count(floor, WATER) == 6,
 			"heights " + floor);
+		// THE GROUND PUSHED BACK in the depth test (GROUND_SINK): its nudge, float 6, is negative, so a
+		// model whose feet reach below a slope still shows them (a blue dragon's legs, Taverly).
+		Field sinkField = Class.forName("jagex2.client.plugin.builtin.GpuScene").getDeclaredField("GROUND_SINK");
+		sinkField.setAccessible(true);
+		float sink = sinkField.getFloat(null);
+		boolean allSunk = !ground.isEmpty();
+		for (int[] p : ground) {
+			allSunk &= p.length > 3 && p[3] == Math.round(sink);
+		}
+		check("the ground is pushed back in the depth test (" + sink + "), so feet below a slope still show", sink < -16f && allSunk, "");
 
 		failures();
 		memory(scene);
@@ -253,7 +263,7 @@ public class GpuSceneTest {
 		int stride = floats.getInt(null);
 		List<int[]> out = new ArrayList<int[]>();
 		for (int i = 0; i + stride <= n; i += stride) {
-			out.add(new int[] { Math.round(v[i]), Math.round(v[i + 1]), Math.round(v[i + 2]) });
+			out.add(new int[] { Math.round(v[i]), Math.round(v[i + 1]), Math.round(v[i + 2]), Math.round(v[i + 6]) });
 		}
 		return out;
 	}

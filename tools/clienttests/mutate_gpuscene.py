@@ -52,6 +52,8 @@ MUTS = [
     (SCENE, 'the far chunks built before the camera\'s own',
      'return Math.max(Math.abs(a[0] - ccx), Math.abs(a[1] - ccz)) - Math.max(Math.abs(b[0] - ccx), Math.abs(b[1] - ccz));',
      'return Math.max(Math.abs(b[0] - ccx), Math.abs(b[1] - ccz)) - Math.max(Math.abs(a[0] - ccx), Math.abs(a[1] - ccz));'),
+    (SCENE, 'the ground not pushed back, so a dragon\'s legs sink into a slope again',
+     '\t\t\t\t\t\tt.nudge = GROUND_SINK;\n', '\t\t\t\t\t\tt.nudge = 0f;\n'),
 ]
 
 
