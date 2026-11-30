@@ -55,8 +55,68 @@ public class GpuSceneTest {
 		check("a plain upper floor is at its level's height, as ever", count(floor, DECK) == 6 && count(floor, WATER) == 6,
 			"heights " + floor);
 
+		failures();
+
 		System.out.println(ok + " ok, " + bad + " FAIL");
 		System.exit(bad == 0 ? 0 : 1);
+	}
+
+	/**
+	 * WHY DRAWING STOPPED. When the game thread's half of a frame throws - the scene's preparation or
+	 * the hand-over - GpuHost lets the presenter go and the game draws in software. A player saw
+	 * "GPU: drawing stopped" three times with no reason (30 Nov 2026): GpuHost logged the error and
+	 * kept nothing, so the plugin had nothing to say. Now it keeps it, until a new presenter goes in.
+	 */
+	static void failures() throws Exception {
+		Class<?> host = Class.forName("jagex2.client.GpuHost");
+		Method sceneDrawn = host.getDeclaredMethod("sceneDrawn", World3D.class, int.class, int.class, int.class, int.class, int.class,
+			int.class, int.class, int.class, int.class, int.class, int.class, int.class, int.class, int.class);
+		Method present = host.getDeclaredMethod("present", int[].class, int.class, int.class, int.class, int.class, int.class,
+			int.class, int.class, int.class);
+		sceneDrawn.setAccessible(true);
+		present.setAccessible(true);
+		World3D scene = new World3D(new int[4][105][105], 104, 4, 104);
+
+		jagex2.client.GpuHost.install(new Throwing("the scene broke", true));
+		sceneDrawn.invoke(null, scene, 0, 0, 0, 0, 0, 0, 25, 512, 256, 167, 0, 0, 512, 334);
+		Throwable why = jagex2.client.GpuHost.lastFailure();
+		check("a scene that throws on the game thread lets the presenter go", !jagex2.client.GpuHost.installed(), "");
+		check("and GpuHost keeps why", why != null && "the scene broke".equals(why.getMessage()), "kept: " + why);
+
+		jagex2.client.GpuHost.install(new Throwing("the hand-over broke", false));
+		check("a new presenter starts with no reason left over from the last", jagex2.client.GpuHost.lastFailure() == null, "");
+		present.invoke(null, new int[4], 2, 2, 0, 0, 2, 2, 2, 2);
+		why = jagex2.client.GpuHost.lastFailure();
+		check("a hand-over that throws is kept too", !jagex2.client.GpuHost.installed() && why != null
+			&& "the hand-over broke".equals(why.getMessage()), "kept: " + why);
+	}
+
+	static final class Throwing implements jagex2.client.GpuHost.Presenter, jagex2.client.GpuHost.SceneHook {
+
+		final String message;
+		final boolean inScene;
+
+		Throwing(String message, boolean inScene) {
+			this.message = message;
+			this.inScene = inScene;
+		}
+
+		public boolean present(int[] pixels, int width, int height, int dx, int dy, int dw, int dh, int windowW, int windowH,
+			boolean smooth) {
+			throw new IllegalStateException(this.message);
+		}
+
+		public boolean sceneDrawn(World3D scene, int camX, int camY, int camZ, int yaw, int pitch, int topLevel, int reach, int zoom,
+			int centreX, int centreY, int vpX, int vpY, int vpW, int vpH) {
+			if (this.inScene) {
+				throw new IllegalStateException(this.message);
+			}
+			return false;
+		}
+
+		public boolean drawsScene() {
+			return true;
+		}
 	}
 
 	/** A flat, plain-coloured tile, as PickOnlyTest makes them. */

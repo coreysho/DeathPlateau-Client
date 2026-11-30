@@ -15,6 +15,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SCENE = os.path.join(ROOT, 'src/gpu/java/jagex2/client/plugin/builtin/GpuScene.java')
 RUNNER = os.path.join(HERE, 'run_gpuscenetest.py')
+HOST = os.path.join(ROOT, 'src/main/java/jagex2/client/GpuHost.java')
+PLUGIN = os.path.join(ROOT, 'src/gpu/java/jagex2/client/plugin/builtin/GpuPlugin.java')
 
 MUTS = [
     (SCENE, 'a square drawn on the heights of the slot it sits in, so a bridge\'s walkway sinks under the river',
@@ -23,6 +25,13 @@ MUTS = [
     (SCENE, 'the ground under a bridge raised to the walkway',
      'flat(scene, t, s.field1384, s == squares[x][z] ? s.field1383 : 0, x, z);',
      'flat(scene, t, s.field1384, s.field1383 + (s == squares[x][z] ? 0 : 1), x, z);'),
+    # WHY DRAWING STOPPED: kept by GpuHost, cleared for a new presenter, read by the plugin.
+    (HOST, 'GpuHost forgetting why it let a presenter go',
+     '\t\tlastFailure = error;\n', ''),
+    (HOST, 'an old reason left over for a new presenter',
+     '\t\tlastFailure = null;\n\t\tpresenter = p;\n', '\t\tpresenter = p;\n'),
+    (PLUGIN, 'the plugin saying only the render thread\'s reason',
+     'Throwable why = p.failed != null ? p.failed : GpuHost.lastFailure();', 'Throwable why = p.failed;'),
 ]
 
 

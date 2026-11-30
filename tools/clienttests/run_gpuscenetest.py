@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """GPU scene ground (DeathPlateau-Bugs#142): the ground the GPU plugin builds stands where the
-software renderer draws it - the Lumbridge bridge's walkway above the river, not under it.
+software renderer draws it - the Lumbridge bridge's walkway above the river, not under it. And when
+the game thread's half of a frame throws, the player is told why drawing stopped (DeathPlateau-Bugs#137).
 
 See GpuSceneTest.java for the why. GpuScene is compiled from the source (so a change to it is what
 is tested) against the client jar for LWJGL; nothing here opens a window or touches OpenGL.
@@ -19,6 +20,7 @@ JAR = os.path.join(ROOT, 'build/libs/rs2client-dev.jar')
 GPU_SRC = os.path.join(ROOT, 'src/gpu/java')
 SRC = os.path.join(ROOT, 'src/main/java')
 LAUNCHER_SRC = os.path.join(ROOT, 'launcher/src')
+PLUGIN = os.path.join(GPU_SRC, 'jagex2/client/plugin/builtin/GpuPlugin.java')
 
 
 def main():
@@ -30,6 +32,12 @@ def main():
         print('run_gpuscenetest: SKIP - no %s (LWJGL); run ./gradlew build first' % os.path.relpath(JAR, ROOT))
         return 2
     bad = 0
+    # The reason GpuHost keeps only reaches the player if the plugin's "drawing stopped" asks for it.
+    with open(PLUGIN, encoding='utf-8') as f:
+        plugin = f.read()
+    ok = 'Throwable why = p.failed != null ? p.failed : GpuHost.lastFailure();' in plugin
+    print(('ok    ' if ok else 'FAIL  ') + 'GpuPlugin says why drawing stopped, whichever thread it stopped on')
+    bad += 0 if ok else 1
     work = tempfile.mkdtemp(prefix='gpuscene')
     try:
         # The client's own classes from the source too, ahead of the jar's on the class path.

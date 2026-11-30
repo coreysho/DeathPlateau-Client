@@ -140,7 +140,8 @@ public final class GpuPlugin extends Plugin {
 			// gave up. The game is drawn in software already; this says so and frees the canvas.
 			this.presenter = null;
 			p.detach();
-			Throwable why = p.failed;
+			// The render thread's reason, or the game thread's (GpuHost keeps that one).
+			Throwable why = p.failed != null ? p.failed : GpuHost.lastFailure();
 			this.say("GPU: drawing stopped" + (why == null ? "" : " (" + reason(why) + ")")
 				+ " - the game is drawn in software. Switch the plugin off and on to try again.");
 			return;

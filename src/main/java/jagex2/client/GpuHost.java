@@ -65,12 +65,32 @@ public final class GpuHost {
 
 	static volatile Presenter presenter;
 	static volatile Client client;
+	/**
+	 * Why GpuHost last let go of a presenter, when it was the game thread's half that threw - the
+	 * scene's preparation, or the hand-over. The render thread keeps its own (GpuPresenter.failed);
+	 * without this one the plugin could only say "drawing stopped", with the reason in dev-client.log
+	 * alone (a player's report, 30 Nov 2026: three times, no reason).
+	 */
+	static volatile Throwable lastFailure;
 
 	private GpuHost() {
 	}
 
 	public static void install(Presenter p) {
+		lastFailure = null;
 		presenter = p;
+	}
+
+	/** Why the last presenter was let go by GpuHost itself, or null. */
+	public static Throwable lastFailure() {
+		return lastFailure;
+	}
+
+	/** A presenter that threw is a presenter that is gone: back to software, and why, kept and logged. */
+	private static void fail(String what, Throwable error) {
+		lastFailure = error;
+		presenter = null;
+		DevLog.log("GPU", what, error);
 	}
 
 	public static void uninstall(Presenter p) {
@@ -122,8 +142,7 @@ public final class GpuHost {
 		try {
 			return ((SceneHook) p).drawsScene();
 		} catch (Throwable error) {
-			presenter = null;
-			DevLog.log("GPU", "the GPU scene failed, back to software drawing", error);
+			fail("the GPU scene failed, back to software drawing", error);
 			return false;
 		}
 	}
@@ -139,8 +158,7 @@ public final class GpuHost {
 			return ((SceneHook) p).sceneDrawn(scene, camX, camY, camZ, yaw, pitch, topLevel, reach, zoom, centreX, centreY,
 				vpX, vpY, vpW, vpH);
 		} catch (Throwable error) {
-			presenter = null;
-			DevLog.log("GPU", "the GPU scene failed, back to software drawing", error);
+			fail("the GPU scene failed, back to software drawing", error);
 			return false;
 		}
 	}
@@ -156,8 +174,7 @@ public final class GpuHost {
 		} catch (Throwable error) {
 			// A presenter that throws is a presenter that is gone: draw in software from now on
 			// rather than throwing out of the game loop every frame.
-			presenter = null;
-			DevLog.log("GPU", "the frame presenter failed, back to software drawing", error);
+			fail("the frame presenter failed, back to software drawing", error);
 			return false;
 		}
 	}

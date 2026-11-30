@@ -972,7 +972,13 @@ final class GpuScene {
 			this.vbo[k] = glGenBuffers();
 		}
 		int n = t.ground.n + t.solid.n;
-		FloatBuffer fb = BufferUtils.createFloatBuffer(Math.max(1, n));
+		// The one upload buffer, grown as needed, not a new one per chunk: direct memory is freed only
+		// when the collector gets round to it, and a 32-bit Java has little of it to spare.
+		if (this.upload == null || this.upload.capacity() < n) {
+			this.upload = BufferUtils.createFloatBuffer(Math.max(n, 1024) * 2);
+		}
+		FloatBuffer fb = this.upload;
+		fb.clear();
 		fb.put(t.ground.v, 0, t.ground.n).put(t.solid.v, 0, t.solid.n).flip();
 		glBindBuffer(GL_ARRAY_BUFFER, this.vbo[k]);
 		glBufferData(GL_ARRAY_BUFFER, fb, GL_STATIC_DRAW);
