@@ -141,7 +141,7 @@ public final class Launcher {
      * would leave every launcher already out there - all of them 6 and 7 - permanently convinced
      * that it is the newer one.
      */
-    private static final int VERSION = 12;
+    private static final int VERSION = 13;
 
     /**
      * The first launcher version whose client writes the window marker (see awaitClientWindow).
@@ -621,8 +621,11 @@ public final class Launcher {
 
     // dev: devEndpoint()'s answer for the dev world, null for World 1 (the client's defaults, as ever)
     private void launch(String[] dev) throws IOException {
-        List<String> cmd = new ArrayList<>();
-        cmd.add(javaBinary());
+        String heap = heapFlag(is32Bit(), Launcher::javaAccepts);
+        if (heap != null) {
+            log("32-bit Java: the game gets " + heap);
+        }
+        List<String> cmd = javaCommand(heap);
         String[] names = { "host", "port", "webhost", "webport" };
         for (String key : System.getProperties().stringPropertyNames()) {
             if (!key.startsWith("lostcity.")) {
@@ -718,6 +721,61 @@ public final class Launcher {
         ui = null;
         if (going != null) {
             run(going::dispose);
+        }
+    }
+
+    /**
+     * MEMORY FOR A 32-BIT JAVA. Started with no -Xmx, a 32-bit Java gives the game 256 MB, and the
+     * GPU plugin ran out of it on players' machines ("GPU: drawing stopped - not enough memory",
+     * 30 Nov 2026). A 32-bit Java can usually have about a gigabyte, but how much it can reserve in
+     * one piece depends on the machine, and asked for more than that it does not start at all. So
+     * each size is tried first (java -Xmx... -version, which starts and stops at once) and the
+     * largest that starts is used; if none does, the game starts as it always has. A 64-bit Java
+     * already gives the game a quarter of the machine's memory: nothing is added.
+     */
+    static final int[] HEAP_MB = { 1024, 768, 512 };
+
+    static String heapFlag(boolean is32Bit, java.util.function.IntPredicate accepts) {
+        if (!is32Bit) {
+            return null;
+        }
+        for (int mb : HEAP_MB) {
+            if (accepts.test(mb)) {
+                return "-Xmx" + mb + "m";
+            }
+        }
+        return null;
+    }
+
+    /** The start of the game's command line: this Java, and the memory flag when there is one. */
+    static List<String> javaCommand(String heap) {
+        List<String> cmd = new ArrayList<>();
+        cmd.add(javaBinary());
+        if (heap != null) {
+            cmd.add(heap);
+        }
+        return cmd;
+    }
+
+    static boolean is32Bit() {
+        String model = System.getProperty("sun.arch.data.model", "");
+        String arch = System.getProperty("os.arch", "").toLowerCase();
+        return model.equals("32") || arch.equals("x86") || arch.equals("i386") || arch.equals("i686");
+    }
+
+    /** Whether this Java starts with -Xmx{mb}m: `java -Xmx{mb}m -version` exits 0, within 15 seconds. */
+    static boolean javaAccepts(int mb) {
+        try {
+            boolean windows = System.getProperty("os.name").toLowerCase().contains("win");
+            Process p = new ProcessBuilder(javaBinary(), "-Xmx" + mb + "m", "-version").redirectErrorStream(true)
+                .redirectOutput(ProcessBuilder.Redirect.to(new File(windows ? "NUL" : "/dev/null"))).start();
+            if (!p.waitFor(15, java.util.concurrent.TimeUnit.SECONDS)) {
+                p.destroyForcibly();
+                return false;
+            }
+            return p.exitValue() == 0;
+        } catch (Exception e) {
+            return false;
         }
     }
 
