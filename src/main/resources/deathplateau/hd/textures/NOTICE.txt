@@ -1,0 +1,16 @@
+HD textures for the HD plugin's "HD textures" setting.
+
+Each is a material from ambientCG (https://ambientcg.com), released under the
+Creative Commons CC0 1.0 Universal licence (public domain dedication):
+https://creativecommons.org/publicdomain/zero/1.0/
+
+They were resized to 256 x 256 and tinted to the average colour and contrast of
+the game texture each one stands in for.
+
+  wall.jpg         Bricks113A         https://ambientcg.com/view?id=Bricks113A
+  wood2.jpg        Wood095            https://ambientcg.com/view?id=Wood095
+  thatched.jpg     ThatchedRoof001A   https://ambientcg.com/view?id=ThatchedRoof001A
+  bark.jpg         Bark012            https://ambientcg.com/view?id=Bark012
+  marble.jpg       Marble012          https://ambientcg.com/view?id=Marble012
+  stone_tiles.jpg  Tiles139           https://ambientcg.com/view?id=Tiles139
+  roof.jpg         RoofingTiles006    https://ambientcg.com/view?id=RoofingTiles006

@@ -75,13 +75,15 @@ final class GpuScene {
 	 * for World3D's paint order: a wall decoration painted after its wall shows even where it is set a
 	 * little into it, and a ground decoration beats the ground under it. Model's face priority adds
 	 * PRIORITY_STEP a step. Both far smaller than any real gap between two things.
+	 * A wall decoration's is 16: Lumbridge castle kitchen's pans hang 16 deep from the wall line and
+	 * dip into the wall, and the game paints them whole over it (at 4 their backs were cut off).
 	 */
-	static final float[] NUDGE = { 0f, 0f, 1f, 4f };
+	static final float[] NUDGE = { 0f, 0f, 1f, 16f };
 	/**
 	 * A face priority step, in world units. Model paints a higher priority over a lower one, so the
 	 * star on Lumbridge castle's blue rugs - priority 1, in the very plane of the rug's priority 0 -
 	 * always shows. At 0.01 a step the graphics card could not tell the two apart and the rug won
-	 * (the owner's screenshot, 30 Nov 2026). Priority 11 is 2.75: still under the 3 between a ground
+	 * (the owner's screenshot, 30 Nov 2026). Priority 11 is 2.75: still under the 15 between a ground
 	 * decoration's nudge and a wall decoration's, so no priority reorders the layers.
 	 */
 	static final float PRIORITY_STEP = 0.25f;
@@ -291,6 +293,24 @@ final class GpuScene {
 
 	/** The game's water texture: every river, pond and fountain the live probes looked at is it. */
 	static final int WATER_TEXTURE = 1;
+	/** The game's other water: the fountain, the animated water and the swamp's gungy water. */
+	static final int[] WATER_TEXTURES = { WATER_TEXTURE, 17, 24, 25 };
+	/** Lava and the imbue sparkle: they give their own light, so HD does not darken them. */
+	static final int[] GLOWING_TEXTURES = { 31, 51 };
+	/** Lava crust: dark rock with lava in its cracks, which glow. */
+	static final int LAVA_CRUST_TEXTURE = 50;
+	/** Railings, marble and chain mail: they catch a little shine from the sun. */
+	static final int[] SHINY_TEXTURES = { 12, 15, 37 };
+	/**
+	 * THE HD TEXTURES (the HD plugin's "HD textures" setting): CC0 materials from ambientCG, each tinted
+	 * to the colour and contrast of the game texture it stands in for. Where they come from is in
+	 * src/main/resources/deathplateau/hd/textures/NOTICE.txt. Game texture ids, and the file for each.
+	 * Not the planks: a photo's joints are faint, and a floor seen from the camera's distance blurred
+	 * to plain brown where the game's planks show every board (Bob's axes, 30 Nov 2026).
+	 */
+	static final int[] HD_TEXTURE_IDS = { 2, 6, 15, 16, 18, 32, 43 };
+	static final String[] HD_TEXTURE_FILES = { "wall", "roof", "marble", "wood2", "thatched", "bark", "stone_tiles" };
+	static final int HD_TEXTURE_SIZE = 256;
 
 	/**
 	 * AREAS (phase 3): where the sky and the fog are not the plain day's. Each: west, south, east, north
@@ -556,6 +576,8 @@ final class GpuScene {
 	private int alphaVbo;
 	private int palette;
 	private int texels;
+	/** The HD textures' array, made the first time the setting is on; 0 until then, -1 if they would not load. */
+	private int hdTextures;
 	private FloatBuffer upload;
 	private float[] sortScratch;
 	private IntBuffer layer;
@@ -1511,8 +1533,87 @@ final class GpuScene {
 		+ "  if (texelFetch(texels, ivec3(p, tex), 0).r == 0u) discard;\n"
 		+ "}\n";
 
+	/** "tex == a || tex == b ..." for the shader. */
+	static String anyOf(int[] textures) {
+		StringBuilder b = new StringBuilder();
+		for (int t : textures) {
+			b.append(b.length() == 0 ? "" : " || ").append("tex == ").append(t);
+		}
+		return b.toString();
+	}
+
+	/**
+	 * HD'S MATERIALS: how the game's textures take the HD light (phase 4 on DeathPlateau-Bugs#146).
+	 * The game knows nothing of materials; these go by texture, which is all a face has to say.
+	 */
+	/** "int hdLayerOf(int t)": the HD texture's layer for a game texture, -1 for none. */
+	static String hdLayerOf() {
+		StringBuilder b = new StringBuilder("int hdLayerOf(int t) {\n");
+		for (int i = 0; i < HD_TEXTURE_IDS.length; i++) {
+			b.append("  if (t == ").append(HD_TEXTURE_IDS[i]).append(") return ").append(i).append(";\n");
+		}
+		return b.append("  return -1;\n}\n").toString();
+	}
+
+	static final String HD_MATERIAL = ""
+		+ "uniform int smoothTextures;\n"
+		+ "uniform int hdTexturesOn;\n"
+		+ "uniform sampler2DArray hdTextures;\n"
+		+ hdLayerOf()
+		+ "vec3 hdRgb(uint c) {\n"
+		+ "  return vec3(float((c >> 16) & 255u), float((c >> 8) & 255u), float(c & 255u)) / 255.0;\n"
+		+ "}\n"
+		// SMOOTHING. Pix3D takes the one nearest texel, so up close the game's 128-texel textures are
+		// big square blocks. Smoothed, a pixel blends the four nearest - leaving out holes, so leaves
+		// and railings blend only with themselves - while whether there is a hole at all is still the
+		// nearest texel's (the caller has discarded it), so every edge stays where the game has it.
+		// AN HD TEXTURE, where the setting is on and the game texture has one: across clamped and down
+		// wrapped as the game's, mipmapped, and smooth. Whether there is a hole is still the game's.
+		+ "vec3 hdSample(vec2 uv, uint nearest) {\n"
+		+ "  int layer = hdTexturesOn == 1 ? hdLayerOf(tex) : -1;\n"
+		+ "  if (layer >= 0) return texture(hdTextures, vec3(clamp(uv.x, 0.0, 1.0), uv.y, float(layer))).rgb;\n"
+		+ "  if (smoothTextures == 0) return hdRgb(nearest);\n"
+		+ "  vec2 f = uv * 128.0 - 0.5;\n"
+		+ "  ivec2 b = ivec2(floor(f));\n"
+		+ "  vec2 w = fract(f);\n"
+		+ "  vec3 sum = vec3(0.0);\n"
+		+ "  float total = 0.0;\n"
+		+ "  for (int j = 0; j < 2; j++) {\n"
+		+ "    for (int i = 0; i < 2; i++) {\n"
+		+ "      uint c = texelFetch(texels, ivec3(clamp(b.x + i, 0, 127), (b.y + j) & 127, tex), 0).r;\n"
+		+ "      float k = (i == 1 ? w.x : 1.0 - w.x) * (j == 1 ? w.y : 1.0 - w.y);\n"
+		+ "      if (c != 0u) {\n"
+		+ "        sum += hdRgb(c) * k;\n"
+		+ "        total += k;\n"
+		+ "      }\n"
+		+ "    }\n"
+		+ "  }\n"
+		+ "  return total > 0.0 ? sum / total : hdRgb(nearest);\n"
+		+ "}\n"
+		// SHINE: the sun's highlight on a polished face, broader than water's glint.
+		+ "vec3 hdShine(vec3 c) {\n"
+		+ "  if (length(nrm) < 0.001) return c;\n"
+		+ "  vec3 eye = normalize(-rel);\n"
+		+ "  vec3 n = normalize(nrm);\n"
+		+ "  if (dot(n, eye) < 0.0) n = -n;\n"
+		+ "  float spec = pow(max(dot(reflect(-sunDir, n), eye), 0.0), 24.0) * sunShadow();\n"
+		+ "  vec3 sunTint = sunColour / max(0.001, dot(sunColour, vec3(0.2126, 0.7152, 0.0722)));\n"
+		+ "  return clamp(c + sunTint * spec * 0.3 * min(1.0, length(sunColour) * 4.0), 0.0, 1.0);\n"
+		+ "}\n"
+		// A texel by its material: lava shows its own colour in any light, as the game draws it at
+		// full brightness; lava crust's red cracks do, its rock takes the light; water and polish
+		// take their shine.
+		+ "vec3 hdMaterial(vec3 rgb) {\n"
+		+ "  if (" + anyOf(GLOWING_TEXTURES) + ") return rgb;\n"
+		+ "  vec3 lit = hdTexel(rgb);\n"
+		+ "  if (tex == " + LAVA_CRUST_TEXTURE + ") lit = mix(lit, rgb, smoothstep(0.15, 0.45, rgb.r - max(rgb.g, rgb.b)));\n"
+		+ "  if (" + anyOf(WATER_TEXTURES) + ") return hdWater(lit);\n"
+		+ "  if (" + anyOf(SHINY_TEXTURES) + ") return hdShine(lit);\n"
+		+ "  return lit;\n"
+		+ "}\n";
+
 	static final String FRAGMENT_HD = FRAGMENT
-		.replace("out vec4 colour;\n", "out vec4 colour;\n" + HD_LIGHT)
+		.replace("out vec4 colour;\n", "out vec4 colour;\n" + HD_LIGHT + HD_MATERIAL)
 		// the fog fades into the sky rather than to black (black underground, where the sky is)
 		.replace("  if (fog.y > fog.x) colour.rgb *= 1.0 - clamp((tiles - fog.x) / (fog.y - fog.x), 0.0, 1.0);\n",
 			"  if (fog.y > fog.x) colour.rgb = mix(colour.rgb, fogColour, clamp((tiles - fog.x) / (fog.y - fog.x), 0.0, 1.0));\n")
@@ -1528,8 +1629,7 @@ final class GpuScene {
 		// a texel lit here, not shaded by the game's four steps
 		.replace("    int s = clamp(int(shade), 0, 127);\n", "    int s = 0;\n")
 		.replace("    colour = vec4(float((c >> 16) & 255u), float((c >> 8) & 255u), float(c & 255u), 255.0) / 255.0;\n",
-			"    colour = vec4(hdTexel(vec3(float((c >> 16) & 255u), float((c >> 8) & 255u), float(c & 255u)) / 255.0), 1.0);\n"
-			+ "    if (tex == " + WATER_TEXTURE + ") colour.rgb = hdWater(colour.rgb);\n");
+			"    colour = vec4(hdMaterial(hdSample(uv, c)), 1.0);\n");
 
 	/** The HD plugin's light, or null when it is off: read on the render thread every frame. */
 	static volatile HdLight hd;
@@ -1548,6 +1648,10 @@ final class GpuScene {
 		final float pointStrength;
 		/** How much of the game's own shading is kept, 0 (none) to 1 (all of it, relative). */
 		float gameShading = 0.75f;
+		/** Blend between texels rather than take the nearest (see HD_MATERIAL). */
+		boolean smoothTextures = true;
+		/** Draw the CC0 HD textures where a game texture has one (see HD_TEXTURE_IDS). */
+		boolean hdTextures;
 		/** The sky behind the world and the fog's colour, red, green, blue 0-1; and the fog's depth in tiles. */
 		float[] sky = { 0.55f, 0.68f, 0.84f };
 		int fogTiles;
@@ -1571,6 +1675,7 @@ final class GpuScene {
 			Arrays.fill(this.uploadedTarget, null);
 			Arrays.fill(this.vbo, 0);
 			this.rebuildAll = true;
+			this.hdTextures = 0;
 		}
 		this.initialised = true;
 		this.program = GpuPresenter.Canvas.program(VERTEX, FRAGMENT);
@@ -1607,6 +1712,53 @@ final class GpuScene {
 			(IntBuffer) null);
 		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	}
+
+	/**
+	 * The HD textures into one array, with mipmaps: across clamped (the shader clamps too), down
+	 * repeated, as the game's. A file missing or unreadable leaves the setting doing nothing (-1),
+	 * with a line in the log, rather than stopping the scene.
+	 */
+	static int loadHdTextures() {
+		int n = HD_TEXTURE_FILES.length, size = HD_TEXTURE_SIZE;
+		java.nio.ByteBuffer pixels = BufferUtils.createByteBuffer(size * size * 4 * n);
+		try {
+			for (String name : HD_TEXTURE_FILES) {
+				java.io.InputStream in = GpuScene.class.getResourceAsStream("/deathplateau/hd/textures/" + name + ".jpg");
+				if (in == null) {
+					throw new java.io.IOException(name + ".jpg is not in the client");
+				}
+				java.awt.image.BufferedImage im;
+				try {
+					im = javax.imageio.ImageIO.read(in);
+				} finally {
+					in.close();
+				}
+				if (im == null || im.getWidth() != size || im.getHeight() != size) {
+					throw new java.io.IOException(name + ".jpg is not a " + size + " x " + size + " picture");
+				}
+				for (int y = 0; y < size; y++) {
+					for (int x = 0; x < size; x++) {
+						int rgb = im.getRGB(x, y);
+						pixels.put((byte) (rgb >> 16)).put((byte) (rgb >> 8)).put((byte) rgb).put((byte) 255);
+					}
+				}
+			}
+		} catch (java.io.IOException e) {
+			jagex2.client.DevLog.log("GPU", "the HD textures would not load, so the game's own are drawn: " + e.getMessage());
+			return -1;
+		}
+		pixels.flip();
+		int tex = glGenTextures();
+		glBindTexture(GL_TEXTURE_2D_ARRAY, tex);
+		glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, size, size, n, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+		glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT);
+		glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
+		return tex;
 	}
 
 	/**
@@ -1728,6 +1880,16 @@ final class GpuScene {
 			glUniform1f(glGetUniformLocation(prog, "brightness"), light.brightness);
 			glUniform1f(glGetUniformLocation(prog, "lightScale"), LIGHT_SCALE);
 			glUniform1f(glGetUniformLocation(prog, "gameShading"), light.gameShading);
+			glUniform1i(glGetUniformLocation(prog, "smoothTextures"), light.smoothTextures ? 1 : 0);
+			if (light.hdTextures && this.hdTextures == 0) {
+				this.hdTextures = loadHdTextures();
+			}
+			boolean hdTex = light.hdTextures && this.hdTextures > 0;
+			glUniform1i(glGetUniformLocation(prog, "hdTexturesOn"), hdTex ? 1 : 0);
+			glUniform1i(glGetUniformLocation(prog, "hdTextures"), 3);
+			glActiveTexture(GL_TEXTURE3);
+			glBindTexture(GL_TEXTURE_2D_ARRAY, hdTex ? this.hdTextures : 0);
+			glActiveTexture(GL_TEXTURE0);
 			if (f.underground) {
 				glUniform3f(glGetUniformLocation(prog, "fogColour"), 0f, 0f, 0f);
 			} else if (where != null) {

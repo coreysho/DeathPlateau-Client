@@ -70,6 +70,15 @@ public final class HdPlugin extends Plugin {
 			+ " darker or brighter, a flame's glow. 0 is HD light alone, 100 the game's shading in full")
 	public int gameShading = 75;
 
+	@ConfigItem(keyName = "smoothTextures", name = "Smooth textures",
+		description = "Blend each texture's texels together, so up close they are smooth rather than square blocks")
+	public boolean smoothTextures = true;
+
+	@ConfigItem(keyName = "hdTextures", name = "HD textures",
+		description = "Detailed textures for stone walls, planks, wood, thatch, bark, marble, tiles and red roofs,"
+			+ " tinted to the game's colours. Free (CC0) materials from ambientCG")
+	public boolean hdTextures = false;
+
 	/** The settings last handed to the scene, so a new light is made only when one changes. */
 	private int[] applied;
 
@@ -94,7 +103,8 @@ public final class HdPlugin extends Plugin {
 	/** The settings as a light for the scene; made again only when one of them changed. */
 	void apply() {
 		int[] now = { this.brightness, this.sunStrength, this.ambientStrength, this.sunHeight, this.sunDirection, shadowSize(this.shadows),
-			this.pointLights, jagex2.client.plugin.PluginConfig.parseColour(this.skyColour), this.fogDepth, this.gameShading };
+			this.pointLights, jagex2.client.plugin.PluginConfig.parseColour(this.skyColour), this.fogDepth, this.gameShading,
+			this.smoothTextures ? 1 : 0, this.hdTextures ? 1 : 0 };
 		if (this.applied != null && java.util.Arrays.equals(now, this.applied)) {
 			return;
 		}
@@ -105,6 +115,8 @@ public final class HdPlugin extends Plugin {
 		light.sky = new float[] { (rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f };
 		light.fogTiles = clamp(this.fogDepth, 0, 20);
 		light.gameShading = clamp(this.gameShading, 0, 100) / 100f;
+		light.smoothTextures = this.smoothTextures;
+		light.hdTextures = this.hdTextures;
 		GpuScene.hd = light;
 	}
 

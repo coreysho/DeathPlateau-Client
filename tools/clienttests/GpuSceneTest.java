@@ -88,6 +88,8 @@ public class GpuSceneTest {
 		float step = stepField.getFloat(null);
 		float[] nudges = (float[]) nudgeField.get(null);
 		check("a face priority step is big enough to tell coplanar faces apart (" + step + ")", step >= 0.1f, "");
+		check("a wall decoration is drawn whole over its wall, as the game paints it: 16 units, the depth of the kitchen's pans ("
+			+ nudges[3] + ")", nudges[3] >= 16f && nudges[3] <= 32f, "");
 		check("and priority 11 stays under the gap between ground and wall decorations (" + 11 * step + " < "
 			+ (nudges[3] - nudges[2]) + ")", 11 * step < nudges[3] - nudges[2], "");
 		// and a model's face priority reaches its faces: two flat faces, priority 0 and priority 2

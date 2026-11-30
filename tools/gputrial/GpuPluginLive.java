@@ -876,6 +876,18 @@ public class GpuPluginLive extends CourseCam {
 						say("  " + texturesNear());
 					}
 					ImageIO.write(screen(), "png", new File(out, name + "-hd.png"));
+					// -Dgpu.hdtextures=true: and again with the HD textures setting on
+					if (Boolean.getBoolean("gpu.hdtextures")) {
+						java.lang.reflect.Field pf = PluginManager.Entry.class.getDeclaredField("plugin");
+						pf.setAccessible(true);
+						Object hdPlugin = pf.get(hd);
+						java.lang.reflect.Field on = hdPlugin.getClass().getDeclaredField("hdTextures");
+						on.setBoolean(hdPlugin, true);
+						waitFrames(30);
+						ImageIO.write(screen(), "png", new File(out, name + "-hdtex.png"));
+						on.setBoolean(hdPlugin, false);
+						waitFrames(10);
+					}
 					setOn(pm, hd, false);
 					waitFrames(10);
 				}
@@ -1002,11 +1014,13 @@ public class GpuPluginLive extends CourseCam {
 		waitFrames(5);
 	}
 
-	/** The draw distance, set the way the F9 row sets it, between frames. */
+	/**
+	 * The draw distance, set the way the Display panel sets it: handed to the game thread. Called
+	 * from this thread it raced the game thread's own layout update - both rebuilt World3D's shared
+	 * visibility table at once, and one ran off the end of the other's (a soak, 30 Nov 2026).
+	 */
 	static void distance(int tiles) throws Exception {
-		synchronized (LOCK) {
-			call("setDrawDistance", Integer.valueOf(tiles));
-		}
+		((PluginManager) get("plugins")).setDrawDistance(tiles);
 		waitFrames(40);
 	}
 

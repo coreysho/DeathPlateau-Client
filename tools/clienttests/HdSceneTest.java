@@ -194,14 +194,78 @@ public class HdSceneTest {
 		check("in the game's lightness steps (sand stays gold in the shade), between the nearest two",
 			fhd.contains("float lit = clamp(float(hsl & 127) * hdLevel(l) * gameLevel(hsl), 2.0, 126.0);") && fhd.contains("mix(a, b, fract(lit))"), "");
 		check("and lights a texel instead of shading it the game's way",
-			fhd.contains("colour = vec4(hdTexel(vec3(") && fhd.contains("    int s = 0;\n"), "");
+			fhd.contains("colour = vec4(hdMaterial(hdSample(uv, c)), 1.0);") && fhd.contains("  vec3 lit = hdTexel(rgb);")
+				&& fhd.contains("    int s = 0;\n"), "");
 		check("and keeps the plain shader's fog and see-through", fhd.contains("fog.y > fog.x") && fhd.contains("colour.a = alpha;"), "");
 		check("the plain shaders are untouched by it", !f.contains("hdLight") && !v.contains("unlitColour"), "");
 		check("HD's fog fades into the sky's colour, not to black",
 			fhd.contains("colour.rgb = mix(colour.rgb, fogColour, clamp((tiles - fog.x) / (fog.y - fog.x), 0.0, 1.0));")
 				&& !fhd.contains("colour.rgb *= 1.0 - clamp((tiles - fog.x)"), "");
 		check("water (texture " + staticField("WATER_TEXTURE") + ") catches the sun's glint and the sky",
-			fhd.contains("if (tex == 1) colour.rgb = hdWater(colour.rgb);") && fhd.contains("reflect(-sunDir, n)"), "");
+			fhd.contains("if (tex == 1 || tex == 17 || tex == 24 || tex == 25) return hdWater(lit);") && fhd.contains("reflect(-sunDir, n)"), "");
+		// MATERIALS (phase 4): lava gives its own light, lava crust's cracks glow, polish shines, and
+		// a texture is smoothed between its texels - but a hole is still the nearest texel's.
+		check("lava and the imbue sparkle show their own colour in any light", fhd.contains("if (tex == 31 || tex == 51) return rgb;"), "");
+		check("lava crust's red cracks glow, its rock takes the light",
+			fhd.contains("if (tex == 50) lit = mix(lit, rgb, smoothstep(0.15, 0.45, rgb.r - max(rgb.g, rgb.b)));"), "");
+		check("railings, marble and chain mail catch a shine from the sun",
+			fhd.contains("if (tex == 12 || tex == 15 || tex == 37) return hdShine(lit);") && fhd.contains("pow(max(dot(reflect(-sunDir, n), eye), 0.0), 24.0)"), "");
+		check("smoothing blends the four nearest texels, leaving out holes",
+			fhd.contains("if (smoothTextures == 0) return hdRgb(nearest);") && fhd.contains("if (c != 0u) {") && fhd.contains("sum / total"), "");
+		check("and a hole is still decided by the nearest texel, so every edge stays where the game has it",
+			fhd.contains("    if (c == 0u) discard;\n") && fhd.indexOf("    if (c == 0u) discard;\n") < fhd.indexOf("hdMaterial(hdSample(uv, c))"), "");
+		Class<?> hdPlugin = Class.forName("jagex2.client.plugin.builtin.HdPlugin");
+		Constructor<?> makePlugin = hdPlugin.getDeclaredConstructor();
+		makePlugin.setAccessible(true);
+		Object plugin = makePlugin.newInstance();
+		Method lightFor = hdPlugin.getDeclaredMethod("light", int.class, int.class, int.class, int.class, int.class, int.class, int.class);
+		lightFor.setAccessible(true);
+		Object smoothDefault = lightFor.invoke(null, 100, 100, 100, 50, 225, 0, 100);
+		Field pluginSmooth = hdPlugin.getDeclaredField("smoothTextures");
+		Field lightSmooth = smoothDefault.getClass().getDeclaredField("smoothTextures");
+		lightSmooth.setAccessible(true);
+		check("Smooth textures is on by default", pluginSmooth.getBoolean(plugin) && lightSmooth.getBoolean(smoothDefault), "");
+		// THE HD TEXTURES: CC0 materials, each in the client at 256 x 256, each named in the notice with
+		// where it came from; the shader takes one only for its own game texture, the holes are still
+		// the game's, and the setting is off unless the player turns it on.
+		int[] hdIds = (int[]) staticField("HD_TEXTURE_IDS");
+		String[] hdFiles = (String[]) staticField("HD_TEXTURE_FILES");
+		String notice = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(System.getProperty("client.root"), "src/main/resources/deathplateau/hd/textures/NOTICE.txt")), "UTF-8");
+		java.util.List<String> badFiles = new java.util.ArrayList<String>();
+		for (String name : hdFiles) {
+			java.io.File file = new java.io.File(System.getProperty("client.root"), "src/main/resources/deathplateau/hd/textures/" + name + ".jpg");
+			java.awt.image.BufferedImage im = file.isFile() ? javax.imageio.ImageIO.read(file) : null;
+			if (im == null || im.getWidth() != 256 || im.getHeight() != 256 || !notice.contains(name + ".jpg")) {
+				badFiles.add(name);
+			}
+		}
+		check("every HD texture is in the client, 256 x 256, and in the notice (" + hdFiles.length + ")",
+			hdIds.length == hdFiles.length && hdFiles.length > 0 && badFiles.isEmpty(), "bad " + badFiles);
+		// The game's own names for those ids (DeathPlateau-Content pack/texture.pack), so each HD texture
+		// stands in for the texture it was tinted to.
+		java.util.Map<Integer, String> gameNames = new java.util.HashMap<Integer, String>();
+		String[] packed = { "2=wall", "6=roof", "15=marble", "16=wood2", "18=thatched", "32=bark", "43=stone_tiles" };
+		for (String line : packed) {
+			gameNames.put(Integer.valueOf(line.substring(0, line.indexOf('='))), line.substring(line.indexOf('=') + 1));
+		}
+		boolean named = true;
+		for (int i = 0; i < hdIds.length; i++) {
+			named &= hdFiles[i].equals(gameNames.get(Integer.valueOf(hdIds[i])));
+		}
+		check("each HD texture is for the game texture of its own name", named, "");
+		check("the notice says they are CC0, from ambientCG", notice.contains("CC0 1.0 Universal") && notice.contains("ambientcg.com"), "");
+		boolean mapped = true;
+		for (int i = 0; i < hdIds.length; i++) {
+			mapped &= fhd.contains("  if (t == " + hdIds[i] + ") return " + i + ";\n");
+		}
+		check("the shader takes each HD texture for its own game texture only", mapped && fhd.contains("  return -1;\n}"), "");
+		check("an HD texture only where the setting is on, and before the game's own",
+			fhd.contains("int layer = hdTexturesOn == 1 ? hdLayerOf(tex) : -1;")
+				&& fhd.indexOf("if (layer >= 0) return texture(hdTextures") < fhd.indexOf("if (smoothTextures == 0) return hdRgb(nearest);"), "");
+		Field pluginHdTex = hdPlugin.getDeclaredField("hdTextures");
+		Field lightHdTex = smoothDefault.getClass().getDeclaredField("hdTextures");
+		lightHdTex.setAccessible(true);
+		check("HD textures is off by default", !pluginHdTex.getBoolean(plugin) && !lightHdTex.getBoolean(smoothDefault), "");
 		check("and its surface ripples, so the open sea's glint breaks up across it instead of one spot",
 			fhd.contains("vec3 n = hdRipple(") && fhd.contains("time * 1.3") && fhd.contains("0.06 * pow(toward, 10.0)"), "");
 		// A uniform used but not declared stops the HD shader compiling, and HD falls back to plain

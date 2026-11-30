@@ -46,7 +46,8 @@ def main():
         # A home of its own: the draw distance checks save the Display settings, as F9 does.
         home = os.path.join(work, 'home')
         os.makedirs(home)
-        run = subprocess.run([java, '-Djava.awt.headless=true', '-Duser.home=' + home, '-cp', work + os.pathsep + JAR, 'HdSceneTest'],
+        run = subprocess.run([java, '-Djava.awt.headless=true', '-Duser.home=' + home, '-Dclient.root=' + ROOT,
+                              '-cp', work + os.pathsep + JAR, 'HdSceneTest'],
                              capture_output=True, text=True, timeout=300, cwd=work)
         sys.stdout.write(run.stdout)
         if run.returncode != 0 and 'FAIL' not in run.stdout:
