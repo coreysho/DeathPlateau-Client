@@ -14,6 +14,8 @@ from mutate_guard import read_source, workspace  # noqa: E402  (after the sys.pa
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SCENE = os.path.join(ROOT, 'src/gpu/java/jagex2/client/plugin/builtin/GpuScene.java')
+SPOTLIGHTS = os.path.join(ROOT, 'src/gpu/java/jagex2/client/plugin/builtin/SpotAnimLights.java')
+MAKESPOT = os.path.join(ROOT, 'tools/hd/make_spotanim_lights.py')
 GPUPLUGIN = os.path.join(ROOT, 'src/gpu/java/jagex2/client/plugin/builtin/GpuPlugin.java')
 HDPLUGIN = os.path.join(ROOT, 'src/gpu/java/jagex2/client/plugin/builtin/HdPlugin.java')
 PLUGIN = os.path.join(ROOT, 'src/gpu/java/jagex2/client/plugin/builtin/HdPlugin.java')
@@ -138,6 +140,14 @@ MUTS = [
      '"  if (dot(hdBump, hdBump) > 0.0) return hdBump;', '"  if (false) return hdBump;'),
     (SCENE, 'the ground\'s bumps worked out after its light',
      '+ "      if (groundTexturesOn == 1 && normalMapping == 1 && isGround == 1) hdGroundBump(unlitColour);\\n"\n', ''),
+    (SPOTLIGHTS, 'every spell\'s light read as the next kind\'s',
+     'int k = LETTERS.indexOf(KINDS.charAt(id));', 'int k = (LETTERS.indexOf(KINDS.charAt(id)) + 1) % LETTERS.length();'),
+    (SCENE, 'moving lights left out of the frame\'s',
+     '\t\tfor (float[] l : this.dynamic) {\n\t\t\tif (l[8] <= topLevel) {', '\t\tfor (float[] l : new ArrayList<float[]>()) {\n\t\t\tif (l[8] <= topLevel) {'),
+    (SCENE, 'a moving light upstairs lit while the floor above is off',
+     '\t\t\tif (l[8] <= topLevel) {\n\t\t\t\tthis.candidates.add(l);\n\t\t\t}\n\t\t}\n\t\tfor (Chunk c', '\t\t\tif (true) {\n\t\t\t\tthis.candidates.add(l);\n\t\t\t}\n\t\t}\n\t\tfor (Chunk c'),
+    (MAKESPOT, 'the generator calling ice fire',
+     "    ('c', ['ice', 'frost', 'freez', 'blizzard']),", "    ('f', ['ice', 'frost', 'freez', 'blizzard']),"),
 ]
 
 def main():

@@ -395,6 +395,11 @@ final class GpuScene {
 	 */
 	void gatherLights(Frame out, final int camX, final int camZ, int topLevel) {
 		this.candidates.clear();
+		for (float[] l : this.dynamic) {
+			if (l[8] <= topLevel) {
+				this.candidates.add(l);
+			}
+		}
 		for (Chunk c : this.chunks) {
 			if (!c.near) {
 				continue;
@@ -442,11 +447,16 @@ final class GpuScene {
 
 	/** The light a name gives - reach in tiles, red, green, blue, flicker - or null. */
 	static float[] lightKind(String name) {
+		return byWords(LIGHTS, name);
+	}
+
+	/** The first kind in a table whose words include a whole word of the name: its light, or null. */
+	static float[] byWords(Object[][] table, String name) {
 		if (name == null) {
 			return null;
 		}
 		String[] words = name.toLowerCase(java.util.Locale.ROOT).split("[^a-z]+");
-		for (Object[] kind : LIGHTS) {
+		for (Object[] kind : table) {
 			for (String want : (String[]) kind[0]) {
 				for (String word : words) {
 					if (word.equals(want)) {
@@ -456,6 +466,95 @@ final class GpuScene {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * NPCS THAT GLOW, by the words in their names, as locs: fire, lava and the like as a fire; ghosts,
+	 * spirits and wisps a pale blue. Whole words, as the locs'.
+	 */
+	static final Object[][] NPC_LIGHTS = {
+		{ new String[] { "fire", "flame", "flames", "lava", "magma", "inferno", "pyrefiend" }, 4f, 1f, 0.55f, 0.2f, 1f },
+		{ new String[] { "ghost", "ghosts", "spirit", "wisp", "ghast", "shade", "revenant", "banshee" }, 2.5f, 0.5f, 0.7f, 1f, 0f },
+	};
+
+	/** An NPC's light by its name (reach, red, green, blue, flicker), or null. */
+	static float[] npcLight(String name) {
+		return byWords(NPC_LIGHTS, name);
+	}
+
+	/** This frame's lights on moving things: NPCs that glow, spells' flashes, projectiles, graphics. */
+	private final List<float[]> dynamic = new ArrayList<float[]>();
+	private final java.util.IdentityHashMap<Object, float[]> npcLights = new java.util.IdentityHashMap<Object, float[]>();
+	private final java.util.IdentityHashMap<Object, Integer> spotAnimIds = new java.util.IdentityHashMap<Object, Integer>();
+	private static final float[] NONE = new float[0];
+
+	/**
+	 * LIGHTS THAT MOVE (DeathPlateau-Bugs#146, as 117HD's NPC, animation and projectile lights): an NPC
+	 * whose name glows (NPC lights), and a spell's flash on whoever casts it or is hit, a projectile in
+	 * flight and a graphic on a tile (Spell lights) - each from its spot animation's kind
+	 * (SpotAnimLights), at chest height. Game thread, each frame.
+	 */
+	private void dynamicLights(World3D scene, HdLight light) {
+		this.dynamic.clear();
+		if (light == null || light.pointStrength <= 0f || (!light.npcLights && !light.spellLights)) {
+			return;
+		}
+		for (int i = 0; i < scene.field1020; i++) {
+			Sprite e = scene.field1021[i];
+			if (e == null || !this.inReach(e.field82, e.field84)) {
+				continue;
+			}
+			ModelSource src = e.field80;
+			float[] kind = null;
+			if (light.spellLights && src instanceof jagex2.dash3d.ClientEntity) {
+				jagex2.dash3d.ClientEntity who = (jagex2.dash3d.ClientEntity) src;
+				if (who.field1161 != -1 && who.field1162 != -1) {
+					kind = SpotAnimLights.of(who.field1161);
+				}
+			}
+			if (kind == null && light.npcLights && src instanceof jagex2.dash3d.ClientNpc) {
+				Object type = ((jagex2.dash3d.ClientNpc) src).field1370;
+				if (type != null) {
+					float[] k = this.npcLights.get(type);
+					if (k == null) {
+						k = npcLight(((jagex2.config.NpcType) type).field1455);
+						this.npcLights.put(type, k == null ? NONE : k);
+					}
+					kind = k == NONE ? null : k;
+				}
+			}
+			if (kind == null && light.spellLights && src instanceof jagex2.dash3d.ClientProj) {
+				kind = SpotAnimLights.of(this.spotAnimId(((jagex2.dash3d.ClientProj) src).field974));
+			}
+			if (kind == null && light.spellLights && src instanceof jagex2.dash3d.MapSpotAnim) {
+				kind = SpotAnimLights.of(this.spotAnimId(((jagex2.dash3d.MapSpotAnim) src).field1530));
+			}
+			if (kind != null) {
+				int x = e.field78, z = e.field79;
+				this.dynamic.add(new float[] { x, e.field77 - 100f, z, kind[0] * 128f, kind[1], kind[2], kind[3],
+					kind[4] > 0f ? (x * 0.013f + z * 0.029f) % 6.283f : -1f, e.field76 });
+			}
+		}
+	}
+
+	/** A spot animation's number, from the game's table of them: looked up once. */
+	private int spotAnimId(jagex2.config.SpotAnimType type) {
+		if (type == null) {
+			return -1;
+		}
+		Integer id = this.spotAnimIds.get(type);
+		if (id == null) {
+			id = Integer.valueOf(-1);
+			jagex2.config.SpotAnimType[] all = jagex2.config.SpotAnimType.field1297;
+			for (int i = 0; all != null && i < all.length; i++) {
+				if (all[i] == type) {
+					id = Integer.valueOf(i);
+					break;
+				}
+			}
+			this.spotAnimIds.put(type, id);
+		}
+		return id.intValue();
 	}
 
 	/**
@@ -720,6 +819,7 @@ final class GpuScene {
 		}
 
 		this.prepareFar(far, farMargin, farVersion, camX, camZ, reach);
+		this.dynamicLights(scene, hd);
 		this.gatherLights(out, camX, camZ, topLevel);
 		out.underground = underground(jagex2.client.GpuHost.sceneBaseZ(), camZ);
 		out.worldX = jagex2.client.GpuHost.sceneBaseX() + (camX >> 7);
@@ -2110,6 +2210,9 @@ final class GpuScene {
 		boolean wireframe;
 		/** Bumps on the HD textures (their normal maps). */
 		boolean normalMapping = true;
+		/** Lights on NPCs that glow, and on spells, projectiles and graphics. */
+		boolean npcLights = true;
+		boolean spellLights = true;
 		/** Day and night: 0 off, 1 a day an hour, 2 the player's clock, 3 custom, 4-9 a fixed time (FIXED_TIMES). */
 		int cycle;
 		int cycleMinutes = 60;

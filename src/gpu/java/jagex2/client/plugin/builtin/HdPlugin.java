@@ -91,6 +91,14 @@ public final class HdPlugin extends Plugin {
 		description = "How sharp textures stay when seen at a slant, 0 to 16. Higher asks a little more of your graphics card")
 	public int anisotropicFiltering = 16;
 
+	@ConfigItem(keyName = "npcLights", name = "NPC lights",
+		description = "NPCs that glow light their surroundings: fire giants, ghosts and the like")
+	public boolean npcLights = true;
+
+	@ConfigItem(keyName = "spellLights", name = "Spell lights",
+		description = "Spells, projectiles and their hits light their surroundings in their colour: fire, ice, teleports and more")
+	public boolean spellLights = true;
+
 	@ConfigItem(keyName = "shadowFiltering", name = "Shadow filtering",
 		description = "The edges of shadows: smooth, soft (wider) or pixelated", choices = { "Smooth", "Soft", "Pixelated" })
 	public String shadowFiltering = "Smooth";
@@ -191,7 +199,7 @@ public final class HdPlugin extends Plugin {
 			this.shadowFiltering.hashCode(), this.terrainShadows ? 1 : 0, this.waterReflections ? 1 : 0, this.glare, this.fogMode.hashCode(),
 			this.overrideSky ? 1 : 0, this.saturation, this.contrast, this.colourFilter.hashCode(), this.flatShading ? 1 : 0,
 			this.vanillaBanding ? 1 : 0, this.wireframe ? 1 : 0, this.dayCycle.hashCode(), this.customCycleMinutes, this.nightBrightness,
-			this.stars ? 1 : 0, this.sunAndMoon ? 1 : 0, this.normalMapping ? 1 : 0 };
+			this.stars ? 1 : 0, this.sunAndMoon ? 1 : 0, this.normalMapping ? 1 : 0, this.npcLights ? 1 : 0, this.spellLights ? 1 : 0 };
 		if (this.applied != null && java.util.Arrays.equals(now, this.applied)) {
 			return;
 		}
@@ -225,6 +233,8 @@ public final class HdPlugin extends Plugin {
 		light.stars = this.stars;
 		light.sunMoon = this.sunAndMoon;
 		light.normalMapping = this.normalMapping;
+		light.npcLights = this.npcLights;
+		light.spellLights = this.spellLights;
 		GpuScene.hd = light;
 	}
 

@@ -46,6 +46,27 @@ def main():
         # A home of its own: the draw distance checks save the Display settings, as F9 does.
         home = os.path.join(work, 'home')
         os.makedirs(home)
+        # the generator's sorting, by the names it sorts (no content needed)
+        sys.path.insert(0, os.path.join(ROOT, 'tools/hd'))
+        import make_spotanim_lights as spot
+        sys.path.pop(0)
+        want = {'firestrike_travel': 'f', 'ice_arrow_travel': 'c', 'teleport_casting': 't', 'telegrab_casting': '.',
+                'windstrike_travel': '.', 'ibanblast_travel': 'i', 'saradomin_lightning': 'l', 'sp_attackglow_red': 'r'}
+        wrong = dict((n, spot.kind(n)) for n in want if spot.kind(n) != want[n])
+        if wrong:
+            print('FAIL  the spell lights sort each name by its words (' + repr(wrong) + ')')
+            print('run_hdscenetest: FAIL')
+            return 1
+        print('ok    the spell lights sort each name by its words: fire, ice, teleport, Iban, lightning, a red glow; Telegrab and wind none')
+        # the spell lights' table against the content's names, where the content is beside this repo
+        gen = subprocess.run([sys.executable, os.path.join(ROOT, 'tools/hd/make_spotanim_lights.py'), '--check'],
+                             capture_output=True, text=True)
+        if gen.returncode == 1:
+            print('FAIL  the spell lights are up to date with the content (' + gen.stdout.strip() + ')')
+            print('run_hdscenetest: FAIL')
+            return 1
+        print('ok    the spell lights are up to date with the content' if gen.returncode == 0
+              else 'ok    the spell lights: no content beside this repo to check them against')
         run = subprocess.run([java, '-Djava.awt.headless=true', '-Duser.home=' + home, '-Dclient.root=' + ROOT,
                               '-cp', work + os.pathsep + JAR, 'HdSceneTest'],
                              capture_output=True, text=True, timeout=300, cwd=work)

@@ -240,6 +240,49 @@ public class HdSceneTest {
 	}
 
 	/**
+	 * LIGHTS THAT MOVE: a spell's kind by its spot animation (from the content's names), an NPC's by
+	 * its name (whole words), and the frame's lights taking them in with the locs'.
+	 */
+	static void movingLights() throws Exception {
+		Class<?> sal = Class.forName("jagex2.client.plugin.builtin.SpotAnimLights");
+		Method of = sal.getDeclaredMethod("of", int.class);
+		of.setAccessible(true);
+		float[] fire = (float[]) of.invoke(null, 100), ice = (float[]) of.invoke(null, 16), tele = (float[]) of.invoke(null, 111);
+		check("Fire Strike's projectile gives a fire's light, an ice arrow ice's, a teleport its own; Wind Strike and Telegrab none",
+			fire != null && fire[1] > fire[3] && ice != null && ice[3] > ice[1] && tele != null && of.invoke(null, 91) == null
+				&& of.invoke(null, 142) == null && of.invoke(null, -1) == null && of.invoke(null, 99999) == null, "");
+		Class<?> gs = Class.forName("jagex2.client.plugin.builtin.GpuScene");
+		Method npc = gs.getDeclaredMethod("npcLight", String.class);
+		npc.setAccessible(true);
+		float[] giant = (float[]) npc.invoke(null, "Fire giant"), ghost = (float[]) npc.invoke(null, "Ghost");
+		check("a fire giant glows like fire and a ghost pale blue; a giant spider and a 'Firefly' (not the word fire) do not",
+			giant != null && giant[1] > giant[3] && ghost != null && ghost[3] > ghost[1] && npc.invoke(null, "Giant spider") == null
+				&& npc.invoke(null, "Firefly") == null && npc.invoke(null, (Object) null) == null, "");
+		Constructor<?> make = gs.getDeclaredConstructor();
+		make.setAccessible(true);
+		Object gpu = make.newInstance();
+		@SuppressWarnings("unchecked")
+		java.util.List<float[]> dynamic = (java.util.List<float[]>) field(gpu, "dynamic");
+		dynamic.add(new float[] { 640f, -100f, 640f, 384f, 1f, 0.5f, 0.2f, -1f, 0f });
+		dynamic.add(new float[] { 640f, -340f, 640f, 384f, 1f, 0.5f, 0.2f, -1f, 2f });
+		Class<?> frameClass = Class.forName("jagex2.client.plugin.builtin.GpuScene$Frame");
+		Constructor<?> makeFrame = frameClass.getDeclaredConstructor();
+		makeFrame.setAccessible(true);
+		Object frame = makeFrame.newInstance();
+		Method gather = gs.getDeclaredMethod("gatherLights", frameClass, int.class, int.class, int.class);
+		gather.setAccessible(true);
+		gather.invoke(gpu, frame, 640, 640, 0);
+		check("the frame's lights take in a moving light, and not one on a floor that is not drawn",
+			Integer.valueOf(1).equals(field(frame, "lightCount")), "count " + field(frame, "lightCount"));
+		Class<?> hp = Class.forName("jagex2.client.plugin.builtin.HdPlugin");
+		Constructor<?> mk = hp.getDeclaredConstructor();
+		mk.setAccessible(true);
+		Object plugin = mk.newInstance();
+		check("NPC lights and Spell lights are on by default", hp.getDeclaredField("npcLights").getBoolean(plugin)
+			&& hp.getDeclaredField("spellLights").getBoolean(plugin), "");
+	}
+
+	/**
 	 * DAY AND NIGHT: the time of day for each setting, and the light and sky it gives - at noon exactly
 	 * the cycle switched off, at midnight the moon, dim and cool, with stars.
 	 */
@@ -417,6 +460,7 @@ public class HdSceneTest {
 			pluginHdTex.getBoolean(plugin) && pluginGroundTex.getBoolean(plugin), "");
 		looks(f, fhd, hdPlugin, plugin);
 		dayNight();
+		movingLights();
 		check("and its surface ripples, so the open sea's glint breaks up across it instead of one spot",
 			fhd.contains("vec3 n = hdRipple(") && fhd.contains("time * 1.3") && fhd.contains("0.06 * pow(toward, 10.0)"), "");
 		// A uniform used but not declared stops the HD shader compiling, and HD falls back to plain
