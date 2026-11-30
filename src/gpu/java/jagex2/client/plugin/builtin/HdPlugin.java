@@ -91,6 +91,16 @@ public final class HdPlugin extends Plugin {
 		description = "How sharp textures stay when seen at a slant, 0 to 16. Higher asks a little more of your graphics card")
 	public int anisotropicFiltering = 16;
 
+	@ConfigItem(keyName = "seasonalTheme", name = "Seasonal theme",
+		description = "Summer is the game's own look. Autumn turns the green golden; winter brings snow and frost."
+			+ " Automatic follows the date (the northern hemisphere's seasons)",
+		choices = { "Summer", "Autumn", "Winter", "Automatic" })
+	public String seasonalTheme = "Summer";
+
+	@ConfigItem(keyName = "groundFog", name = "Ground fog",
+		description = "Low mist in the hollows of some areas: Morytania's swamps, the Wilderness")
+	public boolean groundFog = true;
+
 	@ConfigItem(keyName = "wind", name = "Wind",
 		description = "Grass, plants and tree leaves sway in the wind")
 	public boolean wind = true;
@@ -208,7 +218,8 @@ public final class HdPlugin extends Plugin {
 			this.overrideSky ? 1 : 0, this.saturation, this.contrast, this.colourFilter.hashCode(), this.flatShading ? 1 : 0,
 			this.vanillaBanding ? 1 : 0, this.wireframe ? 1 : 0, this.dayCycle.hashCode(), this.customCycleMinutes, this.nightBrightness,
 			this.stars ? 1 : 0, this.sunAndMoon ? 1 : 0, this.normalMapping ? 1 : 0, this.npcLights ? 1 : 0, this.spellLights ? 1 : 0,
-			this.wind ? 1 : 0, this.characterDisplacement ? 1 : 0 };
+			this.wind ? 1 : 0, this.characterDisplacement ? 1 : 0, this.seasonalTheme.hashCode(), this.groundFog ? 1 : 0,
+			season(this.seasonalTheme, java.util.Calendar.getInstance().get(java.util.Calendar.MONTH)) };
 		if (this.applied != null && java.util.Arrays.equals(now, this.applied)) {
 			return;
 		}
@@ -245,6 +256,8 @@ public final class HdPlugin extends Plugin {
 		light.npcLights = this.npcLights;
 		light.spellLights = this.spellLights;
 		light.wind = this.wind;
+		light.season = season(this.seasonalTheme, java.util.Calendar.getInstance().get(java.util.Calendar.MONTH));
+		light.groundFog = this.groundFog;
 		light.push = this.characterDisplacement;
 		GpuScene.hd = light;
 	}
@@ -253,6 +266,23 @@ public final class HdPlugin extends Plugin {
 	 * The light for these settings. The sun's direction is towards it, in the game's axes (y is down,
 	 * so up is -y); direction 225 is the side the game's own light comes from, (-50, -10, -50).
 	 */
+	/**
+	 * The season for the setting: 0 summer, 1 autumn, 2 winter. Automatic by the month (0 January):
+	 * September to November autumn, December to February winter, as in the north.
+	 */
+	static int season(String theme, int month) {
+		if ("Autumn".equals(theme)) {
+			return 1;
+		}
+		if ("Winter".equals(theme)) {
+			return 2;
+		}
+		if ("Automatic".equals(theme)) {
+			return month >= 8 && month <= 10 ? 1 : month == 11 || month <= 1 ? 2 : 0;
+		}
+		return 0;
+	}
+
 	/** "Medium" -> 2048 texels square; "Off" (or anything else) -> 0. */
 	static int shadowSize(String choice) {
 		if ("Low".equals(choice)) {

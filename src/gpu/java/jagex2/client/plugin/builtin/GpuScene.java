@@ -325,7 +325,8 @@ final class GpuScene {
 	 * own ground colour as 117HD does, so the colours stay the game's. Which one by the ground's unlit
 	 * colour (see hdGround), after the layers above.
 	 */
-	static final String[] HD_GROUND_FILES = { "ground_grass", "ground_dirt", "ground_sand", "ground_snow", "ground_gravel" };
+	static final String[] HD_GROUND_FILES = { "ground_grass", "ground_dirt", "ground_sand", "ground_snow", "ground_gravel",
+		"model_rock", "model_grime" };
 	/** Lava: the game moves it down its texture, so the HD one moves too, this much a second. */
 	static final float HD_LAVA_SCROLL = 0.05f;
 	static final int HD_TEXTURE_SIZE = 256;
@@ -337,11 +338,11 @@ final class GpuScene {
 	 */
 	static final float[][] AREAS = {
 		// Morytania: Canifis, Mort Myre, the Barrows, Port Phasmatys - grey-green and murky
-		{ 3400, 3200, 3900, 3600, 0.40f, 0.44f, 0.40f, 14, 0.7f, 1f },
+		{ 3400, 3200, 3900, 3600, 0.40f, 0.44f, 0.40f, 14, 0.7f, 1f, 1f },
 		// the Wilderness, north of the ditch - a dull, smoky sky
-		{ 2944, 3523, 3392, 3968, 0.50f, 0.46f, 0.43f, 10, 0.8f, 1f },
+		{ 2944, 3523, 3392, 3968, 0.50f, 0.46f, 0.43f, 10, 0.8f, 1f, 0.5f },
 		// the Kharidian desert, south of Al Kharid's gate - a hot, pale haze
-		{ 3136, 2752, 3520, 3160, 0.82f, 0.78f, 0.66f, 10, 1.05f, 1.05f },
+		{ 3136, 2752, 3520, 3160, 0.82f, 0.78f, 0.66f, 10, 1.05f, 1.05f, 0f },
 	};
 
 	/** The area holding a world tile, or null for the plain day. */
@@ -649,6 +650,8 @@ final class GpuScene {
 		/** This frame's point lights, nearest the camera first: LIGHT floats each. */
 		final float[] lights = new float[MAX_LIGHTS * LIGHT];
 		int lightCount;
+		/** The ground's height under the camera's tile: where ground fog lies from. */
+		float groundY;
 		/** The players and NPCs nearest the camera, x, y, z each: they push grass aside (HD's wind). */
 		final float[] actors = new float[MAX_ACTORS * 3];
 		int actorCount;
@@ -856,6 +859,8 @@ final class GpuScene {
 		this.dynamicLights(scene, hd);
 		this.gatherLights(out, camX, camZ, topLevel);
 		gatherActors(out, scene, camX, camZ);
+		int[][] ground = scene.field1017[0];
+		out.groundY = ground[Math.max(0, Math.min(ground.length - 1, camX >> 7))][Math.max(0, Math.min(ground[0].length - 1, camZ >> 7))];
 		out.underground = underground(jagex2.client.GpuHost.sceneBaseZ(), camZ);
 		out.worldX = jagex2.client.GpuHost.sceneBaseX() + (camX >> 7);
 		out.worldZ = jagex2.client.GpuHost.sceneBaseZ() + (camZ >> 7);
@@ -1651,6 +1656,9 @@ final class GpuScene {
 	/** At most this many players and NPCs push grass aside: the nearest the camera. */
 	static final int MAX_ACTORS = 16;
 
+	/** Roofs and thatch: in winter, snow lies on them where they face the sky. */
+	static final int[] ROOF_TEXTURES = { 6, 18, 21, 27, 44, 52 };
+
 	/** The textures that are leaves: a canopy sways a little as one. */
 	static final int[] LEAF_TEXTURES = { 8, 10, 30, 33, 34, 40, 41, 42 };
 
@@ -1699,6 +1707,7 @@ final class GpuScene {
 			+ "out float bakedShadow;\n"
 			+ "out vec3 world;\n"
 			+ "flat out int isGround;\n"
+			+ "flat out int isPlant;\n"
 			+ WIND)
 		// the wind bends a plant before it is projected (world stays where it stands: its light)
 		.replace("  vec3 d = pos - vec3(cam);\n", "  vec3 d = hdWind(pos) - vec3(cam);\n")
@@ -1709,6 +1718,8 @@ final class GpuScene {
 			+ "  bakedShadow = hd.y;\n"
 			+ "  world = pos;\n"
 			+ "  isGround = look.w < 0.0 ? 1 : 0;\n"
+			// a plant's face: plain, with its corners' heights above the root (model) - the seasons'
+			+ "  isPlant = int(look.z) < 0 && tp.x + tp.y + tp.z > 0.0 ? 1 : 0;\n"
 			+ "}\n");
 
 	static final String HD_LIGHT = ""
@@ -1724,6 +1735,7 @@ final class GpuScene {
 		+ "in float bakedShadow;\n"
 		+ "in vec3 world;\n"
 		+ "flat in int isGround;\n"
+		+ "flat in int isPlant;\n"
 		+ "uniform vec3 sunDir;\n"                        // towards the sun, game axes (y down)
 		+ "uniform vec3 sunColour;\n"                     // sun strength folded in
 		+ "uniform vec3 ambientColour;\n"                 // ambient strength folded in
@@ -1964,6 +1976,9 @@ final class GpuScene {
 		+ "uniform float saturation;\n"
 		+ "uniform float contrast;\n"
 		+ "uniform int colourFilter;\n"
+		+ "uniform int season;\n"
+		+ "uniform float groundFog;\n"
+		+ "uniform float feetY;\n"
 		// SATURATION, CONTRAST AND A COLOUR FILTER (117HD's), on the scene's colour before the
 		// colour-blind correction: greyscale, sepia, cool, warm.
 		+ "vec3 hdGrade(vec3 c) {\n"
@@ -2061,6 +2076,42 @@ final class GpuScene {
 		+ "      + rock * texture(hdTextures, vec3(uv, base + 4.0)).r;\n"
 		+ "  return clamp(c * mix(1.0, d * 2.0, 0.6), 0.0, 1.0);\n"
 		+ "}\n"
+		// MODEL TEXTURES: a plain model's face by its colour - grey is stone (walls, statues, grey rocks) and
+		// takes rock's detail; brown - wood, but tan rocks too, which colour cannot tell apart - takes a
+		// neutral wear - laid on from whichever side it most faces (a model has no texture points of its
+		// own), into the game's own colour.
+		+ "vec3 hdModelDetail(vec3 c, int hsl) {\n"
+		+ "  float h = float(hsl >> 10), s = float((hsl >> 7) & 7), l = float(hsl & 127);\n"
+		+ "  float stone = (1.0 - smoothstep(1.0, 2.5, s)) * smoothstep(12.0, 24.0, l) * (1.0 - smoothstep(100.0, 115.0, l));\n"
+		+ "  float wood = smoothstep(1.5, 2.5, s) * smoothstep(2.5, 4.0, h) * (1.0 - smoothstep(9.5, 11.5, h)) * (1.0 - smoothstep(55.0, 70.0, l));\n"
+		+ "  if (stone + wood < 0.01 || length(nrm) < 0.001) return c;\n"
+		+ "  vec3 an = abs(normalize(nrm));\n"
+		+ "  vec2 uv = an.y >= max(an.x, an.z) ? world.xz : an.x > an.z ? world.zy : world.xy;\n"
+		+ "  uv /= 128.0;\n"
+		+ "  float base = " + HD_TEXTURE_FILES.length + ".0;\n"
+		+ "  float d = stone * texture(hdTextures, vec3(uv, base + 5.0)).r + wood * texture(hdTextures, vec3(uv, base + 6.0)).r;\n"
+		+ "  d += (1.0 - stone - wood) * 0.5;\n"
+		+ "  return clamp(c * mix(1.0, d * 2.0, 0.45), 0.0, 1.0);\n"
+		+ "}\n"
+		// SEASONS (117HD's seasonal themes): autumn turns what is green golden and orange; winter frosts it
+		// and lays snow on grassy and earthy ground and on what faces the sky - each by the light it has.
+		+ "float hdLum(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }\n"
+		+ "vec3 hdSeasonPlant(vec3 c) {\n"
+		+ "  if (season == 1) return mix(c, vec3(hdLum(c)) * vec3(1.45, 0.95, 0.45), 0.6);\n"
+		+ "  if (season == 2) return mix(c, vec3(0.85, 0.9, 0.95) * max(hdLum(c) * 1.6, 0.3), 0.45);\n"
+		+ "  return c;\n"
+		+ "}\n"
+		+ "vec3 hdSnow(vec3 c, float amount) {\n"
+		+ "  return mix(c, vec3(0.92, 0.95, 1.0) * max(hdLum(c) * 2.2, 0.3), clamp(amount, 0.0, 1.0));\n"
+		+ "}\n"
+		+ "vec3 hdSeasonGround(vec3 c, int hsl) {\n"
+		+ "  float grass, dirt, sand, snow, rock;\n"
+		+ "  groundKinds(hsl, grass, dirt, sand, snow, rock);\n"
+		+ "  if (season == 1) return mix(c, vec3(hdLum(c)) * vec3(1.4, 1.0, 0.5), grass * 0.7);\n"
+		+ "  float up = length(nrm) > 0.001 ? smoothstep(0.6, 0.85, -normalize(nrm).y) : 1.0;\n"
+		+ "  return hdSnow(c, (grass + dirt * 0.8 + rock * 0.3) * up * 0.9);\n"
+		+ "}\n"
+
 		// SHINE: the sun's highlight on a polished face, broader than water's glint.
 		+ "vec3 hdShine(vec3 c) {\n"
 		+ "  if (length(nrm) < 0.001) return c;\n"
@@ -2080,6 +2131,8 @@ final class GpuScene {
 		+ "  if (tex == " + LAVA_CRUST_TEXTURE + ") lit = mix(lit, rgb, smoothstep(0.15, 0.45, rgb.r - max(rgb.g, rgb.b)));\n"
 		+ "  if (" + anyOf(WATER_TEXTURES) + ") return hdWater(lit);\n"
 		+ "  if (" + anyOf(SHINY_TEXTURES) + ") return hdShine(lit);\n"
+		+ "  if (season > 0 && (" + anyOf(LEAF_TEXTURES) + ")) return hdSeasonPlant(lit);\n"
+		+ "  if (season == 2 && (" + anyOf(ROOF_TEXTURES) + ") && length(nrm) > 0.001) return hdSnow(lit, smoothstep(0.35, 0.7, -normalize(nrm).y) * 0.85);\n"
 		+ "  return lit;\n"
 		+ "}\n";
 
@@ -2088,7 +2141,11 @@ final class GpuScene {
 		.replace("  colour.rgb = colourBlind(colour.rgb);\n", "  colour.rgb = colourBlind(hdGrade(colour.rgb));\n")
 		// the fog fades into the sky rather than to black (black underground, where the sky is)
 		.replace("  if (fog.y > fog.x) colour.rgb *= 1.0 - clamp((tiles - fog.x) / (fog.y - fog.x), 0.0, 1.0);\n",
-			"  if (fog.y > fog.x) colour.rgb = mix(colour.rgb, fogColour, clamp((tiles - fog.x) / (fog.y - fog.x), 0.0, 1.0));\n")
+			"  if (fog.y > fog.x) colour.rgb = mix(colour.rgb, fogColour, clamp((tiles - fog.x) / (fog.y - fog.x), 0.0, 1.0));\n"
+			// GROUND FOG (117HD's, where an area has it): a mist lying low, below the ground about the
+			// camera, thicker with distance - in the dips and hollows, not over the hills
+			+ "  if (groundFog > 0.0) colour.rgb = mix(colour.rgb, fogColour, groundFog * 0.65"
+			+ " * clamp((world.y - (feetY - 160.0)) / 200.0, 0.0, 1.0) * smoothstep(3.0, 20.0, tiles));\n")
 		// the unlit colour where there is one, lit here; the baked one otherwise
 		.replace("    int i = clamp(int(shade + 0.25), 0, 65535);\n"
 			+ "    colour = texelFetch(palette, ivec2(i & 255, i >> 8), 0);\n",
@@ -2096,6 +2153,9 @@ final class GpuScene {
 			+ "      if (groundTexturesOn == 1 && normalMapping == 1 && isGround == 1) hdGroundBump(unlitColour);\n"
 			+ "      colour = vec4(hdPalette(clamp(unlitColour, 0, 65535)), 1.0);\n"
 			+ "      if (groundTexturesOn == 1 && isGround == 1) colour.rgb = hdGround(colour.rgb, unlitColour);\n"
+			+ "      else if (hdTexturesOn == 1 && isGround == 0) colour.rgb = hdModelDetail(colour.rgb, unlitColour);\n"
+			+ "      if (season > 0 && isGround == 1) colour.rgb = hdSeasonGround(colour.rgb, unlitColour);\n"
+			+ "      else if (season > 0 && isPlant == 1) colour.rgb = hdSeasonPlant(colour.rgb);\n"
 			+ "    } else {\n"
 			+ "      int i = clamp(int(shade + 0.25), 0, 65535);\n"
 			+ "      colour = texelFetch(palette, ivec2(i & 255, i >> 8), 0);\n"
@@ -2317,6 +2377,9 @@ final class GpuScene {
 		boolean wireframe;
 		/** Bumps on the HD textures (their normal maps). */
 		boolean normalMapping = true;
+		/** 0 summer (the game's own), 1 autumn, 2 winter; and ground fog where an area has it. */
+		int season;
+		boolean groundFog = true;
 		/** Plants and leaves sway in the wind; players and NPCs push grass aside. */
 		boolean wind = true;
 		boolean push = true;
@@ -2642,6 +2705,9 @@ final class GpuScene {
 			glUniform1f(glGetUniformLocation(prog, "glare"), light.glare);
 			glUniform1i(glGetUniformLocation(prog, "waterReflections"), light.waterReflections ? 1 : 0);
 			glUniform1i(glGetUniformLocation(prog, "shadowFilter"), light.shadowFilter);
+			glUniform1i(glGetUniformLocation(prog, "season"), f.underground ? 0 : light.season);
+			glUniform1f(glGetUniformLocation(prog, "groundFog"), !f.underground && light.groundFog && where != null ? where[10] : 0f);
+			glUniform1f(glGetUniformLocation(prog, "feetY"), f.groundY);
 			glUniform1i(glGetUniformLocation(prog, "windOn"), light.wind ? 1 : 0);
 			glUniform1i(glGetUniformLocation(prog, "pushOn"), light.push ? 1 : 0);
 			glUniform1i(glGetUniformLocation(prog, "actorCount"), light.push ? f.actorCount : 0);

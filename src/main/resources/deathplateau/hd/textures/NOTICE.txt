@@ -32,6 +32,8 @@ sources and licences:
   lava.jpg           hd_lava_1           BSD-2-Clause - 117HD
   ground_grass.jpg   grass_1             BSD-2-Clause - 117HD
   ground_dirt.jpg    dirt_1              BSD-2-Clause - 117HD
+  model_rock.jpg     rock_3              CC0 1.0 - from ambientCG Rock032 (grey detail for stone models)
+  model_grime.jpg    grunge_1            BSD-2-Clause - 117HD (grey wear for brown models)
 
 Normal maps (*_n.png), resized to 256 x 256 (and turned with their texture where
 it is turned), from the same sources and under the same licences:

@@ -297,8 +297,44 @@ public class HdSceneTest {
 		Constructor<?> mk = hp.getDeclaredConstructor();
 		mk.setAccessible(true);
 		Object plugin = mk.newInstance();
+		check("a face is a plant's (for the seasons) only when plain with heights above a root - not a player's green shirt",
+			vhd.contains("  isPlant = int(look.z) < 0 && tp.x + tp.y + tp.z > 0.0 ? 1 : 0;\n"), "");
 		check("Wind and Character displacement are on by default", hp.getDeclaredField("wind").getBoolean(plugin)
 			&& hp.getDeclaredField("characterDisplacement").getBoolean(plugin), "");
+	}
+
+	/** MODEL TEXTURES, SEASONS AND GROUND FOG. */
+	static void seasons(String fhd) throws Exception {
+		Class<?> hp = Class.forName("jagex2.client.plugin.builtin.HdPlugin");
+		Method season = hp.getDeclaredMethod("season", String.class, int.class);
+		season.setAccessible(true);
+		int[] auto = new int[12];
+		for (int m = 0; m < 12; m++) {
+			auto[m] = (Integer) season.invoke(null, "Automatic", m);
+		}
+		check("seasons: Summer, Autumn and Winter as asked; Automatic by the month (autumn Sep-Nov, winter Dec-Feb) "
+			+ java.util.Arrays.toString(auto),
+			(Integer) season.invoke(null, "Summer", 11) == 0 && (Integer) season.invoke(null, "Autumn", 5) == 1
+				&& (Integer) season.invoke(null, "Winter", 5) == 2
+				&& java.util.Arrays.equals(auto, new int[] { 2, 2, 0, 0, 0, 0, 0, 0, 1, 1, 1, 2 }), "");
+		Constructor<?> mk = hp.getDeclaredConstructor();
+		mk.setAccessible(true);
+		Object plugin = mk.newInstance();
+		check("the seasonal theme is Summer (the game's own look) and ground fog on, by default",
+			"Summer".equals(hp.getDeclaredField("seasonalTheme").get(plugin)) && hp.getDeclaredField("groundFog").getBoolean(plugin), "");
+		check("a plain model's grey takes rock's detail and its brown a neutral wear, laid on from the side it faces, with Model textures",
+			fhd.contains("else if (hdTexturesOn == 1 && isGround == 0) colour.rgb = hdModelDetail(colour.rgb, unlitColour);")
+				&& fhd.contains("stone * texture(hdTextures, vec3(uv, base + 5.0)).r + wood * texture(hdTextures, vec3(uv, base + 6.0)).r")
+				&& fhd.contains("vec2 uv = an.y >= max(an.x, an.z) ? world.xz : an.x > an.z ? world.zy : world.xy;"), "");
+		check("the seasons reach the ground, plants (not a player's green shirt), leaves and (in winter) roofs",
+			fhd.contains("if (season > 0 && isGround == 1) colour.rgb = hdSeasonGround(colour.rgb, unlitColour);")
+				&& fhd.contains("else if (season > 0 && isPlant == 1) colour.rgb = hdSeasonPlant(colour.rgb);")
+				&& fhd.contains(") return hdSeasonPlant(lit);") && fhd.contains("if (season == 2 && ("), "");
+		check("ground fog lies below the ground about the camera, thicker with distance",
+			fhd.contains("* clamp((world.y - (feetY - 160.0)) / 200.0, 0.0, 1.0) * smoothstep(3.0, 20.0, tiles));"), "");
+		float[][] areas = (float[][]) staticField("AREAS");
+		check("Morytania has the thickest ground fog, the Wilderness some, the desert none",
+			areas[0][10] == 1f && areas[1][10] == 0.5f && areas[2][10] == 0f, "");
 	}
 
 	/**
@@ -486,7 +522,7 @@ public class HdSceneTest {
 		check("the ground's detail is picked by its colour and multiplied into it, only with the setting on",
 			fhd.contains("if (groundTexturesOn == 1 && isGround == 1) colour.rgb = hdGround(colour.rgb, unlitColour);")
 				&& fhd.contains("return clamp(c * mix(1.0, d * 2.0, 0.6), 0.0, 1.0);")
-				&& fhd.split(java.util.regex.Pattern.quote("float base = " + hdFiles.length + ".0;"), -1).length == 3, "");
+				&& fhd.split(java.util.regex.Pattern.quote("float base = " + hdFiles.length + ".0;"), -1).length == 4, "");
 		boolean mapped = true;
 		for (int i = 0; i < hdIds.length; i++) {
 			mapped &= fhd.contains("  if (t == " + hdIds[i] + ") return " + i + ";\n");
@@ -524,6 +560,7 @@ public class HdSceneTest {
 		dayNight();
 		movingLights();
 		wind((String) staticField("VERTEX_HD"));
+		seasons((String) staticField("FRAGMENT_HD"));
 		check("and its surface ripples, so the open sea's glint breaks up across it instead of one spot",
 			fhd.contains("vec3 n = hdRipple(") && fhd.contains("time * 1.3") && fhd.contains("0.06 * pow(toward, 10.0)"), "");
 		// A uniform used but not declared stops the HD shader compiling, and HD falls back to plain
