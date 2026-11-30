@@ -391,4 +391,28 @@ public abstract class ConfigList {
 	/** Word {@code option} of the row's menu was chosen, on the row as it was drawn. On the game thread. */
 	public void onMenu(Row row, int option) {
 	}
+
+	/*
+	 * Notes (level 18): a box of free text filling the page under its heading - RuneLite's Notes
+	 * panel. The player types; the page hands the text over on the game thread a moment after they
+	 * stop, and when the box loses focus, and the plugin keeps it.
+	 */
+
+	/** Whether this page is a box of text. False, the default, for every page of rows. */
+	public boolean textArea() {
+		return false;
+	}
+
+	/**
+	 * What the box should hold. Read on the game thread like the rows; written into the box when it
+	 * changes and the player is not typing in it, so a plugin that loads a different note (another
+	 * account) is shown it and one that is only echoing back what was typed is left alone.
+	 */
+	public String textAreaText() {
+		return "";
+	}
+
+	/** The box's text after the player changed it. ON THE GAME THREAD. */
+	public void onTextArea(String text) {
+	}
 }

@@ -319,7 +319,7 @@ public final class Icons {
 	 * client's furniture, and so the rail reads as one set of icons rather than as a row of
 	 * everybody's. Adding to the set is adding a case here.
 	 */
-	public static final String[] KNOWN = { "chart", "coins", "bag", "sprout", "skull", "scroll", "bell", "wrench", "download", "move", "refresh", "pin", "list", "trophy", "trend", "ring" };
+	public static final String[] KNOWN = { "chart", "coins", "bag", "sprout", "skull", "scroll", "bell", "wrench", "download", "move", "refresh", "pin", "list", "trophy", "trend", "ring", "note" };
 
 	/**
 	 * Whether the set has an icon of this name, which is what stops two pages wearing the same
@@ -384,6 +384,9 @@ public final class Icons {
 		}
 		if ("ring".equals(name)) {
 			return ring(size, colour);
+		}
+		if ("note".equals(name)) {
+			return note(size, colour); // Notes (level 18)
 		}
 		return list(size, colour);
 	}
@@ -603,6 +606,43 @@ public final class Icons {
 					g.fill(new java.awt.geom.Arc2D.Double(x - cap / 2, y - cap / 2, cap, cap, 0, 180,
 						java.awt.geom.Arc2D.CHORD));
 					g.fill(new java.awt.geom.Rectangle2D.Double(x - cap * 0.12, y, cap * 0.24, cap * 0.35));
+				}
+			}
+		};
+	}
+
+	/**
+	 * A sheet of paper with its corner turned down and lines written on it: the Notes page.
+	 * Distinct from scroll(), which is rolled at both ends, and from list(), which is bare lines.
+	 */
+	public static Icon note(int size, Color colour) {
+		return new Vector(size, colour) {
+
+			void draw(Graphics2D g, int s) {
+				g.setStroke(new BasicStroke(Math.max(1.2f, s * 0.08f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+				double left = s * 0.20;
+				double right = s * 0.80;
+				double top = s * 0.10;
+				double bottom = s * 0.90;
+				double fold = s * 0.22;
+				Path2D sheet = new Path2D.Double();
+				sheet.moveTo(left, top);
+				sheet.lineTo(right - fold, top);
+				sheet.lineTo(right, top + fold);
+				sheet.lineTo(right, bottom);
+				sheet.lineTo(left, bottom);
+				sheet.closePath();
+				g.draw(sheet);
+				// the turned-down corner
+				Path2D corner = new Path2D.Double();
+				corner.moveTo(right - fold, top);
+				corner.lineTo(right - fold, top + fold);
+				corner.lineTo(right, top + fold);
+				g.draw(corner);
+				// the writing
+				for (int i = 0; i < 3; i++) {
+					double y = s * (0.46 + i * 0.14);
+					g.draw(new java.awt.geom.Line2D.Double(left + s * 0.12, y, right - s * (i == 2 ? 0.26 : 0.12), y));
 				}
 			}
 		};

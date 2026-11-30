@@ -238,6 +238,15 @@ package jagex2.client.plugin;
  *         coordinates), and {@code ctx.getOverlayInterfaceId} / {@code getOverlayComponentBounds}
  *         (the interface laid over the game view, such as the Wilderness level, and where its
  *         pieces are drawn in every display mode).</li>
+ *     <li>Friend Notes: {@link jagex2.client.plugin.event.FriendMenuOpening}, rows of a plugin's own
+ *         on a name in the friends or ignore list (chosen, they arrive as
+ *         {@link jagex2.client.plugin.event.PlayerMenuOptionClicked}); {@code ctx.getSocialListRows},
+ *         the names those lists show right now and where ({@link SocialListRow}, sidebar
+ *         coordinates, after the scroll); {@code ctx.getFriendNames}, the whole friends list or null
+ *         while it loads; and {@code Plugin.openTextInput}, a line typed into the game's own input
+ *         box over the chat (the "Enter name" one), handed back on Enter.</li>
+ *     <li>Notes: {@code ConfigList.textArea}, {@code textAreaText} and {@code onTextArea} - a page
+ *         that is one box of free text, as RuneLite's Notes panel is.</li>
  *     </ul></dd>
  * </dl>
  */

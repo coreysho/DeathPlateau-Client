@@ -2223,4 +2223,158 @@ public final class PluginContext {
 		}
 		return null;
 	}
+
+	// ------------------------------------------------------------------ level 18: Friend Notes
+
+	/**
+	 * Every name on the friends list, in the order the list shows them, or null while the list is
+	 * not loaded - at login, after a reconnect, on the login screen.
+	 *
+	 * NULL AND NOT EMPTY, because "nobody on the list" and "the list has not arrived yet" are
+	 * different answers, and a plugin that took the second for the first would think every friend
+	 * had just been removed. The client's own friends tab draws nothing in the same state
+	 * (friendlistStatus is not 2).
+	 */
+	public List<String> getFriendNames() {
+		if (!this.isLoggedIn() || this.client.friendlistStatus != 2 || this.client.friendName == null) {
+			return null;
+		}
+		List<String> out = new ArrayList<String>(this.client.friendCount);
+		for (int i = 0; i < this.client.friendCount && i < this.client.friendName.length; i++) {
+			if (this.client.friendName[i] != null) {
+				out.add(this.client.friendName[i]);
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * The names on the friends or ignore list as the sidebar shows them right now, each with where
+	 * it is drawn; empty when neither list is the tab showing.
+	 *
+	 * READ FROM THE COMPONENTS THE CLIENT FILLS IN. friends.if and ignore.if are a scroll layer of
+	 * text components whose client codes say which slot of the client's list each one shows (1-100
+	 * and 701-800 the friends, 401-500 the ignored), the way Client.updateInterfaceContent fills
+	 * them. So a name is wherever the client put it, after the list's scroll and its reordering by
+	 * who is online, and a row the client left blank is not here.
+	 */
+	public List<SocialListRow> getSocialListRows() {
+		List<SocialListRow> out = new ArrayList<SocialListRow>();
+		if (!this.isLoggedIn()) {
+			return out;
+		}
+		int root = this.client.sidebarInterfaceId != -1 ? this.client.sidebarInterfaceId
+			: this.client.selectedTab >= 0 && this.client.tabInterfaceId != null && this.client.selectedTab < this.client.tabInterfaceId.length
+				? this.client.tabInterfaceId[this.client.selectedTab] : -1;
+		Component open = root == -1 ? null : component(root);
+		if (open != null) {
+			this.socialRows(open, 0, 0, 0, 0, SIDEBAR_H, 0, out);
+		}
+		return out;
+	}
+
+	private void socialRows(Component layer, int x, int y, int scroll, int clipTop, int clipBottom, int depth, List<SocialListRow> out) {
+		if (layer.type != 0 || layer.children == null || layer.childX == null || layer.childY == null || depth > 16) {
+			return;
+		}
+		for (int i = 0; i < layer.children.length && i < layer.childX.length && i < layer.childY.length; i++) {
+			Component child = component(layer.children[i]);
+			if (child == null || this.manager != null && this.manager.isComponentHidden(child.id)) {
+				continue;
+			}
+			int cx = layer.childX[i] + x + child.field710;
+			int cy = layer.childY[i] + y - scroll + child.field741;
+			if (child.type == 0) {
+				if (!child.hide) {
+					this.socialRows(child, cx, cy, child.field713, Math.max(clipTop, cy), Math.min(clipBottom, cy + child.height), depth + 1, out);
+				}
+				continue;
+			}
+			if (child.type != 4) {
+				continue;
+			}
+			String name = this.socialName(child.clientCode);
+			if (name == null || name.length() == 0 || cy + child.height <= clipTop || cy >= clipBottom) {
+				continue;
+			}
+			out.add(new SocialListRow(name, child.clientCode >= 401 && child.clientCode <= 500, cx, cy,
+				child.width, child.height, clipTop, clipBottom));
+		}
+	}
+
+	/** The name a friends or ignore list text component shows, or null for any other component. */
+	private String socialName(int code) {
+		if (code >= 1 && code <= 100 || code >= 701 && code <= 800) {
+			int slot = code > 700 ? code - 601 : code - 1;
+			if (this.client.friendlistStatus != 2 || slot >= this.client.friendCount || this.client.friendName == null) {
+				return null;
+			}
+			return this.client.friendName[slot];
+		}
+		if (code >= 401 && code <= 500) {
+			int slot = code - 401;
+			if (this.client.friendlistStatus == 0 || slot >= this.client.ignoreCount || this.client.ignoreName37 == null) {
+				return null;
+			}
+			return jagex2.jstring.JString.formatDisplayName(jagex2.jstring.JString.fromBase37(this.client.ignoreName37[slot]));
+		}
+		return null;
+	}
+
+	/** Whose typed-in line the client's input box is asking for, and what to hand it back to. */
+	private Plugin textInputOwner;
+	private java.util.function.Consumer<String> textInputDone;
+
+	/**
+	 * Opens the client's own input box over the chat - the one "Enter name of friend to add to
+	 * list" uses - asking {@code prompt}, with {@code value} already typed in it. Enter hands the
+	 * line to {@code done} on the game thread. Up to 80 characters, the box's own limit.
+	 */
+	void openTextInput(Plugin owner, String prompt, String value, java.util.function.Consumer<String> done) {
+		if (owner == null || done == null || !this.isLoggedIn()) {
+			return;
+		}
+		String start = value == null ? "" : value;
+		StringBuilder typed = new StringBuilder();
+		for (int i = 0; i < start.length() && typed.length() < Client.PLUGIN_INPUT_MAX; i++) {
+			char c = start.charAt(i);
+			// what the box itself lets a key put in (Client.handleInputKeys: 32 to 122)
+			if (c >= 32 && c <= 122) {
+				typed.append(c);
+			}
+		}
+		this.textInputOwner = owner;
+		this.textInputDone = done;
+		this.client.chatbackInputOpen = 0;
+		this.client.showSocialInput = true;
+		this.client.socialInput = typed.toString();
+		this.client.socialInputType = Client.PLUGIN_INPUT;
+		this.client.socialMessage = prompt == null ? "" : prompt;
+		this.client.redrawChatback = true;
+	}
+
+	/** Enter in a box a plugin opened: the line goes to that plugin if it is still running. */
+	void finishTextInput(String text) {
+		Plugin owner = this.textInputOwner;
+		java.util.function.Consumer<String> done = this.textInputDone;
+		this.textInputOwner = null;
+		this.textInputDone = null;
+		if (owner == null || done == null || !owner.isRunning()) {
+			return;
+		}
+		done.accept(text == null ? "" : text);
+	}
+
+	/** A plugin stopping takes its question away with it: a box it left open is closed. */
+	void cancelTextInput(Plugin owner) {
+		if (owner == null || owner != this.textInputOwner) {
+			return;
+		}
+		this.textInputOwner = null;
+		this.textInputDone = null;
+		if (this.client.showSocialInput && this.client.socialInputType == Client.PLUGIN_INPUT) {
+			this.client.showSocialInput = false;
+			this.client.redrawChatback = true;
+		}
+	}
 }

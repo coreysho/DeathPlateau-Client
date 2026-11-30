@@ -144,6 +144,8 @@ jobs:
           - filestream
           - keyremapping
           - combatlevel
+          - friendnotes
+          - notes
     steps:
     - uses: actions/checkout@v7
       with:

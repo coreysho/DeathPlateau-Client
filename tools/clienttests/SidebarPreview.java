@@ -462,6 +462,42 @@ public class SidebarPreview {
 				}
 			}
 		}
+		// Notes round: the Notes page with a note in its box, put there the way typing puts it (the
+		// page hands the plugin its text), and Friend Notes' settings page.
+		if (args.length > 1 && args[1].equals("notes")) {
+			for (PluginManager.Entry entry : manager.getPlugins()) {
+				if (!entry.key.equals("notes")) {
+					continue;
+				}
+				manager.setEnabled(entry, true);
+				manager.onClientTick(0);
+				for (PluginManager.PanelSnapshot page : manager.snapshotPanels()) {
+					if (page.entry.key.equals("notes")) {
+						page.typeText("Today\n\t- 99 Woodcutting: magic logs at the Gnome Stronghold\n"
+							+ "\t- Buy 100 sharks, sell the whip\n\nBarrows\n\tDharok's helm still missing."
+							+ " Spade, rune pouch and prayer potions before going down. A long line wraps at the"
+							+ " edge of the box rather than running off it.");
+					}
+				}
+				manager.onClientTick(0);
+				Thread.sleep(250);
+				if (!sidebar.openPanel(entry.key)) {
+					throw new IllegalStateException("no rail tab for notes");
+				}
+				manager.onClientTick(0);
+				Thread.sleep(700);
+			}
+		}
+		if (args.length > 1 && args[1].equals("friendnotes")) {
+			for (PluginManager.Entry entry : manager.getPlugins()) {
+				if (entry.key.equals("friend-notes")) {
+					manager.setEnabled(entry, true);
+					sidebar.showConfig(entry);
+					manager.onClientTick(0);
+					Thread.sleep(300);
+				}
+			}
+		}
 		if (config) {
 			if (manager.getPlugins().isEmpty()) {
 				throw new IllegalStateException("no plugins to show a config page for");
