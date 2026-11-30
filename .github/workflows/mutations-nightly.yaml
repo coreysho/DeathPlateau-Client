@@ -134,6 +134,8 @@ jobs:
           - hunter
           - implings
           - pyramidplunder
+          - kingdom
+          - warriorsguild
     steps:
     - uses: actions/checkout@v7
       with:

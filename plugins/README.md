@@ -880,6 +880,19 @@ sarcophagus (not yet emptied) from the room you choose on; the tomb doors still 
 already found to lead nowhere; and the spear trap into the room you are up to, until you are
 through it. There is no on-screen game timer here to hide, so RuneLite's Hide default timer is not
 offered.
+### Kingdom of Miscellania and the Warriors' Guild, in detail
+
+**Kingdom of Miscellania** is RuneLite's plugin: a box reading your approval as a percentage while
+you stand in the kingdom, its tooltip the approval out of 127 and the coffer, and RuneLite's three
+settings for a chat line at login when either is low. The coffer is sent by the server; the
+approval is not yet, so until it is the box shows what Advisor Ghrim or the quest journal last said,
+aged by the kingdom's own daily decay, and says so. The coffer tops out at 5,000,000 here, as it did
+before Royal Trouble.
+
+**Warriors' Guild** has no RuneLite plugin of its own. In a cyclops room it shows two boxes: your
+tokens, and a countdown to the next ten the room takes, counted from the game's own "10 of your
+tokens crumble away." An Attack cape takes nothing, so it has no countdown. The cyclopes in the
+room and any animated armour can be outlined.
 
 ## Restyling the right-click menu
 
@@ -1140,6 +1153,8 @@ are small enough that a jar of their own would be more ceremony than code:
 | Hunter | no | RuneLite's: a timer on each trap you set, coloured open, full, empty or shutting, running down to when it falls over. |
 | Implings | no | RuneLite's: implings marked by type in a colour each, a notice when one you chose appears, and Puro-Puro's spawn points. |
 | Pyramid Plunder | no | RuneLite's: the time left in a run on the info box row, and outlines on the urns, chest, sarcophagus, doors and spear trap still worth your time. |
+| Kingdom of Miscellania | no | RuneLite's: your kingdom's approval and coffer on the info box row while you are in Miscellania, and a chat line at login when either is below a threshold. |
+| Warriors' Guild | no | Your warrior guild tokens and the time until the next ten crumble away in the cyclops rooms, with the cyclopes and animated armour outlined. |
 
 The first five were client features and are on because turning them off would change what
 existing players see. The other six are additions and start off: an addition that turns itself

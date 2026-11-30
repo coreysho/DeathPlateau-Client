@@ -109,7 +109,10 @@ public final class PluginManager {
 		// Hunter round: RuneLite's Hunter, Implings and Pyramid Plunder.
 		"jagex2.client.plugin.builtin.HunterPlugin",
 		"jagex2.client.plugin.builtin.ImplingsPlugin",
-		"jagex2.client.plugin.builtin.PyramidPlunderPlugin"
+		"jagex2.client.plugin.builtin.PyramidPlunderPlugin",
+		// Kingdom round: RuneLite's Kingdom of Miscellania, and the Warriors' Guild token timer.
+		"jagex2.client.plugin.builtin.KingdomPlugin",
+		"jagex2.client.plugin.builtin.WarriorsGuildPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */
