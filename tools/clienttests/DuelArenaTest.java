@@ -215,10 +215,12 @@ public class DuelArenaTest {
 		leave(r);
 
 		r.tick(true, false);
-		for (int i = 0; i < DuelRecord.GRACE + 1; i++) {
+		// Six ticks, written out: a test that read the grace constant would agree with any value
+		// it was changed to.
+		for (int i = 0; i < 6; i++) {
 			r.tick(false, false);
 		}
-		check(!r.chat("Well done! You have defeated Dave!") && r.wins == 2, "but not long after");
+		check(!r.chat("Well done! You have defeated Dave!") && r.wins == 2, "but not six ticks after");
 
 		r.opponent = "Erin";
 		r.tick(true, false);
@@ -487,10 +489,10 @@ public class DuelArenaTest {
 		check(p.record.losses == 1 && p.record.last.equals("Lost to Bob"), "the forfeit question, then out: a loss to Bob");
 		stand(client, 3345, 3213);
 		manager.onGameTick();
+		manager.onChatMessage("Bob", "Oh dear you are dead!", 2);
+		check(p.record.losses == 1, "a player saying it in public chat mid-duel is not a loss");
 		manager.onChatMessage("", "Well done! You have defeated Bob!", 0);
 		check(p.record.wins == 1, "a win line from the client's chat");
-		manager.onChatMessage("Bob", "Oh dear you are dead!", 2);
-		check(p.record.losses == 1, "a player saying it in public chat is not a loss");
 		stand(client, 3360, 3290);
 		for (int i = 0; i < DuelRecord.GRACE + 1; i++) {
 			manager.onGameTick();
@@ -511,6 +513,22 @@ public class DuelArenaTest {
 		manager.onClientTick(3);
 		manager.onGameTick();
 		check(again.record.wins == 0 && again.record.losses == 0, "another account on the same client has its own");
+		stand(client, 3345, 3213);
+		manager.onGameTick();
+		manager.onChatMessage("", "Well done! You have defeated Tester!", 0);
+		stand(client, 3360, 3290);
+		for (int i = 0; i < 5; i++) {
+			manager.onGameTick();
+		}
+		check(again.record.wins == 1, "and wins one of its own");
+		client.ingame = false;
+		manager.onClientTick(4);
+		Client.localPlayer.name = "Tester";
+		client.ingame = true;
+		manager.onClientTick(5);
+		manager.onGameTick();
+		check(again.record.wins == 1 && again.record.losses == 1 && again.record.last.equals("Won against Bob"),
+			"back on the first account: its own record, untouched by the other's win");
 		again.record.reset();
 		again.save();
 		manager.setEnabled(entry, false);

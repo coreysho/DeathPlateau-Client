@@ -106,12 +106,14 @@ public class CastleWarsTest {
 	}
 
 	static int side(int score, int flag) {
-		return score << CastleWarsGame.SCORE_SHIFT | flag << CastleWarsGame.FLAG_SHIFT | 0x1FFFFF;
+		// Bits 24-31 and 21-22, written out (all.varbit castlewars_*_score and _flag): a test that read
+		// the plugin's own shifts would agree with any value they were changed to.
+		return score << 24 | flag << 21 | 0x1FFFFF;
 	}
 
 	static void varps() {
 		CastleWarsGame g = new CastleWarsGame();
-		int main = 7 << CastleWarsGame.CAPS_SHIFT | 12 << CastleWarsGame.KILLS_SHIFT | 0x3FF;
+		int main = 7 << 21 | 12 << 10 | 0x3FF;
 		g.tick(SARA_BASE_X, SARA_BASE_Z, CastleWarsGame.SARADOMIN, side(3, 1), side(2, 2), 17, main);
 		check(g.score[CastleWarsGame.ZAMORAK] == 3 && g.score[CastleWarsGame.SARADOMIN] == 2,
 			"each side's score is its varp's top byte, whatever is under it");
@@ -210,7 +212,7 @@ public class CastleWarsTest {
 		check(p.lines(null).get(2).equals("Saradomin: 2 captured"), "the standards can be left off");
 		p.showFlags = true;
 		p.game.tick(SARA_BASE_X, SARA_BASE_Z, CastleWarsGame.ZAMORAK, 0, 0, 13,
-			4 << CastleWarsGame.CAPS_SHIFT | 9 << CastleWarsGame.KILLS_SHIFT);
+			4 << 21 | 9 << 10);
 		lines = p.lines(null);
 		check(lines.size() == 6 && lines.get(4).equals("Your captures: 4") && lines.get(5).equals("Your kills: 9"),
 			"your own captures and kills, on a server that sends them");
@@ -355,7 +357,7 @@ public class CastleWarsTest {
 		check(p.game.score[CastleWarsGame.SARADOMIN] == 4 && p.game.score[CastleWarsGame.ZAMORAK] == 1
 			&& p.game.flag[CastleWarsGame.ZAMORAK] == 1, "the score and standards from the client's own varps");
 		check(p.game.caps == -1, "castlewars_main never sent: no captures line");
-		sendVarp(client, CastleWarsGame.VARP_MAIN, 2 << CastleWarsGame.CAPS_SHIFT);
+		sendVarp(client, CastleWarsGame.VARP_MAIN, 2 << 21);
 		manager.onGameTick();
 		check(p.game.caps == 2 && p.notices == 1, "sent: your 2 captures, and no second notice");
 		p.notifyStart = false;
