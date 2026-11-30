@@ -189,7 +189,10 @@ public class AnimationPoses {
 		}
 		for (int id = 0; id < SpotAnimType.field1297.length && spotAnim == -1; id++) {
 			SpotAnimType spot = SpotAnimType.field1297[id];
-			if (spot != null && playable(spot.field1301, 3) && twice(spot) != null) {
+			// Its first two frames have to pose its model differently, or there is nothing between
+			// them to see: the full cache's first spot animation, the triple fire breath, holds the
+			// same scale-0 frame twice before it appears.
+			if (spot != null && playable(spot.field1301, 3) && twice(spot) != null && framesDiffer(spot)) {
 				spotAnim = id;
 			}
 		}
@@ -250,6 +253,24 @@ public class AnimationPoses {
 			}
 		}
 		return all;
+	}
+
+	/** Whether frames 0 and 1 of a spot animation are on one skeleton and pose its model differently. */
+	static boolean framesDiffer(SpotAnimType spot) {
+		int f0 = spot.field1301.field777[0];
+		int f1 = spot.field1301.field777[1];
+		if (!sameSkeleton(f0, f1)) {
+			return false;
+		}
+		return !java.util.Arrays.equals(dump(spotPosed(spot, f0)), dump(spotPosed(spot, f1)));
+	}
+
+	/** A spot animation's model posed at one frame, built as ClientPlayer.method239 builds it. */
+	static Model spotPosed(SpotAnimType spot, int frame) {
+		Model m = new Model(false, false, true, twice(spot), AnimFrame.isNull(frame));
+		m.createLabelReferences();
+		m.applyTransform(frame);
+		return m;
 	}
 
 	static Model twice(SpotAnimType spot) {
