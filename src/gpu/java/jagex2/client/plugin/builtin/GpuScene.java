@@ -225,10 +225,12 @@ final class GpuScene {
 		/** One triangle; p, m, n are the texture's P, M, N points when tex >= 0. */
 		void tri(Mesh to, int[] a, int[] b, int[] c, float ca, float cb, float cc, float opacity, int tex, int[] p, int[] m,
 			int[] n) {
-			boolean textured = tex >= 0;
-			to.put(a, ca, opacity, tex, this.nudge, this.tileX, this.tileZ, this.level, textured ? p : null, m, n, this.na, this.unlit, this.sa);
-			to.put(b, cb, opacity, tex, this.nudge, this.tileX, this.tileZ, this.level, textured ? p : null, m, n, this.nb, this.unlit, this.sb);
-			to.put(c, cc, opacity, tex, this.nudge, this.tileX, this.tileZ, this.level, textured ? p : null, m, n, this.nc, this.unlit, this.sc);
+			// a plain face's P is its three corners' heights above their root when it is a plant's (marked by
+			// M being ZERO3, see model) - the wind's - and nothing otherwise
+			boolean kept = tex >= 0 || (p != null && m == ZERO3);
+			to.put(a, ca, opacity, tex, this.nudge, this.tileX, this.tileZ, this.level, kept ? p : null, m, n, this.na, this.unlit, this.sa);
+			to.put(b, cb, opacity, tex, this.nudge, this.tileX, this.tileZ, this.level, kept ? p : null, m, n, this.nb, this.unlit, this.sb);
+			to.put(c, cc, opacity, tex, this.nudge, this.tileX, this.tileZ, this.level, kept ? p : null, m, n, this.nc, this.unlit, this.sc);
 		}
 	}
 
@@ -537,6 +539,35 @@ final class GpuScene {
 		}
 	}
 
+	/** The frame's players and NPCs, the MAX_ACTORS nearest the camera's spot. */
+	static void gatherActors(Frame out, World3D scene, int camX, int camZ) {
+		int n = 0;
+		float[] best = new float[MAX_ACTORS];
+		for (int i = 0; i < scene.field1020; i++) {
+			Sprite e = scene.field1021[i];
+			if (e == null || !(e.field80 instanceof jagex2.dash3d.ClientEntity)) {
+				continue;
+			}
+			float d = (float) (e.field78 - camX) * (e.field78 - camX) + (float) (e.field79 - camZ) * (e.field79 - camZ);
+			int at = n < MAX_ACTORS ? n++ : -1;
+			if (at < 0) {
+				int worst = 0;
+				for (int k = 1; k < MAX_ACTORS; k++) {
+					worst = best[k] > best[worst] ? k : worst;
+				}
+				if (d >= best[worst]) {
+					continue;
+				}
+				at = worst;
+			}
+			best[at] = d;
+			out.actors[at * 3] = e.field78;
+			out.actors[at * 3 + 1] = e.field77;
+			out.actors[at * 3 + 2] = e.field79;
+		}
+		out.actorCount = n;
+	}
+
 	/** A spot animation's number, from the game's table of them: looked up once. */
 	private int spotAnimId(jagex2.config.SpotAnimType type) {
 		if (type == null) {
@@ -618,6 +649,9 @@ final class GpuScene {
 		/** This frame's point lights, nearest the camera first: LIGHT floats each. */
 		final float[] lights = new float[MAX_LIGHTS * LIGHT];
 		int lightCount;
+		/** The players and NPCs nearest the camera, x, y, z each: they push grass aside (HD's wind). */
+		final float[] actors = new float[MAX_ACTORS * 3];
+		int actorCount;
 	}
 
 	/**
@@ -821,6 +855,7 @@ final class GpuScene {
 		this.prepareFar(far, farMargin, farVersion, camX, camZ, reach);
 		this.dynamicLights(scene, hd);
 		this.gatherLights(out, camX, camZ, topLevel);
+		gatherActors(out, scene, camX, camZ);
 		out.underground = underground(jagex2.client.GpuHost.sceneBaseZ(), camZ);
 		out.worldX = jagex2.client.GpuHost.sceneBaseX() + (camX >> 7);
 		out.worldZ = jagex2.client.GpuHost.sceneBaseZ() + (camZ >> 7);
@@ -1102,6 +1137,29 @@ final class GpuScene {
 	}
 
 	/** One Model.method381: turned by yaw about its origin, moved to x, y, z, faces as the client lit them. */
+	static final int[] ZERO3 = { 0, 0, 0 };
+
+	/** Whether a model is a plant: most of its plain faces green (HSL hue 8-28, saturated), by its unlit colours. */
+	static boolean isPlant(Model model) {
+		int[] colours = model.faceColourUnlit;
+		if (colours == null || model.field1199 == 0) {
+			return false;
+		}
+		int green = 0, plain = 0;
+		for (int f = 0; f < model.field1199; f++) {
+			int info = model.field1206 == null ? 0 : model.field1206[f];
+			if ((info & 2) != 0 || colours[f] < 0) {
+				continue;
+			}
+			plain++;
+			int hue = colours[f] >> 10, sat = colours[f] >> 7 & 7;
+			if (hue >= 8 && hue <= 28 && sat >= 2) {
+				green++;
+			}
+		}
+		return plain > 0 && green * 10 >= plain * 6;
+	}
+
 	static void model(Target t, int layer, ModelSource source, int yaw, int x, int y, int z) {
 		Model model;
 		try {
@@ -1129,6 +1187,9 @@ final class GpuScene {
 		}
 		normals(model, v);
 		int[] unlitColours = model.faceColourUnlit;
+		// WIND (HD): a ground decoration that is mostly green is a plant - grass, a bush, a fern - and its
+		// plain faces carry each corner's height above its root, for the wind and passers-by to bend
+		boolean plant = layer == LAYER_GROUND_DECOR && isPlant(model);
 		for (int f = 0; f < model.field1199; f++) {
 			int info = model.field1206 == null ? 0 : model.field1206[f];
 			if (info == -1) {
@@ -1149,11 +1210,13 @@ final class GpuScene {
 			Mesh to = opacity < 1f ? t.alpha : t.solid;
 			int type = info & 3;
 			int[] a = v[model.field1200[f]], b = v[model.field1201[f]], c = v[model.field1202[f]];
+			int[] bend = plant ? new int[] { Math.max(0, -model.field1197[model.field1200[f]]), Math.max(0, -model.field1197[model.field1201[f]]),
+				Math.max(0, -model.field1197[model.field1202[f]]) } : null;
 			if (type == 0) {
-				t.tri(to, a, b, c, model.field1203[f], model.field1204[f], model.field1205[f], opacity, -1, null, null, null);
+				t.tri(to, a, b, c, model.field1203[f], model.field1204[f], model.field1205[f], opacity, -1, bend, ZERO3, ZERO3);
 			} else if (type == 1) {
 				float flat = model.field1203[f];
-				t.tri(to, a, b, c, flat, flat, flat, opacity, -1, null, null, null);
+				t.tri(to, a, b, c, flat, flat, flat, opacity, -1, bend, ZERO3, ZERO3);
 			} else {
 				int tf = info >> 2;
 				int[] p = v[model.field1212[tf]], m = v[model.field1213[tf]], n = v[model.field1214[tf]];
@@ -1585,6 +1648,47 @@ final class GpuScene {
 	 * baked loc shadow - in linear light, then back to the screen's. A face with no unlit colour
 	 * known keeps its baked one, unlit again, so nothing goes missing.
 	 */
+	/** At most this many players and NPCs push grass aside: the nearest the camera. */
+	static final int MAX_ACTORS = 16;
+
+	/** The textures that are leaves: a canopy sways a little as one. */
+	static final int[] LEAF_TEXTURES = { 8, 10, 30, 33, 34, 40, 41, 42 };
+
+	/**
+	 * WIND AND PASSERS-BY (117HD's wind and character displacement; DeathPlateau-Bugs#146). A plant's
+	 * corner bends by its height above its root (carried in P, see model) - its root stays put - with
+	 * a gust that rolls across the land; a tree's leaves sway a little as one; and a player or NPC
+	 * standing in grass pushes it aside, more the nearer and the taller. Only how it is drawn moves.
+	 */
+	static final String WIND = ""
+		+ "uniform float time;\n"
+		+ "uniform int windOn;\n"
+		+ "uniform int pushOn;\n"
+		+ "uniform int actorCount;\n"
+		+ "uniform vec3 actors[" + MAX_ACTORS + "];\n"
+		+ "vec3 hdWind(vec3 p) {\n"
+		+ "  if (windOn == 0 && pushOn == 0) return p;\n"
+		+ "  int t = int(look.z);\n"
+		+ "  int corner = gl_VertexID % 3;\n"
+		+ "  float h = t < 0 ? min(corner == 0 ? tp.x : corner == 1 ? tp.y : tp.z, 96.0) : 0.0;\n"
+		+ "  bool leaf = " + anyOf(LEAF_TEXTURES).replace("tex", "t") + ";\n"
+		+ "  vec2 off = vec2(0.0);\n"
+		+ "  if (windOn == 1) {\n"
+		+ "    float ph = time * 1.6 + p.x * 0.004 + p.z * 0.003;\n"
+		+ "    vec2 gust = vec2(sin(ph), cos(ph * 0.7)) * (0.6 + 0.4 * sin(time * 0.37 + p.x * 0.0011));\n"
+		+ "    if (h > 0.0) off += gust * h * 0.09;\n"
+		+ "    else if (leaf) off += gust * 3.0;\n"
+		+ "  }\n"
+		+ "  if (pushOn == 1 && h > 0.0) {\n"
+		+ "    for (int i = 0; i < actorCount; i++) {\n"
+		+ "      vec2 away = p.xz - actors[i].xz;\n"
+		+ "      float dist = length(away);\n"
+		+ "      if (dist > 1.0 && dist < 96.0) off += away / dist * (1.0 - dist / 96.0) * h * 0.45;\n"
+		+ "    }\n"
+		+ "  }\n"
+		+ "  return vec3(p.x + off.x, p.y, p.z + off.y);\n"
+		+ "}\n";
+
 	static final String VERTEX_HD = VERTEX
 		.replace("layout(location = 5) in vec3 tn;\n",
 			"layout(location = 5) in vec3 tn;\n"
@@ -1594,7 +1698,10 @@ final class GpuScene {
 			+ "flat out int unlitColour;\n"
 			+ "out float bakedShadow;\n"
 			+ "out vec3 world;\n"
-			+ "flat out int isGround;\n")
+			+ "flat out int isGround;\n"
+			+ WIND)
+		// the wind bends a plant before it is projected (world stays where it stands: its light)
+		.replace("  vec3 d = pos - vec3(cam);\n", "  vec3 d = hdWind(pos) - vec3(cam);\n")
 		.replace("  tiles = max(abs(d.x), abs(d.z)) / 128.0;\n}\n",
 			"  tiles = max(abs(d.x), abs(d.z)) / 128.0;\n"
 			+ "  nrm = normal;\n"
@@ -2210,6 +2317,9 @@ final class GpuScene {
 		boolean wireframe;
 		/** Bumps on the HD textures (their normal maps). */
 		boolean normalMapping = true;
+		/** Plants and leaves sway in the wind; players and NPCs push grass aside. */
+		boolean wind = true;
+		boolean push = true;
 		/** Lights on NPCs that glow, and on spells, projectiles and graphics. */
 		boolean npcLights = true;
 		boolean spellLights = true;
@@ -2532,6 +2642,12 @@ final class GpuScene {
 			glUniform1f(glGetUniformLocation(prog, "glare"), light.glare);
 			glUniform1i(glGetUniformLocation(prog, "waterReflections"), light.waterReflections ? 1 : 0);
 			glUniform1i(glGetUniformLocation(prog, "shadowFilter"), light.shadowFilter);
+			glUniform1i(glGetUniformLocation(prog, "windOn"), light.wind ? 1 : 0);
+			glUniform1i(glGetUniformLocation(prog, "pushOn"), light.push ? 1 : 0);
+			glUniform1i(glGetUniformLocation(prog, "actorCount"), light.push ? f.actorCount : 0);
+			if (light.push && f.actorCount > 0) {
+				glUniform3fv(glGetUniformLocation(prog, "actors"), java.util.Arrays.copyOf(f.actors, f.actorCount * 3));
+			}
 			glUniform1i(glGetUniformLocation(prog, "hdTextures"), 3);
 			glUniform1i(glGetUniformLocation(prog, "hdNormals"), 4);
 			glUniform1i(glGetUniformLocation(prog, "normalMapping"), hdTex && light.normalMapping ? 1 : 0);

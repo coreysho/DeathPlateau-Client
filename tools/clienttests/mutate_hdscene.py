@@ -148,6 +148,14 @@ MUTS = [
      '\t\t\tif (l[8] <= topLevel) {\n\t\t\t\tthis.candidates.add(l);\n\t\t\t}\n\t\t}\n\t\tfor (Chunk c', '\t\t\tif (true) {\n\t\t\t\tthis.candidates.add(l);\n\t\t\t}\n\t\t}\n\t\tfor (Chunk c'),
     (MAKESPOT, 'the generator calling ice fire',
      "    ('c', ['ice', 'frost', 'freez', 'blizzard']),", "    ('f', ['ice', 'frost', 'freez', 'blizzard']),"),
+    (SCENE, 'a plant\'s heights dropped from its faces, so nothing bends',
+     'boolean kept = tex >= 0 || (p != null && m == ZERO3);', 'boolean kept = tex >= 0;'),
+    (SCENE, 'every ground decoration a plant, rocks and bones swaying',
+     'return plain > 0 && green * 10 >= plain * 6;', 'return plain > 0;'),
+    (SCENE, 'every corner of a plant bent by the first corner\'s height, its root dragged along',
+     '"  float h = t < 0 ? min(corner == 0 ? tp.x : corner == 1 ? tp.y : tp.z, 96.0) : 0.0;', '"  float h = t < 0 ? min(tp.y, 96.0) : 0.0;'),
+    (SCENE, 'the wind left out of the drawing',
+     '.replace("  vec3 d = pos - vec3(cam);\\n", "  vec3 d = hdWind(pos) - vec3(cam);\\n")', '.replace("x", "x")'),
 ]
 
 def main():

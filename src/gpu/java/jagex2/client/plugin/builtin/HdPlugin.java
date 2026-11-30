@@ -91,6 +91,14 @@ public final class HdPlugin extends Plugin {
 		description = "How sharp textures stay when seen at a slant, 0 to 16. Higher asks a little more of your graphics card")
 	public int anisotropicFiltering = 16;
 
+	@ConfigItem(keyName = "wind", name = "Wind",
+		description = "Grass, plants and tree leaves sway in the wind")
+	public boolean wind = true;
+
+	@ConfigItem(keyName = "characterDisplacement", name = "Character displacement",
+		description = "Players and NPCs push the grass aside as they walk through it")
+	public boolean characterDisplacement = true;
+
 	@ConfigItem(keyName = "npcLights", name = "NPC lights",
 		description = "NPCs that glow light their surroundings: fire giants, ghosts and the like")
 	public boolean npcLights = true;
@@ -199,7 +207,8 @@ public final class HdPlugin extends Plugin {
 			this.shadowFiltering.hashCode(), this.terrainShadows ? 1 : 0, this.waterReflections ? 1 : 0, this.glare, this.fogMode.hashCode(),
 			this.overrideSky ? 1 : 0, this.saturation, this.contrast, this.colourFilter.hashCode(), this.flatShading ? 1 : 0,
 			this.vanillaBanding ? 1 : 0, this.wireframe ? 1 : 0, this.dayCycle.hashCode(), this.customCycleMinutes, this.nightBrightness,
-			this.stars ? 1 : 0, this.sunAndMoon ? 1 : 0, this.normalMapping ? 1 : 0, this.npcLights ? 1 : 0, this.spellLights ? 1 : 0 };
+			this.stars ? 1 : 0, this.sunAndMoon ? 1 : 0, this.normalMapping ? 1 : 0, this.npcLights ? 1 : 0, this.spellLights ? 1 : 0,
+			this.wind ? 1 : 0, this.characterDisplacement ? 1 : 0 };
 		if (this.applied != null && java.util.Arrays.equals(now, this.applied)) {
 			return;
 		}
@@ -235,6 +244,8 @@ public final class HdPlugin extends Plugin {
 		light.normalMapping = this.normalMapping;
 		light.npcLights = this.npcLights;
 		light.spellLights = this.spellLights;
+		light.wind = this.wind;
+		light.push = this.characterDisplacement;
 		GpuScene.hd = light;
 	}
 

@@ -240,6 +240,68 @@ public class HdSceneTest {
 	}
 
 	/**
+	 * WIND AND PASSERS-BY: a mostly green ground decoration is a plant, and its plain faces carry each
+	 * corner's height above its root, which the shader bends by - the root not at all.
+	 */
+	static void wind(String vhd) throws Exception {
+		Class<?> gs = Class.forName("jagex2.client.plugin.builtin.GpuScene");
+		Method isPlant = gs.getDeclaredMethod("isPlant", Model.class);
+		isPlant.setAccessible(true);
+		int green = (16 << 10) | (5 << 7) | 40, grey = (0 << 10) | (0 << 7) | 60;
+		int[] greens = new int[12], greys = new int[12];
+		java.util.Arrays.fill(greens, green);
+		java.util.Arrays.fill(greys, grey);
+		Model grass = HdDataTest.cube(greens.clone()), rock = HdDataTest.cube(greys.clone());
+		grass.faceColourUnlit = greens;
+		rock.faceColourUnlit = greys;
+		check("a green ground decoration is a plant, a grey one (a rock) is not",
+			Boolean.TRUE.equals(isPlant.invoke(null, grass)) && Boolean.FALSE.equals(isPlant.invoke(null, rock)), "");
+		// the cube's base is at y 0 and its top 240 up: placed as a ground decoration, its plain faces
+		// carry 0 at the root and 240 at the top in P
+		grass.calculateNormals(64, 768, -50, -10, -50, true);
+		Class<?> targetClass = Class.forName("jagex2.client.plugin.builtin.GpuScene$Target");
+		Constructor<?> makeTarget = targetClass.getDeclaredConstructor();
+		makeTarget.setAccessible(true);
+		Object t = makeTarget.newInstance();
+		Method model = gs.getDeclaredMethod("model", targetClass, int.class, jagex2.dash3d.ModelSource.class, int.class, int.class, int.class, int.class);
+		model.setAccessible(true);
+		model.invoke(null, t, (Integer) staticField("LAYER_GROUND_DECOR"), grass, 0, 6400, 0, 6400);
+		Object mesh = field(t, "solid");
+		float[] v = (float[]) field(mesh, "v");
+		int n = (Integer) field(mesh, "n");
+		java.util.Set<Integer> heights = new java.util.TreeSet<Integer>();
+		boolean rootStill = true;
+		for (int i = 0; i + 24 <= n; i += 24) {
+			for (int k = 10; k <= 12; k++) {
+				heights.add(Math.round(v[i + k]));
+			}
+		}
+		check("a plant's plain faces carry their corners' heights above the root (0 at the root, 240 at the top)",
+			heights.contains(0) && heights.contains(240) && heights.size() == 2, "heights " + heights);
+		Object rocks = makeTarget.newInstance();
+		rock.calculateNormals(64, 768, -50, -10, -50, true);
+		model.invoke(null, rocks, (Integer) staticField("LAYER_GROUND_DECOR"), rock, 0, 6400, 0, 6400);
+		float[] rv = (float[]) field(field(rocks, "solid"), "v");
+		int rn = (Integer) field(field(rocks, "solid"), "n");
+		boolean none = rn > 0;
+		for (int i = 0; i + 24 <= rn; i += 24) {
+			none &= rv[i + 10] == 0f && rv[i + 11] == 0f && rv[i + 12] == 0f;
+		}
+		check("and a rock carries none, so the wind leaves it be", none, "");
+		check("the shader bends a plant's corner by its own height (the triangle's corner), a leaf a little, and pushes grass from passers-by",
+			vhd.contains("float h = t < 0 ? min(corner == 0 ? tp.x : corner == 1 ? tp.y : tp.z, 96.0) : 0.0;")
+				&& vhd.contains("if (h > 0.0) off += gust * h * 0.09;") && vhd.contains("else if (leaf) off += gust * 3.0;")
+				&& vhd.contains("off += away / dist * (1.0 - dist / 96.0) * h * 0.45;")
+				&& vhd.contains("  vec3 d = hdWind(pos) - vec3(cam);\n"), "");
+		Class<?> hp = Class.forName("jagex2.client.plugin.builtin.HdPlugin");
+		Constructor<?> mk = hp.getDeclaredConstructor();
+		mk.setAccessible(true);
+		Object plugin = mk.newInstance();
+		check("Wind and Character displacement are on by default", hp.getDeclaredField("wind").getBoolean(plugin)
+			&& hp.getDeclaredField("characterDisplacement").getBoolean(plugin), "");
+	}
+
+	/**
 	 * LIGHTS THAT MOVE: a spell's kind by its spot animation (from the content's names), an NPC's by
 	 * its name (whole words), and the frame's lights taking them in with the locs'.
 	 */
@@ -461,6 +523,7 @@ public class HdSceneTest {
 		looks(f, fhd, hdPlugin, plugin);
 		dayNight();
 		movingLights();
+		wind((String) staticField("VERTEX_HD"));
 		check("and its surface ripples, so the open sea's glint breaks up across it instead of one spot",
 			fhd.contains("vec3 n = hdRipple(") && fhd.contains("time * 1.3") && fhd.contains("0.06 * pow(toward, 10.0)"), "");
 		// A uniform used but not declared stops the HD shader compiling, and HD falls back to plain
