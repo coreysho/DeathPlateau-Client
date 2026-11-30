@@ -142,6 +142,9 @@ jobs:
           - gpunatives
           - gpuscene
           - filestream
+          - chathistory
+          - chatfilter
+          - chatcolor
     steps:
     - uses: actions/checkout@v7
       with:

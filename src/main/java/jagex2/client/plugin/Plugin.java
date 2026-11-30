@@ -471,4 +471,50 @@ public abstract class Plugin {
 			}
 		}
 	}
+
+	// ---- Chat history, Chat filter, Chat colour (API 18). The filter decides whether a line shows,
+	// the colour how it looks, and the history keeps what arrived - three questions, three hooks.
+
+	/** {@link #chatPartColour} parts: a line's words, the name in front of them, a clan line's [channel]. */
+	public static final int CHAT_TEXT = 0;
+	public static final int CHAT_NAME = 1;
+	public static final int CHAT_CHANNEL = 2;
+
+	/**
+	 * What a chat message should say in the chatbox: the message itself to leave it alone, other
+	 * words to show instead (asterisks over a word), or null to keep it out of the chatbox
+	 * altogether. Asked once per message as it arrives, before it is wrapped onto lines; the
+	 * running plugins are asked in turn, each given what the one before it answered.
+	 *
+	 * ON THIS SCREEN ONLY, and only the chatbox. Nothing is sent, nobody else's screen changes, and
+	 * {@link jagex2.client.plugin.event.ChatMessage} is still posted with what really arrived - a
+	 * history or a notification is about the message, not about how this player chose to see it.
+	 *
+	 * {@code id} is the number the message is about to be given ({@code ChatMessage.id});
+	 * {@code restored} is true for a line Chat history is putting back after a login, which a
+	 * repeat counter should not count again.
+	 */
+	protected String filterChatMessage(int id, String sender, String message, int type, boolean restored) {
+		return message;
+	}
+
+	/**
+	 * The words over another player's head when they speak, or null to show none. Asked as their
+	 * public chat arrives, beside {@link #filterChatMessage}, so a censored word is not left
+	 * readable above them.
+	 */
+	protected String filterOverheadText(String sender, String message) {
+		return message;
+	}
+
+	/**
+	 * The colour one part of a chat line is drawn in - {@link #CHAT_TEXT}, {@link #CHAT_NAME} or
+	 * {@link #CHAT_CHANNEL} - or -1 to leave it. Asked as the chatbox is drawn, so a setting
+	 * changed takes effect on lines already there. {@code examine} is true for an object or
+	 * scenery examine line, which is otherwise a game message (type 0). The first running plugin
+	 * to answer wins; Chat notifications' highlight, set on a message as it arrived, wins over all.
+	 */
+	protected int chatPartColour(int type, boolean examine, int part, String sender) {
+		return -1;
+	}
 }

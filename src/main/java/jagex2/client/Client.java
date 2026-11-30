@@ -771,6 +771,12 @@ public class Client extends GameShell implements PixMap.Target {
 	// PixFont.evaluateTag - and the server can colour part of a line. Black stays the default. The
 	// width was already measured with stringWidTag, which skips tags, so the crown lands where it did.
 	private void drawGameMessage(PixFont font, int y, String text, int colour) {
+		// Chat colour: a game message in a colour of the player's still ends its coloured spans
+		// with @bla@, which means "back to the line's colour" - see drawGameMessageSpans.
+		if (colour != 0 && text != null && text.indexOf("@bla@") >= 0) {
+			this.drawGameMessageSpans(font, y, text, colour);
+			return;
+		}
 		ChatIcons.draw(font, this.imageModIcons, 4, y, colour, text);
 	}
 
@@ -5978,6 +5984,7 @@ public class Client extends GameShell implements PixMap.Target {
 		this.pluginMenuNames.clear();
 		this.pluginItemRows.clear(); // Inventory tags
 		this.pluginItemWords.clear();
+		this.pluginChatRows.clear(); // Chat history
 		// The overrides go with the rows they belonged to. Kept, they would colour whatever ends
 		// up at the same index in the next menu - which is a different thing entirely.
 		for (int row = 0; row < this.menuColour.length; row++) {
@@ -6049,6 +6056,7 @@ public class Client extends GameShell implements PixMap.Target {
 				this.handleChatMouseInput(super.mouseX - CHAT_X, super.mouseY - CHAT_Y);
 			}
 		}
+		this.addPluginChatTabOptions(this.chatBarButtonAt(super.mouseX, super.mouseY)); // Chat history: "Clear history"
 		if ((this.chatInterfaceId != -1 || this.stickyChatInterfaceId != -1) && this.chatHoveredInterfaceIndex != this.lastHoveredInterfaceId) {
 			this.redrawChatback = true;
 			this.chatHoveredInterfaceIndex = this.lastHoveredInterfaceId;
@@ -6141,6 +6149,7 @@ public class Client extends GameShell implements PixMap.Target {
 	@ObfuscatedName("client.d(III)V")
 	public void handleChatMouseInput(int arg1, int arg2) {
 		int var4 = 0;
+		int hoveredLine = -1; // Chat history: the shown line under the cursor
 		for (int var6 = 0; var6 < 100; var6++) {
 			if (this.messageText[var6] != null) {
 				int var7 = this.messageType[var6];
@@ -6151,6 +6160,7 @@ public class Client extends GameShell implements PixMap.Target {
 				if (var8 < -20) {
 					break;
 				}
+				int rowsBefore = var4; // Chat history
 				String var9 = this.messageSender[var6];
 				boolean var10 = false;
 				// any rank icon in front of the name (ChatIcons), not only the two crowns
@@ -6207,8 +6217,13 @@ public class Client extends GameShell implements PixMap.Target {
 					}
 					var4++;
 				}
+				// Chat history: a line counts as hovered only if it took a row, as the draw loop does.
+				if (var4 > rowsBefore && arg2 > var8 - 14 && arg2 <= var8) {
+					hoveredLine = var6;
+				}
 			}
 		}
+		this.addPluginChatLineOptions(hoveredLine); // Chat history: "Copy to clipboard"
 	}
 
 	/**
@@ -6510,6 +6525,10 @@ public class Client extends GameShell implements PixMap.Target {
 			if (var2 == 1 && (this.oneMouseButton == 1 || this.isAddFriendOption(this.menuSize - 1)) && this.menuSize > 2) {
 				var2 = 2;
 			}
+			// Chat history: a plugin's row on a chat line or button is never the left click.
+			if (var2 == 1 && this.menuSize > 0 && this.menuAction[this.menuSize - 1] == PLUGIN_CHAT_ACTION) {
+				var2 = 0;
+			}
 			if (var2 == 1 && this.menuSize > 0) {
 				this.useMenuOption(this.menuSize - 1);
 			}
@@ -6534,7 +6553,7 @@ public class Client extends GameShell implements PixMap.Target {
 				var3 -= CHAT_X;
 				var4 -= CHAT_Y;
 			}
-			if (var3 < this.menuX - 10 || var3 > this.menuWidth + this.menuX + 10 || var4 < this.menuY - 10 || var4 > this.menuHeight + this.menuY + 10) {
+			if (var3 < this.menuX - 10 || var3 > this.menuWidth + this.menuX + 10 || var4 < this.menuY - 10 || var4 > this.menuHeight + this.menuY + 10 + (this.menuArea == 2 ? this.menuReachBelow : 0)) {
 				this.menuVisible = false;
 				if (this.menuArea == 1) {
 					this.redrawSidebar = true;
@@ -9886,6 +9905,10 @@ public class Client extends GameShell implements PixMap.Target {
 		if (this.menuSize < 2 && this.objSelected == 0 && this.spellSelected == 0) {
 			return;
 		}
+		// Chat history: a plugin's chat row is not what a left click does, so it is not named here.
+		if (this.menuSize > 0 && this.menuAction[this.menuSize - 1] == PLUGIN_CHAT_ACTION) {
+			return;
+		}
 		String var2;
 		if (this.objSelected == 1 && this.menuSize < 2) {
 			var2 = "Use " + this.objSelectedName + " with...";
@@ -12850,6 +12873,11 @@ public class Client extends GameShell implements PixMap.Target {
 						// not send them leaves only the chat mask's crown, which is what this drew before.
 						String icons = arg2.icons.length() > 0 ? arg2.icons : ChatIcons.forPlayer(var17 == 3 ? 2 : var17);
 						this.addMessage(icons + arg2.name, var25, var17 > 0 ? 1 : 2);
+						// Chat filter: what is over their head says what the chatbox line says, or nothing.
+						if (this.plugins != null && (arg2.chatMessage = this.plugins.filterOverheadText(icons + arg2.name, var25)) == null) {
+							arg2.chatMessage = "";
+							arg2.chatTimer = 0;
+						}
 					} catch (Exception var29) {
 						signlink.reporterror("cde2");
 					}
@@ -13185,7 +13213,10 @@ public class Client extends GameShell implements PixMap.Target {
 			this.menuScroll = 0;
 			this.menuHeight = rows1 * MENU_ROW_H + MENU_CHROME_H;
 		}
-		if (super.mouseClickX > CHAT_X && super.mouseClickY > CHAT_Y && super.mouseClickX < CHAT_X + CHAT_W && super.mouseClickY < CHAT_Y + CHAT_H) {
+		// Chat history: a button under the chatbox with a plugin's row opens its menu in the chatbox, just above it.
+		boolean chatTabMenu = this.menuSize > 1 && this.chatBarButtonAt(super.mouseClickX, super.mouseClickY) >= 0
+			&& this.chatBarButtonAt(super.mouseClickX, super.mouseClickY) < BAR_LABELS.length;
+		if (chatTabMenu || super.mouseClickX > CHAT_X && super.mouseClickY > CHAT_Y && super.mouseClickX < CHAT_X + CHAT_W && super.mouseClickY < CHAT_Y + CHAT_H) {
 			var2 = Math.min(var2, CHAT_W);
 			int rows2 = this.menuRowsFor(CHAT_H);
 			int var4 = rows2 * MENU_ROW_H + MENU_CHROME_H;
@@ -13209,6 +13240,9 @@ public class Client extends GameShell implements PixMap.Target {
 			this.menuRowsShown = rows2;
 			this.menuScroll = 0;
 			this.menuHeight = rows2 * MENU_ROW_H + MENU_CHROME_H;
+			// Chat history: the menu sits in the chatbox but was opened on the button below it, so the
+			// pointer may travel up to it from there without the menu closing (handleMouseInput).
+			this.menuReachBelow = chatTabMenu ? Math.max(0, super.mouseClickY - CHAT_Y - CHAT_H) : 0;
 		}
 	}
 
@@ -13245,6 +13279,10 @@ public class Client extends GameShell implements PixMap.Target {
 		}
 		if (var5 >= 2000) {
 			var5 -= 2000;
+		}
+		if (var5 == PLUGIN_CHAT_ACTION) { // Chat history: a plugin's row on a chat line or button
+			this.usePluginChatRow(var6);
+			return;
 		}
 		if (var5 == PLUGIN_ITEM_ACTION) { // Inventory tags: a plugin's row on an item, as Lookup is on a name
 			int[] item = var6 >= 0 && var6 < this.pluginItemRows.size() ? this.pluginItemRows.get(var6) : null;
@@ -13836,7 +13874,7 @@ public class Client extends GameShell implements PixMap.Target {
 			} else {
 				var42 = new String(var40.field810);
 			}
-			this.addMessage("", var42, 0);
+			this.addExamineMessage(var42); // Chat colour: an examine line
 		}
 		if (var5 == 352) {
 			Component var43 = Component.get(var4);
@@ -13859,7 +13897,7 @@ public class Client extends GameShell implements PixMap.Target {
 			} else {
 				var47 = new String(var46.field1637);
 			}
-			this.addMessage("", var47, 0);
+			this.addExamineMessage(var47); // Chat colour: an examine line
 		}
 		if (var5 == 575 && !this.pressedContinueOption) {
 			// RESUME_PAUSEBUTTON
@@ -14107,7 +14145,7 @@ public class Client extends GameShell implements PixMap.Target {
 			} else {
 				var72 = new String(var71.field810);
 			}
-			this.addMessage("", var72, 0);
+			this.addExamineMessage(var72); // Chat colour: an examine line
 		}
 		if (var5 == 408) {
 			ClientPlayer var73 = this.players[var6];
@@ -16351,7 +16389,7 @@ public class Client extends GameShell implements PixMap.Target {
 								ChatIcons.draw(var5, this.imageModIcons, var13, var10, 0, var12);
 								var13 += ChatIcons.width(var5, var12);
 							}
-							var5.drawString(var13, 0, var10, var11 + ":");
+							var5.drawString(var13, this.chatNameColour(var7), var10, var11 + ":"); // Chat colour
 							int var14 = var13 + var5.stringWidTag(var11) + 8;
 							var5.drawString(var14, this.chatColour(var7, 255), var10, this.messageText[var7]);
 						}
@@ -16362,13 +16400,13 @@ public class Client extends GameShell implements PixMap.Target {
 							var5.drawString(4 + this.messageIndent[var7], this.chatColour(var7, 8388608), var10, this.messageText[var7]);
 						} else if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
 							byte var15 = 4;
-							var5.drawString(var15, 0, var10, "From");
+							var5.drawString(var15, this.chatNameColour(var7), var10, "From"); // Chat colour
 							int var16 = var15 + var5.stringWidTag("From ");
 							if (var12.length() > 0) {
 								ChatIcons.draw(var5, this.imageModIcons, var16, var10, 0, var12);
 								var16 += ChatIcons.width(var5, var12);
 							}
-							var5.drawString(var16, 0, var10, var11 + ":");
+							var5.drawString(var16, this.chatNameColour(var7), var10, var11 + ":"); // Chat colour
 							int var17 = var16 + var5.stringWidTag(var11) + 8;
 							var5.drawString(var17, this.chatColour(var7, 8388608), var10, this.messageText[var7]);
 						}
@@ -16390,7 +16428,7 @@ public class Client extends GameShell implements PixMap.Target {
 						if (var10 > 0 && var10 < CHAT_LOG_H + 33 && this.messageCont[var7]) {
 							var5.drawString(4 + this.messageIndent[var7], this.chatColour(var7, 8388608), var10, this.messageText[var7]);
 						} else if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
-							var5.drawString(4, 0, var10, "To " + var11 + ":");
+							var5.drawString(4, this.chatNameColour(var7), var10, "To " + var11 + ":"); // Chat colour
 							var5.drawString(var5.stringWidTag("To " + var11) + 12, this.chatColour(var7, 8388608), var10, this.messageText[var7]);
 						}
 						var6++;
@@ -16401,13 +16439,13 @@ public class Client extends GameShell implements PixMap.Target {
 						} else if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
 							int x = 4;
 							String chan = "[" + this.messageChannel[var7] + "] ";
-							var5.drawString(x, 255, var10, chan);
+							var5.drawString(x, this.chatChannelColour(var7), var10, chan); // Chat colour
 							x += var5.stringWidTag(chan);
 							if (var12.length() > 0) {
 								ChatIcons.draw(var5, this.imageModIcons, x, var10, 0, var12);
 								x += ChatIcons.width(var5, var12);
 							}
-							var5.drawString(x, 0, var10, var11 + ":");
+							var5.drawString(x, this.chatNameColour(var7), var10, var11 + ":"); // Chat colour
 							var5.drawString(x + var5.stringWidTag(var11) + 8, this.chatColour(var7, 0x7F0000), var10, this.messageText[var7]);
 						}
 						var6++;
@@ -16712,6 +16750,14 @@ public class Client extends GameShell implements PixMap.Target {
 		// DEV: single choke point for essentially all chat/message text - public chat sent and
 		// received, private messages sent and received, NPC chat, game/system messages, etc.
 		DevLog.log("CHAT", "type=" + arg3 + " from=\"" + arg0 + "\" msg=\"" + arg2 + "\"");
+		// Chat filter: a plugin may show other words, or nothing (PluginManager.filterChatMessage).
+		// Plugins are still told what really arrived, so the history keeps the message itself.
+		String arrived = arg2;
+		if (this.plugins != null && (arg2 = this.plugins.filterChatMessage(arg0, arg2, arg3)) == null) {
+			this.lastMessageId++;
+			this.plugins.onChatMessage(arg0, arrived, arg3);
+			return;
+		}
 		if (arg3 == 0 && this.stickyChatInterfaceId != -1) {
 			this.modalMessage = arg2;
 			super.mouseClickButton = 0;
@@ -16737,7 +16783,7 @@ public class Client extends GameShell implements PixMap.Target {
 		// are in, so a plugin that replies with a message of its own cannot interleave with this
 		// one. PluginManager guards against the recursion that reply would otherwise cause.
 		if (this.plugins != null) {
-			this.plugins.onChatMessage(arg0, arg2, arg3);
+			this.plugins.onChatMessage(arg0, arrived, arg3);
 		}
 	}
 
@@ -16864,7 +16910,9 @@ public class Client extends GameShell implements PixMap.Target {
 			this.messageChannel[var5] = this.messageChannel[var5 - 1];
 			this.messageColour[var5] = this.messageColour[var5 - 1];
 			this.messageId[var5] = this.messageId[var5 - 1];
+			this.messageExamine[var5] = this.messageExamine[var5 - 1]; // Chat colour
 		}
+		this.messageExamine[0] = this.nextMessageExamine; // Chat colour
 		this.messageId[0] = this.pushingMessageId;
 		this.messageType[0] = type;
 		this.messageSender[0] = sender;
@@ -19220,7 +19268,8 @@ public class Client extends GameShell implements PixMap.Target {
 	/** A chat line's text colour: the plugin's highlight when it has one, otherwise the usual. */
 	private int chatColour(int line, int normal) {
 		int colour = line >= 0 && line < this.messageColour.length ? this.messageColour[line] : -1;
-		return colour >= 0 ? colour : normal;
+		// Chat colour: otherwise the colour the player chose for this kind of line (chatPartColour).
+		return colour >= 0 ? colour : this.chatPartColour(line, jagex2.client.plugin.Plugin.CHAT_TEXT, normal);
 	}
 
 	// ------------------------------------------------------------------ plugin hooks: Screenshot, Chat Commands
@@ -19289,6 +19338,8 @@ public class Client extends GameShell implements PixMap.Target {
 		// Chat notifications: the rewritten message keeps the highlight its first line had.
 		int[] oldColour = this.messageColour.clone();
 		int colour = this.messageColour[high];
+		boolean[] oldExamine = this.messageExamine.clone(); // Chat colour: an examine line stays one
+		boolean examine = this.messageExamine[high];
 		int n = lines.size();
 		int lineIndent = type == 0 || type == 4 || type == 5 || type == 8 ? 0 : indent;
 		// Newest first, as the buffer is: the lines above this message stay where they are, then
@@ -19304,6 +19355,7 @@ public class Client extends GameShell implements PixMap.Target {
 			this.messageChannel[at] = channel;
 			this.messageId[at] = id;
 			this.messageColour[at] = colour;
+			this.messageExamine[at] = examine;
 		}
 		for (int from = high + 1, at = low + n; at < 100; from++, at++) {
 			boolean have = from < 100;
@@ -19315,6 +19367,7 @@ public class Client extends GameShell implements PixMap.Target {
 			this.messageChannel[at] = have ? oldChannel[from] : null;
 			this.messageId[at] = have ? oldId[from] : 0;
 			this.messageColour[at] = have ? oldColour[from] : -1;
+			this.messageExamine[at] = have && oldExamine[from];
 		}
 		this.redrawChatback = true;
 		return true;
@@ -19462,6 +19515,238 @@ public class Client extends GameShell implements PixMap.Target {
 			this.pluginItemRows.add(new int[] { comId, slot, obj, count });
 			this.pluginItemWords.add(row);
 			this.menuSize++;
+		}
+	}
+
+	// ---- Chat history, Chat filter, Chat colour (API 18). The filter decides whether a line shows
+	// (addMessage asks PluginManager.filterChatMessage), the colour how it looks (chatColour and the
+	// name colours below, asked as the chatbox is drawn), and the history keeps what arrived.
+
+	/** Chat colour: whether each chat line is an object or scenery examine, shifted with the buffer. */
+	private final boolean[] messageExamine = new boolean[100];
+
+	/** What pushMessage writes onto the lines it is adding (addExamineMessage). */
+	private boolean nextMessageExamine;
+
+	/**
+	 * An examine line: a game message as before, marked so Chat colour can tell it apart. Obj and
+	 * loc examines are written here; an npc's is the server's (EXAMINE_NPC) and is a game message.
+	 */
+	private void addExamineMessage(String text) {
+		this.nextMessageExamine = true;
+		try {
+			this.addMessage("", text, 0);
+		} finally {
+			this.nextMessageExamine = false;
+		}
+	}
+
+	/** The colour a running plugin gives one part of a chat line, or {@code normal}. */
+	private int chatPartColour(int line, int part, int normal) {
+		if (this.plugins == null || line < 0 || line >= 100) {
+			return normal;
+		}
+		return this.plugins.chatPartColour(this.messageType[line], this.messageExamine[line], part, this.messageSender[line], normal);
+	}
+
+	/** A chat line's name, and the "From"/"To" in front of a private one: black unless a plugin says. */
+	private int chatNameColour(int line) {
+		return this.chatPartColour(line, jagex2.client.plugin.Plugin.CHAT_NAME, 0);
+	}
+
+	/** A clan line's "[channel]": blue unless a plugin says. */
+	private int chatChannelColour(int line) {
+		return this.chatPartColour(line, jagex2.client.plugin.Plugin.CHAT_CHANNEL, 255);
+	}
+
+	/**
+	 * A game message in a colour other than black. The server closes each coloured span with @bla@
+	 * - "back to the line's own colour", which was always black - so here each piece after an @bla@
+	 * starts again in the line's colour, with any shadow still on carried across.
+	 */
+	private void drawGameMessageSpans(PixFont font, int y, String text, int colour) {
+		int x = 4;
+		boolean shadow = false;
+		int start = 0;
+		while (true) {
+			int end = text.indexOf("@bla@", start);
+			String piece = end < 0 ? text.substring(start) : text.substring(start, end);
+			String drawn = shadow ? "@sh1@" + piece : piece;
+			ChatIcons.draw(font, this.imageModIcons, x, y, colour, drawn);
+			x += ChatIcons.width(font, drawn);
+			int on = piece.lastIndexOf("@sh1@");
+			int off = piece.lastIndexOf("@sh0@");
+			if (on >= 0 || off >= 0) {
+				shadow = on > off;
+			}
+			if (end < 0) {
+				return;
+			}
+			start = end + 5;
+		}
+	}
+
+	/** Takes one message out of the chatbox, every line of it, by its number. False when it has gone. */
+	public boolean removeMessage(int id) {
+		return id > 0 && this.removeLines(id, null) > 0;
+	}
+
+	/** Takes every line of these message types out of the chatbox. Returns how many went. */
+	public int clearMessages(int[] types) {
+		int removed = this.removeLines(0, types);
+		if (removed > 0) {
+			this.chatScrollOffset = 0;
+		}
+		return removed;
+	}
+
+	/** Closes the buffer up over the lines that go: one message's (id) or every line of the types. */
+	private int removeLines(int id, int[] types) {
+		int kept = 0;
+		int removed = 0;
+		for (int i = 0; i < 100; i++) {
+			boolean gone = false;
+			if (this.messageText[i] != null) {
+				if (id > 0) {
+					gone = this.messageId[i] == id;
+				} else {
+					for (int t = 0; types != null && t < types.length && !gone; t++) {
+						gone = this.messageType[i] == types[t];
+					}
+				}
+			}
+			if (gone) {
+				removed++;
+				continue;
+			}
+			if (kept != i) {
+				this.messageType[kept] = this.messageType[i];
+				this.messageSender[kept] = this.messageSender[i];
+				this.messageText[kept] = this.messageText[i];
+				this.messageCont[kept] = this.messageCont[i];
+				this.messageIndent[kept] = this.messageIndent[i];
+				this.messageChannel[kept] = this.messageChannel[i];
+				this.messageColour[kept] = this.messageColour[i];
+				this.messageId[kept] = this.messageId[i];
+				this.messageExamine[kept] = this.messageExamine[i];
+			}
+			kept++;
+		}
+		for (int i = kept; i < 100; i++) {
+			this.messageType[i] = 0;
+			this.messageSender[i] = null;
+			this.messageText[i] = null;
+			this.messageCont[i] = false;
+			this.messageIndent[i] = 0;
+			this.messageChannel[i] = null;
+			this.messageColour[i] = -1;
+			this.messageId[i] = 0;
+			this.messageExamine[i] = false;
+		}
+		if (removed > 0) {
+			this.redrawChatback = true;
+		}
+		return removed;
+	}
+
+	/** A clan line's channel, by its message number; null for any other line or one gone. */
+	public String messageChannelOf(int id) {
+		for (int i = 99; id > 0 && i >= 0; i--) {
+			if (this.messageText[i] != null && this.messageId[i] == id) {
+				return this.messageChannel[i];
+			}
+		}
+		return null;
+	}
+
+	/** A whole message's text, its wrapped lines joined in order; "" once it has gone. */
+	private String messageTextOf(int id) {
+		StringBuilder out = new StringBuilder();
+		for (int i = 99; i >= 0; i--) {
+			if (this.messageText[i] != null && this.messageId[i] == id) {
+				if (out.length() > 0) {
+					out.append(' ');
+				}
+				out.append(this.messageText[i]);
+			}
+		}
+		return out.toString();
+	}
+
+	/** A message put back by Chat history (PluginManager.replayChatMessage): a clan line keeps its channel. */
+	public void restoreMessage(String sender, String text, int type, String channel) {
+		if (type == 11) {
+			this.addClanMessage(channel == null ? "" : channel, sender, text);
+		} else {
+			this.addMessage(sender, text, type);
+		}
+	}
+
+	/** Whether this name is in the clan channel the player is in now. */
+	public boolean isClanMember(String name) {
+		long name37 = name == null ? 0L : JString.toBase37(name);
+		for (int i = 0; name37 != 0L && i < this.clanCount && i < this.clanMemberName37.length; i++) {
+			if (this.clanMemberName37[i] == name37) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The menu action of a row a plugin put on a chat line or a chat button ("Copy to clipboard",
+	 * "Clear history"). Unused by the game, and over 1000 so handleInput's sort keeps it below the
+	 * line's own options. Never the left click: handleMouseInput and drawTooltip pass over it.
+	 */
+	public static final int PLUGIN_CHAT_ACTION = 1779;
+
+	/** How far below the chatbox a chat button's menu may be reached from (showContextMenu); 0 for any other. */
+	private int menuReachBelow;
+
+	/** Each plugin chat row in the menu being built, {option, tab, id, type, sender, text}; paramA indexes it. */
+	private final java.util.ArrayList<Object[]> pluginChatRows = new java.util.ArrayList<Object[]>();
+
+	/** The running plugins' rows on the chat line under the cursor (handleChatMouseInput). */
+	private void addPluginChatLineOptions(int line) {
+		if (this.plugins == null || line < 0 || line >= 100 || this.messageText[line] == null
+			|| this.objSelected != 0 || this.spellSelected != 0) {
+			return;
+		}
+		int id = this.messageId[line];
+		String text = this.messageTextOf(id);
+		java.util.List<String> options = this.plugins.chatMenuOptions(-1, id, this.messageType[line], this.messageSender[line], text);
+		this.addPluginChatRows(options, "", -1, id, this.messageType[line], this.messageSender[line], text);
+	}
+
+	/** The running plugins' rows on a button under the chatbox, 0-5 (chatBarButtonAt), as "Public: ...". */
+	private void addPluginChatTabOptions(int tab) {
+		if (this.plugins == null || tab < 0 || tab >= BAR_LABELS.length || this.objSelected != 0 || this.spellSelected != 0
+			|| this.menuSize != 1) {
+			return;
+		}
+		java.util.List<String> options = this.plugins.chatMenuOptions(tab, 0, -1, "", "");
+		this.addPluginChatRows(options, tab == 0 ? "" : "@yel@" + BAR_LABELS[tab] + ":@whi@ ", tab, 0, -1, "", "");
+	}
+
+	private void addPluginChatRows(java.util.List<String> options, String prefix, int tab, int id, int type, String sender, String text) {
+		// the menu is stored bottom-to-top, so the first row the plugin asked for goes in last
+		for (int i = options.size() - 1; i >= 0 && this.menuSize < 400; i--) {
+			this.menuOption[this.menuSize] = prefix + options.get(i);
+			this.menuAction[this.menuSize] = PLUGIN_CHAT_ACTION;
+			this.menuParamA[this.menuSize] = this.pluginChatRows.size();
+			this.menuParamB[this.menuSize] = 0;
+			this.menuParamC[this.menuSize] = 0;
+			this.pluginChatRows.add(new Object[] { options.get(i), tab, id, type, sender, text });
+			this.menuSize++;
+		}
+	}
+
+	/** A plugin chat row was chosen: the plugins are told, and that is all it does. */
+	private void usePluginChatRow(int index) {
+		Object[] row = index >= 0 && index < this.pluginChatRows.size() ? this.pluginChatRows.get(index) : null;
+		if (row != null && this.plugins != null) {
+			this.plugins.onChatMenuOption((String) row[0], (Integer) row[1], (Integer) row[2], (Integer) row[3],
+				(String) row[4], (String) row[5]);
 		}
 	}
 }
