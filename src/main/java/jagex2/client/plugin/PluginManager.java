@@ -98,7 +98,11 @@ public final class PluginManager {
 		"jagex2.client.plugin.builtin.InventoryTagsPlugin",
 		// Combat round: RuneLite's Attack Styles and Ammo.
 		"jagex2.client.plugin.builtin.AttackStylesPlugin",
-		"jagex2.client.plugin.builtin.AmmoPlugin"
+		"jagex2.client.plugin.builtin.AmmoPlugin",
+		// Arena round: RuneLite's Fight Cave waves, Castle Wars and the Duel Arena.
+		"jagex2.client.plugin.builtin.FightCavePlugin",
+		"jagex2.client.plugin.builtin.CastleWarsPlugin",
+		"jagex2.client.plugin.builtin.DuelArenaPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */
