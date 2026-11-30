@@ -443,10 +443,10 @@ public class GameStateTest {
 	// ------------------------------------------------------------------ 7. the level
 
 	static void levelTests() {
-		check(PluginApi.LEVEL == 16, "this client is API level 16 (" + PluginApi.LEVEL + ")");
-		check(PluginApi.supports(16), "a plugin asking for 16 runs here");
-		check(PluginApi.supports(15), "...and one asking for 15 still does");
-		check(!PluginApi.supports(17), "one asking for 17 does not");
+		check(PluginApi.LEVEL == 17, "this client is API level 17 (" + PluginApi.LEVEL + ")");
+		check(PluginApi.supports(17), "a plugin asking for 17 runs here");
+		check(PluginApi.supports(16), "...and one asking for 16 still does");
+		check(!PluginApi.supports(18), "one asking for 18 does not");
 
 		// THE LINE THE API IS DRAWN ON, which no run of it can state. A varp is the server's copy
 		// of the truth; a plugin that could write the client's could make a quest look finished
