@@ -53,7 +53,7 @@ MUTS = [
     (SCENE, 'a lamp on a floor that is not drawn still lighting',
      'if (l[8] <= topLevel && this.inReach(', 'if (this.inReach('),
     (SCENE, 'the point lights not added in the shader',
-     'return (ambientColour + sunColour * sun) * baked + pointLights(n);', 'return (ambientColour + sunColour * sun) * baked;'),
+     'return ambientColour * occluded + sunColour * sun * baked + pointLights(n);', 'return ambientColour * occluded + sunColour * sun * baked;'),
     (SCENE, 'nowhere counted as underground',
      '\t\treturn sceneBaseZ + (camZ >> 7) >= UNDERGROUND_Z;\n', '\t\treturn false;\n'),
     (SCENE, 'a colour lit in RGB from its full lightness again (sand turns beige)',
@@ -65,6 +65,8 @@ MUTS = [
      '+ "    if (tex == " + WATER_TEXTURE + ") colour.rgb = hdWater(colour.rgb);\\n");', ');'),
     (SCENE, 'Morytania lit and fogged like Lumbridge',
      '\t\t{ 3400, 3200, 3900, 3600, 0.40f, 0.44f, 0.40f, 14, 0.7f, 1f },\n', ''),
+    (SCENE, 'a room\'s floor one flat grey again (no baked shading on the sky light)',
+     'return ambientColour * occluded + sunColour * sun * baked + pointLights(n);', 'return ambientColour + sunColour * sun * baked + pointLights(n);'),
 ]
 
 def main():

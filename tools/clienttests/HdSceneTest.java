@@ -202,6 +202,8 @@ public class HdSceneTest {
 				&& !fhd.contains("colour.rgb *= 1.0 - clamp((tiles - fog.x)"), "");
 		check("water (texture " + staticField("WATER_TEXTURE") + ") catches the sun's glint and the sky",
 			fhd.contains("if (tex == 1) colour.rgb = hdWater(colour.rgb);") && fhd.contains("reflect(-sunDir, n)"), "");
+		check("the ground's baked loc shadow always darkens the sky's light (a room's floor by its walls and furniture)",
+			fhd.contains("return ambientColour * occluded + sunColour * sun * baked + pointLights(n);"), "");
 		String shadow = (String) staticField("FRAGMENT_SHADOW");
 		check("the gaps in a textured face (between leaves, between slats) cast no shadow",
 			shadow.contains("if (texelFetch(texels, ivec3(p, tex), 0).r == 0u) discard;"), "");
@@ -304,7 +306,7 @@ public class HdSceneTest {
 		check("with the floor drawn, its lamp is the nearest", got[8] == 2, "level of the first " + got[8]);
 
 		String fhd = (String) staticField("FRAGMENT_HD");
-		check("the HD shader adds the point lights to the sun and the sky", fhd.contains("return (ambientColour + sunColour * sun) * baked + pointLights(n);"), "");
+		check("the HD shader adds the point lights to the sun and the sky", fhd.contains("+ sunColour * sun * baked + pointLights(n);"), "");
 
 		// UNDERGROUND (phase 3): the Barrows crypts are at world z 9600-9800, Lumbridge at 3200.
 		Method under = gs.getDeclaredMethod("underground", int.class, int.class);

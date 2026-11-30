@@ -1325,8 +1325,13 @@ final class GpuScene {
 		+ "vec3 hdLightAt() {\n"
 		+ "  vec3 n = length(nrm) > 0.001 ? normalize(nrm) : vec3(0.0, -1.0, 0.0);\n"
 		+ "  float sun = max(dot(n, sunDir), 0.0) * sunShadow();\n"
+		// THE GROUND'S BAKED LOC SHADOW (World.build's blur of what stands near each corner) darkens
+		// the sky's light always - a room's floor by its walls and under its furniture, the grass round
+		// a tree - as the game's own floors are; and the sun's too when there is no shadow map to do it.
+		// Without it a room, where the roof keeps the sun off, was one flat grey (the owner, 30 Nov 2026).
+		+ "  float occluded = 1.0 - clamp(bakedShadow / 110.0, 0.0, 0.65);\n"
 		+ "  float baked = 1.0 - clamp(bakedShadow * bakedShadowStrength / 160.0, 0.0, 0.7);\n"
-		+ "  return (ambientColour + sunColour * sun) * baked + pointLights(n);\n"
+		+ "  return ambientColour * occluded + sunColour * sun * baked + pointLights(n);\n"
 		+ "}\n"
 		+ "float hdLevel(vec3 l) {\n"
 		+ "  return dot(l, vec3(0.2126, 0.7152, 0.0722)) * lightScale * brightness;\n"
