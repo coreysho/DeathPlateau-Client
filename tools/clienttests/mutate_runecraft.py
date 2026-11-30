@@ -84,9 +84,12 @@ MUTS = [
      ''),
 
     # ---- THE COUNT KEPT HERE.
-    (POUCHES, '"There is many" not read as the content\'s one',
-     'return "many".equals(word) ? 1 : -1;',
-     'return -1;'),
+    (POUCHES, '"There is one" not read as one',
+     'return "one".equals(word) || "many".equals(word) ? 1 : -1;',
+     'return "many".equals(word) ? 1 : -1;'),
+    (POUCHES, '"There is many" (what an older server says for one) not read as one',
+     'return "one".equals(word) || "many".equals(word) ? 1 : -1;',
+     'return "one".equals(word) ? 1 : -1;'),
     (POUCHES, 'the essence a pouch loses when it wears kept in the count',
      '\t\t\tthis.count[op.pouch] = op.moved;\n\t\t\treturn true;',
      '\t\t\treturn true;'),

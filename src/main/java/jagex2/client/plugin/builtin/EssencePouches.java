@@ -153,8 +153,9 @@ final class EssencePouches {
 	static final Pattern CHECK_LINE = Pattern.compile("^There (is|are) (\\w+) (?:(?:normal|pure) )?essences? in this pouch\\.$");
 
 	/**
-	 * The count a Check line says, or -1 for a line that is not one. "There is many ..." is ONE:
-	 * the content's switch has no case 1 and falls to "many" (rcu_essence_pouches.rs2:140).
+	 * The count a Check line says, or -1 for a line that is not one. "There is one ..." is one, and
+	 * so is "There is many ...": before content #173 the switch had no case 1 and fell to "many", and
+	 * a server not yet deployed past it still says so.
 	 */
 	static int checked(String text) {
 		Matcher m = CHECK_LINE.matcher(text);
@@ -163,7 +164,7 @@ final class EssencePouches {
 		}
 		String word = m.group(2);
 		if ("is".equals(m.group(1))) {
-			return "many".equals(word) ? 1 : -1;
+			return "one".equals(word) || "many".equals(word) ? 1 : -1;
 		}
 		for (int n = 2; n < RunecraftData.COUNT_WORDS.length; n++) {
 			if (RunecraftData.COUNT_WORDS[n].equals(word)) {

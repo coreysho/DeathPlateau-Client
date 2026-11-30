@@ -152,8 +152,8 @@ public class RunecraftTest {
 			words &= constant.contains("^" + l[0] + " = " + l[1] + "\n");
 		}
 		check(words, "the ten pouch lines are rcu_essence_pouches.constant's, word for word");
-		check(rs2.contains("mes(\"There is no essence in this pouch.\");") && rs2.contains("case default : $text = append($text, \"many \");")
-			&& !rs2.contains("case 1 : $text"), "Check's line is built from words, and a count of one falls to \"many\"");
+		check(rs2.contains("mes(\"There is no essence in this pouch.\");") && rs2.contains("case 1 : $text = append($text, \"one \");")
+			&& rs2.contains("case default : $text = append($text, \"many \");"), "Check's line is built from words, and a count of one says \"one\"");
 		check(rs2.contains("mes(\"You need level 25 Runecraft to fill a medium pouch.\");") && EssencePouches.isLevelLine("You need level 25 Runecraft to fill a medium pouch."),
 			"the level lines are the content's");
 		boolean caps = true;
@@ -225,7 +225,8 @@ public class RunecraftTest {
 		check(EssencePouches.checked("There are six pure essences in this pouch.") == 6, "\"six pure essences\" is 6");
 		check(EssencePouches.checked("There are twelve normal essences in this pouch.") == 12, "\"twelve normal essences\" is 12");
 		check(EssencePouches.checked("There are two essences in this pouch.") == 2, "with no kind said, still 2");
-		check(EssencePouches.checked("There is many pure essence in this pouch.") == 1, "\"There is many\" is the content's ONE");
+		check(EssencePouches.checked("There is one pure essence in this pouch.") == 1, "\"There is one\" is 1");
+		check(EssencePouches.checked("There is many pure essence in this pouch.") == 1, "\"There is many\", an older server's one, is 1 too");
 		check(EssencePouches.checked("There is no essence in this pouch.") == -1, "the empty line is not a count (it is its own line)");
 		check(EssencePouches.checked("There are six pure essences in this bag.") == -1, "nor is a line about something else");
 	}
