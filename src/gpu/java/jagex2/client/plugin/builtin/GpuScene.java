@@ -244,6 +244,13 @@ final class GpuScene {
 
 	/** Per light: x, y, z, reach (world units), red, green, blue, flicker (a phase, or -1), level. */
 	static final int LIGHT = 9;
+	/**
+	 * How the HD light's brightness becomes the game's lightness steps: 1.0 is a colour as it was
+	 * made. Sun and sky on flat open ground come to about 0.5, which this makes about 0.8 - where the
+	 * game's own light (L = 96 + slope, over 128) puts it.
+	 */
+	static final float LIGHT_SCALE = 1.5f;
+
 	/** Where the underground begins, in world tiles north: every cave, crypt and dungeon is past it. */
 	static final int UNDERGROUND_Z = 6400;
 	/** Whether a camera this far into a scene that starts at this world z is underground. */
@@ -251,8 +258,11 @@ final class GpuScene {
 		return sceneBaseZ + (camZ >> 7) >= UNDERGROUND_Z;
 	}
 
+	/** Indoors (a roof taken off): more of the sky's light, as through windows and doors. */
+	static final float INDOOR_SKY = 1.3f;
+
 	/** Underground: no sun, a dim cool sky light, and the torches doing the lighting. */
-	static final float UNDERGROUND_SKY = 0.55f;
+	static final float UNDERGROUND_SKY = 0.7f;
 	static final float UNDERGROUND_LIGHTS = 1.3f;
 
 	/** As many as the HD shader takes in one frame: the nearest to the camera. */
@@ -1223,17 +1233,40 @@ final class GpuScene {
 		+ "  }\n"
 		+ "  return sum * pointStrength;\n"
 		+ "}\n"
-		+ "vec3 hdLight(vec3 base) {\n"
+		// THE LIGHT AT THIS PIXEL: the sky, the sun where it reaches (and the ground's baked loc shadow
+		// when there is no shadow map), and the point lights - a colour, whose brightness is how far up
+		// or down the game's own lightness steps the colour is taken, and whose hue tints it.
+		+ "uniform float lightScale;\n"
+		+ "vec3 hdLightAt() {\n"
 		+ "  vec3 n = length(nrm) > 0.001 ? normalize(nrm) : vec3(0.0, -1.0, 0.0);\n"
 		+ "  float sun = max(dot(n, sunDir), 0.0) * sunShadow();\n"
 		+ "  float baked = 1.0 - clamp(bakedShadow * bakedShadowStrength / 160.0, 0.0, 0.7);\n"
-		+ "  vec3 lin = pow(base, vec3(2.2));\n"
-		+ "  vec3 lit = lin * ((ambientColour + sunColour * sun) * baked + pointLights(n)) * brightness;\n"
-		+ "  return pow(clamp(lit, 0.0, 1.0), vec3(1.0 / 2.2));\n"
+		+ "  return (ambientColour + sunColour * sun) * baked + pointLights(n);\n"
 		+ "}\n"
-		// SUN SHADOWS: where this point lands in the sun's view, and whether something nearer the
-		// sun is there. Moved a little along its normal first, so a surface does not shadow itself
-		// (acne); nine looks a texel apart, for a soft edge.
+		+ "float hdLevel(vec3 l) {\n"
+		+ "  return dot(l, vec3(0.2126, 0.7152, 0.0722)) * lightScale * brightness;\n"
+		+ "}\n"
+		+ "vec3 hdTint(vec3 l) {\n"
+		+ "  float y = dot(l, vec3(0.2126, 0.7152, 0.0722));\n"
+		+ "  return y > 0.001 ? mix(vec3(1.0), l / y, 0.45) : vec3(1.0);\n"
+		+ "}\n"
+		// A COLOUR THE GAME'S WAY (World.method19, Model.method379): its lightness - the low 7 bits of
+		// the 16-bit HSL - times the light, read from the palette between the two nearest steps. In
+		// RGB the same light turned sand from gold to beige, because a colour's full lightness is pale.
+		+ "vec3 hdPalette(int hsl) {\n"
+		+ "  vec3 l = hdLightAt();\n"
+		+ "  float lit = clamp(float(hsl & 127) * hdLevel(l), 2.0, 126.0);\n"
+		+ "  int lo = (hsl & 0xFF80) | int(floor(lit));\n"
+		+ "  int hi = (hsl & 0xFF80) | min(126, int(floor(lit)) + 1);\n"
+		+ "  vec3 a = texelFetch(palette, ivec2(lo & 255, lo >> 8), 0).rgb;\n"
+		+ "  vec3 b = texelFetch(palette, ivec2(hi & 255, hi >> 8), 0).rgb;\n"
+		+ "  return clamp(mix(a, b, fract(lit)) * hdTint(l), 0.0, 1.0);\n"
+		+ "}\n"
+		// A texel: the game shades textures by scaling their colour, so the light scales it here.
+		+ "vec3 hdTexel(vec3 rgb) {\n"
+		+ "  vec3 l = hdLightAt();\n"
+		+ "  return clamp(rgb * hdLevel(l) * hdTint(l), 0.0, 1.0);\n"
+		+ "}\n"
 		+ "float sunShadow() {\n"
 		+ "  if (shadows == 0) return 1.0;\n"
 		+ "  vec3 n = length(nrm) > 0.001 ? normalize(nrm) : vec3(0.0, -1.0, 0.0);\n"
@@ -1312,8 +1345,7 @@ final class GpuScene {
 		.replace("    int i = clamp(int(shade + 0.25), 0, 65535);\n"
 			+ "    colour = texelFetch(palette, ivec2(i & 255, i >> 8), 0);\n",
 			"    if (unlitColour >= 0) {\n"
-			+ "      int u = clamp(unlitColour, 0, 65535);\n"
-			+ "      colour = vec4(hdLight(texelFetch(palette, ivec2(u & 255, u >> 8), 0).rgb), 1.0);\n"
+			+ "      colour = vec4(hdPalette(clamp(unlitColour, 0, 65535)), 1.0);\n"
 			+ "    } else {\n"
 			+ "      int i = clamp(int(shade + 0.25), 0, 65535);\n"
 			+ "      colour = texelFetch(palette, ivec2(i & 255, i >> 8), 0);\n"
@@ -1321,7 +1353,7 @@ final class GpuScene {
 		// a texel lit here, not shaded by the game's four steps
 		.replace("    int s = clamp(int(shade), 0, 127);\n", "    int s = 0;\n")
 		.replace("    colour = vec4(float((c >> 16) & 255u), float((c >> 8) & 255u), float(c & 255u), 255.0) / 255.0;\n",
-			"    colour = vec4(hdLight(vec3(float((c >> 16) & 255u), float((c >> 8) & 255u), float(c & 255u)) / 255.0), 1.0);\n");
+			"    colour = vec4(hdTexel(vec3(float((c >> 16) & 255u), float((c >> 8) & 255u), float(c & 255u)) / 255.0), 1.0);\n");
 
 	/** The HD plugin's light, or null when it is off: read on the render thread every frame. */
 	static volatile HdLight hd;
@@ -1494,11 +1526,14 @@ final class GpuScene {
 		if (this.drewHd) {
 			glUniform3f(glGetUniformLocation(prog, "sunDir"), light.sunDir[0], light.sunDir[1], light.sunDir[2]);
 			float sun = f.underground ? 0f : 1f;
-			float sky = f.underground ? UNDERGROUND_SKY : 1f;
+			// Indoors - the game has taken a roof off (top level under 3) - the roof's shade keeps the sun
+			// off, and the light through windows and doors is the sky's: a little more of it.
+			float sky = f.underground ? UNDERGROUND_SKY : f.topLevel < 3 ? INDOOR_SKY : 1f;
 			glUniform3f(glGetUniformLocation(prog, "sunColour"), light.sunColour[0] * sun, light.sunColour[1] * sun, light.sunColour[2] * sun);
 			glUniform3f(glGetUniformLocation(prog, "ambientColour"), light.ambientColour[0] * sky, light.ambientColour[1] * sky,
 				light.ambientColour[2] * sky * 1.08f);
 			glUniform1f(glGetUniformLocation(prog, "brightness"), light.brightness);
+			glUniform1f(glGetUniformLocation(prog, "lightScale"), LIGHT_SCALE);
 			glUniform1f(glGetUniformLocation(prog, "bakedShadowStrength"), light.bakedShadows && !sunShadows ? 1f : 0f);
 			glUniform1i(glGetUniformLocation(prog, "shadows"), sunShadows ? 1 : 0);
 			glUniformMatrix4fv(glGetUniformLocation(prog, "lightMatrix"), false, this.lightMatrix);

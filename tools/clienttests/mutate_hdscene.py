@@ -53,9 +53,11 @@ MUTS = [
     (SCENE, 'a lamp on a floor that is not drawn still lighting',
      'if (l[8] <= topLevel && this.inReach(', 'if (this.inReach('),
     (SCENE, 'the point lights not added in the shader',
-     '((ambientColour + sunColour * sun) * baked + pointLights(n)) * brightness', '((ambientColour + sunColour * sun) * baked) * brightness'),
+     'return (ambientColour + sunColour * sun) * baked + pointLights(n);', 'return (ambientColour + sunColour * sun) * baked;'),
     (SCENE, 'nowhere counted as underground',
      '\t\treturn sceneBaseZ + (camZ >> 7) >= UNDERGROUND_Z;\n', '\t\treturn false;\n'),
+    (SCENE, 'a colour lit in RGB from its full lightness again (sand turns beige)',
+     'float lit = clamp(float(hsl & 127) * hdLevel(l), 2.0, 126.0);', 'float lit = clamp(float(hsl & 127), 2.0, 126.0);'),
 ]
 
 def main():

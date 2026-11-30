@@ -190,9 +190,11 @@ public class HdSceneTest {
 		check("the HD vertex shader passes the normal, unlit colour, shadow and position on",
 			!vhd.equals(v) && vhd.contains("in vec3 normal;") && vhd.contains("nrm = normal;") && vhd.contains("unlitColour = int(hd.x);")
 				&& vhd.contains("world = pos;"), "");
-		check("the HD fragment shader lights the unlit colour", fhd.contains("hdLight(texelFetch(palette, ivec2(u & 255, u >> 8), 0).rgb)"), "");
+		check("the HD fragment shader lights the unlit colour", fhd.contains("colour = vec4(hdPalette(clamp(unlitColour, 0, 65535)), 1.0);"), "");
+		check("in the game's lightness steps (sand stays gold in the shade), between the nearest two",
+			fhd.contains("float lit = clamp(float(hsl & 127) * hdLevel(l), 2.0, 126.0);") && fhd.contains("mix(a, b, fract(lit))"), "");
 		check("and lights a texel instead of shading it the game's way",
-			fhd.contains("colour = vec4(hdLight(vec3(") && fhd.contains("    int s = 0;\n"), "");
+			fhd.contains("colour = vec4(hdTexel(vec3(") && fhd.contains("    int s = 0;\n"), "");
 		check("and keeps the plain shader's fog and see-through", fhd.contains("fog.y > fog.x") && fhd.contains("colour.a = alpha;"), "");
 		check("the plain shaders are untouched by it", !f.contains("hdLight") && !v.contains("unlitColour"), "");
 		String shadow = (String) staticField("FRAGMENT_SHADOW");
@@ -297,7 +299,7 @@ public class HdSceneTest {
 		check("with the floor drawn, its lamp is the nearest", got[8] == 2, "level of the first " + got[8]);
 
 		String fhd = (String) staticField("FRAGMENT_HD");
-		check("the HD shader adds the point lights to the sun and the sky", fhd.contains("+ pointLights(n)) * brightness"), "");
+		check("the HD shader adds the point lights to the sun and the sky", fhd.contains("return (ambientColour + sunColour * sun) * baked + pointLights(n);"), "");
 
 		// UNDERGROUND (phase 3): the Barrows crypts are at world z 9600-9800, Lumbridge at 3200.
 		Method under = gs.getDeclaredMethod("underground", int.class, int.class);
