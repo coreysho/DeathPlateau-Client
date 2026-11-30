@@ -142,6 +142,13 @@ public final class GpuPlugin extends Plugin {
 			p.detach();
 			// The render thread's reason, or the game thread's (GpuHost keeps that one).
 			Throwable why = p.failed != null ? p.failed : GpuHost.lastFailure();
+			if (why instanceof OutOfMemoryError) {
+				// Java's own memory, not the graphics card's: a 32-bit Java 8 has 256 MB in all, and
+				// "Java heap space" says nothing a player can act on (DeathPlateau-Bugs#137).
+				this.say("GPU: drawing stopped - not enough memory on " + GpuNatives.describeJava()
+					+ ". A 64-bit Java gives the game more; a shorter draw distance (F9) needs less.");
+				return;
+			}
 			this.say("GPU: drawing stopped" + (why == null ? "" : " (" + reason(why) + ")")
 				+ " - the game is drawn in software. Switch the plugin off and on to try again.");
 			return;

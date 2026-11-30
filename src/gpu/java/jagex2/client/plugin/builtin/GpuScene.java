@@ -91,10 +91,23 @@ final class GpuScene {
 	 */
 	static final class Mesh {
 
+		static final float[] EMPTY = new float[0];
+
 		float[] v = new float[FLOATS * 3 * 64];
 		int n;                                              // floats used
 
 		void reset() {
+			this.n = 0;
+		}
+
+		/**
+		 * Lets go of the floats once they are on the graphics card. A chunk's ground and solid
+		 * meshes are read once, by uploadChunk, and the copy kept on the Java side was most of the
+		 * plugin's memory: 25 tiles of world held about 150 MB, which a 32-bit Java 8 (256 MB in all)
+		 * cannot spare - two players ran out at once (DeathPlateau-Bugs#137).
+		 */
+		void release() {
+			this.v = EMPTY;
 			this.n = 0;
 		}
 
@@ -276,6 +289,10 @@ final class GpuScene {
 	private final int[] groundVertices = new int[CHUNKS * CHUNKS];
 	private final int[] solidVertices = new int[CHUNKS * CHUNKS];
 	private int program;
+	/** Render thread: init has run once already. */
+	private boolean initialised;
+	/** Set by the render thread's init, read by the game thread's prepare: build every chunk again. */
+	private volatile boolean rebuildAll;
 	private int vao;
 	private int frameVbo;
 	private int alphaVbo;
@@ -297,6 +314,12 @@ final class GpuScene {
 	void prepare(Frame out, World3D scene, int camX, int camY, int camZ, int yaw, int pitch, int topLevel, int reach, int zoom,
 		int centreX, int centreY, int vpX, int vpY, int vpW, int vpH) {
 		long t0 = System.nanoTime();
+		if (this.rebuildAll) {
+			this.rebuildAll = false;
+			for (Chunk c : this.chunks) {
+				c.fingerprint = Integer.MIN_VALUE;
+			}
+		}
 		out.camX = camX;
 		out.camY = camY;
 		out.camZ = camZ;
@@ -779,6 +802,14 @@ final class GpuScene {
 		+ "}\n";
 
 	void init() {
+		if (this.initialised) {
+			// A SECOND CONTEXT for the same scene: the old one's buffers went with it, and the
+			// chunks' floats were let go once uploaded - so every chunk is built again.
+			Arrays.fill(this.uploadedTarget, null);
+			Arrays.fill(this.vbo, 0);
+			this.rebuildAll = true;
+		}
+		this.initialised = true;
 		this.program = GpuPresenter.Canvas.program(VERTEX, FRAGMENT);
 		this.vao = glGenVertexArrays();
 		this.frameVbo = glGenBuffers();
@@ -982,6 +1013,10 @@ final class GpuScene {
 		fb.put(t.ground.v, 0, t.ground.n).put(t.solid.v, 0, t.solid.n).flip();
 		glBindBuffer(GL_ARRAY_BUFFER, this.vbo[k]);
 		glBufferData(GL_ARRAY_BUFFER, fb, GL_STATIC_DRAW);
+		// On the card now, and never read here again: a Target is uploaded once per GpuScene (a new
+		// one for each rebuild, by version), and a context made again rebuilds them all (init).
+		t.ground.release();
+		t.solid.release();
 	}
 
 	private FloatBuffer buffer(float[] v, int n) {

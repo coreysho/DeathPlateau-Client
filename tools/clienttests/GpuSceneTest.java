@@ -56,6 +56,7 @@ public class GpuSceneTest {
 			"heights " + floor);
 
 		failures();
+		memory(scene);
 
 		System.out.println(ok + " ok, " + bad + " FAIL");
 		System.exit(bad == 0 ? 0 : 1);
@@ -89,6 +90,48 @@ public class GpuSceneTest {
 		why = jagex2.client.GpuHost.lastFailure();
 		check("a hand-over that throws is kept too", !jagex2.client.GpuHost.installed() && why != null
 			&& "the hand-over broke".equals(why.getMessage()), "kept: " + why);
+	}
+
+	/**
+	 * MEMORY (DeathPlateau-Bugs#137): two players on a 32-bit Java 8 - 256 MB in all - ran out the
+	 * moment the plugin built its scene, because every chunk's mesh was kept on the Java side after
+	 * it was on the graphics card. Uploading needs OpenGL, so this asks the two halves that do not:
+	 * a released mesh holds nothing, and a scene told to build again (a second context, whose
+	 * buffers are gone with the old one) builds every chunk again on its next frame.
+	 */
+	static void memory(World3D scene) throws Exception {
+		Class<?> gs = Class.forName("jagex2.client.plugin.builtin.GpuScene");
+		Class<?> meshClass = Class.forName("jagex2.client.plugin.builtin.GpuScene$Mesh");
+		Constructor<?> makeMesh = meshClass.getDeclaredConstructor();
+		makeMesh.setAccessible(true);
+		Object mesh = makeMesh.newInstance();
+		Method release = meshClass.getDeclaredMethod("release");
+		release.setAccessible(true);
+		release.invoke(mesh);
+		check("an uploaded mesh lets go of its floats", ((float[]) get(mesh, "v")).length == 0 && (Integer) get(mesh, "n") == 0, "");
+
+		Constructor<?> make = gs.getDeclaredConstructor();
+		make.setAccessible(true);
+		Object gpu = make.newInstance();
+		Class<?> frameClass = Class.forName("jagex2.client.plugin.builtin.GpuScene$Frame");
+		Constructor<?> makeFrame = frameClass.getDeclaredConstructor();
+		makeFrame.setAccessible(true);
+		Method prepare = gs.getDeclaredMethod("prepare", frameClass, World3D.class, int.class, int.class, int.class, int.class, int.class,
+			int.class, int.class, int.class, int.class, int.class, int.class, int.class, int.class, int.class);
+		prepare.setAccessible(true);
+		Object[] chunks = (Object[]) get(gpu, "chunks");
+		Object chunk = chunks[6 * 13 + 6];                  // the bridge's, at 50,50
+		prepare.invoke(gpu, makeFrame.newInstance(), scene, 50 * 128, -600, 45 * 128, 0, 300, 3, 25, 512, 256, 167, 0, 0, 512, 334);
+		int built = (Integer) get(chunk, "version");
+		prepare.invoke(gpu, makeFrame.newInstance(), scene, 50 * 128, -600, 45 * 128, 0, 300, 3, 25, 512, 256, 167, 0, 0, 512, 334);
+		check("a chunk is built once and kept while nothing on it changes (" + built + " builds)", built > 0
+			&& (Integer) get(chunk, "version") == built, "now " + get(chunk, "version"));
+		Field again = gs.getDeclaredField("rebuildAll");
+		again.setAccessible(true);
+		again.setBoolean(gpu, true);
+		prepare.invoke(gpu, makeFrame.newInstance(), scene, 50 * 128, -600, 45 * 128, 0, 300, 3, 25, 512, 256, 167, 0, 0, 512, 334);
+		check("a scene told to build again builds every chunk again on its next frame", (Integer) get(chunk, "version") == built + 1
+			&& !again.getBoolean(gpu), "version " + get(chunk, "version") + ", still asked: " + again.getBoolean(gpu));
 	}
 
 	static final class Throwing implements jagex2.client.GpuHost.Presenter, jagex2.client.GpuHost.SceneHook {
