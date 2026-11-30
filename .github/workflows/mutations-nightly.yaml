@@ -149,6 +149,7 @@ jobs:
           - chathistory
           - chatfilter
           - chatcolor
+          - launcherheap
     steps:
     - uses: actions/checkout@v7
       with:
