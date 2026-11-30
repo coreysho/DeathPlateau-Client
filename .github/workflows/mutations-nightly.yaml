@@ -131,6 +131,9 @@ jobs:
           - duelarena
           - runecraft
           - blastfurnace
+          - hunter
+          - implings
+          - pyramidplunder
     steps:
     - uses: actions/checkout@v7
       with:

@@ -105,7 +105,11 @@ public final class PluginManager {
 		"jagex2.client.plugin.builtin.DuelArenaPlugin",
 		// Runecraft round: RuneLite's Runecraft and Blast Furnace.
 		"jagex2.client.plugin.builtin.RunecraftPlugin",
-		"jagex2.client.plugin.builtin.BlastFurnacePlugin"
+		"jagex2.client.plugin.builtin.BlastFurnacePlugin",
+		// Hunter round: RuneLite's Hunter, Implings and Pyramid Plunder.
+		"jagex2.client.plugin.builtin.HunterPlugin",
+		"jagex2.client.plugin.builtin.ImplingsPlugin",
+		"jagex2.client.plugin.builtin.PyramidPlunderPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */

@@ -97,6 +97,15 @@ final class SkillingBox {
 	 * ring round it. The unfilled part is left clear, so the rock shows through it.
 	 */
 	static void pie(OverlayGraphics g, int cx, int cy, int radius, double progress, int fill, int border) {
+		pie(g, cx, cy, radius, progress, fill, 160, border);
+	}
+
+	/**
+	 * The same pie with the fill as see-through as asked: Hunter's trap timers fill at RuneLite's
+	 * alpha (TrapOverlay: the colour's alpha / 2.5), not the respawn pie's.
+	 */
+	static void pie(OverlayGraphics g, int cx, int cy, int radius, double progress, int fill, int fillAlpha,
+			int border) {
 		if (radius < 2) {
 			return;
 		}
@@ -113,7 +122,7 @@ final class SkillingBox {
 				if (in && runStart == Integer.MIN_VALUE) {
 					runStart = dx;
 				} else if (!in && runStart != Integer.MIN_VALUE) {
-					g.fillAlpha(cx + runStart, cy + dy, dx - runStart, 1, fill, 160);
+					g.fillAlpha(cx + runStart, cy + dy, dx - runStart, 1, fill, fillAlpha);
 					runStart = Integer.MIN_VALUE;
 				}
 				if (dx <= radius && d2 <= r2 && d2 > inner2) {

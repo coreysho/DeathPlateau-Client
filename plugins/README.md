@@ -851,6 +851,35 @@ remembers their stake and the rules, and if either changes it says exactly what 
 watched: only you can change it. Wins and losses come from the game's result lines, counted only in
 the arenas; the game says nothing when you forfeit, so a forfeit is the trapdoor's question followed by
 leaving with no other result. The record is saved per account and can be reset from the plugin's page.
+### Hunter, Implings and Pyramid Plunder, in detail
+
+All three are RuneLite's plugins of the same name, and none needs anything new from the API.
+
+**Hunter** draws RuneLite's pie on every trap you set: yellow while it is open (its fill turning
+red in the last quarter), red once it has sprung empty, green with something in it, a whole orange
+circle in the tick it spends shutting. The pie runs down over this game's own trap time - 200
+ticks from the trap's last change, after which it falls over - not RuneLite's fixed minute. Which
+traps are yours comes from the server's five trap varps when it sends them (`ctx.isVarpSent`), and
+otherwise RuneLite's way: the trap that appears on, or beside, the tile you knelt on when "You begin
+setting up the trap." arrived. RuneLite's one notification is for maniacal monkeys, which this game
+does not have, so it is offered for every trap: off by default, it says when one of yours catches
+something or comes up empty. The trap states are listed by id in `HunterTraps`, and
+`run_huntertest.py` checks them against the content's own list.
+
+**Implings** marks implings by type - the tile and the name, in RuneLite's colour for each - with
+None, Highlight or Notify per type and RuneLite's defaults (dragon and lucky highlighted). Notify
+says "Baby impling is in the area" when one more of that type comes into view. Show spawn
+locations labels Puro-Puro's 51 fixed impling spawns, read from the maze's own map. There is no
+crystal impling in this game and no minimap drawing for plugins, so neither is offered.
+
+**Pyramid Plunder** reads the run from its two varps, which the content already sends: a box with
+the pharaoh's sceptre and the time left, red under the warning you set, its tooltip the room and
+the Thieving level it needs. The time is counted to the tick from the moment the half-minute count
+goes down. It outlines the urns (not emptied, no snake found), the Grand Gold Chest (shut) and the
+sarcophagus (not yet emptied) from the room you choose on; the tomb doors still locked and not
+already found to lead nowhere; and the spear trap into the room you are up to, until you are
+through it. There is no on-screen game timer here to hide, so RuneLite's Hide default timer is not
+offered.
 
 ## Restyling the right-click menu
 
@@ -1108,6 +1137,9 @@ are small enough that a jar of their own would be more ceremony than code:
 | Duel Arena | no | The duel's rules set out on the confirm screen, a warning when their stake or a rule changes after you accepted, and your wins and losses. |
 | Runecraft | no | RuneLite's: the Abyss's rifts boxed and named by their rune, a switch per rift, the outer ring's ways in, the essence in each pouch and the fills before it wears, and the Dark mage marked while a pouch needs mending. |
 | Blast furnace | no | RuneLite's: the ores and bars in the machine, the belt and the bar dispenser coloured for load-ore and take-bars, the Foreman's ten minutes on the info box row, and a notice as bars come out. |
+| Hunter | no | RuneLite's: a timer on each trap you set, coloured open, full, empty or shutting, running down to when it falls over. |
+| Implings | no | RuneLite's: implings marked by type in a colour each, a notice when one you chose appears, and Puro-Puro's spawn points. |
+| Pyramid Plunder | no | RuneLite's: the time left in a run on the info box row, and outlines on the urns, chest, sarcophagus, doors and spear trap still worth your time. |
 
 The first five were client features and are on because turning them off would change what
 existing players see. The other six are additions and start off: an addition that turns itself
