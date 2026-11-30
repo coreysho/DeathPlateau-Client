@@ -142,6 +142,7 @@ jobs:
           - gpunatives
           - gpuscene
           - hddata
+          - hdscene
           - filestream
     steps:
     - uses: actions/checkout@v7

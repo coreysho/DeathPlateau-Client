@@ -48,6 +48,11 @@ public final class HdPlugin extends Plugin {
 		description = "Where the sun stands, in degrees round the compass. 225 is the game's own light's side")
 	public int sunDirection = 225;
 
+	@ConfigItem(keyName = "shadows", name = "Shadows",
+		description = "Shadows cast by the sun. Higher is sharper and asks more of your graphics card",
+		choices = { "Off", "Low", "Medium", "High" })
+	public String shadows = "Medium";
+
 	/** The settings last handed to the scene, so a new light is made only when one changes. */
 	private int[] applied;
 
@@ -71,19 +76,34 @@ public final class HdPlugin extends Plugin {
 
 	/** The settings as a light for the scene; made again only when one of them changed. */
 	void apply() {
-		int[] now = { this.brightness, this.sunStrength, this.ambientStrength, this.sunHeight, this.sunDirection };
+		int[] now = { this.brightness, this.sunStrength, this.ambientStrength, this.sunHeight, this.sunDirection, shadowSize(this.shadows) };
 		if (this.applied != null && java.util.Arrays.equals(now, this.applied)) {
 			return;
 		}
 		this.applied = now;
-		GpuScene.hd = light(this.brightness, this.sunStrength, this.ambientStrength, this.sunHeight, this.sunDirection);
+		GpuScene.hd = light(this.brightness, this.sunStrength, this.ambientStrength, this.sunHeight, this.sunDirection,
+			shadowSize(this.shadows));
 	}
 
 	/**
 	 * The light for these settings. The sun's direction is towards it, in the game's axes (y is down,
 	 * so up is -y); direction 225 is the side the game's own light comes from, (-50, -10, -50).
 	 */
-	static GpuScene.HdLight light(int brightness, int sun, int ambient, int height, int direction) {
+	/** "Medium" -> 2048 texels square; "Off" (or anything else) -> 0. */
+	static int shadowSize(String choice) {
+		if ("Low".equals(choice)) {
+			return 1024;
+		}
+		if ("Medium".equals(choice)) {
+			return 2048;
+		}
+		if ("High".equals(choice)) {
+			return 4096;
+		}
+		return 0;
+	}
+
+	static GpuScene.HdLight light(int brightness, int sun, int ambient, int height, int direction, int shadowSize) {
 		double up = Math.toRadians(Math.max(5, Math.min(90, height)));
 		double round = Math.toRadians(((direction % 360) + 360) % 360);
 		float[] towards = { (float) (Math.sin(round) * Math.cos(up)), (float) -Math.sin(up), (float) (Math.cos(round) * Math.cos(up)) };
@@ -91,7 +111,7 @@ public final class HdPlugin extends Plugin {
 		float a = clamp(ambient, 0, 300) / 100f * 0.17f;
 		float[] sunColour = { 1.00f * s, 0.95f * s, 0.86f * s };
 		float[] skyColour = { 0.88f * a, 0.93f * a, 1.00f * a };
-		return new GpuScene.HdLight(towards, sunColour, skyColour, clamp(brightness, 10, 300) / 100f, true);
+		return new GpuScene.HdLight(towards, sunColour, skyColour, clamp(brightness, 10, 300) / 100f, true, shadowSize);
 	}
 
 	private static int clamp(int v, int lo, int hi) {

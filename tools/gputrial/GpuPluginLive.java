@@ -542,9 +542,89 @@ public class GpuPluginLive extends CourseCam {
 	 * Writes probe-<n>-<yaw>-software.png, -gpu.png and -diff.png, and the share of the viewport that
 	 * differs by more than 24/255.
 	 */
+	/**
+	 * WHICH WAY THE GAME'S MODELS FACE (DeathPlateau-Bugs#146). The HD shader lights a face by its
+	 * normal, (b - a) x (c - a) as Model.calculateNormals makes it; whether that points out of a real
+	 * model or into it depends on how the game's models are wound, which a hand-built cube cannot say.
+	 * Every Model standing in the scene: the share of its faces whose normal points away from its
+	 * middle. Mostly out - the normal is right; mostly in - it must be turned round.
+	 */
+	static void facing() throws Exception {
+		Class<?> gs = Class.forName("jagex2.client.plugin.builtin.GpuScene");
+		java.lang.reflect.Method normals = gs.getDeclaredMethod("normals", Model.class, int[][].class);
+		java.lang.reflect.Method faceNormal = gs.getDeclaredMethod("faceNormal", int.class);
+		normals.setAccessible(true);
+		faceNormal.setAccessible(true);
+		long out = 0, in = 0;
+		int models = 0;
+		java.util.Set<Object> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Object, Boolean>());
+		synchronized (LOCK) {
+			World3D scene = (World3D) get("scene");
+			for (int level = 0; level < 4; level++) {
+				for (int x = 0; x < 104; x++) {
+					for (int z = 0; z < 104; z++) {
+						jagex2.dash3d.Square sq = scene.field1018[level][x][z];
+						if (sq == null) {
+							continue;
+						}
+						java.util.List<Object> sources = new java.util.ArrayList<Object>();
+						if (sq.field1386 != null) {
+							sources.add(sq.field1386.field1537);
+						}
+						for (int i = 0; i < sq.field1390; i++) {
+							if (sq.field1391[i] != null) {
+								sources.add(sq.field1391[i].field80);
+							}
+						}
+						for (Object o : sources) {
+							if (!(o instanceof Model) || !seen.add(o)) {
+								continue;
+							}
+							Model m = (Model) o;
+							if (m.field1195 < 4 || m.field1199 < 4) {
+								continue;
+							}
+							int[][] v = new int[m.field1195][3];
+							float cx = 0, cy = 0, cz = 0;
+							for (int i = 0; i < m.field1195; i++) {
+								v[i][0] = m.field1196[i];
+								v[i][1] = m.field1197[i];
+								v[i][2] = m.field1198[i];
+								cx += v[i][0];
+								cy += v[i][1];
+								cz += v[i][2];
+							}
+							cx /= m.field1195;
+							cy /= m.field1195;
+							cz /= m.field1195;
+							normals.invoke(null, m, v);
+							for (int f = 0; f < m.field1199; f++) {
+								float[] n = (float[]) faceNormal.invoke(null, f);
+								int[] a = v[m.field1200[f]], b = v[m.field1201[f]], c = v[m.field1202[f]];
+								float dx = (a[0] + b[0] + c[0]) / 3f - cx, dy = (a[1] + b[1] + c[1]) / 3f - cy, dz = (a[2] + b[2] + c[2]) / 3f - cz;
+								float d = n[0] * dx + n[1] * dy + n[2] * dz;
+								if (d > 0) {
+									out++;
+								} else if (d < 0) {
+									in++;
+								}
+							}
+							models++;
+						}
+					}
+				}
+			}
+		}
+		say(String.format("  facing: %d models, %d faces point out of their model, %d into it (%.0f%% out)", models, out, in,
+			100.0 * out / Math.max(1, out + in)));
+	}
+
 	static void probe(String spots) throws Exception {
 		command("::setvar tutorial 1000");
 		waitFrames(20);
+		if (Boolean.getBoolean("gpu.hd")) {
+			facing();
+		}
 		final PluginManager pm = (PluginManager) get("plugins");
 		PluginManager.Entry gpu = null;
 		for (PluginManager.Entry e : pm.getPlugins()) {

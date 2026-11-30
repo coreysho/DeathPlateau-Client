@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Mutation test for tools/clienttests/run_hdscenetest.py (DeathPlateau-Bugs#146).
+
+    python3 tools/clienttests/mutate_hddata.py [filter]
+"""
+import os
+import subprocess
+import sys
+
+# THE WORKING TREE IS NEVER WRITTEN - see mutate_guard.workspace.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mutate_guard import read_source, workspace  # noqa: E402  (after the sys.path line, necessarily)
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+SCENE = os.path.join(ROOT, 'src/gpu/java/jagex2/client/plugin/builtin/GpuScene.java')
+PLUGIN = os.path.join(ROOT, 'src/gpu/java/jagex2/client/plugin/builtin/HdPlugin.java')
+RUNNER = os.path.join(HERE, 'run_hdscenetest.py')
+
+MUTS = [
+    (SCENE, 'a face\'s normal turned into the model',
+     '\t\t\t\tfn[0] = nx / len;\n\t\t\t\tfn[1] = ny / len;\n\t\t\t\tfn[2] = nz / len;\n',
+     '\t\t\t\tfn[0] = -nx / len;\n\t\t\t\tfn[1] = -ny / len;\n\t\t\t\tfn[2] = -nz / len;\n'),
+    (SCENE, 'the ground\'s normal pointing down into it',
+     'return new float[] { dx / len, -256f / len, dz / len };', 'return new float[] { dx / len, 256f / len, dz / len };'),
+    (SCENE, 'an overlay tile lit with its underlay\'s colour',
+     'int c = overlay ? scene.groundOver[level][x][z] : scene.groundUnder[level][x][z];',
+     'int c = scene.groundUnder[level][x][z];'),
+    (SCENE, 'a model\'s unlit colours not handed on',
+     '\t\tint[] unlitColours = model.faceColourUnlit;\n', '\t\tint[] unlitColours = null;\n'),
+    (SCENE, 'the flat ground\'s baked shadow taken from the wrong table',
+     '\t\tint[][] shadow = scene.groundShadow[level];\n\t\tt.unlit = unlitGround(scene, level, x, z, g.overlay);\n',
+     '\t\tint[][] shadow = scene.groundLight[level];\n\t\tt.unlit = unlitGround(scene, level, x, z, g.overlay);\n'),
+    (SCENE, 'the sun\'s view with nearer and farther the wrong way round',
+     '{ fx / deep, fy / deep, fz / deep, -(fx * cx + fy * cy + fz * cz) / deep },',
+     '{ -fx / deep, -fy / deep, -fz / deep, (fx * cx + fy * cy + fz * cz) / deep },'),
+    (SCENE, 'the HD vertex shader\'s inputs not put in (the replace finds nothing)',
+     '\t\t.replace("layout(location = 5) in vec3 tn;\\n",\n', '\t\t.replace("layout(location = 5) in vec3 tn;;\\n",\n'),
+    (SCENE, 'a texel shaded the game\'s way under the HD light',
+     '.replace("    int s = clamp(int(shade), 0, 127);\\n", "    int s = 0;\\n")', '.replace("nothing", "nothing")'),
+    (PLUGIN, 'Medium shadows at Low\'s size',
+     '\t\tif ("Medium".equals(choice)) {\n\t\t\treturn 2048;', '\t\tif ("Medium".equals(choice)) {\n\t\t\treturn 1024;'),
+    (PLUGIN, 'the sun on the other side from the game\'s light',
+     'float[] towards = { (float) (Math.sin(round) * Math.cos(up)), (float) -Math.sin(up), (float) (Math.cos(round) * Math.cos(up)) };',
+     'float[] towards = { (float) (-Math.sin(round) * Math.cos(up)), (float) -Math.sin(up), (float) (-Math.cos(round) * Math.cos(up)) };'),
+]
+
+def main():
+    only = sys.argv[1] if len(sys.argv) > 1 else None
+    paths = sorted(set(m[0] for m in MUTS))
+    orig = dict((p, read_source(p)) for p in paths)
+    _work, inside = workspace('hdscene')
+    muts = [m for m in MUTS if not only or only in m[1]]
+    print('running %d of %d mutations' % (len(muts), len(MUTS)))
+    bad = loose = 0
+    for path, why, find, repl in muts:
+        n = orig[path].count(find)
+        if n != 1:
+            print('  SKIP (pattern %s) %s'
+                  % ('not found' if n == 0 else 'matches %d times' % n, why))
+            bad += 1
+            continue
+        try:
+            with open(inside(path), 'w', encoding='utf-8', newline='') as f:
+                f.write(orig[path].replace(find, repl))
+            r = subprocess.run([sys.executable, inside(RUNNER)], capture_output=True, text=True)
+        finally:
+            with open(inside(path), 'w', encoding='utf-8', newline='') as f:
+                f.write(orig[path])
+        fired = [l.strip()[5:].strip() for l in r.stdout.split('\n') if l.startswith('FAIL')]
+        if r.returncode == 0:
+            print('  %-5s %-80s %s' % ('GREEN', why, 'NOT CAUGHT'))
+            bad += 1
+        elif fired:
+            print('  %-5s %-80s %s' % ('red', why, 'caught by: ' + fired[0][:52]))
+        else:
+            print('  %-5s %-80s %s' % ('red', why,
+                  'caught, but by a non-zero exit with no check named - a crash is not a catch'))
+            loose += 1
+    print()
+    if bad:
+        print('%d MUTATIONS SURVIVED OR SKIPPED' % bad)
+    elif loose:
+        print('every mutation was caught, but %d only by a crash' % loose)
+    else:
+        print('every mutation was caught, each by a named check')
+    return 1 if bad or loose else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

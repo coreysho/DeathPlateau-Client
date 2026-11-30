@@ -1,0 +1,242 @@
+// HD SCENE (DeathPlateau-Bugs#146, phase 1): what the GPU scene hands the HD shader, checked without a
+// graphics card - GpuScene's chunk build is plain Java, and its vertex data is read straight out.
+//
+//   - normals point out of every face, as Model.calculateNormals's do, and turn with the placement;
+//   - each vertex carries its surface's unlit colour: a model's from faceColourUnlit (none for a
+//     textured face, whose slot is its texture), the ground's from World3D's tables, the overlay's
+//     on an overlay tile - and -1 where there is none, so the baked colour is used;
+//   - the sun's view (lightMatrix) puts the camera's spot in the middle and nearer the sun nearer;
+//   - the HD shader is the plain one with the HD parts really put in (String.replace says nothing
+//     when the text it looks for has changed);
+//   - the HD plugin's settings make the light they say.
+//
+// Run by tools/clienttests/run_hdscenetest.py, with the client jar (LWJGL) on the class path.
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+
+import jagex2.dash3d.Model;
+import jagex2.dash3d.World3D;
+
+public class HdSceneTest {
+
+	static int ok;
+	static int bad;
+	static Class<?> gs;
+	static int floats;
+
+	public static void main(String[] args) throws Exception {
+		gs = Class.forName("jagex2.client.plugin.builtin.GpuScene");
+		floats = (Integer) staticField("FLOATS");
+		normals();
+		vertexData();
+		sunView();
+		shaders();
+		plugin();
+		System.out.println(ok + " ok, " + bad + " FAIL");
+		System.exit(bad == 0 ? 0 : 1);
+	}
+
+	/**
+	 * Every face's normal points away from the cube's middle - out of the face, as the game's do. The
+	 * cube is wound the game's way round: of 2271 models standing in Lumbridge, 76% of the faces'
+	 * normals point out of their model (the live harness's "facing" line; the rest are hollows).
+	 * HdDataTest's cube is wound the other way, which is all one to lighting baked into colours.
+	 */
+	static void normals() throws Exception {
+		Model cube = HdDataTest.cube(new int[12]);
+		for (int f = 0; f < cube.field1199; f++) {
+			int b = cube.field1201[f];
+			cube.field1201[f] = cube.field1202[f];
+			cube.field1202[f] = b;
+		}
+		int[][] v = placed(cube, 0);
+		Method normals = gs.getDeclaredMethod("normals", Model.class, int[][].class);
+		normals.setAccessible(true);
+		normals.invoke(null, cube, v);
+		Method faceNormal = gs.getDeclaredMethod("faceNormal", int.class);
+		faceNormal.setAccessible(true);
+		int out = 0;
+		for (int f = 0; f < cube.field1199; f++) {
+			float[] n = (float[]) faceNormal.invoke(null, f);
+			float cx = 0, cy = 0, cz = 0;
+			for (int[] p : new int[][] { v[cube.field1200[f]], v[cube.field1201[f]], v[cube.field1202[f]] }) {
+				cx += p[0] / 3f;
+				cy += (p[1] + 120) / 3f;                       // the cube's middle is 120 up (y down)
+				cz += p[2] / 3f;
+			}
+			out += n[0] * cx + n[1] * cy + n[2] * cz > 0 ? 1 : 0;
+		}
+		check("every face's normal points out of the model (" + out + " of 12)", out == 12, "");
+		float[] top = null;
+		for (int f = 0; f < cube.field1199; f++) {
+			float[] n = (float[]) faceNormal.invoke(null, f);
+			if (v[cube.field1200[f]][1] == -240 && v[cube.field1201[f]][1] == -240 && v[cube.field1202[f]][1] == -240) {
+				top = n;
+			}
+		}
+		check("the top's points straight up (-y, as the game's axes have it)", top != null && top[1] < -0.99f,
+			top == null ? "no top" : top[0] + "," + top[1] + "," + top[2]);
+	}
+
+	static int[][] placed(Model m, int yaw) {
+		int[][] v = new int[m.field1195][3];
+		for (int i = 0; i < m.field1195; i++) {
+			v[i][0] = m.field1196[i];
+			v[i][1] = m.field1197[i];
+			v[i][2] = m.field1198[i];
+		}
+		return v;
+	}
+
+	/** Built through the chunk code, as the game's scene is: models, ground, underlay and overlay. */
+	static void vertexData() throws Exception {
+		World3D scene = new World3D(new int[4][105][105], 104, 4, 104);
+		// a plain tile at 50,50 with its unlit underlay known, an overlay tile at 52,50, one at 54,50
+		// with nothing known
+		scene.method279(0, 50, 50, 0, 0, -1, 0, 0, 0, 0, 7000, 7000, 7000, 7000, 0, 0, 0, 0, 0, 0);
+		scene.groundUnder[0][50][50] = 6000;
+		scene.method279(0, 52, 50, 1, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0, 7100, 7100, 7100, 7100, 0, 0);
+		scene.groundUnder[0][52][50] = 6100;
+		scene.groundOver[0][52][50] = 6200;
+		scene.groundShadow[0][52][50] = 40;
+		scene.method279(0, 54, 50, 0, 0, -1, 0, 0, 0, 0, 7200, 7200, 7200, 7200, 0, 0, 0, 0, 0, 0);
+		int[] colours = { 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000, 1100, 1200 };
+		Model cube = HdDataTest.cube(colours.clone());
+		cube.calculateNormals(64, 768, -50, -10, -50, true);
+		scene.method287(0, 51, 52, 1, 1, 51 * 128 + 64, 52 * 128 + 64, 0, cube, 0, false, 0x77, (byte) 0);
+
+		Object chunk = build(scene, 6, 6);
+		Object target = get(chunk, "built");
+		float[] ground = (float[]) get(get(target, "ground"), "v");
+		int groundN = (Integer) get(get(target, "ground"), "n");
+		float under = -9, over = -9, none = -9, shadow = -9, ny = 0;
+		for (int i = 0; i + floats <= groundN; i += floats) {
+			int tx = Math.round(ground[i + 7]);
+			if (tx == 50) {
+				under = ground[i + 22];
+				ny = ground[i + 20];
+			} else if (tx == 52) {
+				over = ground[i + 22];
+				shadow = Math.max(shadow, ground[i + 23]);
+			} else if (tx == 54) {
+				none = ground[i + 22];
+			}
+		}
+		check("a plain tile carries its unlit underlay colour", under == 6000f, "got " + under);
+		check("an overlay tile carries its overlay's, not the underlay's", over == 6200f, "got " + over);
+		check("a tile with nothing known carries -1 (its baked colour is drawn)", none == -1f, "got " + none);
+		check("and the ground's baked loc shadow comes with it", shadow == 40f, "got " + shadow);
+		check("flat ground's normal points straight up", ny < -0.99f, "y " + ny);
+
+		float[] solid = (float[]) get(get(target, "solid"), "v");
+		int solidN = (Integer) get(get(target, "solid"), "n");
+		java.util.Set<Integer> seen = new java.util.TreeSet<Integer>();
+		for (int i = 0; i + floats <= solidN; i += floats) {
+			seen.add(Math.round(solid[i + 22]));
+		}
+		java.util.Set<Integer> want = new java.util.TreeSet<Integer>();
+		for (int c : colours) {
+			want.add(c);
+		}
+		check("a model's faces carry their own unlit colours " + want, seen.equals(want), "carried " + seen);
+	}
+
+	static Object build(World3D scene, int cx, int cz) throws Exception {
+		Constructor<?> make = gs.getDeclaredConstructor();
+		make.setAccessible(true);
+		Object gpu = make.newInstance();
+		Class<?> chunkClass = Class.forName("jagex2.client.plugin.builtin.GpuScene$Chunk");
+		Constructor<?> makeChunk = chunkClass.getDeclaredConstructor();
+		makeChunk.setAccessible(true);
+		Object chunk = makeChunk.newInstance();
+		Method build = gs.getDeclaredMethod("build", World3D.class, int.class, int.class, chunkClass);
+		build.setAccessible(true);
+		build.invoke(gpu, scene, cx, cz, chunk);
+		return chunk;
+	}
+
+	/** The sun's view: the camera's spot in the middle, something nearer the sun nearer. */
+	static void sunView() throws Exception {
+		Method lightMatrix = gs.getDeclaredMethod("lightMatrix", float[].class, float[].class, int.class, int.class, int.class, int.class);
+		lightMatrix.setAccessible(true);
+		float[] sun = { -0.45f, -0.77f, -0.45f };
+		float[] m = new float[16];
+		lightMatrix.invoke(null, m, sun, 6400, -800, 6400, 25);
+		float[] middle = apply(m, 6400, -800, 6400);
+		float[] towardsSun = apply(m, 6400 - 450, -800 - 770, 6400 - 450);
+		float[] edge = apply(m, 6400 + 25 * 128, -800, 6400 + 25 * 128);
+		check("the camera's spot is the middle of the sun's view", Math.abs(middle[0]) < 1e-3 && Math.abs(middle[1]) < 1e-3,
+			middle[0] + "," + middle[1]);
+		check("something nearer the sun is nearer in its view (it casts the shadow)", towardsSun[2] < middle[2],
+			towardsSun[2] + " vs " + middle[2]);
+		check("the draw distance's far corner is still in view", Math.abs(edge[0]) < 1f && Math.abs(edge[1]) < 1f && Math.abs(edge[2]) < 1f,
+			edge[0] + "," + edge[1] + "," + edge[2]);
+	}
+
+	static float[] apply(float[] m, float x, float y, float z) {
+		float[] out = new float[3];
+		for (int r = 0; r < 3; r++) {
+			out[r] = m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r];
+		}
+		return out;
+	}
+
+	/** String.replace finds nothing quietly: each HD part must really be in the HD shader. */
+	static void shaders() throws Exception {
+		String vhd = (String) staticField("VERTEX_HD"), fhd = (String) staticField("FRAGMENT_HD");
+		String v = (String) staticField("VERTEX"), f = (String) staticField("FRAGMENT");
+		check("the HD vertex shader passes the normal, unlit colour, shadow and position on",
+			!vhd.equals(v) && vhd.contains("in vec3 normal;") && vhd.contains("nrm = normal;") && vhd.contains("unlitColour = int(hd.x);")
+				&& vhd.contains("world = pos;"), "");
+		check("the HD fragment shader lights the unlit colour", fhd.contains("hdLight(texelFetch(palette, ivec2(u & 255, u >> 8), 0).rgb)"), "");
+		check("and lights a texel instead of shading it the game's way",
+			fhd.contains("colour = vec4(hdLight(vec3(") && fhd.contains("    int s = 0;\n"), "");
+		check("and keeps the plain shader's fog and see-through", fhd.contains("fog.y > fog.x") && fhd.contains("colour.a = alpha;"), "");
+		check("the plain shaders are untouched by it", !f.contains("hdLight") && !v.contains("unlitColour"), "");
+	}
+
+	/** The HD plugin's settings and the light they make. */
+	static void plugin() throws Exception {
+		Class<?> hp = Class.forName("jagex2.client.plugin.builtin.HdPlugin");
+		Method size = hp.getDeclaredMethod("shadowSize", String.class);
+		size.setAccessible(true);
+		check("shadows Off, Low, Medium, High are none, 1024, 2048, 4096 texels",
+			(Integer) size.invoke(null, "Off") == 0 && (Integer) size.invoke(null, "Low") == 1024
+				&& (Integer) size.invoke(null, "Medium") == 2048 && (Integer) size.invoke(null, "High") == 4096, "");
+		Method light = hp.getDeclaredMethod("light", int.class, int.class, int.class, int.class, int.class, int.class);
+		light.setAccessible(true);
+		Object noon = light.invoke(null, 100, 100, 100, 90, 225, 2048);
+		float[] dir = (float[]) get(noon, "sunDir");
+		check("a sun 90 degrees up is straight overhead (-y)", dir[1] < -0.999f, dir[0] + "," + dir[1] + "," + dir[2]);
+		Object usual = light.invoke(null, 100, 100, 100, 50, 225, 0);
+		float[] d = (float[]) get(usual, "sunDir");
+		check("direction 225 is the side the game's own light comes from (-x, -z)", d[0] < 0 && d[2] < 0 && Math.abs(d[0] - d[2]) < 1e-4,
+			d[0] + "," + d[2]);
+		Object bright = light.invoke(null, 200, 100, 100, 50, 225, 0);
+		check("brightness 200 is twice 100", Math.abs((Float) get(bright, "brightness") - 2f * (Float) get(usual, "brightness")) < 1e-5, "");
+		check("the shadow quality goes with the light", (Integer) get(noon, "shadowSize") == 2048 && (Integer) get(usual, "shadowSize") == 0, "");
+	}
+
+	static Object staticField(String name) throws Exception {
+		Field f = gs.getDeclaredField(name);
+		f.setAccessible(true);
+		return f.get(null);
+	}
+
+	static Object get(Object o, String name) throws Exception {
+		Field f = o.getClass().getDeclaredField(name);
+		f.setAccessible(true);
+		return f.get(o);
+	}
+
+	static void check(String what, boolean pass, String detail) {
+		if (pass) {
+			ok++;
+			System.out.println("ok    " + what);
+		} else {
+			bad++;
+			System.out.println("FAIL  " + what + (detail.isEmpty() ? "" : "   " + detail));
+		}
+	}
+}

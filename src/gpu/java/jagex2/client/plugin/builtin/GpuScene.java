@@ -313,6 +313,13 @@ final class GpuScene {
 	private int program;
 	/** The HD shader (#146), 0 when it would not compile. */
 	private int hdProgram;
+	/** The sun's depth-only pass, and the shadow map it fills: made at the size asked, again when it changes. */
+	private int shadowProgram;
+	private int shadowFbo;
+	private int shadowTex;
+	private int shadowMade;
+	/** The sun's view this frame, as glUniformMatrix4fv takes it (column by column). */
+	private final float[] lightMatrix = new float[16];
 	/** Whether the last frame was drawn with it - for the live harness and the frame-timings panel. */
 	volatile boolean drewHd;
 	/** Render thread: init has run once already. */
@@ -1033,6 +1040,9 @@ final class GpuScene {
 		+ "uniform vec3 ambientColour;\n"                 // ambient strength folded in
 		+ "uniform float brightness;\n"
 		+ "uniform float bakedShadowStrength;\n"          // 0 when real shadows take over
+		+ "uniform int shadows;\n"                        // 1: the sun's shadow map is drawn
+		+ "uniform mat4 lightMatrix;\n"
+		+ "uniform sampler2D shadowMap;\n"
 		+ "float sunShadow();\n"
 		+ "vec3 hdLight(vec3 base) {\n"
 		+ "  vec3 n = length(nrm) > 0.001 ? normalize(nrm) : vec3(0.0, -1.0, 0.0);\n"
@@ -1042,8 +1052,44 @@ final class GpuScene {
 		+ "  vec3 lit = lin * (ambientColour + sunColour * sun) * baked * brightness;\n"
 		+ "  return pow(clamp(lit, 0.0, 1.0), vec3(1.0 / 2.2));\n"
 		+ "}\n"
+		// SUN SHADOWS: where this point lands in the sun's view, and whether something nearer the
+		// sun is there. Moved a little along its normal first, so a surface does not shadow itself
+		// (acne); nine looks a texel apart, for a soft edge.
 		+ "float sunShadow() {\n"
-		+ "  return 1.0;\n"
+		+ "  if (shadows == 0) return 1.0;\n"
+		+ "  vec3 n = length(nrm) > 0.001 ? normalize(nrm) : vec3(0.0, -1.0, 0.0);\n"
+		+ "  vec4 lp = lightMatrix * vec4(world + n * 6.0, 1.0);\n"
+		+ "  vec3 sc = lp.xyz * 0.5 + 0.5;\n"
+		+ "  if (sc.x <= 0.0 || sc.x >= 1.0 || sc.y <= 0.0 || sc.y >= 1.0 || sc.z >= 1.0) return 1.0;\n"
+		+ "  vec2 texel = 1.0 / vec2(textureSize(shadowMap, 0));\n"
+		+ "  float lit = 0.0;\n"
+		+ "  for (int dx = -1; dx <= 1; dx++) {\n"
+		+ "    for (int dy = -1; dy <= 1; dy++) {\n"
+		+ "      float nearest = texture(shadowMap, sc.xy + vec2(dx, dy) * texel).r;\n"
+		+ "      lit += sc.z - 0.0015 > nearest ? 0.0 : 1.0;\n"
+		+ "    }\n"
+		+ "  }\n"
+		+ "  return lit / 9.0;\n"
+		+ "}\n";
+
+	/** The sun's view, depth only: what the shadow map holds. Culled to the draw distance as the scene is. */
+	static final String VERTEX_SHADOW = "#version 330 core\n"
+		+ "layout(location = 0) in vec3 pos;\n"
+		+ "layout(location = 3) in vec3 square;\n"
+		+ "uniform mat4 lightMatrix;\n"
+		+ "uniform ivec4 reach;\n"
+		+ "void main() {\n"
+		+ "  ivec2 t = ivec2(square.xy);\n"
+		+ "  if (t.x < max(0, reach.x - reach.z) || t.x >= min(104, reach.x + reach.z)\n"
+		+ "      || t.y < max(0, reach.y - reach.z) || t.y >= min(104, reach.y + reach.z) || int(square.z) > reach.w) {\n"
+		+ "    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);\n"
+		+ "    return;\n"
+		+ "  }\n"
+		+ "  gl_Position = lightMatrix * vec4(pos, 1.0);\n"
+		+ "}\n";
+
+	static final String FRAGMENT_SHADOW = "#version 330 core\n"
+		+ "void main() {\n"
 		+ "}\n";
 
 	static final String FRAGMENT_HD = FRAGMENT
@@ -1074,13 +1120,16 @@ final class GpuScene {
 		final float[] ambientColour;
 		final float brightness;
 		final boolean bakedShadows;
+		/** The shadow map's width and height in texels, 0 for no sun shadows. */
+		final int shadowSize;
 
-		HdLight(float[] sunDir, float[] sunColour, float[] ambientColour, float brightness, boolean bakedShadows) {
+		HdLight(float[] sunDir, float[] sunColour, float[] ambientColour, float brightness, boolean bakedShadows, int shadowSize) {
 			this.sunDir = sunDir;
 			this.sunColour = sunColour;
 			this.ambientColour = ambientColour;
 			this.brightness = brightness;
 			this.bakedShadows = bakedShadows;
+			this.shadowSize = shadowSize;
 		}
 	}
 
@@ -1096,6 +1145,7 @@ final class GpuScene {
 		this.program = GpuPresenter.Canvas.program(VERTEX, FRAGMENT);
 		try {
 			this.hdProgram = GpuPresenter.Canvas.program(VERTEX_HD, FRAGMENT_HD);
+			this.shadowProgram = GpuPresenter.Canvas.program(VERTEX_SHADOW, FRAGMENT_SHADOW);
 		} catch (RuntimeException refused) {
 			// A driver that will not take the HD shader still draws plain GPU.
 			this.hdProgram = 0;
@@ -1189,6 +1239,11 @@ final class GpuScene {
 		}
 		long t0 = System.nanoTime();
 		this.uploadTextures();
+		HdLight sunLight = hd;
+		boolean sunShadows = sunLight != null && sunLight.shadowSize > 0 && this.hdProgram != 0 && this.shadowProgram != 0;
+		if (sunShadows) {
+			this.shadowPass(f, sunLight);
+		}
 		glEnable(GL_SCISSOR_TEST);
 		glViewport(x, framebufferH - y - h, w, h);
 		glScissor(x, framebufferH - y - h, w, h);
@@ -1223,7 +1278,13 @@ final class GpuScene {
 			glUniform3f(glGetUniformLocation(prog, "ambientColour"), light.ambientColour[0], light.ambientColour[1],
 				light.ambientColour[2]);
 			glUniform1f(glGetUniformLocation(prog, "brightness"), light.brightness);
-			glUniform1f(glGetUniformLocation(prog, "bakedShadowStrength"), light.bakedShadows ? 1f : 0f);
+			glUniform1f(glGetUniformLocation(prog, "bakedShadowStrength"), light.bakedShadows && !sunShadows ? 1f : 0f);
+			glUniform1i(glGetUniformLocation(prog, "shadows"), sunShadows ? 1 : 0);
+			glUniformMatrix4fv(glGetUniformLocation(prog, "lightMatrix"), false, this.lightMatrix);
+			glUniform1i(glGetUniformLocation(prog, "shadowMap"), 2);
+			glActiveTexture(GL_TEXTURE2);
+			glBindTexture(GL_TEXTURE_2D, sunShadows ? this.shadowTex : 0);
+			glActiveTexture(GL_TEXTURE0);
 		}
 
 		// The kept chunks: ground without culling and with near tiles dropped, then models culled as
@@ -1293,6 +1354,105 @@ final class GpuScene {
 		glDisable(GL_DEPTH_TEST);
 		glDisable(GL_SCISSOR_TEST);
 		this.lastDrawMs = (System.nanoTime() - t0) / 1000000;
+	}
+
+	/**
+	 * THE SUN'S VIEW (DeathPlateau-Bugs#146): everything solid within the draw distance, from the sun,
+	 * square-on, into the shadow map - the ground, the kept chunks and this frame's moving things.
+	 * See-through faces cast nothing. Leaves the default framebuffer bound, as it found it.
+	 */
+	private void shadowPass(Frame f, HdLight light) {
+		int size = light.shadowSize;
+		if (this.shadowMade != size) {
+			if (this.shadowFbo == 0) {
+				this.shadowFbo = glGenFramebuffers();
+				this.shadowTex = glGenTextures();
+			}
+			glBindTexture(GL_TEXTURE_2D, this.shadowTex);
+			glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, size, size, 0, GL_DEPTH_COMPONENT, GL_FLOAT, (java.nio.ByteBuffer) null);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+			glBindFramebuffer(GL_FRAMEBUFFER, this.shadowFbo);
+			glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, this.shadowTex, 0);
+			glDrawBuffer(GL_NONE);
+			glReadBuffer(GL_NONE);
+			this.shadowMade = size;
+		}
+		lightMatrix(this.lightMatrix, light.sunDir, f.camX, f.camY, f.camZ, f.reach);
+		glBindFramebuffer(GL_FRAMEBUFFER, this.shadowFbo);
+		glViewport(0, 0, size, size);
+		glDisable(GL_SCISSOR_TEST);
+		glClear(GL_DEPTH_BUFFER_BIT);
+		glEnable(GL_DEPTH_TEST);
+		glDepthFunc(GL_LESS);
+		glDisable(GL_CULL_FACE);
+		glUseProgram(this.shadowProgram);
+		glUniformMatrix4fv(glGetUniformLocation(this.shadowProgram, "lightMatrix"), false, this.lightMatrix);
+		glUniform4i(glGetUniformLocation(this.shadowProgram, "reach"), f.camX >> 7, f.camZ >> 7, f.reach, f.topLevel);
+		glBindVertexArray(this.vao);
+		for (int k = 0; k < f.near.length; k++) {
+			if (!f.near[k] || f.built[k] == null) {
+				continue;
+			}
+			if (this.uploadedTarget[k] != f.built[k] || this.uploadedVersion[k] != f.version[k]) {
+				this.uploadChunk(k, f.built[k], f.version[k]);
+			}
+			int n = this.groundVertices[k] + this.solidVertices[k];
+			if (n == 0) {
+				continue;
+			}
+			glBindBuffer(GL_ARRAY_BUFFER, this.vbo[k]);
+			attributes();
+			glDrawArrays(GL_TRIANGLES, 0, n);
+		}
+		Target m = f.moving;
+		if (m.solid.n > 0) {
+			glBindBuffer(GL_ARRAY_BUFFER, this.frameVbo);
+			glBufferData(GL_ARRAY_BUFFER, this.buffer(m.solid.v, m.solid.n), GL_STREAM_DRAW);
+			attributes();
+			glDrawArrays(GL_TRIANGLES, 0, m.solid.vertices());
+		}
+		glBindFramebuffer(GL_FRAMEBUFFER, 0);
+	}
+
+	/**
+	 * The sun's view as a matrix, column by column: square-on along the sunlight, centred on the
+	 * camera's spot on the map, wide enough for the draw distance's corners, deep enough for any
+	 * height. Static, so the offline test can ask what it does.
+	 */
+	static void lightMatrix(float[] out, float[] sunDir, int camX, int camY, int camZ, int reach) {
+		float fx = -sunDir[0], fy = -sunDir[1], fz = -sunDir[2];          // the way the light travels
+		float fl = (float) Math.sqrt(fx * fx + fy * fy + fz * fz);
+		fx /= fl;
+		fy /= fl;
+		fz /= fl;
+		float ux = 0f, uy = -1f, uz = 0f;                                 // up, in the game's axes
+		if (Math.abs(fy) > 0.99f) {
+			ux = 0f;
+			uy = 0f;
+			uz = 1f;
+		}
+		float rx = fy * uz - fz * uy, ry = fz * ux - fx * uz, rz = fx * uy - fy * ux;
+		float rl = (float) Math.sqrt(rx * rx + ry * ry + rz * rz);
+		rx /= rl;
+		ry /= rl;
+		rz /= rl;
+		float vx = ry * fz - rz * fy, vy = rz * fx - rx * fz, vz = rx * fy - ry * fx;
+		float half = (reach + 2) * 128f * 1.42f;
+		float deep = half * 2f + 4096f;
+		float cx = camX, cy = camY, cz = camZ;
+		float[][] rows = {
+			{ rx / half, ry / half, rz / half, -(rx * cx + ry * cy + rz * cz) / half },
+			{ vx / half, vy / half, vz / half, -(vx * cx + vy * cy + vz * cz) / half },
+			{ fx / deep, fy / deep, fz / deep, -(fx * cx + fy * cy + fz * cz) / deep },
+			{ 0f, 0f, 0f, 1f } };
+		for (int c = 0; c < 4; c++) {
+			for (int r = 0; r < 4; r++) {
+				out[c * 4 + r] = rows[r][c];
+			}
+		}
 	}
 
 	private void uploadChunk(int k, Target t, int version) {
