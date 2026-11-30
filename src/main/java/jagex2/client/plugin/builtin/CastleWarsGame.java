@@ -17,8 +17,9 @@ package jagex2.client.plugin.builtin;
  * be. Going into a waiting room puts that team's hooded cloak in your back slot
  * (castlewars.rs2:312-322), and neither cloak can be taken off inside (player/scripts/equip.rs2:164).
  *
- * Your own captures and kills are bits of castlewars_main (379), which is not transmitted
- * (all.varp:737-738); those two lines appear only on a server that sends it.
+ * Your own captures and kills are bits of castlewars_main (379), which the server sends since
+ * content #174 (transmit=yes); those two lines appear only on a server that sends it, so an older
+ * one, which does not, still gets the rest of the box.
  */
 final class CastleWarsGame {
 

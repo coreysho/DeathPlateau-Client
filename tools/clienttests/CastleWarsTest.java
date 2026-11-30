@@ -242,8 +242,8 @@ public class CastleWarsTest {
 		check(record(all, "castlewars_zamorak").indexOf("transmit=yes") >= 0
 			&& record(all, "castlewars_saradomin").indexOf("transmit=yes") >= 0
 			&& record(all, "castlewars_timer").indexOf("transmit=yes") >= 0, "the score, standards and timer are sent");
-		check(record(all, "castlewars_main").indexOf("transmit") < 0,
-			"castlewars_main is not - so captures and kills wait on isVarpSent; if that changes, read it always");
+		check(record(all, "castlewars_main").indexOf("transmit=yes") >= 0,
+			"castlewars_main is sent too (content #174); captures and kills still wait on isVarpSent, for a server older than that");
 		check(record(all, "castlewars_team").indexOf("transmit") < 0, "and nor is the team, which is why the cloak is read");
 
 		String bits = file(dir, "scripts/_unpack/377/all.varbit");
