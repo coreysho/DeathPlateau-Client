@@ -257,6 +257,17 @@ public class LocType {
 
 	@ObfuscatedName("YMYTDPVW.a(IIII)LLZYQDKJV;")
 	public Model method565(int arg0, int arg1, int arg3) {
+		return this.method565(arg0, arg1, arg3, -1, 0, 0);
+	}
+
+	/**
+	 * method565 posed part way from frame arg1 towards nextFrame (Animation Smoothing). When the
+	 * pose really is in between it is built fresh and kept out of field1616, whose key is the frame
+	 * and would otherwise hand the next caller a half-way pose of it. A next frame of -1, a cycle of
+	 * 0, or a pair Model.smoothable refuses is method565 exactly as before, cache and all.
+	 */
+	public Model method565(int arg0, int arg1, int arg3, int nextFrame, int cycle, int delay) {
+		boolean between = nextFrame != -1 && cycle > 0 && Model.smoothable(arg1, nextFrame);
 		Model var5 = null;
 		long var6;
 		if (this.field1643 == null) {
@@ -264,7 +275,7 @@ public class LocType {
 				return null;
 			}
 			var6 = ((long) (arg1 + 1) << 32) + (long) ((this.field1627 << 6) + arg0);
-			Model var8 = (Model) field1616.get(var6);
+			Model var8 = between ? null : (Model) field1616.get(var6);
 			if (var8 != null) {
 				return var8;
 			}
@@ -308,7 +319,7 @@ public class LocType {
 				return null;
 			}
 			var6 = ((long) (arg1 + 1) << 32) + (long) ((this.field1627 << 6) + (var13 << 3) + arg0);
-			Model var15 = (Model) field1616.get(var6);
+			Model var15 = between ? null : (Model) field1616.get(var6);
 			if (var15 != null) {
 				return var15;
 			}
@@ -344,7 +355,11 @@ public class LocType {
 		Model var20 = new Model(arg0 == 0 && arg1 == -1 && !var18 && !var19, false, this.field1653 == null, var5, AnimFrame.isNull(arg1));
 		if (arg1 != -1) {
 			var20.createLabelReferences();
-			var20.applyTransform(arg1);
+			if (between) {
+				var20.applyTransform(arg1, nextFrame, cycle, delay);
+			} else {
+				var20.applyTransform(arg1);
+			}
 			var20.field1226 = null;
 			var20.field1225 = null;
 		}
@@ -366,7 +381,9 @@ public class LocType {
 		if (this.field1648 == 1) {
 			var20.field1222 = var20.field1709;
 		}
-		field1616.put(var20, var6);
+		if (!between) {
+			field1616.put(var20, var6);
+		}
 		return var20;
 	}
 
@@ -574,7 +591,23 @@ public class LocType {
 
 	@ObfuscatedName("YMYTDPVW.a(IIIIIII)LLZYQDKJV;")
 	public Model method569(int arg0, int arg1, int arg2, int arg3, int arg4, int arg5, int arg6) {
-		Model var8 = this.method565(arg1, arg6, arg0);
+		return this.method569(arg0, arg1, arg2, arg3, arg4, arg5, arg6, -1, 0, 0);
+	}
+
+	/**
+	 * method569 with Animation Smoothing's next frame and timing (see method565).
+	 *
+	 * WHAT IT COSTS, AND WHY LOCS ARE THE EXCEPTION. A player or npc is posed into the one shared
+	 * Model.field1190 from a model that was lit once, so posing it in between costs nothing extra.
+	 * A loc is posed and THEN lit (calculateNormals in method565), and the result is kept in
+	 * field1616 by frame, so today an animated loc builds a model only when its frame changes and
+	 * the cache does not have it. In between frames there is nothing to keep: each new pose is a
+	 * new model - a copy of the loc's vertices, its label lists, and its lighting - once per client
+	 * cycle (ClientLocAnim keeps the last one, so a second draw in the same cycle reuses it). That
+	 * is the price of the objects switch, and why it is a switch of its own.
+	 */
+	public Model method569(int arg0, int arg1, int arg2, int arg3, int arg4, int arg5, int arg6, int nextFrame, int cycle, int delay) {
+		Model var8 = this.method565(arg1, arg6, arg0, nextFrame, cycle, delay);
 		if (var8 == null) {
 			return null;
 		}

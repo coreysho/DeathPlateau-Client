@@ -245,6 +245,8 @@ Events, in `jagex2.client.plugin.event`:
 | `MenuOptionClicked` | An option was clicked, before anything is sent. Can be consumed. |
 | `KeyPressed` | A key, before the game sees it. Can be consumed. |
 | `GameStateChanged` | Logged in, or back at the login screen. |
+| `ChatMenuOpening` | The menu is being built over a chat line or a button under the chatbox; add rows to it. |
+| `ChatMenuOptionClicked` | One of those rows was chosen. |
 
 `PluginContext` is deliberately small - it is the promise the client keeps, and everything behind
 it is free to change. If what you need is not there, add a method that answers the question you
@@ -284,6 +286,8 @@ public class MyToolPlugin extends Plugin {
 | 15 | Screenshot and Chat commands: `ctx.captureFrame` (a picture of the next frame, optionally inside the window), `ctx.getScreenshotDirectory`, `ctx.getChatInterfaceId`, `ctx.getInterfaceText`, `ChatMessage.id` and `ctx.editChatMessage` (a chat line rewritten on this screen only). |
 | 16 | Drawing on items (`ItemOverlay`, `ItemSlot`, `Plugin.addItemOverlay` / `removeItemOverlay`, `OverlayGraphics.itemOutline` / `itemFill`) and rows of your own on an item's menu (`ItemMenuOpening`, `ItemMenuOptionClicked`). Attack Styles: `ctx.getTabInterfaceId` (which interface a side tab shows; tab 0 is the combat tab the server picks for the weapon) and `Plugin.setHiddenComponents` (components the client neither draws nor lets the player click while the plugin runs; nothing is sent, and they come back when it stops). |
 | 17 | `ctx.isVarpSent`: whether the server has sent a varp since login, so a real 0 can be told from a varp this server does not send. |
+| 18 | Key Remapping: `Plugin.remapKey` (a key answered as another, on the input thread; 0 swallows it) and `Plugin.chatInputText` (what the chat line shows after your name), `ctx.isChatInputFocused`, `ctx.isTextInputOpen`, `ctx.getChatInput` / `clearChatInput`, `ctx.openTab` / `getSelectedTab`. Combat Level: `ctx.getCombatLevel`, `ctx.getSidebarComponentBounds`, `ctx.getOverlayInterfaceId` / `getOverlayComponentBounds`. Friend Notes: `FriendMenuOpening` (rows of your own on a name in the friends or ignore list; chosen, they arrive as `PlayerMenuOptionClicked`), `ctx.getSocialListRows` and `SocialListRow` (the names those lists show and where, on the sidebar), `ctx.getFriendNames`, and `Plugin.openTextInput` (a line typed into the game's own input box over the chat). Notes: `ConfigList.textArea` / `textAreaText` / `onTextArea`, a page that is one box of free text. Chat history, Chat filter and Chat colour: `Plugin.filterChatMessage` and `filterOverheadText` (what a chat message says, or nothing, on this screen), `Plugin.chatPartColour` with `CHAT_TEXT`, `CHAT_NAME` and `CHAT_CHANNEL`, rows of a plugin's own on a chat line or a chat button (`ChatMenuOpening`, `ChatMenuOptionClicked`), and `ctx.restoreChatMessage`, `removeChatMessage`, `clearChatMessages`, `getChatChannel`, `isFriend`, `isClanMember`, `getPrivateMessageTarget` and `setPrivateMessageTarget`. |
+| 19 | Animation Smoothing: `ctx.setInterpolatePlayerAnimations`, `setInterpolateNpcAnimations`, `setInterpolateObjectAnimations` and `setInterpolateWidgetAnimations`, each with an `is`: whether players, npcs, animated scenery and interface models are posed between the frames of their animations. Settings the model code reads; a plugin that turns one on turns it off when it stops. |
 
 Note what did **not** move the level: Alt-drag arrived between 1 and 2 and a plugin calls nothing
 for it - overlays became movable underneath them. A level only goes up when there is something new
@@ -894,6 +898,53 @@ tokens, and a countdown to the next ten the room takes, counted from the game's 
 tokens crumble away." An Attack cape takes nothing, so it has no countdown. The cyclopes in the
 room and any animated armour can be outlined.
 
+### Chat history, Chat filter and Chat colour, in detail
+
+Three of RuneLite's plugins that all touch the chatbox, built so they do not fight: **the filter
+decides whether a line shows, the colour decides how it looks, and the history keeps what arrived.**
+The filter is asked once, as a message arrives (`Plugin.filterChatMessage`); every other plugin is
+still told what really arrived (`ChatMessage`), so the history keeps a line you censored, and a line
+put back after a login goes through the filter again. The colour is asked as the chatbox is drawn
+(`Plugin.chatPartColour`), so a colour picked now repaints the lines already there; Chat
+notifications' highlight, set on a line as it arrived, still wins.
+
+**Chat history** keeps the last hundred public, private and clan messages - never game messages,
+as RuneLite's - for as long as the client is open, and puts them back after the game's welcome line
+("Welcome to Death Plateau.", content `login.rs2`). Tab, while a private message is open, moves its
+target back through the last five people you swapped private messages with, newest first, and
+wraps; the client's own Tab, which opens one to whoever last messaged you, is untouched. Copy to
+clipboard is on every chat line's right-click menu and copies the words without tags or the name.
+Clear history is on the six buttons under the chatbox, each clearing the kinds its button shows;
+the buttons had no menu before, so a right click on one now opens it in the chatbox just above. A
+plugin's chat row is never the left click: the client passes over it for the click and the hover
+text.
+
+**Chat filter** has RuneLite's settings and rules: words are literal and found anywhere, any case;
+regexes and names are regular expressions, and one that does not compile is dropped. The settings
+box is one line, so regexes and names are separated with `;;` as well as one per line. Your own
+lines are never filtered, friends' and clan members' only when you say. Of the server's lines only
+game messages (examines included) are filtered, and only with "Filter game chat" on - not trade or
+duel requests or friends logging in and out, which RuneLite leaves alone too. Colour tags in a game
+message are not words: they are skipped when matching and left standing when censoring. The words
+over a player's head follow the chatbox. A list changed applies to what arrives next: the client
+has no record of a line's words from before they were filtered.
+
+**Chat colour** has RuneLite's names for every kind this game has, each defaulting to the colour
+the game already draws it in, so it changes nothing until a colour is picked: public chat, private
+messages sent and received (friends logging in and out with the received ones, as the game draws
+them), clan chat and its channel name, trade requests, duel requests, game messages and examines,
+and the names - usernames, private chat usernames, clan chat usernames, a friend's in public chat
+and your own. An examine is a game message here; the client marks the ones it writes itself (an
+object's or scenery's) so they can be told apart. A game message keeps the server's own coloured
+words: `@bla@`, which closes a coloured span, goes back to the colour you picked rather than black.
+
+Left out, because the game does not have them: friends chat and guest clan chat (this game has one
+channel, which it calls clan chat), autochat, RuneLite's trade chat channel, a separate server
+message colour, Filtered, and the "highlight" colours - the server's colour tags are a fixed set
+this client cannot draw in a colour of the player's, and Chat notifications has its own highlight.
+RuneLite's opaque and transparent sets are one set: this client has one chatbox. The split private
+chat over the game view keeps its own shadowed colours.
+
 ## Restyling the right-click menu
 
 Level 6. From a `MenuBuilt` handler, a plugin can draw one row in another colour and move one row
@@ -1155,6 +1206,14 @@ are small enough that a jar of their own would be more ceremony than code:
 | Pyramid Plunder | no | RuneLite's: the time left in a run on the info box row, and outlines on the urns, chest, sarcophagus, doors and spear trap still worth your time. |
 | Kingdom of Miscellania | no | RuneLite's: your kingdom's approval and coffer on the info box row while you are in Miscellania, and a chat line at login when either is below a threshold. |
 | Warriors' Guild | no | Your warrior guild tokens and the time until the next ten crumble away in the cyclops rooms, with the cyclopes and animated armour outlined. |
+| Key Remapping | no | RuneLite's: chat is locked until you press Enter ("Press Enter to Chat..."), and meanwhile W A S D turn the camera, the number keys can open the side tabs, and another key can stand in for Escape or for space in a conversation. F1-F6 and F10-F12 open the side tabs too. Another text box - a bank search, an amount, a name - always gets its keys. |
+| Combat Level | no | RuneLite's: your combat level with its decimal on the combat tab and the Character Summary, the Attack/Strength, Defence, Ranged and Magic levels the next one needs when you mouse over it (no Hitpoints or Prayer row), and the levels you can attack under the Wilderness level. |
+| Friend Notes | no | RuneLite's: Add Note or Edit Note on a name in the friends or ignore list, typed into the game's own input box (80 characters), an icon beside a name that has one, and the note on hover. Kept per account. |
+| Notes | no | RuneLite's: a side panel that is one box of free text, wrapped at words, with undo and redo, kept across restarts. |
+| Chat history | no | RuneLite's: your chat back after a logout or a world hop, Tab through the people you have messaged, Copy to clipboard on a chat line and Clear history on the buttons under the chatbox. |
+| Chat filter | no | RuneLite's: words, regexes and names censored with asterisks, replaced or hidden, repeated lines collapsed with a count, and a player repeating themselves cut off. |
+| Chat colour | no | RuneLite's: a colour of your own for public, private, clan, trade, duel, game and examine lines, and for the names on them. |
+| Animation Smoothing | no | RuneLite's: players, npcs, animated scenery and interface models such as the chat heads move between the frames of an animation instead of jumping from one to the next, each with a switch of its own. |
 
 The first five were client features and are on because turning them off would change what
 existing players see. The other six are additions and start off: an addition that turns itself

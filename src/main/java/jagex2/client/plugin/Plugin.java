@@ -471,4 +471,96 @@ public abstract class Plugin {
 			}
 		}
 	}
+
+	// ---- Key Remapping (API 18): a key answered as another, and the chat line's words.
+
+	/**
+	 * The key the game should see in place of this one, or {@code key} to leave it alone; 0
+	 * swallows it. RuneLite's Key Remapping making W the up arrow while chat is locked.
+	 *
+	 * ON THE INPUT THREAD, NOT THE GAME THREAD. This is asked from AWT's key listener for every
+	 * press and release, because a held key - the camera's arrows - is a table only that listener
+	 * writes, and a key queued for the game loop has already lost its release. So: no events, no
+	 * ctx calls that change anything, and nothing slow. {@code code} is AWT's key code (VK_W is
+	 * 87 with or without shift); {@code key} is the client's own (arrows 1-4, Escape 7, F1 1008,
+	 * a printable key as its character). A release must give back what its press gave, or the
+	 * camera keeps turning. Never called while a plugin is off.
+	 */
+	protected int remapKey(int code, int key, boolean pressed) {
+		return key;
+	}
+
+	/**
+	 * What the chatbox's input line shows after the player's name, or null for the usual: the
+	 * typed words and a "*". Asked every time the chatbox is drawn, on the game thread. What is
+	 * typed is unchanged by the answer - this is only what is drawn there.
+	 */
+	protected String chatInputText(String typed) {
+		return null;
+	}
+
+	// ---- Friend Notes (API 18): a line typed in by the player.
+
+	/**
+	 * Asks the player for a line of text in the client's own input box over the chat - the one
+	 * "Enter name of friend to add to list" uses - with {@code prompt} above it and {@code value}
+	 * already typed in, so an edit starts from what is there. Enter hands the line, as typed and
+	 * possibly empty, to {@code done} on the game thread.
+	 *
+	 * THE GAME'S BOX, NOT A NEW ONE: up to 80 characters, the keys it already takes (space to 'z'),
+	 * and it closes the way the game's own do. Nothing is sent to the server. If anything else
+	 * takes the box first - another "Enter name", a dialogue - the question is dropped and
+	 * {@code done} is never called; the same when this plugin stops.
+	 */
+	protected final void openTextInput(String prompt, String value, java.util.function.Consumer<String> done) {
+		if (this.ctx != null) {
+			this.ctx.openTextInput(this, prompt, value, done);
+		}
+	}
+
+	// ---- Chat history, Chat filter, Chat colour (API 18). The filter decides whether a line shows,
+	// the colour how it looks, and the history keeps what arrived - three questions, three hooks.
+
+	/** {@link #chatPartColour} parts: a line's words, the name in front of them, a clan line's [channel]. */
+	public static final int CHAT_TEXT = 0;
+	public static final int CHAT_NAME = 1;
+	public static final int CHAT_CHANNEL = 2;
+
+	/**
+	 * What a chat message should say in the chatbox: the message itself to leave it alone, other
+	 * words to show instead (asterisks over a word), or null to keep it out of the chatbox
+	 * altogether. Asked once per message as it arrives, before it is wrapped onto lines; the
+	 * running plugins are asked in turn, each given what the one before it answered.
+	 *
+	 * ON THIS SCREEN ONLY, and only the chatbox. Nothing is sent, nobody else's screen changes, and
+	 * {@link jagex2.client.plugin.event.ChatMessage} is still posted with what really arrived - a
+	 * history or a notification is about the message, not about how this player chose to see it.
+	 *
+	 * {@code id} is the number the message is about to be given ({@code ChatMessage.id});
+	 * {@code restored} is true for a line Chat history is putting back after a login, which a
+	 * repeat counter should not count again.
+	 */
+	protected String filterChatMessage(int id, String sender, String message, int type, boolean restored) {
+		return message;
+	}
+
+	/**
+	 * The words over another player's head when they speak, or null to show none. Asked as their
+	 * public chat arrives, beside {@link #filterChatMessage}, so a censored word is not left
+	 * readable above them.
+	 */
+	protected String filterOverheadText(String sender, String message) {
+		return message;
+	}
+
+	/**
+	 * The colour one part of a chat line is drawn in - {@link #CHAT_TEXT}, {@link #CHAT_NAME} or
+	 * {@link #CHAT_CHANNEL} - or -1 to leave it. Asked as the chatbox is drawn, so a setting
+	 * changed takes effect on lines already there. {@code examine} is true for an object or
+	 * scenery examine line, which is otherwise a game message (type 0). The first running plugin
+	 * to answer wins; Chat notifications' highlight, set on a message as it arrived, wins over all.
+	 */
+	protected int chatPartColour(int type, boolean examine, int part, String sender) {
+		return -1;
+	}
 }

@@ -1250,6 +1250,264 @@ public class Model extends ModelSource {
 		}
 	}
 
+	// ------------------------------------------------------------------ Animation Smoothing
+	//
+	// POSING A MODEL PART WAY BETWEEN TWO FRAMES. The 377 client shows each frame of an animation for
+	// its whole delay and then jumps to the next one, which at 20ms a cycle and four or five cycles a
+	// frame is a visible stutter. The Animation Smoothing plugin (RuneLite's) asks for the in-between
+	// poses instead, and these are where they are made.
+	//
+	// PER TRANSFORM GROUP, NOT PER VERTEX. Blending two posed vertex sets would shrink anything that
+	// turns (a vertex halfway round an arc is inside the arc), so this blends the frames' own numbers
+	// - translate, rotate, scale, alpha and the origin offsets - and poses the model once with them,
+	// the way RuneLite's interpolateFrames does. Both frames' group lists are walked together in
+	// ascending order; a group one side does not have counts as that side's identity (0, or 128 for
+	// a scale), which is exactly what the frame decoder writes for an axis it leaves out.
+	//
+	// ROTATIONS go the short way round the 256-unit circle (250 to 5 passes through 0, not 128) and
+	// are posed at the sine table's full 2048 resolution. A frame's own angle is a multiple of 8 in
+	// that table; an in-between angle mostly is not, which is why rotateFull exists beside method369.
+	// Alpha is blended as well, where RuneLite holds it at frame A's: here a frame fades a face by
+	// adding to its alpha, so a blended fade is as well defined as a blended move.
+	//
+	// WHERE IT GIVES UP AND POSES FRAME A EXACTLY: no next frame (the end of a seq that does not
+	// loop), the next frame not loaded yet, the two frames on different skeletons (an OSRS import
+	// beside a 377 animation - see method368), and t = 0. So a model is never posed worse than
+	// before, only either as before or in between.
+	//
+	// THE SWITCHES. Plain fields here, in the client's core, so the browser build compiles them and
+	// leaves them false; nothing in the client calls into the plugin system for this. The call sites
+	// read them and pass a next frame of -1 when theirs is off, which goes down the old calls
+	// unchanged - so with every switch off every model is posed bit for bit as it always was.
+	//
+	// WHAT IT COSTS. No allocation: the walk reads the two frames in place. An animated model does
+	// one transform per group in EITHER frame instead of per group in frame A - for the usual
+	// player and npc animations that is the same set of groups, so the same work plus a multiply
+	// and divide per axis. Locs are the exception and are described at LocType.method569.
+
+	/** Animation Smoothing: players (their animations and the spot animations on them). */
+	public static boolean smoothPlayers;
+
+	/** Animation Smoothing: npcs (their animations and the spot animations on them). */
+	public static boolean smoothNpcs;
+
+	/** Animation Smoothing: animated scenery - RuneLite's "objects". Not projectiles or map spot animations. */
+	public static boolean smoothLocs;
+
+	/** Animation Smoothing: models on interfaces, such as the chat heads. */
+	public static boolean smoothWidgets;
+
+	/**
+	 * Whether frame frameId can be posed towards nextId: both loaded and on the same skeleton. A
+	 * caller that keeps posed models in a cache asks first, so it only gives up its cache when the
+	 * pose really will be in between.
+	 */
+	public static boolean smoothable(int frameId, int nextId) {
+		if (frameId == -1 || nextId == -1) {
+			return false;
+		}
+		AnimFrame a = AnimFrame.get(frameId);
+		return a != null && smoothTarget(a, nextId) != null;
+	}
+
+	/** The frame to move towards: null when there is none, it has not arrived, or it is on another skeleton. */
+	private static AnimFrame smoothTarget(AnimFrame a, int nextId) {
+		if (nextId == -1) {
+			return null;
+		}
+		AnimFrame b = AnimFrame.get(nextId);
+		return b != null && sameSkeleton(a.base, b.base) ? b : null;
+	}
+
+	/**
+	 * Poses frame frameId part way towards nextId: cycle of the delay cycles frame A is shown for.
+	 * A cycle of 0 (or less), a next frame of -1, or one that cannot be blended poses frame A
+	 * through applyTransform exactly as before; a cycle past the delay is the delay, which is
+	 * frame B.
+	 */
+	public void applyTransform(int frameId, int nextId, int cycle, int delay) {
+		if (nextId == -1 || cycle <= 0 || delay <= 0) {
+			this.applyTransform(frameId);
+			return;
+		}
+		if (this.field1225 == null || frameId == -1) {
+			return;
+		}
+		AnimFrame a = AnimFrame.get(frameId);
+		AnimFrame b = a == null ? null : smoothTarget(a, nextId);
+		if (b == null) {
+			this.applyTransform(frameId);
+			return;
+		}
+		field1249 = 0;
+		field1250 = 0;
+		field1251 = 0;
+		this.smoothFrames(a, b, cycle > delay ? delay : cycle, delay, null, false);
+	}
+
+	/**
+	 * The walk-merge (method368) with each half moving towards its own next frame: the primary
+	 * animation towards primNext over its delay, the movement towards movNext over its own. The mask
+	 * and the crossskeleton fallback are method368's, unchanged - only which pose each half is in
+	 * differs. A half with no next frame (or a cycle of 0) is posed exactly as method368 poses it.
+	 */
+	public void method368(int movId, int primId, int[] mask, int cross, int primNext, int primCycle, int primDelay, int movNext, int movCycle, int movDelay) {
+		if (primId == -1) {
+			return;
+		}
+		if (mask == null || movId == -1) {
+			this.applyTransform(primId, primNext, primCycle, primDelay);
+			return;
+		}
+		AnimFrame prim = AnimFrame.get(primId);
+		if (prim == null) {
+			return;
+		}
+		AnimFrame mov = AnimFrame.get(movId);
+		if (mov == null) {
+			this.applyTransform(primId, primNext, primCycle, primDelay);
+			return;
+		}
+		if (!sameSkeleton(prim.base, mov.base)) {
+			// method368's crossskeleton rule: one of the two is dropped, and the one kept still moves.
+			if (cross == 1) {
+				this.applyTransform(primId, primNext, primCycle, primDelay);
+			} else {
+				this.applyTransform(movId, movNext, movCycle, movDelay);
+			}
+			return;
+		}
+		AnimFrame primB = primCycle > 0 && primDelay > 0 ? smoothTarget(prim, primNext) : null;
+		AnimFrame movB = movCycle > 0 && movDelay > 0 ? smoothTarget(mov, movNext) : null;
+		field1249 = 0;
+		field1250 = 0;
+		field1251 = 0;
+		this.smoothFrames(prim, primB, primCycle > primDelay ? primDelay : primCycle, primDelay, mask, false);
+		field1249 = 0;
+		field1250 = 0;
+		field1251 = 0;
+		this.smoothFrames(mov, movB, movCycle > movDelay ? movDelay : movCycle, movDelay, mask, true);
+	}
+
+	/**
+	 * Poses frame a, n/d of the way to frame b. With a mask, only the groups method368 would take
+	 * from this half: those in the mask when inMask, those not in it otherwise, and every origin
+	 * either way. With no b this IS method368's loop (or applyTransform's, with no mask).
+	 */
+	private void smoothFrames(AnimFrame a, AnimFrame b, int n, int d, int[] mask, boolean inMask) {
+		AnimBase base = a.base;
+		int mi = 0;
+		int m = mask == null ? 0 : mask[mi++];
+		if (b == null) {
+			for (int i = 0; i < a.size; i++) {
+				int g = a.ti[i];
+				if (mask != null) {
+					while (g > m) {
+						m = mask[mi++];
+					}
+					if ((m == g) != inMask && base.types[g] != 0) {
+						continue;
+					}
+				}
+				this.method369(base.types[g], base.labels[g], a.tx[i], a.ty[i], a.tz[i]);
+			}
+			return;
+		}
+		int ia = 0;
+		int ib = 0;
+		while (ia < a.size || ib < b.size) {
+			int ga = ia < a.size ? a.ti[ia] : Integer.MAX_VALUE;
+			int gb = ib < b.size ? b.ti[ib] : Integer.MAX_VALUE;
+			int g = ga < gb ? ga : gb;
+			int type = base.types[g];
+			int identity = type == 3 ? 128 : 0;
+			int ax = identity;
+			int ay = identity;
+			int az = identity;
+			int bx = identity;
+			int by = identity;
+			int bz = identity;
+			if (ga == g) {
+				ax = a.tx[ia];
+				ay = a.ty[ia];
+				az = a.tz[ia];
+				ia++;
+			}
+			if (gb == g) {
+				bx = b.tx[ib];
+				by = b.ty[ib];
+				bz = b.tz[ib];
+				ib++;
+			}
+			if (mask != null) {
+				while (g > m) {
+					m = mask[mi++];
+				}
+				if ((m == g) != inMask && type != 0) {
+					continue;
+				}
+			}
+			if (type == 2) {
+				this.rotateFull(base.labels[g], smoothAngle(ax, bx, n, d), smoothAngle(ay, by, n, d), smoothAngle(az, bz, n, d));
+			} else {
+				this.method369(type, base.labels[g], ax + (bx - ax) * n / d, ay + (by - ay) * n / d, az + (bz - az) * n / d);
+			}
+		}
+	}
+
+	/**
+	 * A frame angle (256 to the turn, as method369 reads it) n/d of the way to another, the shorter
+	 * way round, as an index into the 2048-entry sine table. At n = 0 it is method369's own
+	 * (a & 0xFF) * 8; at n = d it is b's.
+	 */
+	public static int smoothAngle(int a, int b, int n, int d) {
+		int delta = (b - a) & 0xFF;
+		if (delta >= 128) {
+			delta -= 256;
+		}
+		return ((a & 0xFF) * 8 + delta * 8 * n / d) & 0x7FF;
+	}
+
+	/** method369's rotation (type 2), taking sine-table angles (0-2047) rather than frame angles. */
+	private void rotateFull(int[] labels, int xan, int yan, int zan) {
+		for (int i = 0; i < labels.length; i++) {
+			int label = labels[i];
+			if (label < this.field1225.length) {
+				int[] verts = this.field1225[label];
+				for (int j = 0; j < verts.length; j++) {
+					int v = verts[j];
+					this.field1196[v] -= field1249;
+					this.field1197[v] -= field1250;
+					this.field1198[v] -= field1251;
+					if (zan != 0) {
+						int sin = sinTable[zan];
+						int cos = cosTable[zan];
+						int x = this.field1197[v] * sin + this.field1196[v] * cos >> 16;
+						this.field1197[v] = this.field1197[v] * cos - this.field1196[v] * sin >> 16;
+						this.field1196[v] = x;
+					}
+					if (xan != 0) {
+						int sin = sinTable[xan];
+						int cos = cosTable[xan];
+						int y = this.field1197[v] * cos - this.field1198[v] * sin >> 16;
+						this.field1198[v] = this.field1198[v] * cos + this.field1197[v] * sin >> 16;
+						this.field1197[v] = y;
+					}
+					if (yan != 0) {
+						int sin = sinTable[yan];
+						int cos = cosTable[yan];
+						int x = this.field1198[v] * sin + this.field1196[v] * cos >> 16;
+						this.field1198[v] = this.field1198[v] * cos - this.field1196[v] * sin >> 16;
+						this.field1196[v] = x;
+					}
+					this.field1196[v] += field1249;
+					this.field1197[v] += field1250;
+					this.field1198[v] += field1251;
+				}
+			}
+		}
+	}
+
 	@ObfuscatedName("LZYQDKJV.a(I[IIII)V")
 	public void method369(int arg0, int[] arg1, int arg2, int arg3, int arg4) {
 		int var6 = arg1.length;

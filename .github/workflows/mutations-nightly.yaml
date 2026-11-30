@@ -144,6 +144,15 @@ jobs:
           - hddata
           - hdscene
           - filestream
+          - keyremapping
+          - combatlevel
+          - friendnotes
+          - notes
+          - chathistory
+          - chatfilter
+          - chatcolor
+          - animationsmoothing
+          - launcherheap
     steps:
     - uses: actions/checkout@v7
       with:

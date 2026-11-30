@@ -164,6 +164,63 @@ public abstract class ClientEntity extends ModelSource {
 	@ObfuscatedName("LRUWCBNN.ib")
 	public int field1175;
 
+	// ---------------------------------------------------------------- Animation Smoothing
+	// What the model code reads to pose this entity between frames, filled in just before it is
+	// posed by smoothPrimary or smoothSpotAnim: the frame id each seq shows next (-1 for none), how
+	// many cycles into the frame it is (field1173, field1137, field1163) and how long that frame
+	// lasts. Fields rather than a returned object, so posing allocates nothing.
+	public int smoothNext = -1;
+	public int smoothCycle;
+	public int smoothDelay;
+	public int smoothMovementNext = -1;
+	public int smoothMovementCycle;
+	public int smoothMovementDelay;
+
+	/**
+	 * Fills smoothNext/Cycle/Delay for the seq the model is posed with alone - the primary
+	 * animation when it is playing, the movement one otherwise, as method573 and method457 choose -
+	 * and smoothMovement* for the movement seq when the two are walk-merged.
+	 *
+	 * The next frame is what Client.updateSequences will show: the primary animation steps back by
+	 * its replayoff while it has loops left (field1175 against field786) and stops otherwise; the
+	 * movement seq always goes round to 0.
+	 */
+	public void smoothPrimary() {
+		this.smoothNext = -1;
+		this.smoothMovementNext = -1;
+		boolean primary = this.field1171 >= 0 && this.field1174 == 0;
+		if (this.field1135 >= 0) {
+			SeqType move = SeqType.field775[this.field1135];
+			int next = move.smoothNext(this.field1136, false, 0);
+			int id = next < 0 ? -1 : move.field777[next];
+			int delay = this.field1136 < move.field776 ? move.method214(this.field1136) : 0;
+			if (primary) {
+				this.smoothMovementNext = id;
+				this.smoothMovementCycle = this.field1137;
+				this.smoothMovementDelay = delay;
+			} else {
+				this.smoothNext = id;
+				this.smoothCycle = this.field1137;
+				this.smoothDelay = delay;
+			}
+		}
+		if (primary) {
+			SeqType seq = SeqType.field775[this.field1171];
+			int next = seq.smoothNext(this.field1172, this.field1175 + 1 < seq.field786, -1);
+			this.smoothNext = next < 0 ? -1 : seq.field777[next];
+			this.smoothCycle = this.field1173;
+			this.smoothDelay = this.field1172 < seq.field776 ? seq.method214(this.field1172) : 0;
+		}
+	}
+
+	/** Fills smoothNext/Cycle/Delay for the spot animation (field1161) playing on this entity; it ends after its last frame. */
+	public void smoothSpotAnim(SeqType seq) {
+		int next = seq.smoothNext(this.field1162, false, -1);
+		this.smoothNext = next < 0 ? -1 : seq.field777[next];
+		this.smoothCycle = this.field1163;
+		this.smoothDelay = this.field1162 >= 0 && this.field1162 < seq.field776 ? seq.method214(this.field1162) : 0;
+	}
+
 	@ObfuscatedName("LRUWCBNN.nb")
 	public int field1180;
 

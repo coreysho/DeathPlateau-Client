@@ -97,6 +97,31 @@ public class SeqType {
 		return var3;
 	}
 
+	/**
+	 * Animation Smoothing: the frame INDEX shown after index frame, or -1 when nothing follows it.
+	 *
+	 * Past the last frame the client does one of three things, depending on who is playing the
+	 * seq, and the caller says which: replays steps back by the seq's replayoff (field780) - an
+	 * entity's primary animation while it has loops left, a loc, an interface model - and a
+	 * replayoff that lands outside the frames means it stops; otherwise is where it goes when it
+	 * does not replay or that landing is outside: 0 for a movement seq and an interface model,
+	 * which always start again, -1 for anything that ends. See Client.updateSequences,
+	 * ClientLocAnim.method239 and Client.updateInterfaceAnimation for the three loops this mirrors.
+	 */
+	public int smoothNext(int frame, boolean replays, int otherwise) {
+		if (this.field777 == null || frame < 0 || frame >= this.field776) {
+			return -1;
+		}
+		int next = frame + 1;
+		if (next >= this.field776) {
+			next = replays ? next - this.field780 : otherwise;
+			if (next < 0 || next >= this.field776) {
+				next = otherwise;
+			}
+		}
+		return next < 0 || next >= this.field776 ? -1 : next;
+	}
+
 	@ObfuscatedName("FHWCLIAS.a(BLMFMVIYHT;)V")
 	public void method215(Packet arg1) {
 		while (true) {

@@ -15,11 +15,20 @@ public class ClientNpc extends ClientEntity {
 
 	@ObfuscatedName("RGHBDSIJ.b(B)LLZYQDKJV;")
 	public Model method457(byte arg0) {
+		// Animation Smoothing: off, these are the method475 calls they always were.
+		boolean smooth = Model.smoothNpcs;
+		if (smooth) {
+			this.smoothPrimary();
+		}
 		if (super.field1171 >= 0 && super.field1174 == 0) {
 			int var2 = SeqType.field775[super.field1171].field777[super.field1172];
 			int var3 = -1;
 			if (super.field1135 >= 0 && super.field1181 != super.field1135) {
 				var3 = SeqType.field775[super.field1135].field777[super.field1136];
+			}
+			if (smooth) {
+				return this.field1370.method475(var2, var3, SeqType.field775[super.field1171].field781, this.smoothNext, this.smoothCycle, this.smoothDelay,
+					this.smoothMovementNext, this.smoothMovementCycle, this.smoothMovementDelay);
 			}
 			return this.field1370.method475(var2, var3, SeqType.field775[super.field1171].field781);
 		}
@@ -29,6 +38,9 @@ public class ClientNpc extends ClientEntity {
 		}
 		if (super.field1135 >= 0) {
 			var4 = SeqType.field775[super.field1135].field777[super.field1136];
+		}
+		if (smooth) {
+			return this.field1370.method475(var4, -1, null, this.smoothNext, this.smoothCycle, this.smoothDelay, -1, 0, 0);
 		}
 		return this.field1370.method475(var4, -1, null);
 	}
@@ -52,7 +64,13 @@ public class ClientNpc extends ClientEntity {
 				Model var7 = new Model(false, false, true, var5, AnimFrame.isNull(var6));
 				var7.method372(0, 0, -super.field1165);
 				var7.createLabelReferences();
-				var7.applyTransform(var6);
+				if (Model.smoothNpcs) {
+					// Animation Smoothing: the spot animation on an npc is the npc's (RuneLite's too).
+					this.smoothSpotAnim(var4.field1301);
+					var7.applyTransform(var6, this.smoothNext, this.smoothCycle, this.smoothDelay);
+				} else {
+					var7.applyTransform(var6);
+				}
 				var7.field1226 = null;
 				var7.field1225 = null;
 				if (var4.field1304 != 128 || var4.field1305 != 128) {

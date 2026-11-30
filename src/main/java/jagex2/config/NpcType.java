@@ -317,9 +317,18 @@ public class NpcType {
 
 	@ObfuscatedName("SLDUQHOR.a(III[I)LLZYQDKJV;")
 	public Model method475(int arg0, int arg1, int[] arg3) {
+		return this.method475(arg0, arg1, arg3, -1, 0, 0, -1, 0, 0);
+	}
+
+	/**
+	 * method475 with Animation Smoothing: the frame each half moves towards next, and how many of
+	 * its delay cycles it is through (see Model.applyTransform(int, int, int, int)). A next frame of
+	 * -1 for both is method475 as it always was.
+	 */
+	public Model method475(int arg0, int arg1, int[] arg3, int primNext, int primCycle, int primDelay, int movNext, int movCycle, int movDelay) {
 		if (this.field1425 != null) {
 			NpcType var5 = this.method476();
-			return var5 == null ? null : var5.method475(arg0, arg1, arg3);
+			return var5 == null ? null : var5.method475(arg0, arg1, arg3, primNext, primCycle, primDelay, movNext, movCycle, movDelay);
 		}
 		Model var6 = (Model) field1438.get(this.field1431);
 		if (var6 == null) {
@@ -379,10 +388,19 @@ public class NpcType {
 		}
 		Model var12 = Model.field1190;
 		var12.method361(AnimFrame.isNull(arg0) & AnimFrame.isNull(arg1), var6);
+		// Animation Smoothing: with no next frame for either half these are the old calls exactly.
 		if (arg0 != -1 && arg1 != -1) {
-			var12.method368(arg1, arg0, arg3);
+			if (primNext == -1 && movNext == -1) {
+				var12.method368(arg1, arg0, arg3);
+			} else {
+				var12.method368(arg1, arg0, arg3, 0, primNext, primCycle, primDelay, movNext, movCycle, movDelay);
+			}
 		} else if (arg0 != -1) {
-			var12.applyTransform(arg0);
+			if (primNext == -1) {
+				var12.applyTransform(arg0);
+			} else {
+				var12.applyTransform(arg0, primNext, primCycle, primDelay);
+			}
 		}
 		if (this.field1435 != 128 || this.field1433 != 128) {
 			var12.method375(this.field1433, this.field1435, this.field1435);
