@@ -148,12 +148,78 @@ public class GpuSceneTest {
 		// and only in front of the camera: behind it a push back flung vertices across the screen
 		check("a nudge moves only vertices in front of the camera", vertex.contains("depth > max(nudge, 0.0) + 1.0 ?"), "");
 
+		far();
 		failures();
 		memory(scene);
 		distance();
 
 		System.out.println(ok + " ok, " + bad + " FAIL");
 		System.exit(bad == 0 ? 0 : 1);
+	}
+
+	/**
+	 * EXTENDED MAP LOADING (FarScene): a draw-only scene wider than the game's 104 tiles. World decodes
+	 * a tile past 103 there (it used to drop it); the GPU draws its chunks outside the game's scene
+	 * only, moved into the game's scene's tiles (west and south of it go negative).
+	 */
+	static void far() throws Exception {
+		int[][][] heights = new int[4][121][121];
+		jagex2.dash3d.World wide = new jagex2.dash3d.World(heights, new byte[4][120][120], 120, 120);
+		wide.method31(0, 0, new jagex2.io.Packet(new byte[] { 1, 10 }), 0, 110, 0, 5);
+		check("a draw-only scene 120 tiles wide keeps a tile at x 110 (height " + heights[0][110][5] + ")", heights[0][110][5] == -80, "");
+		int[][][] narrow = new int[4][105][105];
+		new jagex2.dash3d.World(narrow, new byte[4][104][104], 104, 104).method31(0, 0, new jagex2.io.Packet(new byte[] { 1, 10 }), 0,
+			103, 0, 5);
+		check("and the game's own 104 still keeps x 103 as ever", narrow[0][103][5] == -80, "");
+
+		// a far scene 8 tiles wider each side: a tile at its (2, 2) is the game's (-6, -6); its (60, 60)
+		// is inside the game's scene and not the far scene's to draw
+		int m = 8, size = 104 + 2 * m;
+		int[][][] fh = new int[4][size + 1][size + 1];
+		World3D far = new World3D(fh, size, 4, size);
+		tile(far, 0, 2, 2, 8000);
+		tile(far, 0, 60, 60, 8000);
+		Class<?> gs = Class.forName("jagex2.client.plugin.builtin.GpuScene");
+		Constructor<?> make = gs.getDeclaredConstructor();
+		make.setAccessible(true);
+		Object gpu = make.newInstance();
+		Method prepareFar = gs.getDeclaredMethod("prepareFar", World3D.class, int.class, int.class, int.class, int.class, int.class);
+		prepareFar.setAccessible(true);
+		prepareFar.invoke(gpu, far, m, 1, 0, 0, 60);
+		Object[] chunks = (Object[]) get(gpu, "farChunks");
+		int sideChunks = (Integer) staticGet(gs, "FAR_CHUNKS");
+		Object corner = chunks[0];
+		Object inside = chunks[(60 / 8) * sideChunks + 60 / 8];
+		Object mesh = get(get(corner, "built"), "ground");
+		float[] v = (float[]) get(mesh, "v");
+		int n = (Integer) get(mesh, "n");
+		boolean shifted = n > 0;
+		for (int i = 0; i + 24 <= n; i += 24) {
+			shifted &= v[i] >= -6 * 128 && v[i] <= -5 * 128 && v[i + 2] >= -6 * 128 && v[i + 2] <= -5 * 128 && v[i + 7] == -6 && v[i + 8] == -6;
+		}
+		check("the far scene's corner chunk is drawn, moved into the game's scene's tiles (-6, -6)",
+			Boolean.TRUE.equals(get(corner, "near")) && shifted, n + " floats");
+		check("and a far chunk inside the game's scene is not drawn (the game's own is)", Boolean.FALSE.equals(get(inside, "near")), "");
+		Class<?> fs = Class.forName("jagex2.client.FarScene");
+		Method want = fs.getDeclaredMethod("want", int.class);
+		want.invoke(null, 13);
+		int a = (Integer) staticGet(fs, "wanted");
+		want.invoke(null, 99);
+		int b = (Integer) staticGet(fs, "wanted");
+		want.invoke(null, 0);
+		check("the setting is taken in whole chunks, at most 40 tiles (13 -> " + a + ", 99 -> " + b + ")", a == 8 && b == 40, "");
+		Field vertexField = gs.getDeclaredField("VERTEX");
+		vertexField.setAccessible(true);
+		String vertex = (String) vertexField.get(null);
+		check("the shader draws past the game's 104 tiles, out to the far plane at 92 tiles across a diagonal",
+			vertex.contains("if (t.x < reach.x - reach.z || t.x >= reach.x + reach.z") && !vertex.contains("min(104")
+				&& vertex.contains("F = 32768.0"), "");
+	}
+
+	static Object staticGet(Class<?> c, String name) throws Exception {
+		Field f = c.getDeclaredField(name);
+		f.setAccessible(true);
+		return f.get(null);
 	}
 
 	/**

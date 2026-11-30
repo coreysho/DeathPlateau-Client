@@ -13,6 +13,8 @@ from mutate_guard import read_source, workspace  # noqa: E402  (after the sys.pa
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
+WORLD = os.path.join(ROOT, 'src/main/java/jagex2/dash3d/World.java')
+FARSCENE = os.path.join(ROOT, 'src/main/java/jagex2/client/FarScene.java')
 SCENE = os.path.join(ROOT, 'src/gpu/java/jagex2/client/plugin/builtin/GpuScene.java')
 RUNNER = os.path.join(HERE, 'run_gpuscenetest.py')
 HOST = os.path.join(ROOT, 'src/main/java/jagex2/client/GpuHost.java')
@@ -70,6 +72,16 @@ MUTS = [
      'static final float[] NUDGE = { 0f, 0f, 1f, 16f };', 'static final float[] NUDGE = { 0f, 0f, 1f, 4f };'),
     (SCENE, 'an upstairs floor no longer marked as ground, so HD lights it as a model\'s side',
      't.nudge = own == 0 ? GROUND_SINK : -0.01f;', 't.nudge = own == 0 ? GROUND_SINK : 0f;'),
+    (WORLD, 'a tile past 103 dropped again, so the far scene has holes',
+     'if (arg5 < 0 || arg5 >= this.field114 || arg7 < 0 || arg7 >= this.field115) {', 'if (arg5 < 0 || arg5 >= 104 || arg7 < 0 || arg7 >= 104) {'),
+    (SCENE, 'far chunks drawn where they are in the far scene, not moved into the game\'s',
+     '\t\t\tshift(c.built, margin);\n', ''),
+    (SCENE, 'far chunks drawn inside the game\'s scene too, over its own',
+     'boolean inside = x0 >= 0 && x0 < TILES && z0 >= 0 && z0 < TILES;', 'boolean inside = false;'),
+    (FARSCENE, 'the setting taken to the tile, not in chunks',
+     'wanted = Math.max(0, Math.min(MAX_MARGIN, tiles)) / 8 * 8;', 'wanted = Math.max(0, Math.min(MAX_MARGIN, tiles));'),
+    (SCENE, 'the far plane back at 52 tiles',
+     '"  const float N = 50.0, F = 32768.0;', '"  const float N = 50.0, F = 16384.0;'),
     (SCENE, 'every floor pushed back, so the walls and doors below show through an upstairs floor',
      't.nudge = own == 0 ? GROUND_SINK : -0.01f;', 't.nudge = GROUND_SINK;'),
 ]

@@ -840,6 +840,13 @@ public class GpuPluginLive extends CourseCam {
 			}
 		}
 		pinCamera = true;
+		// -Dgpu.pitch=160 -Dgpu.zoom=-1800: a low, far camera, for long views (extended map loading)
+		if (System.getProperty("gpu.pitch") != null) {
+			pinPitch = Integer.getInteger("gpu.pitch").intValue();
+		}
+		if (System.getProperty("gpu.zoom") != null) {
+			pinZoom = Integer.getInteger("gpu.zoom").intValue();
+		}
 		int n = 0;
 		for (String spot : spots.split(";")) {
 			String[] p = spot.split(",");

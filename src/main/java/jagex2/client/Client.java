@@ -2640,6 +2640,8 @@ public class Client extends GameShell implements PixMap.Target {
 	 * still a client.
 	 */
 	public jagex2.client.worldmap.WorldMap worldMap;
+	/** The GPU plugin's extended map loading: the scenery past the scene's edge (FarScene). */
+	FarScene farScene;
 
 	private jagex2.client.worldmap.MapWindow worldMapWindow;
 
@@ -3139,6 +3141,8 @@ public class Client extends GameShell implements PixMap.Target {
 			AnimFrame.init(this.onDemand.getAnimCount());
 			Model.init(this.onDemand.getFileCount(0), this.onDemand);
 			this.worldMap = jagex2.client.worldmap.WorldMap.of(this.onDemand);
+			// The GPU plugin's extended map loading: built only while the plugin asks for it.
+			this.farScene = new FarScene(this.onDemand);
 
 			// The title song is requested here and starts playing the moment it arrives, which is
 			// before the title screen exists - so the toggle has to be read here as well as on the
@@ -4262,6 +4266,9 @@ public class Client extends GameShell implements PixMap.Target {
 			// world was missing and the key had almost no icons in it.
 			if ((req.archive == 3 || req.archive == 93) && this.worldMap != null) {
 				this.worldMap.arrived(req.file, req.data);
+			}
+			if ((req.archive == 3 || req.archive == 93) && this.farScene != null) {
+				this.farScene.arrived(req.file, req.data);
 			}
 			if (req.archive == 93 && this.onDemand.hasMapLocFile(req.file)) {
 				World.method17(this.onDemand, new Packet(req.data));
@@ -5658,6 +5665,9 @@ public class Client extends GameShell implements PixMap.Target {
 				}
 			}
 			this.clearLocChanges();
+			if (this.farScene != null) {
+				this.farScene.areaLoaded(this.sceneBaseTileX, this.sceneBaseTileZ, this.sceneInstanced);
+			}
 		} catch (Exception var61) {
 		}
 		LocType.field1633.clear();
@@ -9046,6 +9056,13 @@ public class Client extends GameShell implements PixMap.Target {
 		// frame's players and NPCs back out of the scene. When the plugin draws the scene, the
 		// viewport becomes HOLE and everything drawn over it from here on lands on top of the GPU's
 		// picture.
+		if (this.farScene != null) {
+			if (GpuHost.installed()) {
+				this.farScene.tick(this.sceneState == 2);
+			} else {
+				this.farScene.drop();
+			}
+		}
 		if (GpuHost.installed() && GpuHost.sceneDrawn(this.scene, this.cameraX, this.cameraY, this.cameraZ, this.cameraYaw,
 			this.cameraPitch, var4, World3D.drawDistance, Pix3D.zoom, Pix3D.centerX, Pix3D.centerY,
 			this.layout.resizable ? 0 : this.layout.vpX, this.layout.resizable ? 0 : this.layout.vpY, Pix2D.width2d, Pix2D.height2d)) {

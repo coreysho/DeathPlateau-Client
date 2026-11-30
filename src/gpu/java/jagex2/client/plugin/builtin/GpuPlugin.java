@@ -52,6 +52,12 @@ public final class GpuPlugin extends Plugin {
 		choices = { "25", "35", "45", "52" })                 // DisplaySettings.DRAW_DISTANCES; run_gpuscenetest checks
 	public String drawDistance = "25";
 
+	@ConfigItem(keyName = "extendedMapLoading", name = "Extended map loading",
+		description = "Draws this many tiles of scenery past the edge of the area the game loads, on top of the draw distance:"
+			+ " further views. Only scenery - nothing out there can be clicked. Needs more memory (not on a 32-bit Java)",
+		choices = { "Off", "8", "16", "24", "32", "40" })
+	public String extendedMapLoading = "Off";
+
 	@ConfigItem(keyName = "vsync", name = "V-sync",
 		description = "Shows each frame when your screen refreshes, so there is no tearing. The game runs at 50 frames a"
 			+ " second and most screens at 60, so motion can look a little uneven with it on. Not every driver allows it")
@@ -145,6 +151,7 @@ public final class GpuPlugin extends Plugin {
 	}
 
 	protected void shutDown() {
+		GpuHost.setExtendedView(0);
 		GpuPresenter p = this.presenter;
 		this.presenter = null;
 		if (p != null) {
@@ -160,6 +167,15 @@ public final class GpuPlugin extends Plugin {
 	@Subscribe
 	public void onClientTick(ClientTick event) {
 		GpuScene.look = look(this.smoothBanding, this.colourBlindness, this.colourBlindIntensity);
+		int extended = extendedTiles(this.extendedMapLoading);
+		if (extended > 0 && !GpuHost.roomForExtendedView()) {
+			if (!this.toldNoRoom && this.ctx != null) {
+				this.ctx.addChatMessage("GPU: extended map loading needs more memory than this Java has (a 64-bit Java gives it).");
+			}
+			this.toldNoRoom = true;
+			extended = 0;
+		}
+		GpuHost.setExtendedView(extended);
 		this.syncDistance();
 		GpuPresenter p = this.presenter;
 		if (p == null) {
@@ -309,6 +325,18 @@ public final class GpuPlugin extends Plugin {
 		}
 		return new GpuScene.Look(smoothBanding, mode, strength);
 	}
+
+	/** "16" -> 16 tiles; "Off" or anything else -> 0. */
+	static int extendedTiles(String choice) {
+		try {
+			return Math.max(0, Math.min(jagex2.client.FarScene.MAX_MARGIN, Integer.parseInt(choice.trim())));
+		} catch (RuntimeException notANumber) {
+			return 0;
+		}
+	}
+
+	/** Said once a session: the far scene would not fit this Java. */
+	private boolean toldNoRoom;
 
 	static int samples(String choice) {
 		if (choice != null && choice.endsWith("x")) {

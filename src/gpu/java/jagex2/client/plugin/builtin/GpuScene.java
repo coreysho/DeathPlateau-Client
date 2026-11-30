@@ -61,6 +61,12 @@ final class GpuScene {
 	static final int TILES = 104;                          // World3D's scene, as MapSquare.SCENE
 	static final int CHUNK = 8;
 	static final int CHUNKS = TILES / CHUNK;
+	/**
+	 * EXTENDED MAP LOADING: the far scene (jagex2.client.FarScene) is the game's scene and up to
+	 * MAX_MARGIN tiles more each side; its chunks outside the game's scene get slots after the game's.
+	 */
+	static final int FAR_CHUNKS = (TILES + 2 * jagex2.client.FarScene.MAX_MARGIN) / CHUNK;
+	static final int SLOTS = CHUNKS * CHUNKS + FAR_CHUNKS * FAR_CHUNKS;
 	static final int FLOATS = 24;                          // see Mesh
 
 	/** Straight up, in the game's axes (y is down). */
@@ -497,9 +503,9 @@ final class GpuScene {
 		int vpW;
 		int vpH;
 		int fogTiles;
-		final boolean[] near = new boolean[CHUNKS * CHUNKS];
-		final Target[] built = new Target[CHUNKS * CHUNKS];
-		final int[] version = new int[CHUNKS * CHUNKS];
+		final boolean[] near = new boolean[SLOTS];
+		final Target[] built = new Target[SLOTS];
+		final int[] version = new int[SLOTS];
 		/** The frame's players, NPCs and everything else posed afresh. Reused: Frames are pooled. */
 		final Target moving = new Target();
 		/**
@@ -543,6 +549,10 @@ final class GpuScene {
 	private Object[] seenPixels;
 
 	private final Chunk[] chunks = new Chunk[CHUNKS * CHUNKS];
+	/** The far scene's chunks (FAR_CHUNKS a side), and the far scene and version they were built from. */
+	private final Chunk[] farChunks = new Chunk[FAR_CHUNKS * FAR_CHUNKS];
+	private World3D lastFar;
+	private int lastFarVersion = -1;
 	private World3D last;
 	private final Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
 	private final Set<Object> temporaries = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
@@ -557,11 +567,11 @@ final class GpuScene {
 	volatile int fogTiles;
 
 	// OpenGL, made in init() - render thread only
-	private final int[] vbo = new int[CHUNKS * CHUNKS];
-	private final int[] uploadedVersion = new int[CHUNKS * CHUNKS];
-	private final Target[] uploadedTarget = new Target[CHUNKS * CHUNKS];
-	private final int[] groundVertices = new int[CHUNKS * CHUNKS];
-	private final int[] solidVertices = new int[CHUNKS * CHUNKS];
+	private final int[] vbo = new int[SLOTS];
+	private final int[] uploadedVersion = new int[SLOTS];
+	private final Target[] uploadedTarget = new Target[SLOTS];
+	private final int[] groundVertices = new int[SLOTS];
+	private final int[] solidVertices = new int[SLOTS];
 	private int program;
 	/** The HD shader (#146), 0 when it would not compile. */
 	private int hdProgram;
@@ -598,6 +608,9 @@ final class GpuScene {
 		for (int i = 0; i < this.chunks.length; i++) {
 			this.chunks[i] = new Chunk();
 		}
+		for (int i = 0; i < this.farChunks.length; i++) {
+			this.farChunks[i] = new Chunk();
+		}
 	}
 
 	// ----------------------------------------------------------------------- game thread, no OpenGL
@@ -618,6 +631,11 @@ final class GpuScene {
 		out.yaw = yaw & 0x7FF;
 		out.pitch = pitch & 0x7FF;
 		out.topLevel = topLevel;
+		// EXTENDED MAP LOADING: as far again as the far scene reaches past the game's
+		World3D far = jagex2.client.GpuHost.farScene();
+		int farMargin = far == null ? 0 : jagex2.client.GpuHost.farMargin();
+		int farVersion = far == null ? -1 : jagex2.client.GpuHost.farVersion();
+		reach += farMargin;
 		out.reach = reach;
 		out.zoom = zoom;
 		out.centreX = centreX;
@@ -697,6 +715,7 @@ final class GpuScene {
 			}
 		}
 
+		this.prepareFar(far, farMargin, farVersion, camX, camZ, reach);
 		this.gatherLights(out, camX, camZ, topLevel);
 		out.underground = underground(jagex2.client.GpuHost.sceneBaseZ(), camZ);
 		out.worldX = jagex2.client.GpuHost.sceneBaseX() + (camX >> 7);
@@ -735,10 +754,103 @@ final class GpuScene {
 				model(f, LAYER_WALL, e.field80, e.field81, e.field78, e.field77, e.field79);
 			}
 		}
+		for (int j = 0; j < this.farChunks.length; j++) {
+			Chunk c = this.farChunks[j];
+			int k = CHUNKS * CHUNKS + j;
+			out.near[k] = c.near && far != null;
+			out.built[k] = c.built;
+			out.version[k] = c.version;
+			if (!out.near[k]) {
+				continue;
+			}
+			// a far chunk's animated scenery, posed where it is in the game's scene
+			for (int i = 0; i < c.moving.size(); i++) {
+				Moving m = c.moving.get(i);
+				f.tileX = m.tileX - farMargin;
+				f.tileZ = m.tileZ - farMargin;
+				f.level = m.level;
+				model(f, m.layer, m.source, m.yaw, m.x - farMargin * 128, m.y, m.z - farMargin * 128);
+			}
+		}
 		long t2 = System.nanoTime();
 		this.lastPrepareMs = (t2 - t0) / 1000000;
 		this.lastCheckUs = (t1 - t0) / 1000;
 		this.lastMovingUs = (t2 - t1) / 1000;
+	}
+
+	/**
+	 * The far scene's chunks: those outside the game's scene and in reach, built once each (within
+	 * what is left of BUILD_BUDGET this frame, nearest first) and moved into the game's scene's
+	 * tiles. A new far scene - a new area, or the setting changed - starts them all again.
+	 */
+	private void prepareFar(World3D far, int margin, int farVersion, int camX, int camZ, int reach) {
+		if (far != this.lastFar || farVersion != this.lastFarVersion) {
+			this.lastFar = far;
+			this.lastFarVersion = farVersion;
+			for (Chunk c : this.farChunks) {
+				c.built = new Target();
+				c.version++;
+				c.moving.clear();
+				c.lights.clear();
+				c.near = false;
+				c.waiting = true;                           // waiting to be built
+			}
+		}
+		if (far == null) {
+			return;
+		}
+		int side = (TILES + 2 * margin) / CHUNK;
+		int ctx = camX >> 7, ctz = camZ >> 7;
+		List<int[]> todo = new ArrayList<int[]>();
+		for (int fx = 0; fx < FAR_CHUNKS; fx++) {
+			for (int fz = 0; fz < FAR_CHUNKS; fz++) {
+				Chunk c = this.farChunks[fx * FAR_CHUNKS + fz];
+				int x0 = fx * CHUNK - margin, z0 = fz * CHUNK - margin;   // in the game's scene's tiles
+				boolean inside = x0 >= 0 && x0 < TILES && z0 >= 0 && z0 < TILES;
+				c.near = fx < side && fz < side && !inside && x0 < ctx + reach && x0 + CHUNK > ctx - reach && z0 < ctz + reach
+					&& z0 + CHUNK > ctz - reach;
+				if (c.near && c.waiting) {
+					todo.add(new int[] { fx, fz, Math.max(Math.abs(x0 + 4 - ctx), Math.abs(z0 + 4 - ctz)) });
+				}
+			}
+		}
+		java.util.Collections.sort(todo, new java.util.Comparator<int[]>() {
+
+			public int compare(int[] a, int[] b) {
+				return a[2] - b[2];
+			}
+		});
+		for (int i = 0; i < todo.size() && this.rebuilt < BUILD_BUDGET; i++) {
+			int[] w = todo.get(i);
+			Chunk c = this.farChunks[w[0] * FAR_CHUNKS + w[1]];
+			this.build(far, w[0], w[1], c);
+			shift(c.built, margin);
+			c.lights.clear();                              // its lamps are left out: far, and few
+			c.waiting = false;
+			this.rebuilt++;
+		}
+	}
+
+	/** Moves a built chunk `tiles` west and south: from the far scene's tiles into the game's scene's. */
+	static void shift(Target t, int tiles) {
+		Mesh[] meshes = { t.ground, t.solid, t.alpha };
+		float d = tiles * 128f;
+		for (Mesh m : meshes) {
+			for (int i = 0; i + FLOATS <= m.n; i += FLOATS) {
+				m.v[i] -= d;
+				m.v[i + 2] -= d;
+				m.v[i + 7] -= tiles;
+				m.v[i + 8] -= tiles;
+				if (m.v[i + 5] >= 0f) {                         // a texture's P, M and N
+					m.v[i + 10] -= d;
+					m.v[i + 12] -= d;
+					m.v[i + 13] -= d;
+					m.v[i + 15] -= d;
+					m.v[i + 16] -= d;
+					m.v[i + 18] -= d;
+				}
+			}
+		}
 	}
 
 	// this frame's reach, in tiles: [lo, hi) on each axis
@@ -1200,8 +1312,9 @@ final class GpuScene {
 		// World3D.draw: only squares within the draw distance of the camera's tile, and on a level no
 		// higher than the top level - which is how a roof comes off indoors.
 		+ "  ivec2 t = ivec2(square.xy);\n"
-		+ "  if (t.x < max(0, reach.x - reach.z) || t.x >= min(104, reach.x + reach.z)\n"
-		+ "      || t.y < max(0, reach.y - reach.z) || t.y >= min(104, reach.y + reach.z) || int(square.z) > reach.w) {\n"
+		// (not held to the game's 104 tiles: the far scene's chunks lie outside it - extended map loading)
+		+ "  if (t.x < reach.x - reach.z || t.x >= reach.x + reach.z\n"
+		+ "      || t.y < reach.y - reach.z || t.y >= reach.y + reach.z || int(square.z) > reach.w) {\n"
 		+ "    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);\n"   // outside the clip volume: the triangle goes
 		+ "    return;\n"
 		+ "  }\n"
@@ -1237,9 +1350,9 @@ final class GpuScene {
 		// the ground above all, the depth it tested against was off, by more the steeper the view,
 		// and a fence or a rock standing on the ground sank into it or stood out of it by an amount
 		// that changed as the camera moved: flicker on certain objects while running around (the
-		// owner, 30 Nov 2026). Near plane 50 (World3D's), far plane 16384 (52 tiles across a
-		// diagonal with the camera zoomed right out).
-		+ "  const float N = 50.0, F = 16384.0;\n"
+		// owner, 30 Nov 2026). Near plane 50 (World3D's), far plane 32768: 92 tiles (52 and extended
+		// map loading's 40) across a diagonal with the camera zoomed right out.
+		+ "  const float N = 50.0, F = 32768.0;\n"
 		+ "  gl_Position = vec4(cx, cy, (F + N) / (F - N) * w - 2.0 * F * N / (F - N), w);\n"
 		+ "  shade = look.x;\n"
 		+ "  alpha = look.y;\n"
@@ -1572,8 +1685,9 @@ final class GpuScene {
 		+ "  fn = tn;\n"
 		+ "  tex = int(look.z);\n"
 		+ "  ivec2 t = ivec2(square.xy);\n"
-		+ "  if (t.x < max(0, reach.x - reach.z) || t.x >= min(104, reach.x + reach.z)\n"
-		+ "      || t.y < max(0, reach.y - reach.z) || t.y >= min(104, reach.y + reach.z) || int(square.z) > reach.w) {\n"
+		// (not held to the game's 104 tiles: the far scene's chunks lie outside it - extended map loading)
+		+ "  if (t.x < reach.x - reach.z || t.x >= reach.x + reach.z\n"
+		+ "      || t.y < reach.y - reach.z || t.y >= reach.y + reach.z || int(square.z) > reach.w) {\n"
 		+ "    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);\n"
 		+ "    return;\n"
 		+ "  }\n"
@@ -2217,7 +2331,9 @@ final class GpuScene {
 			glReadBuffer(GL_NONE);
 			this.shadowMade = size;
 		}
-		lightMatrix(this.lightMatrix, light.sunDir, f.camX, f.camY, f.camZ, f.reach);
+		// the shadow map covers the game's draw distance, not the far scene's too: spread over that
+		// much more it would be coarse everywhere (past it the sun just lights)
+		lightMatrix(this.lightMatrix, light.sunDir, f.camX, f.camY, f.camZ, Math.min(f.reach, jagex2.dash3d.World3D.MAX_DISTANCE));
 		glBindFramebuffer(GL_FRAMEBUFFER, this.shadowFbo);
 		glViewport(0, 0, size, size);
 		glDisable(GL_SCISSOR_TEST);
