@@ -149,11 +149,8 @@ jobs:
           - chathistory
           - chatfilter
           - chatcolor
-<<<<<<< HEAD
           - animationsmoothing
-=======
           - launcherheap
->>>>>>> origin/chore/quest-table-1130
     steps:
     - uses: actions/checkout@v7
       with:
