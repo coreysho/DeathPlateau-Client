@@ -30,6 +30,14 @@ RUNNER = os.path.join(HERE, 'run_ammotest.py')
 CONTENT = os.environ.get('DP_CONTENT') or os.path.join(os.path.dirname(ROOT), 'DeathPlateau-Content')
 
 MUTS = [
+    # ---- THE DARTS THE SERVER SENDS (API 17).
+    (PLUGIN, 'the darts varps ignored, so the box keeps the last Check',
+     'boolean sent = this.ctx.isVarpSent(AmmoItems.VARP_DARTS) && this.ctx.isVarpSent(AmmoItems.VARP_DART_TYPE);',
+     'boolean sent = false;'),
+    (PLUGIN, 'the darts believed with only one of the two varps sent',
+     'boolean sent = this.ctx.isVarpSent(AmmoItems.VARP_DARTS) && this.ctx.isVarpSent(AmmoItems.VARP_DART_TYPE);',
+     'boolean sent = this.ctx.isVarpSent(AmmoItems.VARP_DARTS);'),
+
     # ---- WHAT COUNTS.
     (PLUGIN, 'a thrown weapon in hand ignored, so the quiver\'s arrows are shown instead',
      '\t\tif (isThrown(weapon) && weaponCount > 0) {\n\t\t\treturn new Shown(weapon, weaponCount, "");\n\t\t}\n',

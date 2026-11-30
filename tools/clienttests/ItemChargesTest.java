@@ -56,6 +56,9 @@ public class ItemChargesTest {
 		System.out.println("3. charges kept from chat");
 		chat();
 		System.out.println();
+		System.out.println("3b. charges the server sends");
+		varps();
+		System.out.println();
 		System.out.println("4. the lines are the content's");
 		lines();
 		System.out.println();
@@ -144,7 +147,7 @@ public class ItemChargesTest {
 			&& p.ringOfForgingNotification && p.amuletOfChemistryNotification && !p.showInfoboxes && p.showGuthixRestDoses,
 			"RuneLite's defaults: teleports on, potion doses off, recoil notification off, the rest on, infoboxes off");
 		PluginDescriptor d = ItemChargesPlugin.class.getAnnotation(PluginDescriptor.class);
-		check(d != null && !d.enabledByDefault() && d.apiLevel() == 16, "the plugin starts switched off, and says it needs API 16");
+		check(d != null && !d.enabledByDefault() && d.apiLevel() == 17, "the plugin starts switched off, and says it needs API 17 (isVarpSent)");
 	}
 
 	// ------------------------------------------------------------------ 3
@@ -235,6 +238,15 @@ public class ItemChargesTest {
 			"plain runes say \"... Runes.\" (runecraft.rs2), which is not counted");
 		check(ItemSlotTesting.read("scripts/skill_runecraft/configs/runecraft.constant").contains("^binding_necklace_max_charges = " + ItemChargesPlugin.BINDING_MAX),
 			"a fresh necklace has ^binding_necklace_max_charges");
+		Map<String, Integer> varps = ItemSlotTesting.pack("varp.pack");
+		check(Integer.valueOf(ItemChargesPlugin.VARP_CHEMISTRY).equals(varps.get("herblore_chemistry_charges"))
+			&& Integer.valueOf(ItemChargesPlugin.VARP_FORGING).equals(varps.get("ring_of_forging"))
+			&& Integer.valueOf(ItemChargesPlugin.VARP_BINDING).equals(varps.get("necklace_of_binding")),
+			"the three count varps' ids are varp.pack's");
+		check(forging.contains("%ring_of_forging = calc(%ring_of_forging + 1);")
+			&& combo.contains("%necklace_of_binding = calc(%necklace_of_binding - 1);")
+			&& chemistry.contains("%herblore_chemistry_charges = sub(%herblore_chemistry_charges, 1);"),
+			"the ring's varp counts up (charges used), the necklace's and the amulet's down (charges left)");
 		check(ItemSlotTesting.read("scripts/general/scripts/enchanted_jewellry/ring_of_recoil.rs2").contains("mes(\"" + ItemChargesPlugin.RECOIL_BREAK + "\");"),
 			"the recoil line is ring_of_recoil.rs2's");
 		Map<String, Integer> objs = ItemSlotTesting.pack("obj.pack");
@@ -292,6 +304,19 @@ public class ItemChargesTest {
 
 	// ------------------------------------------------------------------ 7
 
+	static void varps() {
+		String c = ItemChargesPlugin.KEY_CHEMISTRY, f = ItemChargesPlugin.KEY_FORGING, b = ItemChargesPlugin.KEY_BINDING;
+		check(ItemChargesPlugin.fromVarp(c, 0) == 5 && ItemChargesPlugin.fromVarp(c, 3) == 3,
+			"chemistry: the varp is the charges left, and 0 is an amulet never worn, which wearing gives 5");
+		check(ItemChargesPlugin.fromVarp(f, 0) == 140 && ItemChargesPlugin.fromVarp(f, 1) == 139 && ItemChargesPlugin.fromVarp(f, 139) == 1,
+			"forging: the varp is the charges used, so 0 is 140 left and 139 is 1");
+		check(ItemChargesPlugin.fromVarp(b, 0) == 16 && ItemChargesPlugin.fromVarp(b, 1) == 1 && ItemChargesPlugin.fromVarp(b, 16) == 16,
+			"binding: the varp is the charges left, and 0 is a necklace never used: 16");
+		check(ItemChargesPlugin.varpOf(c) == ItemChargesPlugin.VARP_CHEMISTRY && ItemChargesPlugin.varpOf(f) == ItemChargesPlugin.VARP_FORGING
+			&& ItemChargesPlugin.varpOf(b) == ItemChargesPlugin.VARP_BINDING && ItemChargesPlugin.varpOf("glory") == -1,
+			"each count reads its own varp, and nothing else reads one");
+	}
+
 	static void inAClient() throws Exception {
 		if (!ItemSlotTesting.setUp("item-charges")) {
 			return;
@@ -337,6 +362,18 @@ public class ItemChargesTest {
 		ItemSlotTesting.fill(ItemSlotTesting.WORN, new int[] { -1, -1, GLORY_4 }, null);
 		p.read("You bind the temple's power into Mist rune.");
 		check(p.charges(binding) == 15, "nor does a combination rune bound without the necklace on");
+
+		// A server that sends the varps: the count is the server's, whatever chat said.
+		ItemSlotTesting.sendVarp(ItemChargesPlugin.VARP_FORGING, 40);
+		check(p.charges(forging) == 100, "the ring of forging's varp sent (40 used): 100, not chat's 139");
+		ItemSlotTesting.sendVarp(ItemChargesPlugin.VARP_BINDING, 0);
+		check(p.charges(binding) == 16, "the necklace's varp sent as 0: a fresh necklace's 16, not chat's 15");
+		check(p.charges(ItemChargesPlugin.AMULET_OF_CHEMISTRY) == -1, "the amulet's varp not sent: still chat's \"?\"");
+		ItemSlotTesting.sendVarp(ItemChargesPlugin.VARP_CHEMISTRY, 2);
+		check(p.charges(ItemChargesPlugin.AMULET_OF_CHEMISTRY) == 2, "...and once it is: the server's 2");
+		java.util.Arrays.fill(ItemSlotTesting.client.varpSent, false);
+		check(p.charges(forging) == 139 && p.charges(binding) == 15 && p.charges(ItemChargesPlugin.AMULET_OF_CHEMISTRY) == -1,
+			"nothing sent (a fresh login on an older server): the counts kept from chat again");
 
 		// Not on the bank.
 		ItemSlotTesting.fill(ItemSlotTesting.BANK, new int[] { GLORY_4, SKILLS_1 }, null);

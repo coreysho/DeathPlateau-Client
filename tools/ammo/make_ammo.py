@@ -16,8 +16,8 @@ all of it is read here, from ../DeathPlateau-Content:
     the ammo), here read off the content's configs rather than assumed.
   - WEAPONS THAT HOLD THEIR AMMO: the objs in those categories that are NOT stackable, which today
     are the two toxic blowpipes. Their darts are the player's (toxic_blowpipe/configs/blowpipe.varp)
-    and are only told to the client by the Check message (toxic_blowpipe/scripts/blowpipe.rs2,
-    [proc,blowpipe_check]) unless those varps are transmit=yes. The darts it takes are the enum
+    and reach the client as two varps when the server sends them, else only in the Check message
+    (toxic_blowpipe/scripts/blowpipe.rs2, [proc,blowpipe_check]). The darts it takes are the enum
     blowpipe_darts (toxic_blowpipe/configs/blowpipe.enum), with their names and ids.
   - THE MESSAGES that mean "no darts in it", each checked to be in the content word for word.
 
@@ -179,20 +179,15 @@ def read(content):
         darts.append({'id': obj_ids[d], 'debug': d, 'name': objs[d]['props'].get('name', d)})
 
     varp_text = read_text(content, BLOWPIPE_VARP)
-    sent = True
     for v in ('blowpipe_darts', 'blowpipe_dart_type'):
-        block = re.search(r'^\[%s\]\n(.*?)(?:\n\n|\n\[|\n//|\Z)' % v, varp_text, re.M | re.S)
-        if not block or v not in varp_ids:
+        if not re.search(r'^\[%s\]$' % v, varp_text, re.M) or v not in varp_ids:
             raise SystemExit('make_ammo: no varp %s' % v)
-        if 'transmit=yes' not in block.group(1):
-            sent = False
 
     return {
         'worn': worn, 'slots': slots, 'cats': cats, 'cats_at': cats_at,
         'thrown': thrown, 'holders': holders, 'darts': darts,
         'check': (said.group(1), each.group(1), said.group(2), none.group(1)), 'check_at': check_at,
         'empty': EMPTY_MESSAGES, 'varps': (varp_ids['blowpipe_darts'], varp_ids['blowpipe_dart_type']),
-        'sent': sent,
     }
 
 
@@ -267,12 +262,6 @@ def render(t):
         '\t/** The player\'s %blowpipe_darts and %blowpipe_dart_type (pack/varp.pack). */',
         '\tstatic final int VARP_DARTS = %d;' % t['varps'][0],
         '\tstatic final int VARP_DART_TYPE = %d;' % t['varps'][1],
-        '',
-        '\t/**',
-        '\t * Whether the content sends those two varps (transmit=yes in toxic_blowpipe/configs/blowpipe.varp).',
-        '\t * While it does not, the client only learns the darts from the Check message.',
-        '\t */',
-        '\tstatic final boolean DARTS_SENT = %s;' % ('true' if t['sent'] else 'false'),
         '}',
     ]
     return '\n'.join(lines) + '\n'

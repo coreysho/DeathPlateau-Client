@@ -283,6 +283,7 @@ public class MyToolPlugin extends Plugin {
 | 15 | The info box row (`InfoBox`, `Plugin.addInfoBox` / `removeInfoBox` / `hasInfoBox`), `ctx.getComponentSprite`, and three events about you and the scene: `GraphicChanged`, `AnimationChanged`, `NpcDespawned`. |
 | 15 | Screenshot and Chat commands: `ctx.captureFrame` (a picture of the next frame, optionally inside the window), `ctx.getScreenshotDirectory`, `ctx.getChatInterfaceId`, `ctx.getInterfaceText`, `ChatMessage.id` and `ctx.editChatMessage` (a chat line rewritten on this screen only). |
 | 16 | Drawing on items (`ItemOverlay`, `ItemSlot`, `Plugin.addItemOverlay` / `removeItemOverlay`, `OverlayGraphics.itemOutline` / `itemFill`) and rows of your own on an item's menu (`ItemMenuOpening`, `ItemMenuOptionClicked`). Attack Styles: `ctx.getTabInterfaceId` (which interface a side tab shows; tab 0 is the combat tab the server picks for the weapon) and `Plugin.setHiddenComponents` (components the client neither draws nor lets the player click while the plugin runs; nothing is sent, and they come back when it stops). |
+| 17 | `ctx.isVarpSent`: whether the server has sent a varp since login, so a real 0 can be told from a varp this server does not send. |
 
 Note what did **not** move the level: Alt-drag arrived between 1 and 2 and a plugin calls nothing
 for it - overlays became movable underneath them. A level only goes up when there is something new
