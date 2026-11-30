@@ -241,6 +241,12 @@ public class ChatColorTest {
 		java.lang.reflect.Field pf = PluginManager.Entry.class.getDeclaredField("plugin");
 		pf.setAccessible(true);
 		ChatColorPlugin p = (ChatColorPlugin) pf.get(entry);
+		// A font with widths, so a long line wraps onto several as it does in game (with no font at
+		// all the client keeps every message on one line, and nothing below it ever moves).
+		jagex2.graphics.PixFont font = new jagex2.graphics.PixFont() {
+		};
+		java.util.Arrays.fill(font.charAdvance, 6);
+		client.fontPlain12 = font;
 
 		client.addMessage("Someone", "public words", 2);
 		java.lang.reflect.Method examine = Client.class.getDeclaredMethod("addExamineMessage", String.class);
@@ -286,6 +292,7 @@ public class ChatColorTest {
 		java.lang.reflect.Field ids = Client.class.getDeclaredField("messageId");
 		ids.setAccessible(true);
 		int publicId = ((int[]) ids.get(client))[0];
+		int before = moved;
 		client.replaceMessage(publicId, "short now");
 		moved = -1;
 		for (int i = 0; i < 100; i++) {
@@ -293,8 +300,9 @@ public class ChatColorTest {
 				moved = i;
 			}
 		}
-		check(moved >= 0 && call(client, "chatColour", moved, 0) == 0x0000AA && call(client, "chatColour", moved - 1, 0) != 0x0000AA,
-			"and after a line above it is rewritten shorter (line " + moved + ")");
+		check(moved >= 0 && moved < before && call(client, "chatColour", moved, 0) == 0x0000AA
+			&& call(client, "chatColour", moved - 1, 0) != 0x0000AA,
+			"and after a line above it is rewritten shorter, which moves it down the buffer (line " + before + " to " + moved + ")");
 
 		manager.setEnabled(notifications, true);
 		ChatNotificationsPlugin n = (ChatNotificationsPlugin) pf.get(notifications);

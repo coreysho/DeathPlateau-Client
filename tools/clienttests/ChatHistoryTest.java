@@ -262,6 +262,12 @@ public class ChatHistoryTest {
 		pf.setAccessible(true);
 		ChatHistoryPlugin p = (ChatHistoryPlugin) pf.get(entry);
 		Clip clip = new Clip();
+		// A font with widths, so a long line wraps onto several as it does in game (with no font at
+		// all the client keeps every message on one line).
+		jagex2.graphics.PixFont font = new jagex2.graphics.PixFont() {
+		};
+		java.util.Arrays.fill(font.charAdvance, 6);
+		client.fontPlain12 = font;
 		p.clipboard = clip;
 
 		// ---- across a login
@@ -312,6 +318,15 @@ public class ChatHistoryTest {
 		client.useMenuOption(1);
 		check(clip.copied.size() == 1 && "Rune scimitar is shown here.".equals(clip.copied.get(0)),
 			"and it copies the line under the cursor, not the hidden one in front of it, without tags (" + clip.copied + ")");
+		// a hidden line older than all that is shown, under an empty row: nothing to copy there
+		for (int i = 0; i < 100; i++) {
+			client.messageText[i] = null;
+		}
+		client.addMessage("Hidden", "you cannot see me", 2);
+		client.addMessage("", "the only line shown", 0);
+		client.menuSize = 1;
+		client.handleChatMouseInput(20, y - 14);
+		check(client.menuSize == 1, "the empty row above the chat offers nothing - not the hidden line behind it");
 		client.chatPublicMode = 0;
 
 		// a left click is never the row
@@ -334,7 +349,8 @@ public class ChatHistoryTest {
 		// a long line comes back whole
 		String longLine = "this is a long message that will need more than one line of the chatbox to show all of it, so it wraps";
 		client.addMessage("Someone", longLine, 2);
-		check(client.messageText[1] != null && client.messageText[1].length() < longLine.length(), "a long line wraps");
+		check(client.messageText[1] != null && longLine.startsWith(client.messageText[1]) && client.messageText[1].length() < longLine.length()
+			&& client.messageText[0] != null && longLine.endsWith(client.messageText[0]), "a long line wraps onto two");
 		client.menuSize = 1;
 		client.handleChatMouseInput(20, y);
 		int row = -1;
