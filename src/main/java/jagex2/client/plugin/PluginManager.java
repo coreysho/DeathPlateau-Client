@@ -98,7 +98,10 @@ public final class PluginManager {
 		"jagex2.client.plugin.builtin.InventoryTagsPlugin",
 		// Combat round: RuneLite's Attack Styles and Ammo.
 		"jagex2.client.plugin.builtin.AttackStylesPlugin",
-		"jagex2.client.plugin.builtin.AmmoPlugin"
+		"jagex2.client.plugin.builtin.AmmoPlugin",
+		// In src/gpu/java with LWJGL (DeathPlateau-Bugs#131). Loaded by name like the rest, so a build
+		// without it - every test runner that compiles src/main/java alone - just has no GPU row.
+		"jagex2.client.plugin.builtin.GpuPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */

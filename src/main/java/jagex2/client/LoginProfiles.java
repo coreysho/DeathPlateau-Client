@@ -2,7 +2,6 @@ package jagex2.client;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.security.MessageDigest;
@@ -531,21 +530,20 @@ public final class LoginProfiles {
 					p.setProperty("profile." + i + ".look", writeLook(profile.look));
 				}
 			}
-			// Narrowed before the write, not after, so the secrets are never briefly world
-			// readable. These return false on filesystems that do not carry the bits, which is
-			// nothing to act on - the attempt is what we can do from here.
-			if (!f.exists()) {
-				f.createNewFile();
-			}
-			f.setReadable(false, false);
-			f.setWritable(false, false);
-			f.setReadable(true, true);
-			f.setWritable(true, true);
-			out = new FileOutputStream(f);
+			// WRITTEN BESIDE THE FILE, THEN MOVED OVER IT (lostcity.AtomicFile). Opening the file
+			// itself for writing empties it first, and the client can be closed at any moment -
+			// right after a login is the likeliest, which is exactly when rememberFace saves. A
+			// close between the emptying and the writing left an empty file: every saved login on
+			// the machine gone, with nothing said. The new file is narrowed to its owner before a
+			// byte is written, so the secrets are never briefly readable by others.
+			java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+			out = bytes;
 			p.store(out, "Death Plateau saved logins. Delete this file to forget every account on this machine."
 				+ " What is stored is a token the server issued, not your password. It is obfuscated, not safe:"
 				+ " anyone who takes this file can sign in as you until the token is cancelled, which ::forgetlogins"
 				+ " in game does to all of them, as does changing your password.");
+			out = null;
+			lostcity.AtomicFile.write(f, bytes.toByteArray(), true);
 		} catch (Exception ignored) {
 		} finally {
 			try {

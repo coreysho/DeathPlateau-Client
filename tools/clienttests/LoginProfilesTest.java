@@ -29,6 +29,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.RandomAccessFile;
 import java.util.List;
+import java.util.Random;
 
 public class LoginProfilesTest {
 
@@ -94,6 +95,10 @@ public class LoginProfilesTest {
 
 	public static void main(String[] args) {
 		System.setProperty("user.name", "tester");
+		if (args.length > 0 && args[0].equals("writer")) {
+			writer();
+			return;
+		}
 
 		System.out.println("1. an empty machine");
 		emptyTests();
@@ -118,6 +123,9 @@ public class LoginProfilesTest {
 		System.out.println();
 		System.out.println("8. rubbish in, no exception out");
 		junkTests();
+		System.out.println();
+		System.out.println("9. a client killed while it saves keeps every saved login");
+		killedTests();
 
 		System.out.println();
 		if (fails == 0) {
@@ -126,6 +134,95 @@ public class LoginProfilesTest {
 			System.out.println(fails + " CHECK(S) FAILED");
 		}
 		System.exit(fails == 0 ? 0 : 1);
+	}
+
+	/**
+	 * THE CHILD SIDE OF killedTests: saves the one profile's face, a different one each time, as
+	 * fast as it can until it is killed. rememberFace is the save a fresh login makes a moment after
+	 * the world answers, which is the moment a player is likeliest to close the client.
+	 */
+	static void writer() {
+		int[] look = new int[LoginProfiles.LOOK_LEN];
+		System.out.println("writing");
+		System.out.flush();
+		for (int i = 0;; i++) {
+			look[0] = i & 0xFF;
+			LoginProfiles.rememberFace("Corey", look);
+		}
+	}
+
+	/**
+	 * KILLED MID-SAVE. The file used to be opened for writing in place, which empties it before a
+	 * byte of the new one is written; a client closed in between left an empty file, and every
+	 * saved login on the machine was gone with nothing said. A real client is killed at random
+	 * moments here while it saves, and the file it leaves must still hold the login each time.
+	 */
+	static void killedTests() {
+		freshHome("killed");
+		signIn("Corey", TOKEN);
+		String javaBin = new File(new File(System.getProperty("java.home"), "bin"), "java").getAbsolutePath();
+		Random random = new Random(55);
+		int kills = 0, intact = 0;
+		String broke = null;
+		for (int i = 0; i < 30; i++) {
+			Process child = null;
+			try {
+				child = new ProcessBuilder(javaBin, "-cp", System.getProperty("java.class.path"), "-Duser.home=" + home.getAbsolutePath(),
+					"jagex2.client.LoginProfilesTest", "writer").redirectErrorStream(true).start();
+				java.io.InputStream from = child.getInputStream();
+				while (from.read() != '\n') {
+					// until it says it is writing: a kill before the first save tests nothing
+				}
+				Thread.sleep(random.nextInt(120));
+			} catch (Exception e) {
+				check(false, "the writer starts: " + e);
+				return;
+			} finally {
+				if (child != null) {
+					child.destroyForcibly();
+					try {
+						child.waitFor();
+					} catch (InterruptedException ignored) {
+					}
+				}
+			}
+			kills++;
+			LoginProfiles.reload();
+			List<LoginProfiles.Profile> after = LoginProfiles.all();
+			if (after.size() == 1 && after.get(0).token.equals(TOKEN)) {
+				intact++;
+			} else if (broke == null) {
+				broke = "after kill " + kills + ": " + after.size() + " profiles, file " + profileFile().length() + " bytes";
+			}
+		}
+		check(intact == kills, "killed " + kills + " times while saving, the saved login is there every time (" + intact + ")"
+			+ (broke == null ? "" : " - " + broke));
+
+		// AND WHY, WITHOUT LUCK. A kill lands in the gap between emptying and writing only now and
+		// then, so the rounds above can miss an in-place write. This cannot: a save that replaces
+		// the file leaves a different file at the path (a new inode), and one that writes the file
+		// in place leaves the same one. Where the filesystem gives no identity (fileKey is null on
+		// Windows) there is nothing to compare, and the rounds above stand alone.
+		try {
+			Object before = java.nio.file.Files.readAttributes(profileFile().toPath(),
+				java.nio.file.attribute.BasicFileAttributes.class).fileKey();
+			int[] look = new int[LoginProfiles.LOOK_LEN];
+			look[1] = 77;
+			LoginProfiles.rememberFace("Corey", look);
+			Object after = java.nio.file.Files.readAttributes(profileFile().toPath(),
+				java.nio.file.attribute.BasicFileAttributes.class).fileKey();
+			if (before != null && after != null) {
+				check(!before.equals(after), "a save replaces the file whole, never rewrites it in place (" + before + " -> " + after + ")");
+			} else {
+				System.out.println("  --   no file identity on this filesystem; the replace is checked by the kills above only");
+			}
+		} catch (java.io.IOException e) {
+			check(false, "the file's identity can be read: " + e);
+		}
+		// A kill between the write and the move leaves the half beside the file; the next save
+		// writes it again and moves it, so it never piles up.
+		File[] left = new File(home, ".deathplateau").listFiles();
+		check(left != null && left.length == 1, "and after a save nothing half-written is left beside the file");
 	}
 
 	static void emptyTests() {

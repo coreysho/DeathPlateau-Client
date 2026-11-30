@@ -121,6 +121,9 @@ jobs:
           - chatcommands
           - friendmenu
           - settingsprofiles
+          - pickonly
+          - seethrough
+          - atomicsave
           - itemidentification
           - itemcharges
           - inventorytags

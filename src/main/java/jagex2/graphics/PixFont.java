@@ -503,7 +503,9 @@ public class PixFont extends Pix2D {
 
 	@ObfuscatedName("JDPYRDAS.a(IIIII[IIIII[B)V")
 	public void plotLetterTransInner(int arg0, int arg1, int arg2, int arg3, int arg4, int[] arg5, int arg6, int arg8, int arg9, byte[] arg10) {
-		int var12 = ((arg6 & 0xFF00FF) * arg4 & 0xFF00FF00) + ((arg6 & 0xFF00) * arg4 & 0xFF0000) >> 8;
+		// >>> and not >> here and below: from red 128 up the sum is negative and >> filled the top
+		// byte with ones, which the GPU plugin reads as a hole in the frame (Pix2D.seeThrough).
+		int var12 = ((arg6 & 0xFF00FF) * arg4 & 0xFF00FF00) + ((arg6 & 0xFF00) * arg4 & 0xFF0000) >>> 8;
 		int var13 = 256 - arg4;
 		for (int var14 = -arg8; var14 < 0; var14++) {
 			for (int var15 = -arg9; var15 < 0; var15++) {
@@ -511,7 +513,8 @@ public class PixFont extends Pix2D {
 					arg3++;
 				} else {
 					int var16 = arg5[arg3];
-					arg5[arg3++] = (((var16 & 0xFF00FF) * var13 & 0xFF00FF00) + ((var16 & 0xFF00) * var13 & 0xFF0000) >> 8) + var12;
+					arg5[arg3++] = (((var16 & 0xFF00FF) * var13 & 0xFF00FF00) + ((var16 & 0xFF00) * var13 & 0xFF0000) >>> 8) + var12
+						| Pix2D.seeThrough(var16, var13);
 				}
 			}
 			arg3 += arg1;

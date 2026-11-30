@@ -3101,6 +3101,8 @@ public class Client extends GameShell implements PixMap.Target {
 			// manager to hand out until they exist. Anything that goes wrong reading the plugins
 			// folder is swallowed by the manager; a throw escaping it would be a bug in the
 			// manager itself, and even then the client still starts - just without plugins.
+			// The GPU plugin's seam needs the client before any plugin can start (DeathPlateau-Bugs#131).
+			GpuHost.client = this;
 			try {
 				this.plugins = new PluginManager(this, this.fontPlain11, this.fontPlain12, this.fontBold12);
 				this.plugins.reload();
@@ -9032,7 +9034,23 @@ public class Client extends GameShell implements PixMap.Target {
 		// at the layout's projection. Everything after - interfaces, whose models are drawn at 377's
 		// fixed scale - at 512.
 		Pix3D.zoom = this.layout.zoom;
-		this.scene.draw(this.cameraX, var4, this.cameraY, this.cameraZ, this.cameraYaw, this.cameraPitch);
+		// With the GPU plugin drawing the scene, the software renderer only picks: every face is
+		// still projected and hit-tested for the menu and the clicked tile, none is painted.
+		Pix3D.pickOnly = GpuHost.installed() && GpuHost.drawsScene();
+		try {
+			this.scene.draw(this.cameraX, var4, this.cameraY, this.cameraZ, this.cameraYaw, this.cameraPitch);
+		} finally {
+			Pix3D.pickOnly = false;
+		}
+		// THE GPU PLUGIN'S SCENE (DeathPlateau-Bugs#131). Before clearLocChanges, which takes this
+		// frame's players and NPCs back out of the scene. When the plugin draws the scene, the
+		// viewport becomes HOLE and everything drawn over it from here on lands on top of the GPU's
+		// picture.
+		if (GpuHost.installed() && GpuHost.sceneDrawn(this.scene, this.cameraX, this.cameraY, this.cameraZ, this.cameraYaw,
+			this.cameraPitch, var4, World3D.drawDistance, Pix3D.zoom, Pix3D.centerX, Pix3D.centerY,
+			this.layout.resizable ? 0 : this.layout.vpX, this.layout.resizable ? 0 : this.layout.vpY, Pix2D.width2d, Pix2D.height2d)) {
+			java.util.Arrays.fill(Pix2D.data, 0, Pix2D.width2d * Pix2D.height2d, GpuHost.HOLE);
+		}
 		this.scene.clearLocChanges();
 		// Plugin overlays on the scene layer - ground item names among them. Here and not in
 		// draw3DEntityElements() so they sit under player names, hitsplats and headicons rather
@@ -18530,7 +18548,13 @@ public class Client extends GameShell implements PixMap.Target {
 			Pix3D.lineOffset = this.areaViewportOffset;
 			this.drawMenu();
 		}
-		if (this.screenGraphics != null) {
+		java.awt.Component window = this.getBaseComponent();
+		boolean handedOver = this.stretching
+			? GpuHost.present(this.areaViewport.data, this.areaViewport.width, this.areaViewport.height, this.stretchX,
+				this.stretchY, this.stretchW, this.stretchH, window.getWidth(), window.getHeight())
+			: GpuHost.present(this.areaViewport.data, this.areaViewport.width, this.areaViewport.height, this.layout.vpScreenX,
+				this.layout.vpScreenY, this.areaViewport.width, this.areaViewport.height, window.getWidth(), window.getHeight());
+		if (!handedOver && this.screenGraphics != null) {
 			if (this.stretching) {
 				this.drawStretched(this.areaViewport, this.screenGraphics);
 			} else {
@@ -18730,7 +18754,8 @@ public class Client extends GameShell implements PixMap.Target {
 		return (DisplaySettings.stretched() ? 1 : 0)
 			| (DisplaySettings.stretchAspect() ? 2 : 0)
 			| (DisplaySettings.stretchInteger() ? 4 : 0)
-			| (this.wantMode == Layout.FIXED ? 8 : 0);
+			| (this.wantMode == Layout.FIXED ? 8 : 0)
+			| (GpuHost.installed() ? 16 : 0);
 	}
 
 	private void applyScale(int w, int h) {
@@ -18739,7 +18764,11 @@ public class Client extends GameShell implements PixMap.Target {
 		// already use the whole window, and what they want instead is the game scale.
 		boolean phone = w < Layout.FIXED_W || h < Layout.FIXED_H;
 		boolean stretch = DisplaySettings.stretched() && this.wantMode == Layout.FIXED;
-		boolean want = phone || stretch;
+		// OR HANDED TO THE GPU PLUGIN (DeathPlateau-Bugs#131). Its window takes one finished frame,
+		// and this is the path that assembles the fixed layout into one: every area copied into
+		// frameBuffer, then presentScaled hands that over instead of drawing it.
+		boolean gpu = GpuHost.installed() && this.wantMode == Layout.FIXED;
+		boolean want = phone || stretch || gpu;
 		int options = this.scaleOptions();
 		if (want == this.scaled && w == this.scaleForW && h == this.scaleForH && options == this.scaleForOptions) {
 			return;
@@ -18760,7 +18789,11 @@ public class Client extends GameShell implements PixMap.Target {
 		// How big, and what shape. See the note on this method for why the order is this one.
 		int sw;
 		int sh;
-		if (!phone && DisplaySettings.stretchInteger()) {
+		if (gpu && !phone && !stretch) {
+			// The frame at its own size, centred, as fixed mode puts it without the GPU.
+			sw = Layout.FIXED_W;
+			sh = Layout.FIXED_H;
+		} else if (!phone && DisplaySettings.stretchInteger()) {
 			// Whole multiples only. Never below 1: a window that cannot hold the frame once has no
 			// whole multiple to offer, and that window is the phone, which is handled above.
 			int k = Math.min(w / Layout.FIXED_W, h / Layout.FIXED_H);
@@ -18857,6 +18890,10 @@ public class Client extends GameShell implements PixMap.Target {
 			// null for the rest of the session and nothing would ever reach the window.
 			this.screenGraphics = this.acquireGraphics();
 		}
+		if (this.frameBuffer != null && this.scaleW > 0 && GpuHost.present(this.frameBuffer, Layout.FIXED_W, Layout.FIXED_H,
+			this.scalePadX, this.scalePadY, this.scaleW, this.scaleH, this.scaleForW, this.scaleForH)) {
+			return;
+		}
 		if (this.scaledArea == null || this.frameBuffer == null || this.screenGraphics == null || this.scaleCols == null) {
 			return;
 		}
@@ -18941,7 +18978,7 @@ public class Client extends GameShell implements PixMap.Target {
 				// 0xFF00FF00, which is a negative int, so it is shifted back with >>> and not >>.
 				int rb = ((a & 0xFF00FF) * alpha + (b & 0xFF00FF) * rest) >>> 8 & 0xFF00FF;
 				int g = ((a & 0xFF00) * alpha + (b & 0xFF00) * rest) >>> 8 & 0xFF00;
-				dst[to + col] = rb | g;
+				dst[to + col] = rb | g | Pix2D.seeThrough(b, rest);
 			}
 		}
 	}
@@ -19068,7 +19105,7 @@ public class Client extends GameShell implements PixMap.Target {
 				// red and blue in one multiply, green in another - blendRect's arithmetic exactly.
 				int rb = ((a & 0xFF00FF) * alpha + (b & 0xFF00FF) * rest) >>> 8 & 0xFF00FF;
 				int g = ((a & 0xFF00) * alpha + (b & 0xFF00) * rest) >>> 8 & 0xFF00;
-				dst[to + col] = rb | g;
+				dst[to + col] = rb | g | Pix2D.seeThrough(b, rest);
 			}
 		}
 	}

@@ -988,6 +988,8 @@ public class World3D {
 			r = MAX_DISTANCE;
 		}
 		distance = r;
+		// Models out as far as the ground: the same far clip as method311's, 3500 at 25 tiles.
+		Model.farClip = 3500 + (r - MIN_DISTANCE) * 128;
 		field1068 = new boolean[8][32][r * 2 + 1][r * 2 + 1];
 		boolean[][][][] var6 = new boolean[9][32][r * 2 + 3][r * 2 + 3];
 		for (int var7 = 128; var7 <= 384; var7 += 32) {

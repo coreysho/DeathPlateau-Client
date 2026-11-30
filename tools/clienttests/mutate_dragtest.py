@@ -53,8 +53,8 @@ MUTS = [
 		this.offsetY = offsetY;''', ''),
     # A fill that moves while its border does not is a box drawn in two places.
     (GRAPHICS, 'a filled rectangle drawn unmoved while everything round it moves',
-     '		Pix2D.fillRect(height, this.ty(y), colour, width, this.tx(x));',
-     '		Pix2D.fillRect(height, y, colour, width, x);'),
+     '		Pix2D.fillRect(height, this.ty(y), colour & 0xFFFFFF, width, this.tx(x));',
+     '		Pix2D.fillRect(height, y, colour & 0xFFFFFF, width, x);'),
 
     # --- the bounds the hit test uses -------------------------------------------------------
     (GRAPHICS, 'the bounds never reset, so they grow to cover everything ever drawn',
@@ -64,9 +64,9 @@ MUTS = [
 		this.bottom = Integer.MIN_VALUE;''', ''),
     (GRAPHICS, 'the bounds recorded before the offset, so the grab area stays behind',
      '''		this.mark(this.tx(x), this.ty(y), width, height);
-		Pix2D.fillRect(height, this.ty(y), colour, width, this.tx(x));''',
+		Pix2D.fillRect(height, this.ty(y), colour & 0xFFFFFF, width, this.tx(x));''',
      '''		this.mark(x, y, width, height);
-		Pix2D.fillRect(height, this.ty(y), colour, width, this.tx(x));'''),
+		Pix2D.fillRect(height, this.ty(y), colour & 0xFFFFFF, width, this.tx(x));'''),
     # NOT MUTATED: hasBounds() returning true for an overlay that drew nothing cannot be
     # observed. The empty box is MAX_VALUE..MIN_VALUE, so the hit test rejects it either way -
     # x >= MAX_VALUE is false for every x. The guard is still right, and still cheap, but no

@@ -370,8 +370,8 @@ MUTS = [
      '''		this.font.drawString(left - 1, 0, top, text);''',
      '''		this.font.drawStringTag(0, left - 1, top, true, text);'''),
     (OVERLAY, '''the coloured pass shadowed as well, so an outline is also a shadow''',
-     '''		this.font.drawStringTag(colour, left, top, false, text);''',
-     '''		this.font.drawStringTag(colour, left, top, true, text);'''),
+     '''		this.font.drawStringTag(colour & 0xFFFFFF, left, top, false, text);''',
+     '''		this.font.drawStringTag(colour & 0xFFFFFF, left, top, true, text);'''),
     (OVERLAY, '''outlined text not centred, so a row sits off its tile''',
      '''		int centred = x - this.font.stringWidTag(text) / 2;
 		this.markText(centred, y, text);''',

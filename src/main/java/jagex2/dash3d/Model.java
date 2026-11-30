@@ -1617,12 +1617,22 @@ public class Model extends ModelSource {
 	}
 
 	@ObfuscatedName("LZYQDKJV.a(IIIIIIIII)V")
+	/**
+	 * The depth past which a model is not drawn, nor hit-tested for the menu. 377's is 3500, 27 tiles,
+	 * just past its 25-tile draw distance; World3D.init moves it out a tile at a time with a longer
+	 * draw distance, as it moves the ground's far clip. It stayed at 3500 when the draw distance went
+	 * to 52, so out past 27 tiles the ground was drawn and everything standing on it was not - walls,
+	 * trees, houses and people gone, a bare field to the horizon (seen against the GPU plugin's
+	 * picture of the same view, DeathPlateau-Bugs#131).
+	 */
+	public static int farClip = 3500;
+
 	public void method381(int arg0, int arg1, int arg2, int arg3, int arg4, int arg5, int arg6, int arg7, int arg8) {
 		int var10 = arg4 * arg7 - arg3 * arg5 >> 16;
 		int var11 = arg1 * arg6 + arg2 * var10 >> 16;
 		int var12 = this.field1218 * arg2 >> 16;
 		int var13 = var11 + var12;
-		if (var13 <= 50 || var11 >= 3500) {
+		if (var13 <= 50 || var11 >= farClip) {
 			return;
 		}
 		int var14 = arg3 * arg7 + arg4 * arg5 >> 16;
