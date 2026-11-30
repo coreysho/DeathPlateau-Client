@@ -195,13 +195,18 @@ public class AtomicSaveTest {
 
 	/** The child side of killed(): saves a file with a numbered line, as fast as it can, until killed. */
 	static void writer(File target, boolean secret) throws Exception {
-		System.out.println("writing");
-		System.out.flush();
 		StringBuilder body = new StringBuilder();
 		for (int i = 0; i < 200; i++) {
 			body.append("padding.").append(i).append("=the rest of a settings file\n");
 		}
-		for (int n = 0;; n++) {
+		// "writing" only once the first save is done: a kill before it finds no file at all, which is
+		// right (nothing was ever saved) and not what this asks about - a file that was there must stay
+		// whole. A secret's save syncs to the disk, slow enough on a busy machine for the first kill to
+		// land before it.
+		AtomicFile.write(target, ("count=0\n" + body + "end=yes\n").getBytes(StandardCharsets.UTF_8), secret);
+		System.out.println("writing");
+		System.out.flush();
+		for (int n = 1;; n++) {
 			AtomicFile.write(target, ("count=" + n + "\n" + body + "end=yes\n").getBytes(StandardCharsets.UTF_8), secret);
 		}
 	}
