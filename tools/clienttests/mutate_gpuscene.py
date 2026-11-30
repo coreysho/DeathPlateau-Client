@@ -46,6 +46,12 @@ MUTS = [
      '\t\t\tGpuHost.setDrawDistance(want);\n', ''),
     (PLUGIN, 'a profile switch won by the plugin\'s old setting',
      '\t\tif (now != this.seenDistance) {\n', '\t\tif (now != this.seenDistance && this.drawDistance.equals(this.seenSetting)) {\n'),
+    # AT MOST BUILD_BUDGET CHUNKS A FRAME
+    (SCENE, 'every changed chunk built in one frame again (all their meshes in memory at once)',
+     '\t\t\tif (i < BUILD_BUDGET) {\n', '\t\t\tif (true) {\n'),
+    (SCENE, 'the far chunks built before the camera\'s own',
+     'return Math.max(Math.abs(a[0] - ccx), Math.abs(a[1] - ccz)) - Math.max(Math.abs(b[0] - ccx), Math.abs(b[1] - ccz));',
+     'return Math.max(Math.abs(b[0] - ccx), Math.abs(b[1] - ccz)) - Math.max(Math.abs(a[0] - ccx), Math.abs(a[1] - ccz));'),
 ]
 
 

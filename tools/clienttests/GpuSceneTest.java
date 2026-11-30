@@ -127,6 +127,27 @@ public class GpuSceneTest {
 		prepare.invoke(gpu, makeFrame.newInstance(), scene, 50 * 128, -600, 45 * 128, 0, 300, 3, 25, 512, 256, 167, 0, 0, 512, 334);
 		check("a chunk is built once and kept while nothing on it changes (" + built + " builds)", built > 0
 			&& (Integer) get(chunk, "version") == built, "now " + get(chunk, "version"));
+		// AT MOST BUILD_BUDGET CHUNKS A FRAME (#137, #146): a fresh scene builds the nearest first and the
+		// rest over the next frames, so their meshes never all sit in memory at once.
+		Object fresh = make.newInstance();
+		Field rebuiltField = gs.getDeclaredField("rebuilt");
+		rebuiltField.setAccessible(true);
+		Field budgetField = gs.getDeclaredField("BUILD_BUDGET");
+		budgetField.setAccessible(true);
+		int budget = budgetField.getInt(null);
+		prepare.invoke(fresh, makeFrame.newInstance(), scene, 50 * 128, -600, 45 * 128, 0, 300, 3, 25, 512, 256, 167, 0, 0, 512, 334);
+		int first = rebuiltField.getInt(fresh);
+		Object[] freshChunks = (Object[]) get(fresh, "chunks");
+		check("a fresh scene builds at most " + budget + " chunks in its first frame (" + first + ")", first == budget, "");
+		check("the camera's own chunk among them", (Integer) get(freshChunks[6 * 13 + 5], "version") == 1, "");
+		int frames = 1, more;
+		do {
+			prepare.invoke(fresh, makeFrame.newInstance(), scene, 50 * 128, -600, 45 * 128, 0, 300, 3, 25, 512, 256, 167, 0, 0, 512, 334);
+			more = rebuiltField.getInt(fresh);
+			frames++;
+		} while (more > 0 && frames < 50);
+		check("and the rest over the next frames (" + frames + " in all), then nothing more", more == 0 && frames > 2 && frames < 20, "");
+
 		Field again = gs.getDeclaredField("rebuildAll");
 		again.setAccessible(true);
 		again.setBoolean(gpu, true);

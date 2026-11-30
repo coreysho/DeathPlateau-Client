@@ -236,6 +236,8 @@ final class GpuScene {
 		/** Counts rebuilds, so the render thread knows when its copy on the GPU is old. */
 		int version;
 		final List<Moving> moving = new ArrayList<Moving>();
+		/** Emptied while it waits its turn to be built (prepare's BUILD_BUDGET). */
+		boolean waiting;
 		/** The point lights standing on it (DeathPlateau-Bugs#146, phase 2), LIGHT floats each. */
 		final List<float[]> lights = new ArrayList<float[]>();
 	}
@@ -250,6 +252,11 @@ final class GpuScene {
 	 * game's own light (L = 96 + slope, over 128) puts it.
 	 */
 	static final float LIGHT_SCALE = 1.5f;
+
+	/** The most chunks built in one frame (see prepare). */
+	static final int BUILD_BUDGET = 8;
+	/** prepare's scratch: the near chunks whose contents changed, as { cx, cz, fingerprint }. */
+	private final List<int[]> stale = new ArrayList<int[]>();
 
 	/** Where the underground begins, in world tiles north: every cave, crypt and dungeon is past it. */
 	static final int UNDERGROUND_Z = 6400;
@@ -553,6 +560,7 @@ final class GpuScene {
 		this.loZ = Math.max(0, ctz - reach);
 		this.hiZ = Math.min(TILES, ctz + reach);
 		this.rebuilt = 0;
+		this.stale.clear();
 		for (int cx = 0; cx < CHUNKS; cx++) {
 			for (int cz = 0; cz < CHUNKS; cz++) {
 				Chunk c = this.chunks[cx * CHUNKS + cz];
@@ -562,10 +570,38 @@ final class GpuScene {
 				}
 				int fp = this.fingerprint(scene, cx, cz);
 				if (fp != c.fingerprint) {
-					c.fingerprint = fp;
-					this.build(scene, cx, cz, c);
-					this.rebuilt++;
+					this.stale.add(new int[] { cx, cz, fp });
 				}
+			}
+		}
+		// AT MOST BUILD_BUDGET CHUNKS A FRAME, the nearest the camera first. Built all at once - a new
+		// region, or the plugin just switched on - every chunk's mesh sat on the Java side at the same
+		// moment, before any went to the graphics card and was let go: more than a 32-bit Java 8's
+		// 256 MB once HD made each vertex bigger (DeathPlateau-Bugs#137, #146). A few at a time, each
+		// batch is on the card and freed before the next. One still waiting draws nothing, not what it
+		// held before (the last region's ground, in the wrong place).
+		if (this.stale.size() > BUILD_BUDGET) {
+			final int ccx = camX >> 10, ccz = camZ >> 10;
+			java.util.Collections.sort(this.stale, new java.util.Comparator<int[]>() {
+
+				public int compare(int[] a, int[] b) {
+					return Math.max(Math.abs(a[0] - ccx), Math.abs(a[1] - ccz)) - Math.max(Math.abs(b[0] - ccx), Math.abs(b[1] - ccz));
+				}
+			});
+		}
+		for (int i = 0; i < this.stale.size(); i++) {
+			int[] w = this.stale.get(i);
+			Chunk c = this.chunks[w[0] * CHUNKS + w[1]];
+			if (i < BUILD_BUDGET) {
+				c.fingerprint = w[2];
+				this.build(scene, w[0], w[1], c);
+				this.rebuilt++;
+			} else if (!c.waiting) {
+				c.built = new Target();                     // nothing, until its turn comes
+				c.version++;
+				c.moving.clear();
+				c.lights.clear();
+				c.waiting = true;
 			}
 		}
 
@@ -657,6 +693,7 @@ final class GpuScene {
 		c.version++;
 		c.moving.clear();
 		c.lights.clear();
+		c.waiting = false;
 		this.seen.clear();
 		for (int level = 0; level < 4; level++) {
 			Square[][] squares = scene.field1018[level];
