@@ -826,6 +826,74 @@ pile you throw (darts, knives, throwing axes, javelins, chinchompas). The slots 
 weapons are generated from the content by `tools/ammo/make_ammo.py`. A toxic blowpipe shows its
 darts as its last Check said, because the server does not send the darts varp.
 
+### Fight Cave, Castle Wars and Duel Arena, in detail
+
+Three minigame plugins, each checked against the content before it was built.
+
+**Fight Cave** is RuneLite's wave overlay: "Current wave" and "Next wave", each monster as `2x Ket-Zek -
+Level 360`, and a choice of either or both. The server does not send the wave, and the cave is an
+instance, so the wave comes from the game's own `Wave N` chat line and the lines in and out say
+whether you are inside. The monsters are worked out the way the content spawns them - greedy
+subtraction over thresholds 1, 3, 7, 15 and 31 - rather than copied from Old School's table; the test
+checks the result against the wiki cells the content itself was checked against. RuneLite's prayer
+helper for TzTok-Jad is not here, nor anything else about prayer.
+
+**Castle Wars** reads what the game's own Castle Wars overlays read: the two sides' varps (score in
+the top byte, standard two bits under it) and the timer varp, all three already sent. The team is not
+sent, but the hooded cloak a waiting room puts on you is, and cannot be taken off inside. The timer
+counts whole minutes; once one turns over in front of you the box counts to the second. Your own
+captures and kills show only on a server that sends `castlewars_main`.
+
+**Duel Arena** sets out the rules from the `dueloptions` varp in the 2006 screen's own words, No
+Forfeit and No Movement in red, ending with what you may still fight with. After you press Accept it
+remembers their stake and the rules, and if either changes it says exactly what - "Coins: 5,000,000 now
+500,000" - with a notification, and keeps saying it through the confirm screen. Your own stake is not
+watched: only you can change it. Wins and losses come from the game's result lines, counted only in
+the arenas; the game says nothing when you forfeit, so a forfeit is the trapdoor's question followed by
+leaving with no other result. The record is saved per account and can be reset from the plugin's page.
+### Hunter, Implings and Pyramid Plunder, in detail
+
+All three are RuneLite's plugins of the same name, and none needs anything new from the API.
+
+**Hunter** draws RuneLite's pie on every trap you set: yellow while it is open (its fill turning
+red in the last quarter), red once it has sprung empty, green with something in it, a whole orange
+circle in the tick it spends shutting. The pie runs down over this game's own trap time - 200
+ticks from the trap's last change, after which it falls over - not RuneLite's fixed minute. Which
+traps are yours comes from the server's five trap varps when it sends them (`ctx.isVarpSent`), and
+otherwise RuneLite's way: the trap that appears on, or beside, the tile you knelt on when "You begin
+setting up the trap." arrived. RuneLite's one notification is for maniacal monkeys, which this game
+does not have, so it is offered for every trap: off by default, it says when one of yours catches
+something or comes up empty. The trap states are listed by id in `HunterTraps`, and
+`run_huntertest.py` checks them against the content's own list.
+
+**Implings** marks implings by type - the tile and the name, in RuneLite's colour for each - with
+None, Highlight or Notify per type and RuneLite's defaults (dragon and lucky highlighted). Notify
+says "Baby impling is in the area" when one more of that type comes into view. Show spawn
+locations labels Puro-Puro's 51 fixed impling spawns, read from the maze's own map. There is no
+crystal impling in this game and no minimap drawing for plugins, so neither is offered.
+
+**Pyramid Plunder** reads the run from its two varps, which the content already sends: a box with
+the pharaoh's sceptre and the time left, red under the warning you set, its tooltip the room and
+the Thieving level it needs. The time is counted to the tick from the moment the half-minute count
+goes down. It outlines the urns (not emptied, no snake found), the Grand Gold Chest (shut) and the
+sarcophagus (not yet emptied) from the room you choose on; the tomb doors still locked and not
+already found to lead nowhere; and the spear trap into the room you are up to, until you are
+through it. There is no on-screen game timer here to hide, so RuneLite's Hide default timer is not
+offered.
+### Kingdom of Miscellania and the Warriors' Guild, in detail
+
+**Kingdom of Miscellania** is RuneLite's plugin: a box reading your approval as a percentage while
+you stand in the kingdom, its tooltip the approval out of 127 and the coffer, and RuneLite's three
+settings for a chat line at login when either is low. The coffer is sent by the server; the
+approval is not yet, so until it is the box shows what Advisor Ghrim or the quest journal last said,
+aged by the kingdom's own daily decay, and says so. The coffer tops out at 5,000,000 here, as it did
+before Royal Trouble.
+
+**Warriors' Guild** has no RuneLite plugin of its own. In a cyclops room it shows two boxes: your
+tokens, and a countdown to the next ten the room takes, counted from the game's own "10 of your
+tokens crumble away." An Attack cape takes nothing, so it has no countdown. The cyclopes in the
+room and any animated armour can be outlined.
+
 ## Restyling the right-click menu
 
 Level 6. From a `MenuBuilt` handler, a plugin can draw one row in another colour and move one row
@@ -1077,6 +1145,16 @@ are small enough that a jar of their own would be more ceremony than code:
 | Inventory tags | no | RuneLite's: shift and right-click an item to tag it into one of six coloured groups, drawn as an outline, an underline or a fill. |
 | Attack styles | no | RuneLite's: the style you fight with and the skills it trains, a warning for a skill you chose not to train, and those styles taken off the combat tab if you like. |
 | Ammo | no | RuneLite's: the arrows, bolts or thrown weapon you have worn and how many are left, on the info box row. |
+| Fight Cave | no | RuneLite's wave overlay: the wave you are on and the next one's monsters with their levels. No prayer helper. |
+| Castle Wars | no | Your team, the time left, each side's captures and standard, and a notice when your game starts. |
+| Duel Arena | no | The duel's rules set out on the confirm screen, a warning when their stake or a rule changes after you accepted, and your wins and losses. |
+| Runecraft | no | RuneLite's: the Abyss's rifts boxed and named by their rune, a switch per rift, the outer ring's ways in, the essence in each pouch and the fills before it wears, and the Dark mage marked while a pouch needs mending. |
+| Blast furnace | no | RuneLite's: the ores and bars in the machine, the belt and the bar dispenser coloured for load-ore and take-bars, the Foreman's ten minutes on the info box row, and a notice as bars come out. |
+| Hunter | no | RuneLite's: a timer on each trap you set, coloured open, full, empty or shutting, running down to when it falls over. |
+| Implings | no | RuneLite's: implings marked by type in a colour each, a notice when one you chose appears, and Puro-Puro's spawn points. |
+| Pyramid Plunder | no | RuneLite's: the time left in a run on the info box row, and outlines on the urns, chest, sarcophagus, doors and spear trap still worth your time. |
+| Kingdom of Miscellania | no | RuneLite's: your kingdom's approval and coffer on the info box row while you are in Miscellania, and a chat line at login when either is below a threshold. |
+| Warriors' Guild | no | Your warrior guild tokens and the time until the next ten crumble away in the cyclops rooms, with the cyclopes and animated armour outlined. |
 
 The first five were client features and are on because turning them off would change what
 existing players see. The other six are additions and start off: an addition that turns itself

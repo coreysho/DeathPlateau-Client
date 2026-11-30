@@ -99,6 +99,20 @@ public final class PluginManager {
 		// Combat round: RuneLite's Attack Styles and Ammo.
 		"jagex2.client.plugin.builtin.AttackStylesPlugin",
 		"jagex2.client.plugin.builtin.AmmoPlugin",
+		// Arena round: RuneLite's Fight Cave waves, Castle Wars and the Duel Arena.
+		"jagex2.client.plugin.builtin.FightCavePlugin",
+		"jagex2.client.plugin.builtin.CastleWarsPlugin",
+		"jagex2.client.plugin.builtin.DuelArenaPlugin",
+		// Runecraft round: RuneLite's Runecraft and Blast Furnace.
+		"jagex2.client.plugin.builtin.RunecraftPlugin",
+		"jagex2.client.plugin.builtin.BlastFurnacePlugin",
+		// Hunter round: RuneLite's Hunter, Implings and Pyramid Plunder.
+		"jagex2.client.plugin.builtin.HunterPlugin",
+		"jagex2.client.plugin.builtin.ImplingsPlugin",
+		"jagex2.client.plugin.builtin.PyramidPlunderPlugin",
+		// Kingdom round: RuneLite's Kingdom of Miscellania, and the Warriors' Guild token timer.
+		"jagex2.client.plugin.builtin.KingdomPlugin",
+		"jagex2.client.plugin.builtin.WarriorsGuildPlugin",
 		// In src/gpu/java with LWJGL (DeathPlateau-Bugs#131). Loaded by name like the rest, so a build
 		// without it - every test runner that compiles src/main/java alone - just has no GPU row.
 		"jagex2.client.plugin.builtin.GpuPlugin"

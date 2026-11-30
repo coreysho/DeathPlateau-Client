@@ -129,6 +129,16 @@ jobs:
           - inventorytags
           - attackstyles
           - ammo
+          - fightcave
+          - castlewars
+          - duelarena
+          - runecraft
+          - blastfurnace
+          - hunter
+          - implings
+          - pyramidplunder
+          - kingdom
+          - warriorsguild
           - gpunatives
           - gpuscene
           - filestream
