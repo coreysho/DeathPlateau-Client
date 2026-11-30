@@ -197,6 +197,9 @@ public class HdSceneTest {
 			fhd.contains("colour = vec4(hdTexel(vec3(") && fhd.contains("    int s = 0;\n"), "");
 		check("and keeps the plain shader's fog and see-through", fhd.contains("fog.y > fog.x") && fhd.contains("colour.a = alpha;"), "");
 		check("the plain shaders are untouched by it", !f.contains("hdLight") && !v.contains("unlitColour"), "");
+		check("HD's fog fades into the sky's colour, not to black",
+			fhd.contains("colour.rgb = mix(colour.rgb, fogColour, clamp((tiles - fog.x) / (fog.y - fog.x), 0.0, 1.0));")
+				&& !fhd.contains("colour.rgb *= 1.0 - clamp((tiles - fog.x)"), "");
 		String shadow = (String) staticField("FRAGMENT_SHADOW");
 		check("the gaps in a textured face (between leaves, between slats) cast no shadow",
 			shadow.contains("if (texelFetch(texels, ivec3(p, tex), 0).r == 0u) discard;"), "");

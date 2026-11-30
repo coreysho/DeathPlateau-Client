@@ -708,6 +708,34 @@ public class GpuPluginLive extends CourseCam {
 			100.0 * changed / Math.max(1, inside), flatSum / Math.max(1, inside), hdSum / Math.max(1, inside)),
 			changed > inside / 100 && hdSum < flatSum, "");
 		set(hdPlugin, "shadows", "Medium");
+
+		// THE SKY (phase 3): towards the horizon at the longest draw distance, past the world's edge
+		// there is sky under HD - the colour the fog fades into - where GPU shows the black void.
+		int pitchWas = pinPitch, zoomWas = pinZoom;
+		pinPitch = 160;
+		pinZoom = -1800;
+		distance(52);
+		waitFrames(40);
+		BufferedImage far = screen();
+		ImageIO.write(far, "png", new File(out, "hd-far.png"));
+		int skyRgb = jagex2.client.plugin.PluginConfig.parseColour((String) field(hdPlugin, "skyColour"));
+		long skyPixels = 0, black = 0, top = 0;
+		for (int y = 4; y < 40; y++) {
+			for (int x = 4; x < 512; x++) {
+				int c = far.getRGB(x, y) & 0xFFFFFF;
+				top++;
+				int d = Math.max(Math.abs((c >> 16 & 255) - (skyRgb >> 16 & 255)),
+					Math.max(Math.abs((c >> 8 & 255) - (skyRgb >> 8 & 255)), Math.abs((c & 255) - (skyRgb & 255))));
+				skyPixels += d < 12 ? 1 : 0;
+				black += luma(c) < 4 ? 1 : 0;
+			}
+		}
+		check(String.format("past the world's edge is the sky, not the black void (top of the view: %.0f%% sky, %.1f%% black)",
+			100.0 * skyPixels / top, 100.0 * black / top), skyPixels > top / 20 && black < top / 100, "");
+		distance(25);
+		pinPitch = pitchWas;
+		pinZoom = zoomWas;
+		waitFrames(20);
 		facing();
 
 		setOn(pm, hdEntry, false);

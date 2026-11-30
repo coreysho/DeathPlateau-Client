@@ -58,6 +58,9 @@ MUTS = [
      '\t\treturn sceneBaseZ + (camZ >> 7) >= UNDERGROUND_Z;\n', '\t\treturn false;\n'),
     (SCENE, 'a colour lit in RGB from its full lightness again (sand turns beige)',
      'float lit = clamp(float(hsl & 127) * hdLevel(l), 2.0, 126.0);', 'float lit = clamp(float(hsl & 127), 2.0, 126.0);'),
+    (SCENE, 'HD\'s fog fading to black again',
+     '"  if (fog.y > fog.x) colour.rgb = mix(colour.rgb, fogColour, clamp((tiles - fog.x) / (fog.y - fog.x), 0.0, 1.0));\\n")',
+     '"  if (fog.y > fog.x) colour.rgb *= 1.0 - clamp((tiles - fog.x) / (fog.y - fog.x), 0.0, 1.0);\\n")'),
 ]
 
 def main():

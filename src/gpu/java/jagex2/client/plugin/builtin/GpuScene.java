@@ -1340,7 +1340,10 @@ final class GpuScene {
 		+ "}\n";
 
 	static final String FRAGMENT_HD = FRAGMENT
-		.replace("out vec4 colour;\n", "out vec4 colour;\n" + HD_LIGHT)
+		.replace("out vec4 colour;\n", "out vec4 colour;\n" + HD_LIGHT + "uniform vec3 fogColour;\n")
+		// the fog fades into the sky rather than to black (black underground, where the sky is)
+		.replace("  if (fog.y > fog.x) colour.rgb *= 1.0 - clamp((tiles - fog.x) / (fog.y - fog.x), 0.0, 1.0);\n",
+			"  if (fog.y > fog.x) colour.rgb = mix(colour.rgb, fogColour, clamp((tiles - fog.x) / (fog.y - fog.x), 0.0, 1.0));\n")
 		// the unlit colour where there is one, lit here; the baked one otherwise
 		.replace("    int i = clamp(int(shade + 0.25), 0, 65535);\n"
 			+ "    colour = texelFetch(palette, ivec2(i & 255, i >> 8), 0);\n",
@@ -1370,6 +1373,9 @@ final class GpuScene {
 		final int shadowSize;
 		/** How strong the point lights are, 0 for none. */
 		final float pointStrength;
+		/** The sky behind the world and the fog's colour, red, green, blue 0-1; and the fog's depth in tiles. */
+		float[] sky = { 0.55f, 0.68f, 0.84f };
+		int fogTiles;
 
 		HdLight(float[] sunDir, float[] sunColour, float[] ambientColour, float brightness, boolean bakedShadows, int shadowSize,
 			float pointStrength) {
@@ -1498,7 +1504,13 @@ final class GpuScene {
 		glEnable(GL_SCISSOR_TEST);
 		glViewport(x, framebufferH - y - h, w, h);
 		glScissor(x, framebufferH - y - h, w, h);
-		glClearColor(0f, 0f, 0f, 1f);
+		HdLight skyLight = hd;
+		boolean skyBehind = skyLight != null && this.hdProgram != 0 && !f.underground;
+		if (skyBehind) {
+			glClearColor(skyLight.sky[0], skyLight.sky[1], skyLight.sky[2], 1f);
+		} else {
+			glClearColor(0f, 0f, 0f, 1f);
+		}
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 		glEnable(GL_DEPTH_TEST);
 		glDepthFunc(GL_LESS);
@@ -1512,7 +1524,7 @@ final class GpuScene {
 		glUniform3f(glGetUniformLocation(prog, "view"), f.vpW, f.vpH, f.zoom);
 		glUniform2f(glGetUniformLocation(prog, "centre"), f.centreX, f.centreY);
 		glUniform4i(glGetUniformLocation(prog, "reach"), f.camX >> 7, f.camZ >> 7, f.reach, f.topLevel);
-		int fogDepth = Math.max(0, Math.min(f.fogTiles, f.reach));
+		int fogDepth = Math.max(0, Math.min(light != null && this.drewHd ? Math.max(f.fogTiles, light.fogTiles) : f.fogTiles, f.reach));
 		glUniform2f(glGetUniformLocation(prog, "fog"), f.reach - fogDepth, f.reach);
 		glUniform1i(glGetUniformLocation(prog, "palette"), 0);
 		glUniform1i(glGetUniformLocation(prog, "texels"), 1);
@@ -1534,6 +1546,11 @@ final class GpuScene {
 				light.ambientColour[2] * sky * 1.08f);
 			glUniform1f(glGetUniformLocation(prog, "brightness"), light.brightness);
 			glUniform1f(glGetUniformLocation(prog, "lightScale"), LIGHT_SCALE);
+			if (f.underground) {
+				glUniform3f(glGetUniformLocation(prog, "fogColour"), 0f, 0f, 0f);
+			} else {
+				glUniform3f(glGetUniformLocation(prog, "fogColour"), light.sky[0], light.sky[1], light.sky[2]);
+			}
 			glUniform1f(glGetUniformLocation(prog, "bakedShadowStrength"), light.bakedShadows && !sunShadows ? 1f : 0f);
 			glUniform1i(glGetUniformLocation(prog, "shadows"), sunShadows ? 1 : 0);
 			glUniformMatrix4fv(glGetUniformLocation(prog, "lightMatrix"), false, this.lightMatrix);

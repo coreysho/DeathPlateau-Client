@@ -57,6 +57,14 @@ public final class HdPlugin extends Plugin {
 		description = "Torches, fires, candles and lamps light up what is around them. 100 is normal, 0 is off")
 	public int pointLights = 100;
 
+	@ConfigItem(keyName = "skyColour", name = "Sky colour", colour = true,
+		description = "The sky behind the world, and the colour distant things fade into")
+	public String skyColour = "8CAED6";
+
+	@ConfigItem(keyName = "fogDepth", name = "Fog",
+		description = "How many tiles at the edge of your draw distance fade into the sky. 0 is a hard edge")
+	public int fogDepth = 8;
+
 	/** The settings last handed to the scene, so a new light is made only when one changes. */
 	private int[] applied;
 
@@ -81,13 +89,17 @@ public final class HdPlugin extends Plugin {
 	/** The settings as a light for the scene; made again only when one of them changed. */
 	void apply() {
 		int[] now = { this.brightness, this.sunStrength, this.ambientStrength, this.sunHeight, this.sunDirection, shadowSize(this.shadows),
-			this.pointLights };
+			this.pointLights, jagex2.client.plugin.PluginConfig.parseColour(this.skyColour), this.fogDepth };
 		if (this.applied != null && java.util.Arrays.equals(now, this.applied)) {
 			return;
 		}
 		this.applied = now;
-		GpuScene.hd = light(this.brightness, this.sunStrength, this.ambientStrength, this.sunHeight, this.sunDirection,
+		GpuScene.HdLight light = light(this.brightness, this.sunStrength, this.ambientStrength, this.sunHeight, this.sunDirection,
 			shadowSize(this.shadows), this.pointLights);
+		int rgb = jagex2.client.plugin.PluginConfig.parseColour(this.skyColour);
+		light.sky = new float[] { (rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f };
+		light.fogTiles = clamp(this.fogDepth, 0, 20);
+		GpuScene.hd = light;
 	}
 
 	/**
