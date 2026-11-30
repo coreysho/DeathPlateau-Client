@@ -7485,6 +7485,10 @@ public class Client extends GameShell implements PixMap.Target {
 								this.out.p1isaac(7);
 								this.out.p8(JString.toBase37(this.socialInput));
 							}
+
+							if (this.socialInputType == PLUGIN_INPUT && this.plugins != null) {
+								this.plugins.onTextInput(this.socialInput); // Friend Notes (API 18): a plugin's question answered
+							}
 						}
 					} else if (this.chatbackInputOpen == 1) {
 						// "Enter amount": digits, plus one k/m/b suffix (and one '.', for "1.5m")
@@ -15586,6 +15590,7 @@ public class Client extends GameShell implements PixMap.Target {
 				var4--;
 			}
 			this.addPluginNameOptions(this.friendName[var4], this.friendName[var4], 0);
+			this.addPluginFriendOptions(this.friendName[var4], false); // Friend Notes (API 18): "Add Note"
 			this.menuOption[this.menuSize] = "Remove @whi@" + this.friendName[var4];
 			this.menuAction[this.menuSize] = 775;
 			this.menuSize++;
@@ -15594,6 +15599,7 @@ public class Client extends GameShell implements PixMap.Target {
 			this.menuSize++;
 			return true;
 		} else if (var4 >= 401 && var4 <= 500) {
+			this.addPluginFriendOptions(arg0.text, true); // Friend Notes (API 18): "Add Note"
 			this.menuOption[this.menuSize] = "Remove @whi@" + arg0.text;
 			this.menuAction[this.menuSize] = 859;
 			this.menuSize++;
@@ -19461,6 +19467,37 @@ public class Client extends GameShell implements PixMap.Target {
 			this.menuParamC[this.menuSize] = comId;
 			this.pluginItemRows.add(new int[] { comId, slot, obj, count });
 			this.pluginItemWords.add(row);
+			this.menuSize++;
+		}
+	}
+
+	// ---- Friend Notes (API 18): a plugin's rows on a name in the friends or ignore list, and a plugin's
+	// question in the client's own input box (the one "Enter name of friend to add to list" uses).
+
+	/** socialInputType for a box a plugin opened (PluginContext.openTextInput); 1 to 6 are the game's. */
+	public static final int PLUGIN_INPUT = 7;
+
+	/** How long a line that box takes: the 80 its key handler already allows every social input. */
+	public static final int PLUGIN_INPUT_MAX = 80;
+
+	/**
+	 * One row per word the running plugins asked for on this name in the friends or ignore list
+	 * (FriendMenuOpening). Made as Lookup's rows are, PLUGIN_NAME_ACTION and the name in
+	 * pluginMenuNames, so choosing one is a PlayerMenuOptionClicked and sends nothing.
+	 */
+	private void addPluginFriendOptions(String name, boolean ignoreList) {
+		if (this.plugins == null || name == null || name.length() == 0) {
+			return;
+		}
+		java.util.List<String> options = this.plugins.friendMenuOptions(name, ignoreList);
+		// the menu is stored bottom-to-top, so the first row a plugin asked for goes in last
+		for (int i = options.size() - 1; i >= 0 && this.menuSize < 400; i--) {
+			this.menuOption[this.menuSize] = options.get(i) + " @whi@" + name;
+			this.menuAction[this.menuSize] = PLUGIN_NAME_ACTION;
+			this.menuParamA[this.menuSize] = this.pluginMenuNames.size();
+			this.menuParamB[this.menuSize] = 0;
+			this.menuParamC[this.menuSize] = 0;
+			this.pluginMenuNames.add(name);
 			this.menuSize++;
 		}
 	}

@@ -113,6 +113,9 @@ public final class PluginManager {
 		// Kingdom round: RuneLite's Kingdom of Miscellania, and the Warriors' Guild token timer.
 		"jagex2.client.plugin.builtin.KingdomPlugin",
 		"jagex2.client.plugin.builtin.WarriorsGuildPlugin",
+		// Notes round: RuneLite's Friend Notes and Notes.
+		"jagex2.client.plugin.builtin.FriendNotesPlugin",
+		"jagex2.client.plugin.builtin.NotesPlugin",
 		// In src/gpu/java with LWJGL (DeathPlateau-Bugs#131). Loaded by name like the rest, so a build
 		// without it - every test runner that compiles src/main/java alone - just has no GPU row.
 		"jagex2.client.plugin.builtin.GpuPlugin"
@@ -946,6 +949,7 @@ public final class PluginManager {
 		}
 		entry.plugin.clearOverlays();
 		entry.plugin.clearInfoBoxes();
+		this.ctx.cancelTextInput(entry.plugin); // Friend Notes (API 18): its open question goes with it
 		this.rebuildOverlays();
 	}
 
@@ -1530,6 +1534,10 @@ public final class PluginManager {
 		/** Fairy rings (level 15): ConfigList.searchAsYouType, read on the game thread. */
 		public final boolean searchAsYouType;
 
+		/** Notes (level 18): ConfigList.textArea, and the text the plugin has for it. */
+		public final boolean textArea;
+		public final String textAreaText;
+
 		private final ConfigList list;
 
 		PanelSnapshot(Entry entry, Plugin.Panel panel) {
@@ -1553,6 +1561,14 @@ public final class PluginManager {
 			this.searchHint = hint;
 			this.searchText = text == null ? "" : text;
 			this.searchAsYouType = hint != null && panel.list.searchAsYouType();
+			this.textArea = panel.list.textArea();
+			String note = this.textArea ? panel.list.textAreaText() : null;
+			this.textAreaText = note == null ? "" : note;
+		}
+
+		/** Notes (level 18): the box's text after the player changed it. CALL ON THE GAME THREAD. */
+		public void typeText(String text) {
+			this.list.onTextArea(text == null ? "" : text);
 		}
 
 		/** Enter in the search box. CALL ON THE GAME THREAD. */
@@ -1871,5 +1887,33 @@ public final class PluginManager {
 			}
 		}
 		return false;
+	}
+
+	// ---- Friend Notes (API 18): rows on a name in the friends or ignore list, and a plugin's question.
+
+	/**
+	 * The rows the running plugins want on this name's menu in the friends or ignore list, top
+	 * first: a {@link jagex2.client.plugin.event.FriendMenuOpening} is posted and whatever was added
+	 * to it is handed back. Asked by the client while it builds the menu over the name.
+	 */
+	public List<String> friendMenuOptions(String name, boolean ignoreList) {
+		if (this.idle() || name == null || name.length() == 0) {
+			return Collections.<String>emptyList();
+		}
+		jagex2.client.plugin.event.FriendMenuOpening event = new jagex2.client.plugin.event.FriendMenuOpening(name, ignoreList);
+		this.bus.post(event);
+		return event.rows();
+	}
+
+	/**
+	 * Enter in the client's input box while it was asking a plugin's question
+	 * (Plugin.openTextInput): the line typed goes to the plugin that asked, if it is still running.
+	 */
+	public void onTextInput(String text) {
+		try {
+			this.ctx.finishTextInput(text);
+		} catch (Throwable error) {
+			DevLog.log("PLUGIN", "a plugin's text input threw", error);
+		}
 	}
 }

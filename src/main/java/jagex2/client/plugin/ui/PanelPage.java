@@ -68,7 +68,7 @@ public final class PanelPage extends JPanel {
 
 		this.rows.setLayout(new BoxLayout(this.rows, BoxLayout.Y_AXIS));
 		this.rows.setBackground(Theme.BACKGROUND);
-		this.add(Sidebar.scroll(this.rows), BorderLayout.CENTER);
+		this.buildBody(Sidebar.scroll(this.rows)); // Notes (level 18): the rows, or a box of text
 
 		this.search.setBackground(Theme.ROW);
 		this.search.setForeground(Theme.TEXT);
@@ -190,6 +190,7 @@ public final class PanelPage extends JPanel {
 	void show(PluginManager.PanelSnapshot snapshot) {
 		this.snapshot = snapshot;
 		this.applySearch();
+		this.applyTextArea(); // Notes (level 18)
 		this.rebuild();
 	}
 
@@ -217,7 +218,7 @@ public final class PanelPage extends JPanel {
 			this.rows.add(this.buildTabs());
 		}
 
-		if (this.snapshot.rows.isEmpty()) {
+		if (this.snapshot.rows.isEmpty() && !this.snapshot.textArea) { // Notes: the box says it, not this
 			this.rows.add(Sidebar.leftStrip(Sidebar.wrappedLabel(this.snapshot.emptyMessage,
 				Theme.TEXT_DIM, Theme.FONT_SMALL, Theme.WIDTH - 36), 10, 10, 10, 10));
 		} else {
@@ -381,7 +382,8 @@ public final class PanelPage extends JPanel {
 	static String signature(PluginManager.PanelSnapshot snapshot) {
 		StringBuilder out = new StringBuilder(256);
 		out.append(snapshot.entry.key).append('/').append(snapshot.title).append('\t')
-			.append(snapshot.emptyMessage).append('\t').append(snapshot.selectedTab);
+			.append(snapshot.emptyMessage).append('\t').append(snapshot.selectedTab)
+			.append('\t').append(snapshot.textArea);
 		for (int i = 0; i < snapshot.tabTips.length; i++) {
 			out.append("\ntab ").append(snapshot.tabTips[i]).append(' ').append(pixels(snapshot.tabs[i]));
 		}
@@ -677,5 +679,196 @@ public final class PanelPage extends JPanel {
 				}
 			}
 		});
+	}
+
+	/*
+	 * Notes (level 18): a page that is one box of free text (ConfigList.textArea) - RuneLite's
+	 * Notes panel, a JTextArea that wraps at words, with Ctrl+Z and Ctrl+Y.
+	 *
+	 * BUILT ONCE AND KEPT, as the search box is: the rows are rebuilt whenever the plugin's numbers
+	 * move, and a box rebuilt with them would lose what was being typed. The text goes to the plugin
+	 * on the game thread a moment after the typing stops, and at once when the box loses focus -
+	 * RuneLite saves on focus lost alone, which loses a note to a client closed mid-sentence.
+	 */
+
+	private final JPanel body = new JPanel(new BorderLayout());
+	private javax.swing.JScrollPane rowsScroll;
+	private final JPanel notesBox = new JPanel(new BorderLayout());
+	private final javax.swing.JTextArea notes = new javax.swing.JTextArea();
+	private final javax.swing.undo.UndoManager notesUndo = new javax.swing.undo.UndoManager();
+
+	/** How long after the last key the text is handed over, in milliseconds. */
+	static final int NOTES_SAVE_DELAY = 600;
+
+	private final javax.swing.Timer notesTimer = new javax.swing.Timer(NOTES_SAVE_DELAY, new ActionListener() {
+
+		public void actionPerformed(ActionEvent event) {
+			PanelPage.this.flushNotes();
+		}
+	});
+
+	/** The page the box is showing, the snapshot to hand its text to, and the text it was last given. */
+	private String notesPage;
+	private PluginManager.PanelSnapshot notesTarget;
+	private String pluginNotesText;
+
+	/** Typed since the text was last handed over. */
+	private boolean notesDirty;
+
+	/** Set while the box is filled from the plugin, so that is not taken for typing. */
+	private boolean notesFilling;
+
+	/** The page body: the rows' scroll pane, and the box under the heading for a page that is one. */
+	private void buildBody(javax.swing.JScrollPane scroll) {
+		this.rowsScroll = scroll;
+		this.body.setBackground(Theme.BACKGROUND);
+		this.body.add(scroll, BorderLayout.CENTER);
+		this.add(this.body, BorderLayout.CENTER);
+
+		this.notes.setLineWrap(true);
+		this.notes.setWrapStyleWord(true);
+		this.notes.setTabSize(2);
+		this.notes.setFont(Theme.FONT);
+		this.notes.setForeground(Theme.TEXT);
+		this.notes.setCaretColor(Theme.TEXT);
+		this.notes.setBackground(Theme.ROW);
+		this.notes.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+		this.notesTimer.setRepeats(false);
+		// RuneLite's limit: every keystroke is an edit, and the default 100 undoes about a sentence
+		this.notesUndo.setLimit(500);
+		this.notes.getDocument().addUndoableEditListener(new javax.swing.event.UndoableEditListener() {
+
+			public void undoableEditHappened(javax.swing.event.UndoableEditEvent event) {
+				PanelPage.this.notesUndo.addEdit(event.getEdit());
+			}
+		});
+		this.notes.getInputMap().put(javax.swing.KeyStroke.getKeyStroke("control Z"), "Undo");
+		this.notes.getInputMap().put(javax.swing.KeyStroke.getKeyStroke("control Y"), "Redo");
+		this.notes.getActionMap().put("Undo", new javax.swing.AbstractAction("Undo") {
+
+			public void actionPerformed(ActionEvent event) {
+				if (PanelPage.this.notesUndo.canUndo()) {
+					PanelPage.this.notesUndo.undo();
+				}
+			}
+		});
+		this.notes.getActionMap().put("Redo", new javax.swing.AbstractAction("Redo") {
+
+			public void actionPerformed(ActionEvent event) {
+				if (PanelPage.this.notesUndo.canRedo()) {
+					PanelPage.this.notesUndo.redo();
+				}
+			}
+		});
+		this.notes.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+
+			public void insertUpdate(javax.swing.event.DocumentEvent event) {
+				this.typed();
+			}
+
+			public void removeUpdate(javax.swing.event.DocumentEvent event) {
+				this.typed();
+			}
+
+			public void changedUpdate(javax.swing.event.DocumentEvent event) {
+			}
+
+			private void typed() {
+				if (!PanelPage.this.notesFilling) {
+					PanelPage.this.notesDirty = true;
+					PanelPage.this.notesTimer.restart();
+				}
+			}
+		});
+		this.notes.addFocusListener(new java.awt.event.FocusAdapter() {
+
+			public void focusLost(java.awt.event.FocusEvent event) {
+				PanelPage.this.flushNotes();
+			}
+		});
+
+		javax.swing.JScrollPane pane = Sidebar.scroll(this.notes);
+		pane.getViewport().setBackground(Theme.ROW);
+		this.notesBox.setBackground(Theme.BACKGROUND);
+		this.notesBox.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+		this.notesBox.add(pane, BorderLayout.CENTER);
+	}
+
+	/** Hands what was typed to the plugin, on the game thread. */
+	private void flushNotes() {
+		this.notesTimer.stop();
+		final PluginManager.PanelSnapshot target = this.notesTarget;
+		if (!this.notesDirty || target == null) {
+			return;
+		}
+		this.notesDirty = false;
+		final String text = this.notes.getText();
+		this.manager.invokeOnClientThread(new Runnable() {
+
+			public void run() {
+				try {
+					target.typeText(text);
+				} catch (Throwable error) {
+					jagex2.client.DevLog.log("PLUGIN", "a panel's text box threw", error);
+				}
+			}
+		});
+	}
+
+	/** Shows the box for a page that is one, and fills it when the PLUGIN's text changed. */
+	private void applyTextArea() {
+		PluginManager.PanelSnapshot shown = this.snapshot;
+		boolean wanted = shown != null && shown.textArea;
+		String page = wanted ? shown.entry.key + "/" + shown.title : null;
+		if (page == null ? this.notesPage != null : !page.equals(this.notesPage)) {
+			// another page: what was typed for the last one goes to the last one first
+			this.flushNotes();
+			this.notesPage = page;
+			this.pluginNotesText = null;
+		}
+		boolean showing = this.notesBox.getParent() == this.body;
+		if (wanted != showing) {
+			this.body.removeAll();
+			if (wanted) {
+				this.body.add(this.rowsScroll, BorderLayout.NORTH);
+				this.body.add(this.notesBox, BorderLayout.CENTER);
+			} else {
+				this.body.add(this.rowsScroll, BorderLayout.CENTER);
+			}
+			this.body.revalidate();
+			this.body.repaint();
+		}
+		if (!wanted) {
+			return;
+		}
+		this.notesTarget = shown;
+		if (!shown.textAreaText.equals(this.pluginNotesText)) {
+			boolean first = this.pluginNotesText == null;
+			this.pluginNotesText = shown.textAreaText;
+			// Never over the player's typing: a plugin echoing back what it was handed is a tick
+			// behind the box, and writing that in would eat the letters typed since.
+			if (!this.notes.getText().equals(shown.textAreaText) && (first || !this.notesDirty && !this.notes.isFocusOwner())) {
+				this.notesFilling = true;
+				try {
+					this.notes.setText(shown.textAreaText);
+					this.notes.setCaretPosition(0);
+				} finally {
+					this.notesFilling = false;
+				}
+				this.notesDirty = false;
+				// a note put in by the plugin is where the history starts: Ctrl+Z cannot empty the box
+				this.notesUndo.discardAllEdits();
+			}
+		}
+	}
+
+	/** The box's text as it stands, for the previews and tests. */
+	String notesText() {
+		return this.notes.getText();
+	}
+
+	/** Puts text in the box as if typed, for the previews and tests. */
+	void typeNotes(String text) {
+		this.notes.setText(text);
 	}
 }

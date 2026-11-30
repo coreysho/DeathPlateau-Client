@@ -471,4 +471,23 @@ public abstract class Plugin {
 			}
 		}
 	}
+
+	// ---- Friend Notes (API 18): a line typed in by the player.
+
+	/**
+	 * Asks the player for a line of text in the client's own input box over the chat - the one
+	 * "Enter name of friend to add to list" uses - with {@code prompt} above it and {@code value}
+	 * already typed in, so an edit starts from what is there. Enter hands the line, as typed and
+	 * possibly empty, to {@code done} on the game thread.
+	 *
+	 * THE GAME'S BOX, NOT A NEW ONE: up to 80 characters, the keys it already takes (space to 'z'),
+	 * and it closes the way the game's own do. Nothing is sent to the server. If anything else
+	 * takes the box first - another "Enter name", a dialogue - the question is dropped and
+	 * {@code done} is never called; the same when this plugin stops.
+	 */
+	protected final void openTextInput(String prompt, String value, java.util.function.Consumer<String> done) {
+		if (this.ctx != null) {
+			this.ctx.openTextInput(this, prompt, value, done);
+		}
+	}
 }

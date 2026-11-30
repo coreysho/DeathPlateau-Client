@@ -225,6 +225,18 @@ package jagex2.client.plugin;
  *     plugin can tell a real 0 from a varp this server does not send. Ammo and Item charges read the
  *     blowpipe's darts and three items' charges from their varps when they are sent, and count
  *     from chat when they are not.</dd>
+ * <dt>18</dt><dd>Quality of life plugins ported in one round:
+ *     <ul>
+ *     <li>Friend Notes: {@link jagex2.client.plugin.event.FriendMenuOpening}, rows of a plugin's own
+ *         on a name in the friends or ignore list (chosen, they arrive as
+ *         {@link jagex2.client.plugin.event.PlayerMenuOptionClicked}); {@code ctx.getSocialListRows},
+ *         the names those lists show right now and where ({@link SocialListRow}, sidebar
+ *         coordinates, after the scroll); {@code ctx.getFriendNames}, the whole friends list or null
+ *         while it loads; and {@code Plugin.openTextInput}, a line typed into the game's own input
+ *         box over the chat (the "Enter name" one), handed back on Enter.</li>
+ *     <li>Notes: {@code ConfigList.textArea}, {@code textAreaText} and {@code onTextArea} - a page
+ *         that is one box of free text, as RuneLite's Notes panel is.</li>
+ *     </ul></dd>
  * </dl>
  */
 public final class PluginApi {
@@ -233,7 +245,7 @@ public final class PluginApi {
 	 * The highest API level this client provides. Compared against
 	 * {@link PluginDescriptor#apiLevel()} before a plugin is constructed.
 	 */
-	public static final int LEVEL = 17;
+	public static final int LEVEL = 18;
 
 	private PluginApi() {
 	}
