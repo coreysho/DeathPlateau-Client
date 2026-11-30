@@ -1288,7 +1288,7 @@ final class GpuScene {
 		+ "}\n"
 		+ "vec3 hdTint(vec3 l) {\n"
 		+ "  float y = dot(l, vec3(0.2126, 0.7152, 0.0722));\n"
-		+ "  return y > 0.001 ? mix(vec3(1.0), l / y, 0.45) : vec3(1.0);\n"
+		+ "  return y > 0.001 ? mix(vec3(1.0), l / y, 0.32) : vec3(1.0);\n"
 		+ "}\n"
 		// A COLOUR THE GAME'S WAY (World.method19, Model.method379): its lightness - the low 7 bits of
 		// the 16-bit HSL - times the light, read from the palette between the two nearest steps. In
@@ -1309,10 +1309,10 @@ final class GpuScene {
 		+ "vec3 hdWater(vec3 c) {\n"
 		+ "  vec3 n = length(nrm) > 0.001 ? normalize(nrm) : vec3(0.0, -1.0, 0.0);\n"
 		+ "  vec3 eye = normalize(-rel);\n"
-		+ "  float glint = pow(max(dot(reflect(-sunDir, n), eye), 0.0), 60.0) * sunShadow();\n"
+		+ "  float glint = pow(max(dot(reflect(-sunDir, n), eye), 0.0), 140.0) * sunShadow();\n"
 		+ "  float glance = pow(1.0 - max(dot(n, eye), 0.0), 4.0);\n"
 		+ "  vec3 sunTint = sunColour / max(0.001, dot(sunColour, vec3(0.2126, 0.7152, 0.0722)));\n"
-		+ "  return clamp(mix(c, fogColour, glance * 0.35) + sunTint * glint * 0.8 * min(1.0, length(sunColour) * 4.0), 0.0, 1.0);\n"
+		+ "  return clamp(mix(c, fogColour, glance * 0.35) + sunTint * glint * 0.45 * min(1.0, length(sunColour) * 4.0), 0.0, 1.0);\n"
 		+ "}\n"
 		// A texel: the game shades textures by scaling their colour, so the light scales it here.
 		+ "vec3 hdTexel(vec3 rgb) {\n"
