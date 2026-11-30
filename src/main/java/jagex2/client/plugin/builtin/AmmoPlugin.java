@@ -18,12 +18,12 @@ import jagex2.client.plugin.event.GameTick;
  * stackable objs in the categories the thrown combat tab is shown for.
  *
  * THE BLOWPIPE, which RuneLite's plugin does not have. Its darts are inside it - the player's
- * %blowpipe_darts - and this content does not send that varp, so the only time the client hears
- * how many there are is the Check message, "Darts: Rune dart x 1,432. Scales: ...", which loading
- * and unloading darts also print. The box shows that number and its tooltip says it is from the
- * last Check: a shot only sometimes uses a dart (an Ava's device saves some), so the client cannot
- * count them down itself. When the content marks the two varps transmit=yes, AmmoItems.DARTS_SENT
- * turns true on regenerating and the box reads them live instead.
+ * %blowpipe_darts and %blowpipe_dart_type. When the server sends those two varps (ctx.isVarpSent,
+ * API 17) the box reads them, exact and live. When it does not - a server from before they were
+ * transmit=yes - the only time the client hears how many there are is the Check message, "Darts:
+ * Rune dart x 1,432. Scales: ...", which loading and unloading darts also print. The box then shows
+ * that number and its tooltip says it is from the last Check: a shot only sometimes uses a dart (an
+ * Ava's device saves some), so the client cannot count them down itself.
  *
  * Nothing else: a box only while something in the hand or the ammo slot can be counted.
  */
@@ -31,7 +31,7 @@ import jagex2.client.plugin.event.GameTick;
 	name = "Ammo",
 	description = "Shows the ammo you have equipped, or your thrown weapon, and how many are left",
 	key = "ammo",
-	apiLevel = 15
+	apiLevel = 17
 )
 public final class AmmoPlugin extends Plugin {
 
@@ -92,7 +92,7 @@ public final class AmmoPlugin extends Plugin {
 	 * the ammo slot. A blowpipe counts its darts and nothing else - arrows left in the ammo slot
 	 * are not what it fires.
 	 */
-	Shown shown(int[] worn, int[] counts, int sentDarts, int sentDartType) {
+	Shown shown(int[] worn, int[] counts, boolean sent, int sentDarts, int sentDartType) {
 		if (worn == null || counts == null) {
 			return null;
 		}
@@ -102,7 +102,6 @@ public final class AmmoPlugin extends Plugin {
 			return new Shown(weapon, weaponCount, "");
 		}
 		if (holdsDarts(weapon)) {
-			boolean sent = AmmoItems.DARTS_SENT;
 			int darts = sent ? sentDarts : this.pipeDarts;
 			int type = sent ? sentDartType : this.pipeDart;
 			if (darts > 0 && type >= 0) {
@@ -195,7 +194,8 @@ public final class AmmoPlugin extends Plugin {
 				this.pipeDart = -1;
 				this.pipeDarts = -1;
 			}
-			shown = this.shown(this.ctx.getInvSlots(AmmoItems.WORN), this.ctx.getInvCounts(AmmoItems.WORN),
+			boolean sent = this.ctx.isVarpSent(AmmoItems.VARP_DARTS) && this.ctx.isVarpSent(AmmoItems.VARP_DART_TYPE);
+			shown = this.shown(this.ctx.getInvSlots(AmmoItems.WORN), this.ctx.getInvCounts(AmmoItems.WORN), sent,
 				this.ctx.getVarp(AmmoItems.VARP_DARTS), this.ctx.getVarp(AmmoItems.VARP_DART_TYPE));
 		}
 		if (shown == null) {

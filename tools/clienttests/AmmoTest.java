@@ -64,7 +64,13 @@ public class AmmoTest {
 
 	static AmmoPlugin.Shown shown(AmmoPlugin p, int weapon, int weaponCount, int ammo, int ammoCount) {
 		int[][] w = worn(weapon, weaponCount, ammo, ammoCount);
-		return p.shown(w[0], w[1], 0, -1);
+		return p.shown(w[0], w[1], false, 0, -1);
+	}
+
+	/** A blowpipe in hand, with the darts varps as the server would have them. */
+	static AmmoPlugin.Shown sentShown(AmmoPlugin p, boolean sent, int darts, int dart) {
+		int[][] w = worn(BLOWPIPE, 1, -1, 0);
+		return p.shown(w[0], w[1], sent, darts, dart);
 	}
 
 	static String said(AmmoPlugin.Shown s) {
@@ -147,7 +153,7 @@ public class AmmoTest {
 		check(s == null, "a bow and an empty ammo slot: no box (" + said(s) + ")");
 		s = shown(p, -1, 0, -1, 0);
 		check(s == null, "nothing worn: no box");
-		check(p.shown(null, null, 0, -1) == null, "no worn items sent yet: no box");
+		check(p.shown(null, null, false, 0, -1) == null, "no worn items sent yet: no box");
 	}
 
 	// ------------------------------------------------------------------ 4
@@ -177,7 +183,12 @@ public class AmmoTest {
 		check(!p.onMessage("You drink some of your super attack potion."), "...nor is any other line");
 		check(!p.onMessage("Darts: Rune dart x lots. Scales: 5 (0.0%)."), "...nor a count that is not a number");
 		check(shown(p, BLOWPIPE_EMPTY, 1, -1, 0) != null, "the darts are the player's, so they count for whichever blowpipe is in hand");
-		check(!AmmoItems.DARTS_SENT, "the content does not send the darts varp today, so the Check is the only source");
+		AmmoPlugin.Shown sent = sentShown(p, true, 1432, RUNE_DART);
+		check(sent != null && sent.obj == RUNE_DART && sent.count == 1432 && sent.detail.equals("In your blowpipe"),
+			"the darts varps sent: the server's count and dart, not said to be from a Check (" + said(sent) + ")");
+		check(sentShown(p, true, 0, RUNE_DART) == null, "...and the server's 0 is believed over the Check's 5: no box");
+		sent = sentShown(p, false, 1432, RUNE_DART);
+		check(sent != null && sent.count == 5, "the varps not sent (an older server): the Check's 5, whatever the unsent varp reads");
 	}
 
 	// ------------------------------------------------------------------ 5
@@ -259,6 +270,18 @@ public class AmmoTest {
 			"...the tooltip naming the dart and saying the count is from the Check (" + (pipe == null ? "" : pipe.getTooltip()) + ")");
 		manager.onChatMessage("Someone", "Darts: Rune dart x 9. Scales: 1 (0.0%).", 2);
 		check(p.box() != null && p.box().getText().equals("250"), "a player typing the same words in public chat changes nothing");
+		// A server that sends the two varps: through the client's own varp code, as a packet would.
+		sendVarp(client, AmmoItems.VARP_DARTS, 99);
+		manager.onGameTick();
+		check(p.box() != null && p.box().getText().equals("250"), "only the darts varp sent, not the dart's kind: still the Check's 250");
+		sendVarp(client, AmmoItems.VARP_DART_TYPE, 809);
+		manager.onGameTick();
+		pipe = p.box();
+		check(pipe != null && pipe.getText().equals("99") && pipe.getTooltip().indexOf("last Check") < 0,
+			"both sent: the server's 99, and the tooltip no longer says it is from a Check (" + (pipe == null ? "none" : pipe.getText() + " " + pipe.getTooltip()) + ")");
+		java.util.Arrays.fill(client.varpSent, false);
+		client.varps[AmmoItems.VARP_DARTS] = 0;
+		client.varps[AmmoItems.VARP_DART_TYPE] = 0;
 		Client.localPlayer.name = "Other";
 		manager.onGameTick();
 		check(p.box() == null, "another account logs in on this client: the first one's darts are not shown for it");
@@ -276,6 +299,19 @@ public class AmmoTest {
 		manager.setEnabled(entry, true);
 		check(visible(manager).isEmpty(), "on again while logged out: nothing");
 		manager.setEnabled(entry, false);
+	}
+
+	/** A varp as the server sends one: through Client.applyVarp, the body every varp packet shares. */
+	static void sendVarp(Client client, int varp, int value) throws Exception {
+		if (jagex2.config.VarpType.field1507 == null) {
+			jagex2.config.VarpType.field1507 = new jagex2.config.VarpType[Client.VARP_COUNT];
+			for (int i = 0; i < Client.VARP_COUNT; i++) {
+				jagex2.config.VarpType.field1507[i] = new jagex2.config.VarpType();
+			}
+		}
+		java.lang.reflect.Method m = Client.class.getDeclaredMethod("applyVarp", int.class, int.class);
+		m.setAccessible(true);
+		m.invoke(client, varp, value);
 	}
 
 	@SuppressWarnings("unchecked")

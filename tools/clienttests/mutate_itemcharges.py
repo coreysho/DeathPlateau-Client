@@ -26,7 +26,26 @@ ENGINE = os.environ.get('DP_ENGINE') or os.path.join(os.path.dirname(ROOT), 'Eng
 PLUGIN = os.path.join(JAVA, 'plugin/builtin/ItemChargesPlugin.java')
 RUNNER = os.path.join(HERE, 'run_itemchargestest.py')
 
+CLIENT = os.path.join(JAVA, 'Client.java')
+
 MUTS = [
+    # ---- THE COUNTS THE SERVER SENDS (API 17).
+    (PLUGIN, 'the varps ignored, so a sent count still reads chat\'s',
+     '\t\tif (varp >= 0 && this.ctx != null && this.ctx.isVarpSent(varp)) {',
+     '\t\tif (false) {'),
+    (PLUGIN, 'the varps believed even when the server never sent them',
+     '\t\tif (varp >= 0 && this.ctx != null && this.ctx.isVarpSent(varp)) {',
+     '\t\tif (varp >= 0 && this.ctx != null) {'),
+    (PLUGIN, 'the ring of forging\'s varp read as charges left, not used',
+     '\t\t\treturn Math.max(0, FORGING_MAX - value);',
+     '\t\t\treturn value;'),
+    (PLUGIN, 'a never-used necklace or amulet read as 0 charges',
+     '\t\treturn value <= 0 ? max : value;',
+     '\t\treturn value;'),
+    (CLIENT, 'a batched varp not marked as sent',
+     '\t\tthis.varCache[varp] = value;\n\t\tthis.varpSent[varp] = true;',
+     '\t\tthis.varCache[varp] = value;'),
+
     # ---- THE COLOURS AND THE TEXT.
     (PLUGIN, 'the very low colour only under the warning, not at it',
      '\t\tif (charges <= this.veryLowWarning) {',

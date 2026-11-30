@@ -221,6 +221,10 @@ package jagex2.client.plugin;
  *         player click while the plugin runs (RuneLite's "Remove warned styles"). Hiding is not
  *         pressing: nothing is sent, and they come back when the plugin stops.</li>
  *     </ul></dd>
+ * <dt>17</dt><dd>{@code ctx.isVarpSent}: whether the server has sent a varp since login, so a
+ *     plugin can tell a real 0 from a varp this server does not send. Ammo and Item charges read the
+ *     blowpipe's darts and three items' charges from their varps when they are sent, and count
+ *     from chat when they are not.</dd>
  * </dl>
  */
 public final class PluginApi {
@@ -229,7 +233,7 @@ public final class PluginApi {
 	 * The highest API level this client provides. Compared against
 	 * {@link PluginDescriptor#apiLevel()} before a plugin is constructed.
 	 */
-	public static final int LEVEL = 16;
+	public static final int LEVEL = 17;
 
 	private PluginApi() {
 	}

@@ -29,12 +29,13 @@ import jagex2.client.plugin.event.GameStateChanged;
  *     tools/items/make_item_tables.py. Teleport jewellery, potions' doses, the watering can, the
  *     waterskin, the fungicide spray, the bellows, fruit baskets, sacks, Guthix rest and the
  *     imp-in-a-box.</li>
- * <li>IN A VARP THE CLIENT IS NEVER SENT. The amulet of chemistry, the ring of forging and the
- *     binding necklace keep their count on the player (varps herblore_chemistry_charges,
- *     ring_of_forging, necklace_of_binding), and none of those is transmit=yes - so the client
- *     counts from the chat lines the content says, as RuneLite does for the items it has no varp
- *     for. Until a line has said, the count is "?", as RuneLite's is. Kept per account in a file of
- *     the plugin's own, like the loot tracker's history.</li>
+ * <li>IN A VARP. The amulet of chemistry, the ring of forging and the binding necklace keep their
+ *     count on the player (varps herblore_chemistry_charges, ring_of_forging, necklace_of_binding).
+ *     When the server sends those (ctx.isVarpSent, API 17) the count is the varp's, exact. When it
+ *     does not - a server from before they were transmit=yes - the client counts from the chat
+ *     lines the content says, as RuneLite does for the items it has no varp for. Until a line has
+ *     said, that count is "?", as RuneLite's is. Kept per account in a file of the plugin's own,
+ *     like the loot tracker's history.</li>
  * </ul>
  *
  * WHAT IS RUNELITE'S. The text, its place (small font, the slot's top left, under the stack
@@ -54,7 +55,7 @@ import jagex2.client.plugin.event.GameStateChanged;
 	name = "Item charges",
 	description = "Shows the charges left on charged items, and says when one breaks",
 	key = "item-charges",
-	apiLevel = 16
+	apiLevel = 17
 )
 public final class ItemChargesPlugin extends Plugin {
 
@@ -75,6 +76,16 @@ public final class ItemChargesPlugin extends Plugin {
 	static final int FORGING_MAX = 140;
 	/** ^binding_necklace_max_charges (skill_runecraft/configs/runecraft.constant:29). */
 	static final int BINDING_MAX = 16;
+
+	/**
+	 * The varps the three counts live in (pack/varp.pack), read whenever the server sends them. Each
+	 * counts its own way: %herblore_chemistry_charges is the charges left, 0 for an amulet never
+	 * worn (wearing one sets ^chemistry_charges); %ring_of_forging is the charges USED, 0 to 139;
+	 * %necklace_of_binding is the charges left, 0 for a necklace never used. See {@link #fromVarp}.
+	 */
+	static final int VARP_CHEMISTRY = 1926;
+	static final int VARP_FORGING = 291;
+	static final int VARP_BINDING = 487;
 
 	/** Keys in the per-account file. */
 	static final String KEY_CHEMISTRY = "chemistry";
@@ -148,7 +159,7 @@ public final class ItemChargesPlugin extends Plugin {
 	public boolean showSackCharges = true;
 
 	@ConfigItem(keyName = "showAmuletOfChemistryCharges", name = "Amulet of chemistry charges",
-		description = "Counted from the amulet's own messages; Check it from the worn tab to start the count.")
+		description = "If it shows ?, Check it from the worn tab to start the count.")
 	public boolean showAmuletOfChemistryCharges = true;
 
 	@ConfigItem(keyName = "recoilNotification", name = "Ring of recoil notification",
@@ -250,9 +261,33 @@ public final class ItemChargesPlugin extends Plugin {
 		return ItemChargeTable.CHARGES[at];
 	}
 
+	/** The server's count when it sends the varp, else the one kept from chat (-1 for "?"). */
 	private int known(String key) {
+		int varp = varpOf(key);
+		if (varp >= 0 && this.ctx != null && this.ctx.isVarpSent(varp)) {
+			return fromVarp(key, this.ctx.getVarp(varp));
+		}
 		Integer value = this.tracked.get(key);
 		return value == null ? -1 : value;
+	}
+
+	static int varpOf(String key) {
+		if (KEY_CHEMISTRY.equals(key)) {
+			return VARP_CHEMISTRY;
+		}
+		if (KEY_FORGING.equals(key)) {
+			return VARP_FORGING;
+		}
+		return KEY_BINDING.equals(key) ? VARP_BINDING : -1;
+	}
+
+	/** The charges left, from what the varp holds (see VARP_CHEMISTRY). */
+	static int fromVarp(String key, int value) {
+		if (KEY_FORGING.equals(key)) {
+			return Math.max(0, FORGING_MAX - value);
+		}
+		int max = KEY_CHEMISTRY.equals(key) ? CHEMISTRY_MAX : BINDING_MAX;
+		return value <= 0 ? max : value;
 	}
 
 	/** RuneLite's getColor: the very low colour at or under it, then the low one, then white. */
