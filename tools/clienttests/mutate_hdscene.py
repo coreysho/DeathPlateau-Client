@@ -43,6 +43,8 @@ MUTS = [
     (PLUGIN, 'the sun on the other side from the game\'s light',
      'float[] towards = { (float) (Math.sin(round) * Math.cos(up)), (float) -Math.sin(up), (float) (Math.cos(round) * Math.cos(up)) };',
      'float[] towards = { (float) (-Math.sin(round) * Math.cos(up)), (float) -Math.sin(up), (float) (-Math.cos(round) * Math.cos(up)) };'),
+    (SCENE, 'a tree\'s leaf gaps casting shadow',
+     '+ "  if (texelFetch(texels, ivec3(p, tex), 0).r == 0u) discard;\\n"', '+ "\\n"'),
 ]
 
 def main():
