@@ -186,6 +186,12 @@ public final class GpuPlugin extends Plugin {
 		} catch (Throwable error) {
 			first = error;
 		}
+		if (GpuNatives.isNativeLoadFailure(first)) {
+			// LWJGL's own library, not OpenGL: plainer settings would fail the same way, and the
+			// bare "Failed to locate library" tells the player nothing (DeathPlateau-Bugs#137).
+			this.say("GPU: OpenGL could not start (" + GpuNatives.explain(first) + ") - the game stays drawn in software.");
+			return null;
+		}
 		if (samples > 1 || sync) {
 			try {
 				GpuPresenter plain = GpuPresenter.attach(GpuHost.gameComponent(), 0, false);

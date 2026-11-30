@@ -129,6 +129,7 @@ jobs:
           - inventorytags
           - attackstyles
           - ammo
+          - gpunatives
     steps:
     - uses: actions/checkout@v7
       with:

@@ -41,7 +41,12 @@ repositories {
 }
 
 def lwjglVersion = '3.4.2'
-def lwjglNatives = ['natives-linux', 'natives-linux-arm64', 'natives-windows', 'natives-macos', 'natives-macos-arm64']
+// Windows three ways: 64-bit, 32-bit and ARM. The launcher runs the client on whatever Java runs
+// the launcher, and a 32-bit Java on 64-bit Windows is common - java.com handed them out for years -
+// and needs the 32-bit set (DeathPlateau-Bugs#137: "Failed to locate library: lwjgl.dll").
+// tools/clienttests/run_gpunativestest.py checks the built jar has every set listed here.
+def lwjglNatives = ['natives-linux', 'natives-linux-arm64', 'natives-windows', 'natives-windows-x86', 'natives-windows-arm64',
+                    'natives-macos', 'natives-macos-arm64']
 
 dependencies {
     implementation "org.lwjgl:lwjgl:${lwjglVersion}"
