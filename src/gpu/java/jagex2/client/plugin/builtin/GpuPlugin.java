@@ -145,6 +145,9 @@ public final class GpuPlugin extends Plugin {
 				+ " - the game is drawn in software. Switch the plugin off and on to try again.");
 			return;
 		}
+		// Every frame, logged in or not: on the resizable layouts' title screen nothing else would
+		// tell the canvas to step aside (GpuPresenter.syncVisibility).
+		p.syncVisibility();
 		p.setFog(clampFog(this.fogDepth));
 		int samples = samples(this.antiAliasing);
 		boolean sync = this.vsync;

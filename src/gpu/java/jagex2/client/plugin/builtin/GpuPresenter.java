@@ -93,6 +93,8 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 	/** Puts the canvas in the game window and makes sure it has a working context. AWT thread work is done on it. */
 	static GpuPresenter attach(final Container parent, int samples, boolean vsync) throws Exception {
 		final GpuPresenter p = new GpuPresenter(parent, samples, vsync);
+		p.wantVisible = GpuHost.ingame();
+		p.paused = !p.wantVisible;
 		final AtomicReference<Throwable> failed = new AtomicReference<Throwable>();
 		EventQueue.invokeAndWait(new Runnable() {
 
@@ -189,22 +191,9 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 
 	public boolean present(int[] pixels, int width, int height, int dx, int dy, int dw, int dh, int windowW, int windowH,
 		boolean smooth) {
-		boolean ingame = GpuHost.ingame();
-		if (ingame != this.canvas.isVisible()) {
-			final boolean show = ingame;
-			EventQueue.invokeLater(new Runnable() {
-
-				public void run() {
-					GpuPresenter.this.canvas.setVisible(show);
-					if (show) {
-						GpuPresenter.this.canvas.requestFocus();
-					}
-				}
-			});
-			return false;                                   // this frame still goes the old way
-		}
-		if (!ingame || !this.canvas.isDisplayable() || this.canvas.getWidth() <= 0) {
-			return false;
+		boolean ingame = this.syncVisibility();
+		if (!ingame || !this.canvas.isVisible() || !this.canvas.isDisplayable() || this.canvas.getWidth() <= 0) {
+			return false;                                   // goes the old way: the canvas is not on the screen
 		}
 		Throwable failed = this.failed;
 		if (failed != null) {
@@ -239,6 +228,64 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 		return true;
 	}
 
+	/**
+	 * THE CANVAS WHILE LOGGED IN, AND ONLY THEN. Called every frame - from present(), and from the
+	 * plugin's ClientTick - because on the title screen of the resizable layouts the client draws
+	 * straight to the window and never calls present() at all: a canvas waiting for a present() to be
+	 * told to step aside stayed up over the title screen with the last game frame on it, which looked
+	 * like the client freezing on logout (the owner, 30 Nov 2026). Before it hides, the render thread
+	 * is stopped from starting another frame and given a moment to finish the one it is on, so the
+	 * canvas never goes while it is being drawn on. Game thread. Returns whether the game is on.
+	 */
+	boolean syncVisibility() {
+		boolean ingame = GpuHost.ingame();
+		if (ingame == this.wantVisible) {
+			return ingame;
+		}
+		this.wantVisible = ingame;
+		if (!ingame) {
+			synchronized (this.lock) {
+				this.paused = true;
+				if (this.pending != null) {
+					this.recycleLocked(this.pending);
+					this.pending = null;
+				}
+				long until = System.currentTimeMillis() + 500;
+				while (this.rendering && System.currentTimeMillis() < until) {
+					try {
+						this.lock.wait(Math.max(1, until - System.currentTimeMillis()));
+					} catch (InterruptedException interrupted) {
+						Thread.currentThread().interrupt();
+						break;
+					}
+				}
+			}
+		} else {
+			synchronized (this.lock) {
+				this.paused = false;
+				this.lock.notifyAll();
+			}
+		}
+		final boolean show = ingame;
+		EventQueue.invokeLater(new Runnable() {
+
+			public void run() {
+				GpuPresenter.this.canvas.setVisible(show);
+				if (show) {
+					GpuPresenter.this.canvas.requestFocus();
+				}
+			}
+		});
+		return ingame;
+	}
+
+	/** Whether the canvas has been asked to show. Game thread. */
+	private boolean wantVisible;
+	/** No new frame is started while the canvas is hiding or hidden. Under lock. */
+	private boolean paused;
+	/** The render thread is inside render(). Under lock. */
+	private boolean rendering;
+
 	/** One frame on its way to the screen: the client's pixels and where they go, and its scene (or null). */
 	static final class Shot {
 
@@ -264,6 +311,8 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 	private volatile boolean running;
 	/** Why the render thread stopped, if it did; the next present() throws it. */
 	volatile Throwable failed;
+	/** The scene last drawn, for a frame that comes without one. Render thread, under lock when swapped. */
+	private GpuScene.Frame lastScene;
 	/** Frames handed over and replaced by a newer one before they were drawn. */
 	volatile int dropped;
 
@@ -307,7 +356,7 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 			while (true) {
 				Shot shot;
 				synchronized (this.lock) {
-					while (this.running && this.pending == null) {
+					while (this.running && (this.pending == null || this.paused)) {
 						this.lock.wait();
 					}
 					if (!this.running) {
@@ -315,14 +364,34 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 					}
 					shot = this.pending;
 					this.pending = null;
+					this.rendering = true;
 				}
-				this.canvas.current = shot;
-				long start = System.nanoTime();
-				this.canvas.render();
-				this.timings.add(start, System.nanoTime());
-				this.canvas.current = null;
-				synchronized (this.lock) {
-					this.recycleLocked(shot);
+				// A FRAME WITH NO SCENE OF ITS OWN keeps the last one. The client does not draw the scene
+				// while a region loads - software leaves the last picture in the viewport - but still hands
+				// the frame over, and drawn without a scene its viewport was black: the world flashed black
+				// for a frame each time a run crossed into a new region.
+				GpuScene.Frame scene = shot.scene != null ? shot.scene : this.lastScene;
+				try {
+					this.canvas.current = shot;
+					this.canvas.currentScene = scene;
+					long start = System.nanoTime();
+					this.canvas.render();
+					this.timings.add(start, System.nanoTime());
+				} finally {
+					this.canvas.current = null;
+					this.canvas.currentScene = null;
+					synchronized (this.lock) {
+						this.rendering = false;
+						if (shot.scene != null) {
+							if (this.lastScene != null) {
+								this.freeFrames.push(this.lastScene);
+							}
+							this.lastScene = shot.scene;       // kept, not recycled with the shot
+							shot.scene = null;
+						}
+						this.recycleLocked(shot);
+						this.lock.notifyAll();
+					}
 				}
 			}
 		} catch (InterruptedException stopping) {
@@ -487,6 +556,7 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 		private IntBuffer upload;
 		/** What the render() under way draws. Render thread. */
 		volatile Shot current;
+		volatile GpuScene.Frame currentScene;
 
 		int samplesGiven() {
 			return this.effective == null ? 0 : this.effective.samples;
@@ -533,7 +603,7 @@ final class GpuPresenter implements GpuHost.Presenter, GpuHost.SceneHook {
 			float sy = fh / (float) Math.max(1, this.getHeight());
 			// THE SCENE FIRST, where the viewport lands on the screen: the frame is drawn at (dx, dy)
 			// scaled by dw / width, and the viewport sits at (vpX, vpY) inside the frame.
-			GpuScene.Frame sf = shot.scene;
+			GpuScene.Frame sf = this.currentScene;
 			if (sf != null && px != null && width > 0 && height > 0) {
 				float kx = dw / (float) width;
 				float ky = dh / (float) height;

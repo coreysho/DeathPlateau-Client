@@ -254,13 +254,35 @@ public class GpuPluginLive extends CourseCam {
 	 * the draw distance, and the plugin switched off and on - and at the end it is still drawing, it
 	 * never stopped, and no render thread is left behind from the presenters that went.
 	 */
+	static int soakSamples;
+	static int soakBlack;
+
 	static void soak(final PluginManager pm, final PluginManager.Entry entry) throws Exception {
 		int[][] places = { { 3222, 3218 }, { 3093, 3493 }, { 2964, 3380 }, { 3213, 3428 } };
 		int hops = 0;
 		for (int round = 0; round < 2; round++) {
 			for (int[] at : places) {
 				command("::tele " + teleArg(at[0], at[1], 0));
-				waitFrames(40);
+				// Watched frame by frame across the region load: the world never goes black.
+				for (int k = 0; k < 20; k++) {
+					waitFrames(1);
+					BufferedImage sh = screen();
+					int dark = 0, seen = 0;
+					for (int y = 60; y < 300; y += 6) {
+						for (int x = 60; x < 460; x += 6) {
+							seen++;
+							dark += (sh.getRGB(x, y) & 0xFFFFFF) < 0x080808 ? 1 : 0;
+						}
+					}
+					soakSamples++;
+					if (dark > seen * 0.9) {
+						soakBlack++;
+						if (soakBlack == 1) {
+							ImageIO.write(sh, "png", new File(out, "soak-black-frame.png"));
+						}
+					}
+				}
+				waitFrames(20);
 				hops++;
 				Object plugin = gpuPlugin();
 				set(plugin, "fogDepth", Integer.valueOf(hops % 3 == 0 ? 10 : 0));
@@ -304,6 +326,8 @@ public class GpuPluginLive extends CourseCam {
 			+ (presenter != null && GpuHost.installed() ? "it is" : "it is not") + (failed == null ? "" : ", stopped: " + failed) + ")",
 			presenter != null && GpuHost.installed() && failed == null, "");
 		check("and exactly one render thread is running (" + renderThreads + ")", renderThreads == 1, "");
+		check("and the world never flashed black across a region load (" + soakBlack + " of " + soakSamples + " frames)",
+			soakBlack == 0, "");
 		compare("after-soak");
 		waitFrames(5);
 		int[] frame;
@@ -341,6 +365,60 @@ public class GpuPluginLive extends CourseCam {
 			}
 		}
 		java.nio.file.Files.write(store.toPath(), keep, java.nio.charset.StandardCharsets.ISO_8859_1);
+	}
+
+	/**
+	 * LOGGING OUT WITH THE PLUGIN ON (the owner, 30 Nov 2026: "the client freezes when trying to
+	 * logout"). The canvas hides for the title screen while the render thread may be mid-frame; the
+	 * title screen must keep drawing, and logging back in must bring the GPU's picture back.
+	 */
+	static void logoutAndBack(PluginManager pm) throws Exception {
+		Object plugin = gpuPlugin();
+		set(plugin, "vsync", Boolean.TRUE);                 // the owner had it on; refused here, but asked
+		// IN A RESIZABLE LAYOUT, as the owner was: there the title screen is drawn straight to the window
+		// and never handed to the presenter, so nothing that waits for a present() hides the canvas.
+		call("setDisplayMode", Integer.valueOf(1));
+		waitFrames(60);
+		pm.invokeOnClientThread(new Runnable() {
+
+			public void run() {
+				app.logout();
+			}
+		});
+		int before = frames;
+		long t0 = System.currentTimeMillis();
+		while (frames - before < 50 && System.currentTimeMillis() - t0 < 20000) {
+			Thread.sleep(50);
+		}
+		check("logging out with the plugin on, the client keeps drawing (" + (frames - before) + " frames in "
+			+ (System.currentTimeMillis() - t0) + " ms)", frames - before >= 50, "");
+		Object presenter = field(plugin, "presenter");
+		Object canvas = presenter == null ? null : field(presenter, "canvas");
+		boolean hidden = canvas != null && !((java.awt.Component) canvas).isVisible();
+		check("and the GPU's canvas steps aside for the title screen", hidden, "");
+		ImageIO.write(screen(), "png", new File(out, "logged-out-screen.png"));
+
+		call("setDisplayMode", Integer.valueOf(0));
+		waitFrames(30);
+		logIn(765, 503);
+		waitFrames(80);
+		BufferedImage shown = screen();
+		ImageIO.write(shown, "png", new File(out, "logged-back-in-screen.png"));
+		int[] frame;
+		synchronized (LOCK) {
+			frame = ((int[]) get("frameBuffer")).clone();
+		}
+		int holes = 0, lit = 0;
+		for (int i = 0; i < frame.length; i++) {
+			if (frame[i] == GpuHost.HOLE) {
+				holes++;
+				lit += (shown.getRGB(i % 765, i / 765) & 0xFFFFFF) != 0 ? 1 : 0;
+			}
+		}
+		check("logging back in, the GPU draws the scene again (" + lit + " of " + holes + " pixels lit)", holes > 100000
+			&& lit > holes / 2, "");
+		set(plugin, "vsync", Boolean.FALSE);
+		waitFrames(30);
 	}
 
 	/** The draw distance, set the way the F9 row sets it, between frames. */
@@ -572,6 +650,7 @@ public class GpuPluginLive extends CourseCam {
 		compare("modern");
 
 		soak(pm, entry);
+		logoutAndBack(pm);
 
 		pm.invokeOnClientThread(new Runnable() {
 
