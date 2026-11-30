@@ -381,7 +381,7 @@ public class HdSceneTest {
 		check("the ground's detail is picked by its colour and multiplied into it, only with the setting on",
 			fhd.contains("if (groundTexturesOn == 1 && isGround == 1) colour.rgb = hdGround(colour.rgb, unlitColour);")
 				&& fhd.contains("return clamp(c * mix(1.0, d * 2.0, 0.6), 0.0, 1.0);")
-				&& fhd.contains("float base = " + hdFiles.length + ".0;"), "");
+				&& fhd.split(java.util.regex.Pattern.quote("float base = " + hdFiles.length + ".0;"), -1).length == 3, "");
 		boolean mapped = true;
 		for (int i = 0; i < hdIds.length; i++) {
 			mapped &= fhd.contains("  if (t == " + hdIds[i] + ") return " + i + ";\n");
@@ -404,7 +404,8 @@ public class HdSceneTest {
 		}
 		check("every normal map is in the client, 256 x 256, and in the notice (" + bumpy.length + ")", badBumps.isEmpty(), "bad " + badBumps);
 		check("a texture's normal map tilts the face's normal along the texture's across and down (its top is down's opposite)",
-			fhd.contains("hdBump = normalize(across * t.x - down * t.y + n * t.z);") && fhd.contains("vec3 f = fm - fp, g = fn - fp;")
+			fhd.split(java.util.regex.Pattern.quote("hdBump = normalize(across * t.x - down * t.y + n * t.z);"), -1).length == 3
+				&& fhd.contains("vec3 f = fm - fp, g = fn - fp;")
 				&& fhd.contains("if (dot(hdBump, hdBump) > 0.0) return hdBump;"), "");
 		check("the ground's bumps come before its light, only with ground textures and normal mapping on",
 			fhd.indexOf("if (groundTexturesOn == 1 && normalMapping == 1 && isGround == 1) hdGroundBump(unlitColour);")

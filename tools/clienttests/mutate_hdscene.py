@@ -99,7 +99,7 @@ MUTS = [
     (SCENE, 'no ground detail with HD textures on',
      '+ "      if (groundTexturesOn == 1 && isGround == 1) colour.rgb = hdGround(colour.rgb, unlitColour);\\n"', ''),
     (SCENE, 'the ground\'s detail read from the wrong layers (the game-texture swaps\')',
-     '+ "  float base = " + HD_TEXTURE_FILES.length + ".0;\\n"', '+ "  float base = 0.0;\\n"'),
+     '+ "  float base = " + HD_TEXTURE_FILES.length + ".0;\\n"\n\t\t+ "  float d = grass', '+ "  float base = 0.0;\\n"\n\t\t+ "  float d = grass'),
     (SCENE, 'no colour blindness correction in the plain picture',
      '+ "  colour.rgb = colourBlind(colour.rgb);\\n"\n\t\t+ "  colour.a = alpha;', '+ "  colour.a = alpha;'),
     (SCENE, 'deuteranopia corrected as protanopia',
