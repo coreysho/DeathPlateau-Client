@@ -1425,7 +1425,9 @@ final class GpuScene {
 		glDisable(GL_CULL_FACE);
 		glUseProgram(this.shadowProgram);
 		glUniformMatrix4fv(glGetUniformLocation(this.shadowProgram, "lightMatrix"), false, this.lightMatrix);
-		glUniform4i(glGetUniformLocation(this.shadowProgram, "reach"), f.camX >> 7, f.camZ >> 7, f.reach, f.topLevel);
+		// EVERY LEVEL: a roof the game takes off while you are indoors still keeps the sun off you,
+		// as 117HD has it - the shadow pass is not culled by the top level, only by the draw distance.
+		glUniform4i(glGetUniformLocation(this.shadowProgram, "reach"), f.camX >> 7, f.camZ >> 7, f.reach, 3);
 		glUniform1i(glGetUniformLocation(this.shadowProgram, "texels"), 1);
 		glActiveTexture(GL_TEXTURE1);
 		glBindTexture(GL_TEXTURE_2D_ARRAY, this.texels);

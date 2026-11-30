@@ -107,8 +107,8 @@ public final class HdPlugin extends Plugin {
 		double up = Math.toRadians(Math.max(5, Math.min(90, height)));
 		double round = Math.toRadians(((direction % 360) + 360) % 360);
 		float[] towards = { (float) (Math.sin(round) * Math.cos(up)), (float) -Math.sin(up), (float) (Math.cos(round) * Math.cos(up)) };
-		float s = clamp(sun, 0, 300) / 100f * 0.34f;
-		float a = clamp(ambient, 0, 300) / 100f * 0.17f;
+		float s = clamp(sun, 0, 300) / 100f * 0.30f;
+		float a = clamp(ambient, 0, 300) / 100f * 0.24f;
 		float[] sunColour = { 1.00f * s, 0.95f * s, 0.86f * s };
 		float[] skyColour = { 0.88f * a, 0.93f * a, 1.00f * a };
 		return new GpuScene.HdLight(towards, sunColour, skyColour, clamp(brightness, 10, 300) / 100f, true, shadowSize);
