@@ -129,6 +129,8 @@ jobs:
           - inventorytags
           - attackstyles
           - ammo
+          - gpunatives
+          - gpuscene
           - filestream
     steps:
     - uses: actions/checkout@v7
