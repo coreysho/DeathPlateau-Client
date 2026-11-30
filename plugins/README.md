@@ -826,6 +826,32 @@ pile you throw (darts, knives, throwing axes, javelins, chinchompas). The slots 
 weapons are generated from the content by `tools/ammo/make_ammo.py`. A toxic blowpipe shows its
 darts as its last Check said, because the server does not send the darts varp.
 
+### Fight Cave, Castle Wars and Duel Arena, in detail
+
+Three minigame plugins, each checked against the content before it was built.
+
+**Fight Cave** is RuneLite's wave overlay: "Current wave" and "Next wave", each monster as `2x Ket-Zek -
+Level 360`, and a choice of either or both. The server does not send the wave, and the cave is an
+instance, so the wave comes from the game's own `Wave N` chat line and the lines in and out say
+whether you are inside. The monsters are worked out the way the content spawns them - greedy
+subtraction over thresholds 1, 3, 7, 15 and 31 - rather than copied from Old School's table; the test
+checks the result against the wiki cells the content itself was checked against. RuneLite's prayer
+helper for TzTok-Jad is not here, nor anything else about prayer.
+
+**Castle Wars** reads what the game's own Castle Wars overlays read: the two sides' varps (score in
+the top byte, standard two bits under it) and the timer varp, all three already sent. The team is not
+sent, but the hooded cloak a waiting room puts on you is, and cannot be taken off inside. The timer
+counts whole minutes; once one turns over in front of you the box counts to the second. Your own
+captures and kills show only on a server that sends `castlewars_main`.
+
+**Duel Arena** sets out the rules from the `dueloptions` varp in the 2006 screen's own words, No
+Forfeit and No Movement in red, ending with what you may still fight with. After you press Accept it
+remembers their stake and the rules, and if either changes it says exactly what - "Coins: 5,000,000 now
+500,000" - with a notification, and keeps saying it through the confirm screen. Your own stake is not
+watched: only you can change it. Wins and losses come from the game's result lines, counted only in
+the arenas; the game says nothing when you forfeit, so a forfeit is the trapdoor's question followed by
+leaving with no other result. The record is saved per account and can be reset from the plugin's page.
+
 ## Restyling the right-click menu
 
 Level 6. From a `MenuBuilt` handler, a plugin can draw one row in another colour and move one row
@@ -1077,6 +1103,9 @@ are small enough that a jar of their own would be more ceremony than code:
 | Inventory tags | no | RuneLite's: shift and right-click an item to tag it into one of six coloured groups, drawn as an outline, an underline or a fill. |
 | Attack styles | no | RuneLite's: the style you fight with and the skills it trains, a warning for a skill you chose not to train, and those styles taken off the combat tab if you like. |
 | Ammo | no | RuneLite's: the arrows, bolts or thrown weapon you have worn and how many are left, on the info box row. |
+| Fight Cave | no | RuneLite's wave overlay: the wave you are on and the next one's monsters with their levels. No prayer helper. |
+| Castle Wars | no | Your team, the time left, each side's captures and standard, and a notice when your game starts. |
+| Duel Arena | no | The duel's rules set out on the confirm screen, a warning when their stake or a rule changes after you accepted, and your wins and losses. |
 
 The first five were client features and are on because turning them off would change what
 existing players see. The other six are additions and start off: an addition that turns itself
