@@ -86,6 +86,13 @@ final class GpuScene {
 	 */
 	static final float PRIORITY_STEP = 0.25f;
 	/**
+	 * How far a tile one step further from the camera's tile is pushed back in the depth test: the
+	 * game paints the nearer tile over it (see the vertex shader). More than the 4 units between the
+	 * Port Sarim ships' porthole glass and the hull trim in front of it, and still a sixteenth of a
+	 * tile, so only things in all but the same place are reordered.
+	 */
+	static final float TILE_STEP = 8f;
+	/**
 	 * THE GROUND, PUSHED BACK in the depth test only (not on the screen), by this much. World3D paints
 	 * a tile's ground first and what stands on it after, so a model whose feet reach below a slope -
 	 * a blue dragon's front legs on Taverly's slopes (a player, 30 Nov 2026) - is still drawn whole.
@@ -1175,8 +1182,16 @@ final class GpuScene {
 		// test they were a tie, and a tie on a GPU is decided afresh at every pixel and every frame -
 		// the salt-and-pepper flicker in the Barrows crypts (the owner, 30 Nov 2026), where levels
 		// share a floor height. Two units a level - a 64th of a tile - settles it as World3D does.
-		+ "  float nudge = look.w + square.z * 2.0;\n"
-		+ "  float s = depth > nudge + 1.0 ? (depth - nudge) / depth : 1.0;\n"
+		// AND THE TILE. World3D paints the tiles far to near, so where two things from different tiles
+		// overlap, the nearer tile's is painted last and shows. The ship hulls at Port Sarim overlap
+		// that way: a plain hull piece's trim stands 4 units in front of the next tile's porthole
+		// glass, and the game shows the glass (the owner's HD tests, 30 Nov 2026). TILE_STEP a tile
+		// further from the camera's tile settles it as the game does; only things that near each
+		// other are reordered.
+		+ "  float nudge = look.w + square.z * 2.0 - " + TILE_STEP + " * float(max(abs(t.x - reach.x), abs(t.y - reach.y)));\n"
+		// Only in front of the camera: behind it (depth below 0) a push back gave s below 0, and the
+		// vertex was flung through the camera to the far side of the screen.
+		+ "  float s = depth > max(nudge, 0.0) + 1.0 ? (depth - nudge) / depth : 1.0;\n"
 		+ "  float cx = ((x1 * view.z + centre.x * depth) * 2.0 / view.x - depth) * s;\n"
 		+ "  float cy = (depth - (y1 * view.z + centre.y * depth) * 2.0 / view.y) * s;\n"
 		+ "  float w = depth * s;\n"
@@ -1389,10 +1404,23 @@ final class GpuScene {
 		// glint where its reflection meets the eye, where the sun reaches, and a little of the sky
 		// at a glancing look across it.
 		+ "uniform vec3 fogColour;\n"
+		// RIPPLES. Flat, the water's one glint is a single tight spot, and over the open sea - the
+		// coast at Port Sarim, Karamja - it was almost never where the camera looked: a wide sheet of
+		// water with no glint at all (30 Nov 2026). Two sets of slow waves tilt it a few degrees, so
+		// the sun's reflection breaks into glints across the water facing it, and a soft sheen shows
+		// which way the sun is. Only the light moves; the water's colour and shape are the game's.
+		+ "uniform ivec3 cam;\n"
+		+ "vec3 hdRipple(vec3 n) {\n"
+		+ "  vec2 w = (rel.xz + vec2(cam.xz)) / 128.0;\n"
+		+ "  vec2 g = vec2(cos(w.x * 2.1 + w.y * 0.7 + time * 1.3), cos(w.y * 2.7 - w.x * 0.9 + time * 1.1)) * 0.06\n"
+		+ "      + vec2(cos(w.x * 5.3 - w.y * 3.1 + time * 2.3), cos(w.y * 4.9 + w.x * 2.3 - time * 1.9)) * 0.035;\n"
+		+ "  return normalize(n + vec3(g.x, 0.0, g.y));\n"
+		+ "}\n"
 		+ "vec3 hdWater(vec3 c) {\n"
-		+ "  vec3 n = length(nrm) > 0.001 ? normalize(nrm) : vec3(0.0, -1.0, 0.0);\n"
+		+ "  vec3 n = hdRipple(length(nrm) > 0.001 ? normalize(nrm) : vec3(0.0, -1.0, 0.0));\n"
 		+ "  vec3 eye = normalize(-rel);\n"
-		+ "  float glint = pow(max(dot(reflect(-sunDir, n), eye), 0.0), 140.0) * sunShadow();\n"
+		+ "  float toward = max(dot(reflect(-sunDir, n), eye), 0.0);\n"
+		+ "  float glint = (pow(toward, 140.0) + 0.06 * pow(toward, 10.0)) * sunShadow();\n"
 		+ "  float glance = pow(1.0 - max(dot(n, eye), 0.0), 4.0);\n"
 		+ "  vec3 sunTint = sunColour / max(0.001, dot(sunColour, vec3(0.2126, 0.7152, 0.0722)));\n"
 		+ "  return clamp(mix(c, fogColour, glance * 0.35) + sunTint * glint * 0.45 * min(1.0, length(sunColour) * 4.0), 0.0, 1.0);\n"

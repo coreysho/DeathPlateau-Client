@@ -60,6 +60,12 @@ MUTS = [
      'static final float PRIORITY_STEP = 0.25f;', 'static final float PRIORITY_STEP = 0.4f;'),
     (SCENE, 'face priority ignored again',
      't.nudge = NUDGE[layer] + PRIORITY_STEP * (model.field1207 == null ? 0 : model.field1207[f]);', 't.nudge = NUDGE[layer];'),
+    (SCENE, 'the tiles in no paint order, so the ship\'s porthole glass is hidden again',
+     ' - " + TILE_STEP + " * float(max(abs(t.x - reach.x), abs(t.y - reach.y)));', ';'),
+    (SCENE, 'a tile step too small for the porthole',
+     'static final float TILE_STEP = 8f;', 'static final float TILE_STEP = 4f;'),
+    (SCENE, 'a nudge behind the camera again, so the ground is flung across the screen',
+     'depth > max(nudge, 0.0) + 1.0 ?', 'depth > nudge + 1.0 ?'),
     (SCENE, 'every floor pushed back, so the walls and doors below show through an upstairs floor',
      't.nudge = own == 0 ? GROUND_SINK : 0f;', 't.nudge = GROUND_SINK;'),
 ]

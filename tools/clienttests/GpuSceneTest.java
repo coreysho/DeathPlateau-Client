@@ -122,6 +122,22 @@ public class GpuSceneTest {
 		check("a model's face priority moves its face nearer by that many steps (nudges " + faceNudges + ")",
 			faceNudges.size() == 2 && faceNudges.contains(0f) && faceNudges.contains(2 * step), "");
 
+		// THE TILE PAINT ORDER (TILE_STEP): World3D paints far tiles first, so of two things in all
+		// but the same place the nearer tile's shows - the Port Sarim ships' porthole glass, 4 units
+		// behind the trim of the hull piece on the next tile (2 priority steps more).
+		Field tileField = gs.getDeclaredField("TILE_STEP");
+		tileField.setAccessible(true);
+		float tileStep = tileField.getFloat(null);
+		Field vertexField = gs.getDeclaredField("VERTEX");
+		vertexField.setAccessible(true);
+		String vertex = (String) vertexField.get(null);
+		check("a tile further from the camera is pushed back by TILE_STEP a tile (" + tileStep + ")",
+			vertex.contains("- " + tileStep + " * float(max(abs(t.x - reach.x), abs(t.y - reach.y)))"), "");
+		check("more than the porthole's 4 units and 2 priority steps, and well under a tile", tileStep > 4f + 2 * step && tileStep <= 16f,
+			"TILE_STEP " + tileStep);
+		// and only in front of the camera: behind it a push back flung vertices across the screen
+		check("a nudge moves only vertices in front of the camera", vertex.contains("depth > max(nudge, 0.0) + 1.0 ?"), "");
+
 		failures();
 		memory(scene);
 		distance();

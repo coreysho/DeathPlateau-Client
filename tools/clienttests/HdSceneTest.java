@@ -202,6 +202,20 @@ public class HdSceneTest {
 				&& !fhd.contains("colour.rgb *= 1.0 - clamp((tiles - fog.x)"), "");
 		check("water (texture " + staticField("WATER_TEXTURE") + ") catches the sun's glint and the sky",
 			fhd.contains("if (tex == 1) colour.rgb = hdWater(colour.rgb);") && fhd.contains("reflect(-sunDir, n)"), "");
+		check("and its surface ripples, so the open sea's glint breaks up across it instead of one spot",
+			fhd.contains("vec3 n = hdRipple(") && fhd.contains("time * 1.3") && fhd.contains("0.06 * pow(toward, 10.0)"), "");
+		// A uniform used but not declared stops the HD shader compiling, and HD falls back to plain
+		// GPU without a word on screen - the ripples' first try used the camera undeclared.
+		java.util.List<String> undeclared = new java.util.ArrayList<String>();
+		java.util.regex.Matcher u = java.util.regex.Pattern.compile("uniform \\w+ (\\w+)").matcher(vhd);
+		while (u.find()) {
+			String name = u.group(1);
+			boolean used = java.util.regex.Pattern.compile("\\b" + name + "\\b").matcher(fhd).find();
+			if (used && !fhd.contains(" " + name + ";") && !fhd.contains(" " + name + "[")) {
+				undeclared.add(name);
+			}
+		}
+		check("every vertex-shader uniform the HD fragment shader uses is declared in it too", undeclared.isEmpty(), "undeclared " + undeclared);
 		check("the ground's baked loc shadow always darkens the sky's light (a room's floor by its walls and furniture)",
 			fhd.contains("return ambientColour * occluded * shape + sunColour * sun * baked + pointLights(n);"), "");
 		check("each colour keeps a share of the game's own shading (its baked lightness over its unlit one)",

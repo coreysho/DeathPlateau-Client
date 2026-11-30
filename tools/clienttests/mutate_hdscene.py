@@ -73,6 +73,10 @@ MUTS = [
      '+ "  vec3 l = hdLightAt() * gameTexel();\\n"', '+ "  vec3 l = hdLightAt();\\n"'),
     (SCENE, 'a model\'s sky light even on every face again',
      '"  float shape = isGround == 1 ? 1.0 : 0.55 + 0.9 * max(dot(n, normalize(vec3(-50.0, -10.0, -50.0))), 0.0);', '"  float shape = 1.0;'),
+    (SCENE, 'the water flat again, so the open sea has no glint',
+     'vec3 n = hdRipple(length(nrm)', 'vec3 n = (length(nrm)'),
+    (SCENE, 'the camera undeclared in the HD fragment shader, so HD will not compile',
+     '+ "uniform ivec3 cam;\\n"\n\t\t+ "vec3 hdRipple', '+ "vec3 hdRipple'),
 ]
 
 def main():
