@@ -31,9 +31,13 @@ DECLS = [
     'menuOption', 'menuSize', 'menuVisible', 'menuArea', 'menuX', 'menuY', 'menuWidth',
     'menuHeight', 'menuSwapMode', 'layout', 'CHAT_X', 'CHAT_Y', 'CHAT_W', 'CHAT_H', 'SIDE_X',
     'imageModIcons', 'menuColour',
+    # Chat history's "Clear history" menu over a chat button opens inside the chatbox and is
+    # reachable from the button below it (showContextMenu's chatTabMenu).
+    'BAR_Y', 'BAR_BUTTON_W', 'BAR_PITCH', 'BAR_REPORT_X', 'BAR_REPORT_W', 'BAR_LABELS',
+    'menuReachBelow',
 ]
 METHODS = ['menuRowsFor', 'menuRowIndex', 'menuRowY', 'handleMenuScroll', 'drawMenu',
-           'showContextMenu', 'fitMenuText']
+           'showContextMenu', 'fitMenuText', 'chatBarButtonAt']
 
 
 def read(p):
