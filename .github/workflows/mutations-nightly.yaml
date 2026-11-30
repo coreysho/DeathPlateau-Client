@@ -129,6 +129,7 @@ jobs:
           - inventorytags
           - attackstyles
           - ammo
+          - filestream
     steps:
     - uses: actions/checkout@v7
       with:

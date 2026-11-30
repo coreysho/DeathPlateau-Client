@@ -3,6 +3,7 @@ package jagex2.io;
 import deob.ObfuscatedName;
 import java.io.IOException;
 import java.io.RandomAccessFile;
+import sign.signlink;
 
 public class FileStream {
 
@@ -198,11 +199,29 @@ public class FileStream {
 		}
 	}
 
+	// THE FURTHEST INTO THE CACHE A SEEK MAY GO (DeathPlateau-Bugs#141).
+	//
+	// The original client refused any position past 60MB: it printed "Badseek", slept for a second
+	// and then went to the 60MB mark instead, so a read came back with the wrong sector and a write
+	// landed on top of whatever file was there. That was safe only because signlink deleted the
+	// whole cache at startup once it passed 50MB, so the file never reached the cap - 60 was 50
+	// plus the most one session could add before the next startup check.
+	//
+	// signlink keeps a cache up to 512MB now, and nobody moved this with it. A cache between 60MB and
+	// 512MB was kept at startup and then every sector past 60MB cost a second and went to the wrong
+	// place - the crawl that found it printed "Badseek - pos:138747960 len:155740051" over and over.
+	//
+	// So the cap is tied to signlink's limit and keeps the original's gap above it: a cache signlink
+	// keeps at launch can still grow for a whole session. Twice the limit leaves that session as much
+	// room as the limit itself, and stays inside an int: sector * 520 overflows past 2GB, and a
+	// negative position is refused below like any other.
+	public static final int MAX_SEEK = (int) Math.min(Integer.MAX_VALUE, signlink.CACHE_LIMIT * 2L);
+
 	@ObfuscatedName("KNWRHOKF.a(ZILjava/io/RandomAccessFile;)V")
 	public synchronized void method328(int arg1, RandomAccessFile arg2) throws IOException {
-		if (arg1 < 0 || arg1 > 62914560) {
+		if (arg1 < 0 || arg1 > MAX_SEEK) {
 			System.out.println("Badseek - pos:" + arg1 + " len:" + arg2.length());
-			arg1 = 62914560;
+			arg1 = MAX_SEEK;
 			try {
 				Thread.sleep(1000L);
 			} catch (Exception var4) {
