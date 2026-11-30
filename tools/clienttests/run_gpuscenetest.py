@@ -44,12 +44,16 @@ def main():
         build = subprocess.run([javac, '-nowarn', '-encoding', 'UTF-8', '-d', work, '-cp', JAR,
                                 '-sourcepath', GPU_SRC + os.pathsep + SRC + os.pathsep + LAUNCHER_SRC,
                                 os.path.join(GPU_SRC, 'jagex2/client/plugin/builtin/GpuScene.java'),
+                                os.path.join(GPU_SRC, 'jagex2/client/plugin/builtin/GpuPlugin.java'),
                                 os.path.join(HERE, 'GpuSceneTest.java')], capture_output=True, text=True)
         if build.returncode != 0:
             print(build.stderr[-4000:])
             print('FAIL  GpuSceneTest compiles')
             return 1
-        run = subprocess.run([java, '-Djava.awt.headless=true', '-cp', work + os.pathsep + JAR, 'GpuSceneTest'],
+        # A home of its own: the draw distance checks save the Display settings, as F9 does.
+        home = os.path.join(work, 'home')
+        os.makedirs(home)
+        run = subprocess.run([java, '-Djava.awt.headless=true', '-Duser.home=' + home, '-cp', work + os.pathsep + JAR, 'GpuSceneTest'],
                              capture_output=True, text=True, timeout=300, cwd=work)
         sys.stdout.write(run.stdout)
         if run.returncode != 0 and 'FAIL' not in run.stdout:

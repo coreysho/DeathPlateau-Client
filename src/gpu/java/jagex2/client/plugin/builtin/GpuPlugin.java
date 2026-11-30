@@ -46,6 +46,12 @@ public final class GpuPlugin extends Plugin {
 		choices = { "Off", "2x", "4x", "8x" })
 	public String antiAliasing = "Off";
 
+	@ConfigItem(keyName = "drawDistance", name = "Draw distance",
+		description = "How many tiles out the world is drawn - the same setting as F9 and the Display page. Further asks more"
+			+ " of your graphics card and needs more memory",
+		choices = { "25", "35", "45", "52" })                 // DisplaySettings.DRAW_DISTANCES; run_gpuscenetest checks
+	public String drawDistance = "25";
+
 	@ConfigItem(keyName = "vsync", name = "V-sync",
 		description = "Shows each frame when your screen refreshes, so there is no tearing. The game runs at 50 frames a"
 			+ " second and most screens at 60, so motion can look a little uneven with it on. Not every driver allows it")
@@ -62,6 +68,9 @@ public final class GpuPlugin extends Plugin {
 	public boolean frameTimings = false;
 
 	private GpuPresenter presenter;
+	/** The draw distance as last seen in the game and in this plugin's setting, to tell which one moved. */
+	private int seenDistance = -1;
+	private String seenSetting;
 	/** The settings last asked for and refused by the driver, so they are not asked for every frame. */
 	private int refusedSamples = -1;
 	private boolean refusedVsync;
@@ -75,6 +84,10 @@ public final class GpuPlugin extends Plugin {
 			throw new IllegalStateException("the game window is not ready");
 		}
 		this.refusedSamples = -1;
+		// The game's draw distance is the one that counts: this setting starts out showing it.
+		this.seenDistance = GpuHost.drawDistance();
+		this.writeSetting(String.valueOf(this.seenDistance));
+		this.seenSetting = this.drawDistance;
 		this.presenter = this.open(samples(this.antiAliasing), this.vsync);
 		if (this.presenter == null) {
 			throw new IllegalStateException("OpenGL could not start");
@@ -131,6 +144,7 @@ public final class GpuPlugin extends Plugin {
 	 */
 	@Subscribe
 	public void onClientTick(ClientTick event) {
+		this.syncDistance();
 		GpuPresenter p = this.presenter;
 		if (p == null) {
 			return;
@@ -181,6 +195,57 @@ public final class GpuPlugin extends Plugin {
 		if (next.samples == samples && next.vsync == sync) {
 			this.say("GPU: settings applied" + describe(next) + ".");
 		}
+	}
+
+	/**
+	 * DRAW DISTANCE, one setting in three places: F9, the Display page and this plugin's settings.
+	 * The game's own (DisplaySettings) is the one that counts. When it moved - F9, the Display page,
+	 * a settings profile switched in - this setting is set to match; when only this setting moved,
+	 * the game is set to it. Both at once is a profile switch, and the game's wins: the profile's
+	 * display settings are what that profile has. Game thread, every frame.
+	 */
+	void syncDistance() {
+		int now = GpuHost.drawDistance();
+		if (now != this.seenDistance) {
+			this.seenDistance = now;
+			this.writeSetting(String.valueOf(now));
+			this.seenSetting = this.drawDistance;
+			return;
+		}
+		String setting = this.drawDistance;
+		if (setting == null || setting.equals(this.seenSetting)) {
+			return;
+		}
+		this.seenSetting = setting;
+		int want;
+		try {
+			want = Integer.parseInt(setting.trim());
+		} catch (NumberFormatException notANumber) {
+			want = now;
+		}
+		if (want != now) {
+			GpuHost.setDrawDistance(want);
+		}
+		// What the game took (a value that is not a step is rounded down to one), shown back.
+		this.seenDistance = GpuHost.drawDistance();
+		this.writeSetting(String.valueOf(this.seenDistance));
+		this.seenSetting = this.drawDistance;
+	}
+
+	/** This plugin's draw distance setting, written and saved as if from its panel. */
+	private void writeSetting(String value) {
+		if (value.equals(this.drawDistance)) {
+			return;
+		}
+		if (this.config != null) {
+			for (jagex2.client.plugin.PluginConfig.Item item : this.config.getItems()) {
+				if ("drawDistance".equals(item.key)) {
+					this.config.set(item, value);
+					return;
+				}
+			}
+		}
+		this.drawDistance = value;
 	}
 
 	/**

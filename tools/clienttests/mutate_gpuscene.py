@@ -39,6 +39,13 @@ MUTS = [
      'this.rebuildAll = false;\n\t\t\tfor (Chunk c : this.chunks) {\n\t\t\t\tc.fingerprint = Integer.MIN_VALUE;\n', 'this.rebuildAll = false;\n\t\t\tfor (Chunk c : this.chunks) {\n'),
     (SCENE, 'the request to build again never cleared, so every frame builds everything',
      '\t\t\tthis.rebuildAll = false;\n', ''),
+    # DRAW DISTANCE: the plugin's setting and the game's, kept as one.
+    (PLUGIN, 'F9 no longer shown in the plugin\'s setting',
+     '\t\t\tthis.seenDistance = now;\n\t\t\tthis.writeSetting(String.valueOf(now));\n', '\t\t\tthis.seenDistance = now;\n'),
+    (PLUGIN, 'the plugin\'s setting never reaching the game',
+     '\t\t\tGpuHost.setDrawDistance(want);\n', ''),
+    (PLUGIN, 'a profile switch won by the plugin\'s old setting',
+     '\t\tif (now != this.seenDistance) {\n', '\t\tif (now != this.seenDistance && this.drawDistance.equals(this.seenSetting)) {\n'),
 ]
 
 
