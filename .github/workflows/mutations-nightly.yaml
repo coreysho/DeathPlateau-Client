@@ -126,6 +126,9 @@ jobs:
           - inventorytags
           - attackstyles
           - ammo
+          - hunter
+          - implings
+          - pyramidplunder
     steps:
     - uses: actions/checkout@v7
       with:
