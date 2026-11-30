@@ -52793,7 +52793,7 @@
        "target": "mdaughter_white_pearl_fruit",
        "id": 4485,
        "label": "White pearl",
-       "op": 3,
+       "op": 1,
        "gives": [
         4486
        ]
@@ -53255,8 +53255,8 @@
        "text": "Go to the goat pen.",
        "kind": "walk",
        "at": [
-        2810,
-        3684,
+        2812,
+        3680,
         0
        ]
       },
@@ -53272,8 +53272,8 @@
        "kind": "walk",
        "text": "Go to two.",
        "at": [
-        2810,
-        3686
+        2812,
+        3687
        ]
       },
       {
@@ -53288,8 +53288,8 @@
        "kind": "walk",
        "text": "Go to three.",
        "at": [
-        2811,
-        3685
+        2809,
+        3679
        ]
       },
       {
@@ -53304,8 +53304,8 @@
        "kind": "walk",
        "text": "Go to four.",
        "at": [
-        2812,
-        3684
+        2804,
+        3660
        ]
       },
       {
@@ -53318,10 +53318,10 @@
       },
       {
        "kind": "walk",
-       "text": "Go to five.",
+       "text": "Go back to the first, which has grown back.",
        "at": [
-        2813,
-        3686
+        2812,
+        3680
        ]
       },
       {
