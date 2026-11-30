@@ -98,7 +98,10 @@ public final class PluginManager {
 		"jagex2.client.plugin.builtin.InventoryTagsPlugin",
 		// Combat round: RuneLite's Attack Styles and Ammo.
 		"jagex2.client.plugin.builtin.AttackStylesPlugin",
-		"jagex2.client.plugin.builtin.AmmoPlugin"
+		"jagex2.client.plugin.builtin.AmmoPlugin",
+		// Kingdom round: RuneLite's Kingdom of Miscellania, and the Warriors' Guild token timer.
+		"jagex2.client.plugin.builtin.KingdomPlugin",
+		"jagex2.client.plugin.builtin.WarriorsGuildPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */

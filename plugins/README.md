@@ -826,6 +826,20 @@ pile you throw (darts, knives, throwing axes, javelins, chinchompas). The slots 
 weapons are generated from the content by `tools/ammo/make_ammo.py`. A toxic blowpipe shows its
 darts as its last Check said, because the server does not send the darts varp.
 
+### Kingdom of Miscellania and the Warriors' Guild, in detail
+
+**Kingdom of Miscellania** is RuneLite's plugin: a box reading your approval as a percentage while
+you stand in the kingdom, its tooltip the approval out of 127 and the coffer, and RuneLite's three
+settings for a chat line at login when either is low. The coffer is sent by the server; the
+approval is not yet, so until it is the box shows what Advisor Ghrim or the quest journal last said,
+aged by the kingdom's own daily decay, and says so. The coffer tops out at 5,000,000 here, as it did
+before Royal Trouble.
+
+**Warriors' Guild** has no RuneLite plugin of its own. In a cyclops room it shows two boxes: your
+tokens, and a countdown to the next ten the room takes, counted from the game's own "10 of your
+tokens crumble away." An Attack cape takes nothing, so it has no countdown. The cyclopes in the
+room and any animated armour can be outlined.
+
 ## Restyling the right-click menu
 
 Level 6. From a `MenuBuilt` handler, a plugin can draw one row in another colour and move one row
@@ -1077,6 +1091,8 @@ are small enough that a jar of their own would be more ceremony than code:
 | Inventory tags | no | RuneLite's: shift and right-click an item to tag it into one of six coloured groups, drawn as an outline, an underline or a fill. |
 | Attack styles | no | RuneLite's: the style you fight with and the skills it trains, a warning for a skill you chose not to train, and those styles taken off the combat tab if you like. |
 | Ammo | no | RuneLite's: the arrows, bolts or thrown weapon you have worn and how many are left, on the info box row. |
+| Kingdom of Miscellania | no | RuneLite's: your kingdom's approval and coffer on the info box row while you are in Miscellania, and a chat line at login when either is below a threshold. |
+| Warriors' Guild | no | Your warrior guild tokens and the time until the next ten crumble away in the cyclops rooms, with the cyclopes and animated armour outlined. |
 
 The first five were client features and are on because turning them off would change what
 existing players see. The other six are additions and start off: an addition that turns itself

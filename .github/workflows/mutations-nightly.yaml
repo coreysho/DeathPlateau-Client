@@ -126,6 +126,8 @@ jobs:
           - inventorytags
           - attackstyles
           - ammo
+          - kingdom
+          - warriorsguild
     steps:
     - uses: actions/checkout@v7
       with:
