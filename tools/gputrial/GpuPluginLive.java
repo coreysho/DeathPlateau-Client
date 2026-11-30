@@ -536,6 +536,141 @@ public class GpuPluginLive extends CourseCam {
 		check("and switching the plugin off and on brings the GPU back", GpuHost.installed(), "");
 	}
 
+	/**
+	 * A LOOK AT ONE PLACE, both ways (-Dgpu.probe=x,z,level;x,z,level...): at each spot and four camera
+	 * headings, the software picture, the GPU's, and where they differ - to find what flickers there.
+	 * Writes probe-<n>-<yaw>-software.png, -gpu.png and -diff.png, and the share of the viewport that
+	 * differs by more than 24/255.
+	 */
+	static void probe(String spots) throws Exception {
+		command("::setvar tutorial 1000");
+		waitFrames(20);
+		final PluginManager pm = (PluginManager) get("plugins");
+		PluginManager.Entry gpu = null;
+		for (PluginManager.Entry e : pm.getPlugins()) {
+			if (e.key.equals("gpu")) {
+				gpu = e;
+			}
+		}
+		final PluginManager.Entry entry = gpu;
+		pinCamera = true;
+		int n = 0;
+		for (String spot : spots.split(";")) {
+			String[] p = spot.split(",");
+			command("::tele " + teleArg(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2])));
+			waitFrames(120);
+			for (int yaw : new int[] { 0, 512, 1024, 1536 }) {
+				pinYaw = yaw;
+				enable(pm, entry, false);
+				waitFrames(30);
+				BufferedImage soft;
+				synchronized (LOCK) {
+					soft = new BufferedImage(canvas.getWidth(), canvas.getHeight(), BufferedImage.TYPE_INT_RGB);
+					soft.getGraphics().drawImage(canvas, 0, 0, null);
+				}
+				enable(pm, entry, true);
+				waitFrames(40);
+				BufferedImage shown = screen();
+				int[] frame;
+				synchronized (LOCK) {
+					frame = ((int[]) get("frameBuffer")).clone();
+				}
+				BufferedImage diff = new BufferedImage(765, 503, BufferedImage.TYPE_INT_RGB);
+				int holes = 0, off = 0;
+				int mw = Math.min(765, Math.min(shown.getWidth(), soft.getWidth()));
+				int mh = Math.min(503, Math.min(shown.getHeight(), soft.getHeight()));
+				if (mw < 765 || mh < 503) {
+					say("  (sizes: screen " + shown.getWidth() + "x" + shown.getHeight() + ", software " + soft.getWidth() + "x"
+						+ soft.getHeight() + ", window " + app.getWidth() + "x" + app.getHeight() + ")");
+				}
+				for (int y = 0; y < mh; y++) {
+					for (int x = 0; x < mw; x++) {
+						if (frame[y * 765 + x] != GpuHost.HOLE) {
+							continue;
+						}
+						holes++;
+						int a = shown.getRGB(x, y), b = soft.getRGB(x, y);
+						int d = Math.max(Math.abs((a >> 16 & 255) - (b >> 16 & 255)),
+							Math.max(Math.abs((a >> 8 & 255) - (b >> 8 & 255)), Math.abs((a & 255) - (b & 255))));
+						if (d > 24) {
+							off++;
+							diff.setRGB(x, y, 0xFFFF00);
+						}
+					}
+				}
+				String name = "probe-" + n + "-" + yaw;
+				ImageIO.write(soft, "png", new File(out, name + "-software.png"));
+				ImageIO.write(shown, "png", new File(out, name + "-gpu.png"));
+				ImageIO.write(diff, "png", new File(out, name + "-diff.png"));
+				say(String.format("  %s at %s: %.1f%% of %d viewport pixels differ by more than 24/255", name, spot,
+					100.0 * off / Math.max(1, holes), holes));
+			}
+			n++;
+		}
+		say(ok + " ok, " + bad + " FAIL");
+		log.close();
+	}
+
+	/**
+	 * THE BARROWS CRYPT (the owner, 30 Nov 2026: "still seeing flickering in barrows"). Flicker in a
+	 * still picture is pixels that disagree with all four of their neighbours - a tie between two
+	 * surfaces decided afresh at each pixel, or a colour index jittering between two shades. Here,
+	 * at four headings, the GPU's picture must have hardly more of those than the software one.
+	 */
+	static void crypt(PluginManager pm, PluginManager.Entry entry) throws Exception {
+		command("::tele " + teleArg(3556, 9718, 3));
+		waitFrames(120);
+		int yawWas = pinYaw;
+		double worstGpu = 0, worstSoft = 0;
+		for (int yaw : new int[] { 0, 512, 1024, 1536 }) {
+			pinYaw = yaw;
+			enable(pm, entry, false);
+			waitFrames(30);
+			BufferedImage soft;
+			synchronized (LOCK) {
+				soft = new BufferedImage(canvas.getWidth(), canvas.getHeight(), BufferedImage.TYPE_INT_RGB);
+				soft.getGraphics().drawImage(canvas, 0, 0, null);
+			}
+			enable(pm, entry, true);
+			waitFrames(40);
+			BufferedImage gpu = screen();
+			ImageIO.write(gpu, "png", new File(out, "crypt-" + yaw + "-gpu.png"));
+			worstGpu = Math.max(worstGpu, speckle(gpu));
+			worstSoft = Math.max(worstSoft, speckle(soft));
+		}
+		pinYaw = yawWas;
+		check(String.format("in the Barrows crypt the GPU's picture is as steady as software's (at worst %.2f%% of pixels"
+			+ " against their neighbours, software %.2f%%)", worstGpu, worstSoft), worstGpu < worstSoft * 3 + 0.2, "");
+		command("::tele " + teleArg(3213, 3428, 0));
+		waitFrames(80);
+	}
+
+	/** The share of the viewport's pixels that differ from all four neighbours while those agree. */
+	static double speckle(BufferedImage img) {
+		int w = Math.min(516, img.getWidth() - 1), h = Math.min(336, img.getHeight() - 1);
+		int odd = 0, n = 0;
+		for (int y = 5; y < h; y++) {
+			for (int x = 5; x < w; x++) {
+				int c = img.getRGB(x, y), l = img.getRGB(x - 1, y), r = img.getRGB(x + 1, y);
+				n++;
+				if (c != l && c != r && l == r && c != img.getRGB(x, y - 1) && c != img.getRGB(x, y + 1)) {
+					odd++;
+				}
+			}
+		}
+		return 100.0 * odd / Math.max(1, n);
+	}
+
+	static void enable(final PluginManager pm, final PluginManager.Entry entry, final boolean on) throws Exception {
+		pm.invokeOnClientThread(new Runnable() {
+
+			public void run() {
+				pm.setEnabled(entry, on);
+			}
+		});
+		waitFor("the GPU plugin " + (on ? "on" : "off"), 30000, () -> GpuHost.installed() == on);
+	}
+
 	/** The draw distance, set the way the F9 row sets it, between frames. */
 	static void distance(int tiles) throws Exception {
 		synchronized (LOCK) {
@@ -624,6 +759,10 @@ public class GpuPluginLive extends CourseCam {
 		logIn(765, 503);
 		if (Boolean.getBoolean("gpu.startOn")) {
 			startedOn();
+			return;
+		}
+		if (System.getProperty("gpu.probe") != null) {
+			probe(System.getProperty("gpu.probe"));
 			return;
 		}
 		command("::setvar tutorial 1000");
@@ -770,6 +909,7 @@ public class GpuPluginLive extends CourseCam {
 
 		soak(pm, entry);
 		logoutAndBack(pm);
+		crypt(pm, entry);
 		stuckDriver(pm, entry);
 
 		pm.invokeOnClientThread(new Runnable() {

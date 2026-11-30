@@ -682,7 +682,13 @@ final class GpuScene {
 		// THE NUDGE (NUDGE, face priority): the vertex moved look.w nearer along its own line of sight,
 		// so it lands on the same pixel and only its depth changes. x, y and w all scale by s, which
 		// leaves the point on the screen exactly where it was.
-		+ "  float s = depth > look.w + 1.0 ? (depth - look.w) / depth : 1.0;\n"
+		// AND THE LEVEL. World3D draws the scene a level at a time, bottom up, so where two levels
+		// have surfaces in the same place the higher one is painted over the lower; with a depth
+		// test they were a tie, and a tie on a GPU is decided afresh at every pixel and every frame -
+		// the salt-and-pepper flicker in the Barrows crypts (the owner, 30 Nov 2026), where levels
+		// share a floor height. Two units a level - a 64th of a tile - settles it as World3D does.
+		+ "  float nudge = look.w + square.z * 2.0;\n"
+		+ "  float s = depth > nudge + 1.0 ? (depth - nudge) / depth : 1.0;\n"
 		+ "  float cx = ((x1 * view.z + centre.x * depth) * 2.0 / view.x - depth) * s;\n"
 		+ "  float cy = (depth - (y1 * view.z + centre.y * depth) * 2.0 / view.y) * s;\n"
 		+ "  float w = depth * s;\n"
@@ -718,15 +724,35 @@ final class GpuScene {
 		+ "uniform usampler2DArray texels;\n"
 		+ "out vec4 colour;\n"
 		+ "void main() {\n"
+		// How many texels one pixel covers, taken first: derivatives are only defined before a
+		// fragment of the 2 x 2 block has been discarded.
+		+ "  vec2 t128 = uv * 128.0;\n"
+		+ "  vec2 ddx = dFdx(t128), ddy = dFdy(t128);\n"
 		// World3D draws no part of a ground tile with a corner nearer than 50; models are clipped.
 		+ "  if (dropNear == 1 && tooNear > 0.0) discard;\n"
 		+ "  if (tex < 0) {\n"
-		+ "    int i = clamp(int(shade), 0, 65535);\n"
+		// A QUARTER BEFORE TRUNCATING. The colour index is up to 65535, and interpolated across a
+		// triangle in floating point it is a few hundredths out - so a face whose corners all have
+		// index V came out V on one pixel and V - 1 on the next, two shades of the floor in salt and
+		// pepper that crawled as the camera moved (the Barrows crypts, 30 Nov 2026). Pix3D works in
+		// integers and gets V. The quarter takes the error up; a pixel genuinely between two
+		// indices is moved by a quarter of a step at most.
+		+ "    int i = clamp(int(shade + 0.25), 0, 65535);\n"
 		+ "    colour = texelFetch(palette, ivec2(i & 255, i >> 8), 0);\n"
 		+ "  } else {\n"
+		// THE LEVEL: the full texture while a texel is a pixel or more, a smaller averaged copy as
+		// they shrink below that. Sampled whole at a distance or nearly edge-on, a 128 x 128 texture
+		// picks one texel in many per pixel, a different one each frame the camera moves: noise
+		// that crawls (the owner's flicker at Barrows, 30 Nov 2026). Pix3D never shows that - at
+		// those angles it clamps to the texture's edge colour - so neither should this.
+		+ "    float rho = max(dot(ddx, ddx), dot(ddy, ddy));\n"
+		+ "    int lod = clamp(int(floor(0.5 * log2(max(rho, 1.0)))), 0, 7);\n"
 		// Pix3D.textureRaster clamps rather than wraps, and a texel of 0 is a hole
-		+ "    ivec2 p = clamp(ivec2(floor(uv * 128.0)), ivec2(0), ivec2(127));\n"
-		+ "    uint c = texelFetch(texels, ivec3(p, tex), 0).r;\n"
+		+ "    ivec2 p = clamp(ivec2(floor(t128)), ivec2(0), ivec2(127)) >> lod;\n"
+		// The copies sit side by side in one 192 x 128 sheet a texture (see SHEET_X, SHEET_Y).
+		+ "    const ivec2 sheet[8] = ivec2[8](ivec2(0, 0), ivec2(128, 0), ivec2(128, 64), ivec2(160, 64), ivec2(176, 64),\n"
+		+ "      ivec2(184, 64), ivec2(188, 64), ivec2(190, 64));\n"
+		+ "    uint c = texelFetch(texels, ivec3(sheet[lod] + p, tex), 0).r;\n"
 		+ "    if (c == 0u) discard;\n"
 		// Pix3D.getTexels' four brightness steps, picked by bits 4-5 of the shade, halved by bit 6
 		+ "    int s = clamp(int(shade), 0, 127);\n"
@@ -766,7 +792,11 @@ final class GpuScene {
 		// first prepare(), and each animated one again as it moves.
 		this.texels = glGenTextures();
 		glBindTexture(GL_TEXTURE_2D_ARRAY, this.texels);
-		glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_R32UI, 128, 128, Pix3D.TEXTURE_COUNT, 0, GL_RED_INTEGER, GL_UNSIGNED_INT,
+		// ONE SHEET A TEXTURE, 192 x 128: the texture itself, and its smaller copies packed down the
+		// right (SHEET_X, SHEET_Y). Not GL mip levels: on an integer texture those came back as
+		// garbage from at least one driver (Mesa's llvmpipe drew every far wall as rainbow noise),
+		// and a sheet read at level 0 only asks of a driver what the rest of this already does.
+		glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_R32UI, SHEET_W, 128, Pix3D.TEXTURE_COUNT, 0, GL_RED_INTEGER, GL_UNSIGNED_INT,
 			(IntBuffer) null);
 		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -817,10 +847,59 @@ final class GpuScene {
 		}
 		glBindTexture(GL_TEXTURE_2D_ARRAY, this.texels);
 		for (java.util.Map.Entry<Integer, int[]> e : layers.entrySet()) {
-			this.layer.clear();
-			this.layer.put(e.getValue()).flip();
-			glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, e.getKey().intValue(), 128, 128, 1, GL_RED_INTEGER, GL_UNSIGNED_INT, this.layer);
+			int[] level = e.getValue();
+			for (int l = 0, size = 128; l < MIP_LEVELS; l++, size >>= 1) {
+				if (l > 0) {
+					level = half(level, size * 2);
+				}
+				this.layer.clear();
+				this.layer.put(level, 0, size * size).flip();
+				glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, SHEET_X[l], SHEET_Y[l], e.getKey().intValue(), size, size, 1, GL_RED_INTEGER,
+					GL_UNSIGNED_INT, this.layer);
+			}
 		}
+	}
+
+	/** 128 x 128 down to 1 x 1. */
+	static final int MIP_LEVELS = 8;
+	/** Where each copy sits in a texture's sheet - the same table as the fragment shader's. */
+	static final int[] SHEET_X = { 0, 128, 128, 160, 176, 184, 188, 190 };
+	static final int[] SHEET_Y = { 0, 0, 64, 64, 64, 64, 64, 64 };
+	static final int SHEET_W = 192;
+
+	/**
+	 * The next level down: each texel the average of the 2 x 2 above it. A texel of 0 is a hole
+	 * (Pix3D draws nothing there), so holes are left out of the average, and the texel is a hole
+	 * itself only when most of its four were - a fence keeps its bars at a distance and a grille its
+	 * gaps. An average that comes out 0 is made 1, the darkest colour that is not a hole.
+	 * Every average is masked as Pix3D's colours are (see the comment inside).
+	 */
+	static int[] half(int[] from, int size) {
+		int h = size / 2;
+		int[] out = new int[h * h];
+		for (int y = 0; y < h; y++) {
+			for (int x = 0; x < h; x++) {
+				int r = 0, g = 0, b = 0, n = 0;
+				for (int k = 0; k < 4; k++) {
+					int c = from[(y * 2 + (k >> 1)) * size + x * 2 + (k & 1)];
+					if (c != 0) {
+						r += c >> 16 & 255;
+						g += c >> 8 & 255;
+						b += c & 255;
+						n++;
+					}
+				}
+				if (n >= 2) {
+					// & 0xF8F8FF, as every colour in a Pix3D texture is: the shader's brightness steps
+					// - (c - (c >> 3)) & 0xF8F8FF - subtract a whole packed colour at once, which only
+					// keeps the channels apart when the low three bits of red and green are clear.
+					// Left in, an average borrowed across channels and came out as rainbow noise.
+					int c = ((r / n) << 16 | (g / n) << 8 | b / n) & 0xF8F8FF;
+					out[y * h + x] = c == 0 ? 1 : c;
+				}
+			}
+		}
+		return out;
 	}
 
 	/**
