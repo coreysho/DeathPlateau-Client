@@ -679,12 +679,23 @@ final class GpuScene {
 		+ "  float z1 = rot.w * d.z - rot.z * d.x;\n"
 		+ "  float y1 = rot.y * d.y - rot.x * z1;\n"
 		+ "  float depth = rot.x * d.y + rot.y * z1;\n"
-		+ "  float cx = (x1 * view.z + centre.x * depth) * 2.0 / view.x - depth;\n"
-		+ "  float cy = depth - (y1 * view.z + centre.y * depth) * 2.0 / view.y;\n"
-		// FAR PLANE 16384: 52 tiles across a diagonal with the camera zoomed right out is past
-		// 12000, and what is past the far plane is cut off.
-		+ "  float nz = (depth - look.w - 50.0) / (16384.0 - 50.0) * 2.0 - 1.0;\n"
-		+ "  gl_Position = vec4(cx, cy, nz * depth, depth);\n"
+		// THE NUDGE (NUDGE, face priority): the vertex moved look.w nearer along its own line of sight,
+		// so it lands on the same pixel and only its depth changes. x, y and w all scale by s, which
+		// leaves the point on the screen exactly where it was.
+		+ "  float s = depth > look.w + 1.0 ? (depth - look.w) / depth : 1.0;\n"
+		+ "  float cx = ((x1 * view.z + centre.x * depth) * 2.0 / view.x - depth) * s;\n"
+		+ "  float cy = (depth - (y1 * view.z + centre.y * depth) * 2.0 / view.y) * s;\n"
+		+ "  float w = depth * s;\n"
+		// DEPTH AS EVERY GPU EXPECTS IT: z / w = A + B / w, which is what the rasteriser can interpolate
+		// across a triangle correctly. It used to be straight-line in depth (z / w = depth scaled to
+		// -1..1), and a GPU interpolates z / w linearly across the screen - so inside a big triangle,
+		// the ground above all, the depth it tested against was off, by more the steeper the view,
+		// and a fence or a rock standing on the ground sank into it or stood out of it by an amount
+		// that changed as the camera moved: flicker on certain objects while running around (the
+		// owner, 30 Nov 2026). Near plane 50 (World3D's), far plane 16384 (52 tiles across a
+		// diagonal with the camera zoomed right out).
+		+ "  const float N = 50.0, F = 16384.0;\n"
+		+ "  gl_Position = vec4(cx, cy, (F + N) / (F - N) * w - 2.0 * F * N / (F - N), w);\n"
 		+ "  shade = look.x;\n"
 		+ "  alpha = look.y;\n"
 		+ "  tex = int(look.z);\n"
