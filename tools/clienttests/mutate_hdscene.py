@@ -132,6 +132,12 @@ MUTS = [
      'double az = round + (t - 0.5) * Math.PI;', 'double az = round + t * Math.PI;'),
     (SCENE, 'the sky\'s line of sight with its pitch turned the wrong way',
      '"  float dy = rot.y * c.y + rot.x * c.z;', '"  float dy = rot.y * c.y - rot.x * c.z;'),
+    (SCENE, 'the normal map\'s up read as down, so bumps are lit from below',
+     'hdBump = normalize(across * t.x - down * t.y + n * t.z);\\n"\n\t\t+ "    }', 'hdBump = normalize(across * t.x + down * t.y + n * t.z);\\n"\n\t\t+ "    }'),
+    (SCENE, 'the bumped normal never used by the light',
+     '"  if (dot(hdBump, hdBump) > 0.0) return hdBump;', '"  if (false) return hdBump;'),
+    (SCENE, 'the ground\'s bumps worked out after its light',
+     '+ "      if (groundTexturesOn == 1 && normalMapping == 1 && isGround == 1) hdGroundBump(unlitColour);\\n"\n', ''),
 ]
 
 def main():

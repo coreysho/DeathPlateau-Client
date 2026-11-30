@@ -390,6 +390,26 @@ public class HdSceneTest {
 		check("an HD texture only where the setting is on, and before the game's own",
 			fhd.contains("int layer = hdTexturesOn == 1 ? hdLayerOf(tex) : -1;")
 				&& fhd.indexOf("if (layer >= 0) return texture(hdTextures") < fhd.indexOf("if (smoothTextures == 0) return hdRgb(nearest);"), "");
+		// NORMAL MAPS: those that have one, 256 x 256 and in the notice; the shader tilts the normal
+		// along the texture's own across and down, and the ground's by its blend of kinds
+		String[] bumpy = { "wall", "roof", "wood2", "thatched", "cargonet", "bark", "stone_tiles", "pebblefloor", "rockwall",
+			"ground_dirt", "ground_sand", "ground_snow", "ground_gravel" };
+		java.util.List<String> badBumps = new java.util.ArrayList<String>();
+		for (String name : bumpy) {
+			java.io.File file = new java.io.File(System.getProperty("client.root"), "src/main/resources/deathplateau/hd/textures/" + name + "_n.png");
+			java.awt.image.BufferedImage im = file.isFile() ? javax.imageio.ImageIO.read(file) : null;
+			if (im == null || im.getWidth() != 256 || im.getHeight() != 256 || !notice.contains(name + "_n.png")) {
+				badBumps.add(name);
+			}
+		}
+		check("every normal map is in the client, 256 x 256, and in the notice (" + bumpy.length + ")", badBumps.isEmpty(), "bad " + badBumps);
+		check("a texture's normal map tilts the face's normal along the texture's across and down (its top is down's opposite)",
+			fhd.contains("hdBump = normalize(across * t.x - down * t.y + n * t.z);") && fhd.contains("vec3 f = fm - fp, g = fn - fp;")
+				&& fhd.contains("if (dot(hdBump, hdBump) > 0.0) return hdBump;"), "");
+		check("the ground's bumps come before its light, only with ground textures and normal mapping on",
+			fhd.indexOf("if (groundTexturesOn == 1 && normalMapping == 1 && isGround == 1) hdGroundBump(unlitColour);")
+				< fhd.indexOf("colour = vec4(hdPalette(clamp(unlitColour, 0, 65535)), 1.0);") && fhd.contains("hdGroundBump(unlitColour);"), "");
+		check("normal mapping is on by default", hdPlugin.getDeclaredField("normalMapping").getBoolean(plugin), "");
 		Field pluginHdTex = hdPlugin.getDeclaredField("hdTextures");
 		Field pluginGroundTex = hdPlugin.getDeclaredField("groundTextures");
 		check("model and ground textures are on by default (the owner tried them: \"everything looks good\")",

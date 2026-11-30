@@ -83,6 +83,10 @@ public final class HdPlugin extends Plugin {
 		description = "Detail on grass, dirt, sand, snow and roads, in the game's own colours. From 117HD and ambientCG")
 	public boolean groundTextures = true;
 
+	@ConfigItem(keyName = "normalMapping", name = "Normal mapping",
+		description = "Bumps on the HD textures - stone, bark, thatch, tiles, dirt, snow - that catch the light")
+	public boolean normalMapping = true;
+
 	@ConfigItem(keyName = "anisotropicFiltering", name = "Anisotropic filtering",
 		description = "How sharp textures stay when seen at a slant, 0 to 16. Higher asks a little more of your graphics card")
 	public int anisotropicFiltering = 16;
@@ -187,7 +191,7 @@ public final class HdPlugin extends Plugin {
 			this.shadowFiltering.hashCode(), this.terrainShadows ? 1 : 0, this.waterReflections ? 1 : 0, this.glare, this.fogMode.hashCode(),
 			this.overrideSky ? 1 : 0, this.saturation, this.contrast, this.colourFilter.hashCode(), this.flatShading ? 1 : 0,
 			this.vanillaBanding ? 1 : 0, this.wireframe ? 1 : 0, this.dayCycle.hashCode(), this.customCycleMinutes, this.nightBrightness,
-			this.stars ? 1 : 0, this.sunAndMoon ? 1 : 0 };
+			this.stars ? 1 : 0, this.sunAndMoon ? 1 : 0, this.normalMapping ? 1 : 0 };
 		if (this.applied != null && java.util.Arrays.equals(now, this.applied)) {
 			return;
 		}
@@ -220,6 +224,7 @@ public final class HdPlugin extends Plugin {
 		light.nightBrightness = clamp(this.nightBrightness, 0, 300) / 100f;
 		light.stars = this.stars;
 		light.sunMoon = this.sunAndMoon;
+		light.normalMapping = this.normalMapping;
 		GpuScene.hd = light;
 	}
 

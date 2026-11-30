@@ -602,6 +602,8 @@ final class GpuScene {
 	private int hdTextures;
 	/** The anisotropic filtering last set on it, -1 for none yet. */
 	private int anisotropySet = -1;
+	/** Their normal maps, layer for layer (flat where a texture has none). */
+	private int hdNormals;
 	private FloatBuffer upload;
 	private float[] sortScratch;
 	private IntBuffer layer;
@@ -1509,6 +1511,8 @@ final class GpuScene {
 		+ "uniform int waterReflections;\n"
 		+ "uniform int shadowFilter;\n"
 		+ "in vec3 nrm;\n"
+		// the normal-mapped normal for this pixel, set by the texture's lookup before the light; 0 for none
+		+ "vec3 hdBump = vec3(0.0);\n"
 		+ "flat in int unlitColour;\n"
 		+ "in float bakedShadow;\n"
 		+ "in vec3 world;\n"
@@ -1557,6 +1561,7 @@ final class GpuScene {
 		+ "    vec3 f = normalize(cross(dFdx(world), dFdy(world)));\n"
 		+ "    return dot(f, rel) > 0.0 ? -f : f;\n"
 		+ "  }\n"
+		+ "  if (dot(hdBump, hdBump) > 0.0) return hdBump;\n"
 		+ "  return length(nrm) > 0.001 ? normalize(nrm) : vec3(0.0, -1.0, 0.0);\n"
 		+ "}\n"
 		+ "vec3 hdLightAt() {\n"
@@ -1747,6 +1752,8 @@ final class GpuScene {
 		+ "uniform int smoothTextures;\n"
 		+ "uniform int hdTexturesOn;\n"
 		+ "uniform int groundTexturesOn;\n"
+		+ "uniform int normalMapping;\n"
+		+ "uniform sampler2DArray hdNormals;\n"
 		+ "uniform float saturation;\n"
 		+ "uniform float contrast;\n"
 		+ "uniform int colourFilter;\n"
@@ -1777,8 +1784,17 @@ final class GpuScene {
 		+ "  int layer = hdTexturesOn == 1 ? hdLayerOf(tex) : -1;\n"
 		+ "  if (layer >= 0) {\n"
 		+ "    float down = tex == 31 ? time * " + HD_LAVA_SCROLL + " : 0.0;\n"
-		+ "    return texture(hdTextures, vec3(clamp(uv.x, 0.5 / " + HD_TEXTURE_SIZE + ".0, 1.0 - 0.5 / " + HD_TEXTURE_SIZE
-			+ ".0), uv.y + down, float(layer))).rgb;\n"
+		+ "    vec3 at = vec3(clamp(uv.x, 0.5 / " + HD_TEXTURE_SIZE + ".0, 1.0 - 0.5 / " + HD_TEXTURE_SIZE + ".0), uv.y + down, float(layer));\n"
+		// NORMAL MAPPING: the texture's bumps tilt the face's normal, along the texture's own across
+		// (M - P) and down (N - P) - a normal map's up is the picture's top, which is down's opposite
+		+ "    if (normalMapping == 1 && length(nrm) > 0.001) {\n"
+		+ "      vec3 t = texture(hdNormals, at).xyz * 2.0 - 1.0;\n"
+		+ "      vec3 n = normalize(nrm);\n"
+		+ "      vec3 f = fm - fp, g = fn - fp;\n"
+		+ "      vec3 across = normalize(f - n * dot(f, n) + vec3(1e-6)), down = normalize(g - n * dot(g, n) + vec3(1e-6));\n"
+		+ "      hdBump = normalize(across * t.x - down * t.y + n * t.z);\n"
+		+ "    }\n"
+		+ "    return texture(hdTextures, at).rgb;\n"
 		+ "  }\n"
 		+ "  if (smoothTextures == 0) return hdRgb(nearest);\n"
 		+ "  vec2 f = uv * 128.0 - 0.5;\n"
@@ -1802,14 +1818,35 @@ final class GpuScene {
 		// colour as the game's own maps use it: grey is road and rock, near white snow, green grass,
 		// and the browns dirt below a lightness and sand above. Each blends into the next, as the
 		// colours do across a tile, and the detail only darkens and lightens the game's colour.
-		+ "vec3 hdGround(vec3 c, int hsl) {\n"
+		+ "void groundKinds(int hsl, out float grass, out float dirt, out float sand, out float snow, out float rock) {\n"
 		+ "  float h = float(hsl >> 10), s = float((hsl >> 7) & 7), l = float(hsl & 127);\n"
-		+ "  float snow = smoothstep(92.0, 108.0, l) * (1.0 - smoothstep(2.0, 4.0, s));\n"
-		+ "  float rock = (1.0 - smoothstep(1.0, 2.5, s)) * (1.0 - snow);\n"
+		+ "  snow = smoothstep(92.0, 108.0, l) * (1.0 - smoothstep(2.0, 4.0, s));\n"
+		+ "  rock = (1.0 - smoothstep(1.0, 2.5, s)) * (1.0 - snow);\n"
 		+ "  float colourful = 1.0 - snow - rock;\n"
 		+ "  float green = smoothstep(9.5, 12.5, h) * (1.0 - smoothstep(24.0, 30.0, h));\n"
 		+ "  float light = smoothstep(40.0, 55.0, l);\n"
-		+ "  float grass = colourful * green, sand = colourful * (1.0 - green) * light, dirt = colourful * (1.0 - green) * (1.0 - light);\n"
+		+ "  grass = colourful * green;\n"
+		+ "  sand = colourful * (1.0 - green) * light;\n"
+		+ "  dirt = colourful * (1.0 - green) * (1.0 - light);\n"
+		+ "}\n"
+		// the ground's bumps: each kind's normal map as much as the ground is that kind (grass is flat);
+		// across is east (x), and the picture's top is north's opposite, as the detail lies
+		+ "void hdGroundBump(int hsl) {\n"
+		+ "  float grass, dirt, sand, snow, rock;\n"
+		+ "  groundKinds(hsl, grass, dirt, sand, snow, rock);\n"
+		+ "  vec2 uv = world.xz / 256.0;\n"
+		+ "  float base = " + HD_TEXTURE_FILES.length + ".0;\n"
+		+ "  vec3 t = grass * vec3(0.0, 0.0, 1.0) + dirt * (texture(hdNormals, vec3(uv, base + 1.0)).xyz * 2.0 - 1.0)\n"
+		+ "      + sand * (texture(hdNormals, vec3(uv, base + 2.0)).xyz * 2.0 - 1.0) + snow * (texture(hdNormals, vec3(uv, base + 3.0)).xyz * 2.0 - 1.0)\n"
+		+ "      + rock * (texture(hdNormals, vec3(uv, base + 4.0)).xyz * 2.0 - 1.0);\n"
+		+ "  if (length(t) < 0.001 || length(nrm) < 0.001) return;\n"
+		+ "  vec3 n = normalize(nrm);\n"
+		+ "  vec3 across = normalize(vec3(1.0, 0.0, 0.0) - n * n.x), down = normalize(vec3(0.0, 0.0, 1.0) - n * n.z);\n"
+		+ "  hdBump = normalize(across * t.x - down * t.y + n * t.z);\n"
+		+ "}\n"
+		+ "vec3 hdGround(vec3 c, int hsl) {\n"
+		+ "  float grass, dirt, sand, snow, rock;\n"
+		+ "  groundKinds(hsl, grass, dirt, sand, snow, rock);\n"
 		+ "  vec2 uv = world.xz / 256.0;\n"
 		+ "  float base = " + HD_TEXTURE_FILES.length + ".0;\n"
 		+ "  float d = grass * texture(hdTextures, vec3(uv, base)).r + dirt * texture(hdTextures, vec3(uv, base + 1.0)).r\n"
@@ -1849,6 +1886,7 @@ final class GpuScene {
 		.replace("    int i = clamp(int(shade + 0.25), 0, 65535);\n"
 			+ "    colour = texelFetch(palette, ivec2(i & 255, i >> 8), 0);\n",
 			"    if (unlitColour >= 0) {\n"
+			+ "      if (groundTexturesOn == 1 && normalMapping == 1 && isGround == 1) hdGroundBump(unlitColour);\n"
 			+ "      colour = vec4(hdPalette(clamp(unlitColour, 0, 65535)), 1.0);\n"
 			+ "      if (groundTexturesOn == 1 && isGround == 1) colour.rgb = hdGround(colour.rgb, unlitColour);\n"
 			+ "    } else {\n"
@@ -2070,6 +2108,8 @@ final class GpuScene {
 		/** The game's whole shading steps, unblended. */
 		boolean vanillaBanding;
 		boolean wireframe;
+		/** Bumps on the HD textures (their normal maps). */
+		boolean normalMapping = true;
 		/** Day and night: 0 off, 1 a day an hour, 2 the player's clock, 3 custom, 4-9 a fixed time (FIXED_TIMES). */
 		int cycle;
 		int cycleMinutes = 60;
@@ -2157,14 +2197,31 @@ final class GpuScene {
 	 * The HD textures into one array, with mipmaps, repeated both ways (see the wrap below). A file missing or unreadable leaves the setting doing nothing (-1),
 	 * with a line in the log, rather than stopping the scene.
 	 */
-	static int loadHdTextures() {
+	static int[] loadHdTextures() {
 		String[] files = new String[HD_TEXTURE_FILES.length + HD_GROUND_FILES.length];
 		System.arraycopy(HD_TEXTURE_FILES, 0, files, 0, HD_TEXTURE_FILES.length);
 		System.arraycopy(HD_GROUND_FILES, 0, files, HD_TEXTURE_FILES.length, HD_GROUND_FILES.length);
 		int n = files.length, size = HD_TEXTURE_SIZE;
 		java.nio.ByteBuffer pixels = BufferUtils.createByteBuffer(size * size * 4 * n);
+		java.nio.ByteBuffer normals = BufferUtils.createByteBuffer(size * size * 4 * n);
 		try {
 			for (String name : files) {
+				// its normal map, or flat (straight out of the face) for a texture with none
+				java.awt.image.BufferedImage bumps = null;
+				java.io.InputStream nin = GpuScene.class.getResourceAsStream("/deathplateau/hd/textures/" + name + "_n.png");
+				if (nin != null) {
+					try {
+						bumps = javax.imageio.ImageIO.read(nin);
+					} finally {
+						nin.close();
+					}
+				}
+				for (int y = 0; y < size; y++) {
+					for (int x = 0; x < size; x++) {
+						int rgb = bumps != null && bumps.getWidth() == size && bumps.getHeight() == size ? bumps.getRGB(x, y) : 0x8080FF;
+						normals.put((byte) (rgb >> 16)).put((byte) (rgb >> 8)).put((byte) rgb).put((byte) 255);
+					}
+				}
 				java.io.InputStream in = GpuScene.class.getResourceAsStream("/deathplateau/hd/textures/" + name + ".jpg");
 				if (in == null) {
 					throw new java.io.IOException(name + ".jpg is not in the client");
@@ -2187,9 +2244,16 @@ final class GpuScene {
 			}
 		} catch (java.io.IOException e) {
 			jagex2.client.DevLog.log("GPU", "the HD textures would not load, so the game's own are drawn: " + e.getMessage());
-			return -1;
+			return new int[] { -1, -1 };
 		}
 		pixels.flip();
+		normals.flip();
+		return new int[] { array(pixels, n), array(normals, n) };
+	}
+
+	/** n layers of HD_TEXTURE_SIZE squared RGBA into a texture array, mipmapped, repeated both ways. */
+	static int array(java.nio.ByteBuffer pixels, int n) {
+		int size = HD_TEXTURE_SIZE;
 		int tex = glGenTextures();
 		glBindTexture(GL_TEXTURE_2D_ARRAY, tex);
 		glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, size, size, n, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
@@ -2344,12 +2408,15 @@ final class GpuScene {
 			glUniform1f(glGetUniformLocation(prog, "gameShading"), light.gameShading);
 			glUniform1i(glGetUniformLocation(prog, "smoothTextures"), light.smoothTextures ? 1 : 0);
 			if ((light.hdTextures || light.groundTextures) && this.hdTextures == 0) {
-				this.hdTextures = loadHdTextures();
+				int[] arrays = loadHdTextures();
+				this.hdTextures = arrays[0];
+				this.hdNormals = arrays[1];
 				this.anisotropySet = -1;
 			}
 			boolean hdTex = (light.hdTextures || light.groundTextures) && this.hdTextures > 0;
 			if (hdTex && this.anisotropySet != light.anisotropy) {
 				anisotropy(this.hdTextures, light.anisotropy);
+				anisotropy(this.hdNormals, light.anisotropy);
 				this.anisotropySet = light.anisotropy;
 			}
 			glUniform1i(glGetUniformLocation(prog, "hdTexturesOn"), hdTex && light.hdTextures ? 1 : 0);
@@ -2363,8 +2430,12 @@ final class GpuScene {
 			glUniform1i(glGetUniformLocation(prog, "waterReflections"), light.waterReflections ? 1 : 0);
 			glUniform1i(glGetUniformLocation(prog, "shadowFilter"), light.shadowFilter);
 			glUniform1i(glGetUniformLocation(prog, "hdTextures"), 3);
+			glUniform1i(glGetUniformLocation(prog, "hdNormals"), 4);
+			glUniform1i(glGetUniformLocation(prog, "normalMapping"), hdTex && light.normalMapping ? 1 : 0);
 			glActiveTexture(GL_TEXTURE3);
 			glBindTexture(GL_TEXTURE_2D_ARRAY, hdTex ? this.hdTextures : 0);
+			glActiveTexture(GL_TEXTURE4);
+			glBindTexture(GL_TEXTURE_2D_ARRAY, hdTex ? this.hdNormals : 0);
 			glActiveTexture(GL_TEXTURE0);
 			if (f.underground) {
 				glUniform3f(glGetUniformLocation(prog, "fogColour"), 0f, 0f, 0f);

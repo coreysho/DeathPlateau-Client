@@ -33,6 +33,22 @@ sources and licences:
   ground_grass.jpg   grass_1             BSD-2-Clause - 117HD
   ground_dirt.jpg    dirt_1              BSD-2-Clause - 117HD
 
+Normal maps (*_n.png), resized to 256 x 256 (and turned with their texture where
+it is turned), from the same sources and under the same licences:
+
+  wall_n.png, roof_n.png, ground_sand_n.png   ambientCG Bricks113A, RoofingTiles006,
+                                               Ground097 (NormalGL), CC0 1.0
+  wood2_n.png        wood_grain_3_n        CC0 1.0 (117HD, from ambientCG Wood060)
+  thatched_n.png     hd_hay_n              CC0 1.0 (117HD, from ambientCG ThatchedRoof002A)
+  bark_n.png         bark_n                CC0 1.0 (117HD, from ambientCG Bark012)
+  cargonet_n.png     rope_n                CC0 1.0 (117HD, from TextureCan)
+  ground_snow_n.png  snow_1_n              CC0 1.0 (117HD, from ambientCG Snow001)
+  ground_gravel_n.png gravel_n             CC0 1.0 (117HD, from ambientCG Rocks022)
+  stone_tiles_n.png  worn_tiles_n          BSD-2-Clause - 117HD
+  pebblefloor_n.png  jagged_stone_tile_n   BSD-2-Clause - 117HD
+  rockwall_n.png     rock_1_n              BSD-2-Clause - 117HD
+  ground_dirt_n.png  dirt_1_n              BSD-2-Clause - 117HD
+
 None of 117HD's textures that its notice lists as derived from Jagex's work, or
 that come with other terms, are included.
 
