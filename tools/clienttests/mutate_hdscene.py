@@ -54,6 +54,8 @@ MUTS = [
      'if (l[8] <= topLevel && this.inReach(', 'if (this.inReach('),
     (SCENE, 'the point lights not added in the shader',
      '((ambientColour + sunColour * sun) * baked + pointLights(n)) * brightness', '((ambientColour + sunColour * sun) * baked) * brightness'),
+    (SCENE, 'nowhere counted as underground',
+     '\t\treturn sceneBaseZ + (camZ >> 7) >= UNDERGROUND_Z;\n', '\t\treturn false;\n'),
 ]
 
 def main():

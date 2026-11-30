@@ -298,6 +298,13 @@ public class HdSceneTest {
 
 		String fhd = (String) staticField("FRAGMENT_HD");
 		check("the HD shader adds the point lights to the sun and the sky", fhd.contains("+ pointLights(n)) * brightness"), "");
+
+		// UNDERGROUND (phase 3): the Barrows crypts are at world z 9600-9800, Lumbridge at 3200.
+		Method under = gs.getDeclaredMethod("underground", int.class, int.class);
+		under.setAccessible(true);
+		check("the Barrows crypt is underground and Lumbridge is not",
+			(Boolean) under.invoke(null, 9648, 50 * 128) && !(Boolean) under.invoke(null, 3168, 50 * 128), "");
+		check("underground starts at world z 6400", (Boolean) under.invoke(null, 6352, 48 * 128) && !(Boolean) under.invoke(null, 6352, 47 * 128), "");
 	}
 
 	static Object staticField(String name) throws Exception {

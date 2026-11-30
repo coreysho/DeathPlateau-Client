@@ -103,6 +103,12 @@ public final class GpuHost {
 		return presenter != null;
 	}
 
+	/** The world tile the scene's south-west corner is, z (north-south); 0 before the client exists. */
+	public static int sceneBaseZ() {
+		Client c = client;
+		return c == null ? 0 : c.sceneBaseTileZ;
+	}
+
 	/** The draw distance in tiles: the one setting F9, the Display page and the GPU plugin all show. */
 	public static int drawDistance() {
 		return DisplaySettings.drawDistance();

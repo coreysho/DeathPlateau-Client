@@ -244,6 +244,17 @@ final class GpuScene {
 
 	/** Per light: x, y, z, reach (world units), red, green, blue, flicker (a phase, or -1), level. */
 	static final int LIGHT = 9;
+	/** Where the underground begins, in world tiles north: every cave, crypt and dungeon is past it. */
+	static final int UNDERGROUND_Z = 6400;
+	/** Whether a camera this far into a scene that starts at this world z is underground. */
+	static boolean underground(int sceneBaseZ, int camZ) {
+		return sceneBaseZ + (camZ >> 7) >= UNDERGROUND_Z;
+	}
+
+	/** Underground: no sun, a dim cool sky light, and the torches doing the lighting. */
+	static final float UNDERGROUND_SKY = 0.55f;
+	static final float UNDERGROUND_LIGHTS = 1.3f;
+
 	/** As many as the HD shader takes in one frame: the nearest to the camera. */
 	static final int MAX_LIGHTS = 32;
 
@@ -386,6 +397,11 @@ final class GpuScene {
 		final int[] version = new int[CHUNKS * CHUNKS];
 		/** The frame's players, NPCs and everything else posed afresh. Reused: Frames are pooled. */
 		final Target moving = new Target();
+		/**
+		 * Underground (DeathPlateau-Bugs#146, phase 3): the camera is in a cave, a crypt or a dungeon -
+		 * the map past world z 6400, as the game lays out every underground area. No sky there.
+		 */
+		boolean underground;
 		/** This frame's point lights, nearest the camera first: LIGHT floats each. */
 		final float[] lights = new float[MAX_LIGHTS * LIGHT];
 		int lightCount;
@@ -541,6 +557,7 @@ final class GpuScene {
 		}
 
 		this.gatherLights(out, camX, camZ, topLevel);
+		out.underground = underground(jagex2.client.GpuHost.sceneBaseZ(), camZ);
 
 		long t1 = System.nanoTime();
 		// THE THINGS THAT CHANGE BY THEMSELVES: the frame's players and NPCs, and every model the
@@ -1441,7 +1458,8 @@ final class GpuScene {
 		long t0 = System.nanoTime();
 		this.uploadTextures();
 		HdLight sunLight = hd;
-		boolean sunShadows = sunLight != null && sunLight.shadowSize > 0 && this.hdProgram != 0 && this.shadowProgram != 0;
+		boolean sunShadows = sunLight != null && sunLight.shadowSize > 0 && this.hdProgram != 0 && this.shadowProgram != 0
+			&& !f.underground;
 		if (sunShadows) {
 			this.shadowPass(f, sunLight);
 		}
@@ -1475,9 +1493,11 @@ final class GpuScene {
 		int dropNear = glGetUniformLocation(prog, "dropNear");
 		if (this.drewHd) {
 			glUniform3f(glGetUniformLocation(prog, "sunDir"), light.sunDir[0], light.sunDir[1], light.sunDir[2]);
-			glUniform3f(glGetUniformLocation(prog, "sunColour"), light.sunColour[0], light.sunColour[1], light.sunColour[2]);
-			glUniform3f(glGetUniformLocation(prog, "ambientColour"), light.ambientColour[0], light.ambientColour[1],
-				light.ambientColour[2]);
+			float sun = f.underground ? 0f : 1f;
+			float sky = f.underground ? UNDERGROUND_SKY : 1f;
+			glUniform3f(glGetUniformLocation(prog, "sunColour"), light.sunColour[0] * sun, light.sunColour[1] * sun, light.sunColour[2] * sun);
+			glUniform3f(glGetUniformLocation(prog, "ambientColour"), light.ambientColour[0] * sky, light.ambientColour[1] * sky,
+				light.ambientColour[2] * sky * 1.08f);
 			glUniform1f(glGetUniformLocation(prog, "brightness"), light.brightness);
 			glUniform1f(glGetUniformLocation(prog, "bakedShadowStrength"), light.bakedShadows && !sunShadows ? 1f : 0f);
 			glUniform1i(glGetUniformLocation(prog, "shadows"), sunShadows ? 1 : 0);
@@ -1485,7 +1505,7 @@ final class GpuScene {
 			glUniform1i(glGetUniformLocation(prog, "shadowMap"), 2);
 			int lights = light.pointStrength > 0f ? f.lightCount : 0;
 			glUniform1i(glGetUniformLocation(prog, "lightCount"), lights);
-			glUniform1f(glGetUniformLocation(prog, "pointStrength"), light.pointStrength);
+			glUniform1f(glGetUniformLocation(prog, "pointStrength"), light.pointStrength * (f.underground ? UNDERGROUND_LIGHTS : 1f));
 			glUniform1f(glGetUniformLocation(prog, "time"), (System.nanoTime() / 1000000L % 1000000L) / 1000f);
 			if (lights > 0) {
 				for (int i = 0; i < lights; i++) {
