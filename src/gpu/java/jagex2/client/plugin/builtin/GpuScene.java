@@ -1506,7 +1506,7 @@ final class GpuScene {
 		/** How strong the point lights are, 0 for none. */
 		final float pointStrength;
 		/** How much of the game's own shading is kept, 0 (none) to 1 (all of it, relative). */
-		float gameShading = 0.5f;
+		float gameShading = 0.75f;
 		/** The sky behind the world and the fog's colour, red, green, blue 0-1; and the fog's depth in tiles. */
 		float[] sky = { 0.55f, 0.68f, 0.84f };
 		int fogTiles;

@@ -68,7 +68,7 @@ public final class HdPlugin extends Plugin {
 	@ConfigItem(keyName = "gameShading", name = "Game shading",
 		description = "How much of the game's own shading each surface keeps under the HD light: what the game made"
 			+ " darker or brighter, a flame's glow. 0 is HD light alone, 100 the game's shading in full")
-	public int gameShading = 50;
+	public int gameShading = 75;
 
 	/** The settings last handed to the scene, so a new light is made only when one changes. */
 	private int[] applied;
