@@ -500,4 +500,88 @@ public final class OverlayGraphics {
 	int offsetY() {
 		return this.offsetY;
 	}
+
+	// ---- Item identification, Item charges and Inventory tags (API 16): the item's own shape, for
+	// an ItemOverlay. RuneLite draws a tag as an outline round the item's picture or a tint over it
+	// (ItemManager.getItemOutline, ImageUtil.fillImage); these are those two, on the picture the
+	// client has just drawn in the slot.
+
+	/**
+	 * A one-pixel line in this colour round the item's picture - round the sword, not round the
+	 * square. Every empty pixel that touches the picture on a side is painted, which is RuneLite's
+	 * outline. Draws nothing for a slot with no picture.
+	 */
+	public void itemOutline(ItemSlot item, int colour) {
+		jagex2.graphics.Pix32 icon = item == null ? null : item.icon;
+		if (icon == null || icon.pixels == null) {
+			return;
+		}
+		int w = icon.wi;
+		int h = icon.hi;
+		int left = this.tx(item.x + icon.xof);
+		int top = this.ty(item.y + icon.yof);
+		for (int py = -1; py <= h; py++) {
+			for (int px = -1; px <= w; px++) {
+				if (opaque(icon, px, py)) {
+					continue;
+				}
+				if (opaque(icon, px - 1, py) || opaque(icon, px + 1, py) || opaque(icon, px, py - 1) || opaque(icon, px, py + 1)) {
+					plot(left + px, top + py, colour, 256);
+				}
+			}
+		}
+		this.mark(left - 1, top - 1, w + 2, h + 2);
+	}
+
+	/**
+	 * The item's picture tinted with this colour, alpha 0 (none) to 255 (solid) - RuneLite's fill.
+	 * Only the picture's own pixels, so the slot round it is untouched.
+	 */
+	public void itemFill(ItemSlot item, int colour, int alpha) {
+		jagex2.graphics.Pix32 icon = item == null ? null : item.icon;
+		if (icon == null || icon.pixels == null || alpha <= 0) {
+			return;
+		}
+		int a = alpha >= 255 ? 256 : alpha;  // 255 is solid, as an image's alpha is
+		int left = this.tx(item.x + icon.xof);
+		int top = this.ty(item.y + icon.yof);
+		for (int py = 0; py < icon.hi; py++) {
+			for (int px = 0; px < icon.wi; px++) {
+				if (opaque(icon, px, py)) {
+					plot(left + px, top + py, colour, a);
+				}
+			}
+		}
+		this.mark(left, top, icon.wi, icon.hi);
+	}
+
+	/** Whether a pixel of the picture is drawn: 0 is the client's one transparent colour (Sprite). */
+	private static boolean opaque(jagex2.graphics.Pix32 icon, int px, int py) {
+		if (px < 0 || py < 0 || px >= icon.wi || py >= icon.hi) {
+			return false;
+		}
+		int at = py * icon.wi + px;
+		return at < icon.pixels.length && icon.pixels[at] != 0;
+	}
+
+	/** One pixel, inside the clip the grid is drawn in, blended at alpha out of 256. */
+	private static void plot(int x, int y, int colour, int alpha) {
+		if (x < Pix2D.left || x >= Pix2D.right || y < Pix2D.top || y >= Pix2D.bottom || Pix2D.data == null) {
+			return;
+		}
+		int at = y * Pix2D.width2d + x;
+		if (at < 0 || at >= Pix2D.data.length) {
+			return;
+		}
+		if (alpha >= 256) {
+			Pix2D.data[at] = colour & 0xFFFFFF;
+			return;
+		}
+		int under = Pix2D.data[at];
+		int inv = 256 - alpha;
+		int r = (((colour >> 16) & 0xFF) * alpha + ((under >> 16) & 0xFF) * inv) >> 8;
+		int g = (((colour >> 8) & 0xFF) * alpha + ((under >> 8) & 0xFF) * inv) >> 8;
+		int b = ((colour & 0xFF) * alpha + (under & 0xFF) * inv) >> 8;
+		Pix2D.data[at] = r << 16 | g << 8 | b;
+	}
 }

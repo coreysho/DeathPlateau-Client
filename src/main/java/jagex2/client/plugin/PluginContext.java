@@ -236,6 +236,18 @@ public final class PluginContext {
 		return varps == null || id < 0 || id >= varps.length ? 0 : varps[id];
 	}
 
+	/**
+	 * Whether the server has sent this varp since you logged in (client API 17). A varp the content
+	 * does not mark {@code transmit=yes} never arrives, and {@link #getVarp} reads 0 for it - the same
+	 * 0 a sent varp has when it is 0. The server sends every transmitted varp at login, zeros
+	 * included, so once you are in game false means this server does not send it, and a plugin
+	 * should fall back to whatever else it has.
+	 */
+	public boolean isVarpSent(int id) {
+		boolean[] sent = this.client.varpSent;
+		return sent != null && id >= 0 && id < sent.length && sent[id];
+	}
+
 	/** How many varbits this cache defines. */
 	public int getVarbitCount() {
 		VarbitType[] all = VarbitType.field1760;
@@ -2058,5 +2070,21 @@ public final class PluginContext {
 	public int getPlayerAnimation() {
 		ClientPlayer self = Client.localPlayer;
 		return self == null ? -1 : self.field1171;
+	}
+
+	// ------------------------------------------------------------------ level 16: Attack Styles
+
+	/**
+	 * The interface a side tab is showing, or -1 for none: what the server's last IF_SETTAB for
+	 * that tab said. Tab 0 is the combat options tab.
+	 *
+	 * WHAT IT IS FOR. The client is never told a weapon's category, but the server tells it which
+	 * combat tab to show for it (~update_weapon_category), and that tab is exactly the category's
+	 * list of styles. So "which tab is in slot 0" plus the style varp is how RuneLite's Attack
+	 * Styles knows that the player is on Aggressive. A read; only the server sets a tab.
+	 */
+	public int getTabInterfaceId(int tab) {
+		int[] tabs = this.client.tabInterfaceId;
+		return tabs == null || tab < 0 || tab >= tabs.length ? -1 : tabs[tab];
 	}
 }
