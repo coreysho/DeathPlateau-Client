@@ -435,20 +435,19 @@ public final class SettingsProfiles {
 		}
 	}
 
-	/** Moves `tmp` over `target`, atomically where the filesystem allows it. */
+	/** Moves `tmp` over `target`, atomically where the filesystem allows it (lostcity.AtomicFile). */
 	public static void replace(File tmp, File target) throws java.io.IOException {
-		try {
-			java.nio.file.Files.move(tmp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-				java.nio.file.StandardCopyOption.ATOMIC_MOVE);
-		} catch (java.nio.file.AtomicMoveNotSupportedException notAtomic) {
-			java.nio.file.Files.move(tmp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-		}
+		lostcity.AtomicFile.replace(tmp, target);
 	}
 
 	private static void copy(File from, File to) {
 		try {
 			if (from.isFile()) {
-				java.nio.file.Files.copy(from.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+				// Beside the new file and then moved, like every save: a client closed mid-copy
+				// leaves no half a settings file in the new profile.
+				File tmp = new File(to.getAbsoluteFile().getParentFile(), to.getName() + ".tmp");
+				java.nio.file.Files.copy(from.toPath(), tmp.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+				replace(tmp, to);
 			}
 		} catch (Exception ignored) {
 			// A file that would not copy is a profile that starts with that store's defaults.

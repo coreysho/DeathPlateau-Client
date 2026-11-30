@@ -21,6 +21,11 @@ public class signlink implements Runnable {
 
 	public static RandomAccessFile cache_dat = null;
 
+	// The largest main_file_cache.dat kept at startup; a bigger one is deleted and downloaded again.
+	// jagex2.io.FileStream.MAX_SEEK is worked out from this, so the two cannot drift apart again: a
+	// cache this keeps has to be one the client can seek all the way through (DeathPlateau-Bugs#141).
+	public static final long CACHE_LIMIT = 536870912L;
+
 	public static RandomAccessFile[] cache_idx = new RandomAccessFile[5];
 
 	public static Applet mainapp = null;
@@ -130,7 +135,7 @@ public class signlink implements Runnable {
 			// a build several times this one. The size is the only thing that changes; a cache under
 			// the cap is kept exactly as before.
 			File var2 = new File(var1 + "main_file_cache.dat");
-			if (var2.exists() && var2.length() > 536870912L) {
+			if (var2.exists() && var2.length() > CACHE_LIMIT) {
 				var2.delete();
 			}
 			cache_dat = new RandomAccessFile(var1 + "main_file_cache.dat", "rw");

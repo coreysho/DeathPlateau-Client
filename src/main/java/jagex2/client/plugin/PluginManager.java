@@ -112,7 +112,10 @@ public final class PluginManager {
 		"jagex2.client.plugin.builtin.PyramidPlunderPlugin",
 		// Kingdom round: RuneLite's Kingdom of Miscellania, and the Warriors' Guild token timer.
 		"jagex2.client.plugin.builtin.KingdomPlugin",
-		"jagex2.client.plugin.builtin.WarriorsGuildPlugin"
+		"jagex2.client.plugin.builtin.WarriorsGuildPlugin",
+		// In src/gpu/java with LWJGL (DeathPlateau-Bugs#131). Loaded by name like the rest, so a build
+		// without it - every test runner that compiles src/main/java alone - just has no GPU row.
+		"jagex2.client.plugin.builtin.GpuPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */

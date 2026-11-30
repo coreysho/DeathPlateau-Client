@@ -2,9 +2,7 @@ package jagex2.client;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.util.Properties;
 
 /**
@@ -606,7 +604,6 @@ public final class DisplaySettings {
 	}
 
 	private static void save() {
-		OutputStream out = null;
 		try {
 			File f = file();
 			File dir = f.getParentFile();
@@ -631,16 +628,14 @@ public final class DisplaySettings {
 				p.setProperty("hudmove." + g + ".x", "" + hudOffsets[g * 2]);
 				p.setProperty("hudmove." + g + ".y", "" + hudOffsets[g * 2 + 1]);
 			}
-			out = new FileOutputStream(f);
-			p.store(out, "Death Plateau window: mode=fixed|classic|modern (F9 in game switches it), panelscale=100|200|300");
+			// Stored to memory and put in place whole (lostcity.AtomicFile). Written in place, a
+			// client closed mid-save - and this saves on every HUD drag and window resize - left the
+			// file empty.
+			java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+			p.store(bytes, "Death Plateau window: mode=fixed|classic|modern (F9 in game switches it), panelscale=100|200|300");
+			lostcity.AtomicFile.write(f, bytes.toByteArray(), false);
 		} catch (Exception ignored) {
-		} finally {
-			try {
-				if (out != null) {
-					out.close();
-				}
-			} catch (Exception ignored) {
-			}
+			// Read-only folder or a full disk: the setting holds for this session only.
 		}
 	}
 }

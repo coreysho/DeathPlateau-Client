@@ -6,6 +6,10 @@ import jagex2.graphics.PixFont;
 /**
  * Everything an overlay is allowed to draw with.
  *
+ * Colours are 0xRRGGBB; a top byte is dropped - java.awt.Color.getRGB() sets it to 0xFF, and in the
+ * frame a top byte means "show the GPU plugin's scene here" (Pix2D.seeThrough), so an overlay
+ * drawn with one would punch holes in the picture.
+ *
  * WHY A FACADE AND NOT Pix2D ITSELF. Pix2D is decompiled code: fillRect takes (height, y, colour,
  * width, x), drawRect takes (y, height, colour, x, width), and fillRectTrans takes a sixth
  * argument that is the x. Nobody writing a plugin should have to know that, and nothing outside
@@ -271,7 +275,7 @@ public final class OverlayGraphics {
 		text = drawable(text);
 		if (text != null && this.font != null) {
 			this.markText(x, y, text);
-			this.font.drawStringTag(colour, this.tx(x), this.ty(y), true, text);
+			this.font.drawStringTag(colour & 0xFFFFFF, this.tx(x), this.ty(y), true, text);
 		}
 	}
 
@@ -280,7 +284,7 @@ public final class OverlayGraphics {
 		text = drawable(text);
 		if (text != null && this.font != null) {
 			this.markText(x, y, text);
-			this.font.drawString(this.tx(x), colour, this.ty(y), text);
+			this.font.drawString(this.tx(x), colour & 0xFFFFFF, this.ty(y), text);
 		}
 	}
 
@@ -290,7 +294,7 @@ public final class OverlayGraphics {
 		if (text != null && this.font != null) {
 			int centred = x - this.font.stringWidTag(text) / 2;
 			this.markText(centred, y, text);
-			this.font.drawStringTag(colour, this.tx(centred), this.ty(y), true, text);
+			this.font.drawStringTag(colour & 0xFFFFFF, this.tx(centred), this.ty(y), true, text);
 		}
 	}
 
@@ -318,7 +322,7 @@ public final class OverlayGraphics {
 		this.font.drawString(left + 1, 0, top, text);
 		this.font.drawString(left, 0, top - 1, text);
 		this.font.drawString(left, 0, top + 1, text);
-		this.font.drawStringTag(colour, left, top, false, text);
+		this.font.drawStringTag(colour & 0xFFFFFF, left, top, false, text);
 	}
 
 	/** Shadowed text ending at x, for right-aligned columns. */
@@ -327,7 +331,7 @@ public final class OverlayGraphics {
 		if (text != null && this.font != null) {
 			int aligned = x - this.font.stringWidTag(text);
 			this.markText(aligned, y, text);
-			this.font.drawStringTag(colour, this.tx(aligned), this.ty(y), true, text);
+			this.font.drawStringTag(colour & 0xFFFFFF, this.tx(aligned), this.ty(y), true, text);
 		}
 	}
 
@@ -423,7 +427,7 @@ public final class OverlayGraphics {
 	/** Solid filled rectangle. */
 	public void fill(int x, int y, int width, int height, int colour) {
 		this.mark(this.tx(x), this.ty(y), width, height);
-		Pix2D.fillRect(height, this.ty(y), colour, width, this.tx(x));
+		Pix2D.fillRect(height, this.ty(y), colour & 0xFFFFFF, width, this.tx(x));
 	}
 
 	/** Filled rectangle, alpha 0 (invisible) to 255 (solid). */
@@ -435,19 +439,19 @@ public final class OverlayGraphics {
 	/** One pixel outline. */
 	public void box(int x, int y, int width, int height, int colour) {
 		this.mark(this.tx(x), this.ty(y), width, height);
-		Pix2D.drawRect(this.ty(y), height, colour, this.tx(x), width);
+		Pix2D.drawRect(this.ty(y), height, colour & 0xFFFFFF, this.tx(x), width);
 	}
 
 	/** Horizontal line of the given width, starting at x,y. */
 	public void hline(int x, int y, int width, int colour) {
 		this.mark(this.tx(x), this.ty(y), width, 1);
-		Pix2D.hline(this.tx(x), colour, this.ty(y), width);
+		Pix2D.hline(this.tx(x), colour & 0xFFFFFF, this.ty(y), width);
 	}
 
 	/** Vertical line of the given height, starting at x,y. */
 	public void vline(int x, int y, int height, int colour) {
 		this.mark(this.tx(x), this.ty(y), 1, height);
-		Pix2D.vline(this.tx(x), colour, height, this.ty(y));
+		Pix2D.vline(this.tx(x), colour & 0xFFFFFF, height, this.ty(y));
 	}
 
 	/**

@@ -26488,14 +26488,10 @@
        ]
       },
       {
-       "kind": "loc",
-       "text": "Open Door.",
-       "why": "Out into the street.",
-       "target": "feud_closed_door_left",
-       "id": 6238,
-       "label": "Door",
+       "kind": "walk",
+       "text": "Go out into the street through the door, still open behind them.",
        "at": [
-        3370,
+        3369,
         2971
        ]
       },
@@ -29470,19 +29466,6 @@
        ]
       },
       {
-       "kind": "loc",
-       "text": "Use Watering can(8) on Delphinium patch.",
-       "why": "One watering takes it all the way up.",
-       "target": "garden_delphinium_patch",
-       "id": 9165,
-       "label": "Delphinium patch",
-       "item": 5340,
-       "at": [
-        3227,
-        3476
-       ]
-      },
-      {
        "kind": "walk",
        "text": "Go to the rosebush white bed.",
        "at": [
@@ -29537,19 +29520,6 @@
        "id": 9174,
        "label": "White rose bush patch",
        "item": 6453,
-       "at": [
-        3232,
-        3472
-       ]
-      },
-      {
-       "kind": "loc",
-       "text": "Use Watering can(7) on White rose bush patch.",
-       "why": "One watering takes it all the way up.",
-       "target": "garden_rosebush_patch_white",
-       "id": 9174,
-       "label": "White rose bush patch",
-       "item": 5339,
        "at": [
         3232,
         3472
@@ -29616,19 +29586,6 @@
        ]
       },
       {
-       "kind": "loc",
-       "text": "Use Watering can(6) on Red rose bush patch.",
-       "why": "One watering takes it all the way up.",
-       "target": "garden_rosebush_patch_red",
-       "id": 9175,
-       "label": "Red rose bush patch",
-       "item": 5338,
-       "at": [
-        3229,
-        3472
-       ]
-      },
-      {
        "kind": "walk",
        "text": "Go to the rosebush pink bed.",
        "at": [
@@ -29683,19 +29640,6 @@
        "id": 9176,
        "label": "Pink rose bush patch",
        "item": 6455,
-       "at": [
-        3227,
-        3472
-       ]
-      },
-      {
-       "kind": "loc",
-       "text": "Use Watering can(5) on Pink rose bush patch.",
-       "why": "One watering takes it all the way up.",
-       "target": "garden_rosebush_patch_pink",
-       "id": 9176,
-       "label": "Pink rose bush patch",
-       "item": 5337,
        "at": [
         3227,
         3472
@@ -29762,19 +29706,6 @@
        ]
       },
       {
-       "kind": "loc",
-       "text": "Use Watering can(4) on Snowdrop patch.",
-       "why": "One watering takes it all the way up.",
-       "target": "garden_snowdrop_patch",
-       "id": 9223,
-       "label": "Snowdrop patch",
-       "item": 5336,
-       "at": [
-        3232,
-        3481
-       ]
-      },
-      {
        "kind": "walk",
        "text": "Go to the vine bed.",
        "at": [
@@ -29829,19 +29760,6 @@
        "id": 9232,
        "label": "Vine patch",
        "item": 6456,
-       "at": [
-        3227,
-        3484
-       ]
-      },
-      {
-       "kind": "loc",
-       "text": "Use Watering can(3) on Vine patch.",
-       "why": "One watering takes it all the way up.",
-       "target": "garden_vine_patch",
-       "id": 9232,
-       "label": "Vine patch",
-       "item": 5335,
        "at": [
         3227,
         3484
@@ -29908,19 +29826,6 @@
        ]
       },
       {
-       "kind": "loc",
-       "text": "Use Watering can(2) on White Tree patch.",
-       "why": "One watering takes it all the way up.",
-       "target": "garden_white_tree_patch",
-       "id": 9209,
-       "label": "White Tree patch",
-       "item": 5334,
-       "at": [
-        3229,
-        3474
-       ]
-      },
-      {
        "kind": "walk",
        "text": "Go to the orchid pink bed.",
        "at": [
@@ -29949,19 +29854,6 @@
        "id": 9197,
        "label": "Plantpot",
        "item": 6458,
-       "at": [
-        3229,
-        3486
-       ]
-      },
-      {
-       "kind": "loc",
-       "text": "Use Watering can(1) on Plantpot.",
-       "why": "One watering takes it all the way up.",
-       "target": "garden_orchid_pink_patch",
-       "id": 9197,
-       "label": "Plantpot",
-       "item": 5333,
        "at": [
         3229,
         3486
@@ -30002,6 +29894,210 @@
        ]
       },
       {
+       "kind": "walk",
+       "text": "Go back to the delphinium bed.",
+       "at": [
+        3228,
+        3476
+       ]
+      },
+      {
+       "kind": "loc",
+       "text": "Use Watering can(8) on Delphinium patch.",
+       "why": "One watering takes it all the way up.",
+       "target": "garden_delphinium_patch",
+       "id": 9165,
+       "label": "Delphinium patch",
+       "item": 5340,
+       "at": [
+        3227,
+        3476
+       ]
+      }
+     ],
+     "items": [
+      {
+       "name": "Rake",
+       "id": 5341,
+       "n": 1,
+       "bring": true
+      },
+      {
+       "name": "Compost",
+       "id": 6032,
+       "n": 1,
+       "bring": true
+      },
+      {
+       "name": "Watering can(8)",
+       "id": 5340,
+       "n": 1,
+       "bring": true
+      }
+     ],
+     "worn": []
+    },
+    {
+     "from": 20,
+     "headings": [],
+     "marks": [],
+     "steps": [
+      {
+       "kind": "walk",
+       "text": "Go back to the rosebush white bed.",
+       "at": [
+        3231,
+        3472
+       ]
+      },
+      {
+       "kind": "loc",
+       "text": "Use Watering can(7) on White rose bush patch.",
+       "why": "One watering takes it all the way up.",
+       "target": "garden_rosebush_patch_white",
+       "id": 9174,
+       "label": "White rose bush patch",
+       "item": 5339,
+       "at": [
+        3232,
+        3472
+       ]
+      },
+      {
+       "kind": "walk",
+       "text": "Go back to the rosebush red bed.",
+       "at": [
+        3228,
+        3472
+       ]
+      },
+      {
+       "kind": "loc",
+       "text": "Use Watering can(6) on Red rose bush patch.",
+       "why": "One watering takes it all the way up.",
+       "target": "garden_rosebush_patch_red",
+       "id": 9175,
+       "label": "Red rose bush patch",
+       "item": 5338,
+       "at": [
+        3229,
+        3472
+       ]
+      },
+      {
+       "kind": "walk",
+       "text": "Go back to the rosebush pink bed.",
+       "at": [
+        3228,
+        3472
+       ]
+      },
+      {
+       "kind": "loc",
+       "text": "Use Watering can(5) on Pink rose bush patch.",
+       "why": "One watering takes it all the way up.",
+       "target": "garden_rosebush_patch_pink",
+       "id": 9176,
+       "label": "Pink rose bush patch",
+       "item": 5337,
+       "at": [
+        3227,
+        3472
+       ]
+      },
+      {
+       "kind": "walk",
+       "text": "Go back to the snowdrop bed.",
+       "at": [
+        3231,
+        3481
+       ]
+      },
+      {
+       "kind": "loc",
+       "text": "Use Watering can(4) on Snowdrop patch.",
+       "why": "One watering takes it all the way up.",
+       "target": "garden_snowdrop_patch",
+       "id": 9223,
+       "label": "Snowdrop patch",
+       "item": 5336,
+       "at": [
+        3232,
+        3481
+       ]
+      },
+      {
+       "kind": "walk",
+       "text": "Go back to the vine bed.",
+       "at": [
+        3228,
+        3484
+       ]
+      },
+      {
+       "kind": "loc",
+       "text": "Use Watering can(3) on Vine patch.",
+       "why": "One watering takes it all the way up.",
+       "target": "garden_vine_patch",
+       "id": 9232,
+       "label": "Vine patch",
+       "item": 5335,
+       "at": [
+        3227,
+        3484
+       ]
+      },
+      {
+       "kind": "walk",
+       "text": "Go back to the white tree bed.",
+       "at": [
+        3228,
+        3474
+       ]
+      },
+      {
+       "kind": "loc",
+       "text": "Use Watering can(2) on White Tree patch.",
+       "why": "One watering takes it all the way up.",
+       "target": "garden_white_tree_patch",
+       "id": 9209,
+       "label": "White Tree patch",
+       "item": 5334,
+       "at": [
+        3229,
+        3474
+       ]
+      },
+      {
+       "kind": "walk",
+       "text": "Go back to the orchid pink bed.",
+       "at": [
+        3230,
+        3486
+       ]
+      },
+      {
+       "kind": "loc",
+       "text": "Use Watering can(1) on Plantpot.",
+       "why": "One watering takes it all the way up.",
+       "target": "garden_orchid_pink_patch",
+       "id": 9197,
+       "label": "Plantpot",
+       "item": 5333,
+       "at": [
+        3229,
+        3486
+       ]
+      },
+      {
+       "kind": "walk",
+       "text": "Go back to the orchid yellow bed.",
+       "at": [
+        3232,
+        3486
+       ]
+      },
+      {
        "kind": "loc",
        "text": "Use Watering can(8) on Plantpot.",
        "why": "One watering takes it all the way up.",
@@ -30017,20 +30113,8 @@
      ],
      "items": [
       {
-       "name": "Rake",
-       "id": 5341,
-       "n": 1,
-       "bring": true
-      },
-      {
        "name": "Watering can(8)",
        "id": 5340,
-       "n": 1,
-       "bring": true
-      },
-      {
-       "name": "Compost",
-       "id": 6032,
        "n": 1,
        "bring": true
       }
@@ -39512,6 +39596,12 @@
        "var": 1904,
        "varbit": true,
        "is": 3
+      },
+      {
+       "at": 6,
+       "var": 1904,
+       "varbit": true,
+       "is": 4
       },
       {
        "at": 7,

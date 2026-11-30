@@ -88,6 +88,19 @@ public class Pix2D extends DoublyLinkable {
 		}
 	}
 
+	/**
+	 * THE SEE-THROUGH BYTE (DeathPlateau-Bugs#131). A pixel's top byte says how much of the GPU
+	 * plugin's scene shows through it: 0 for everything the client draws, 255 for GpuHost.HOLE, the
+	 * viewport left for the GPU. A translucent draw lets through invAlpha/256 of what was under it,
+	 * so it lets through that share of the scene too - the byte it returns, to OR into the blended
+	 * colour. Over a HOLE the colour part is the draw's own colour times alpha with nothing under it,
+	 * which is exactly what the presenter adds the scene to. With the plugin off no pixel has a top
+	 * byte, this is always 0, and every translucent draw comes out as it always has.
+	 */
+	public static int seeThrough(int under, int invAlpha) {
+		return (under >>> 24) * invAlpha >> 8 << 24;
+	}
+
 	@ObfuscatedName("LFYNQWSZ.a(ZIIIIII)V")
 	public static void fillRectTrans(int colour, int y, int width, int height, int alpha, int x) {
 		if (x < left) {
@@ -118,11 +131,12 @@ public class Pix2D extends DoublyLinkable {
 
 		for (int i = 0; i < height; i++) {
 			for (int j = -width; j < 0; j++) {
-				int r1 = (data[offset] >> 16 & 0xFF) * invAlpha;
-				int g1 = (data[offset] >> 8 & 0xFF) * invAlpha;
-				int b1 = (data[offset] & 0xFF) * invAlpha;
+				int d = data[offset];
+				int r1 = (d >> 16 & 0xFF) * invAlpha;
+				int g1 = (d >> 8 & 0xFF) * invAlpha;
+				int b1 = (d & 0xFF) * invAlpha;
 				int rgb = (b0 + b1 >> 8) + (r0 + r1 >> 8 << 16) + (g0 + g1 >> 8 << 8);
-				data[offset++] = rgb;
+				data[offset++] = rgb | seeThrough(d, invAlpha);
 			}
 
 			offset += step;
@@ -224,11 +238,12 @@ public class Pix2D extends DoublyLinkable {
 		int offset = width2d * y + x;
 
 		for (int i = 0; i < width; i++) {
-			int r1 = (data[offset] >> 16 & 0xFF) * invAlpha;
-			int g1 = (data[offset] >> 8 & 0xFF) * invAlpha;
-			int b1 = (data[offset] & 0xFF) * invAlpha;
+			int d = data[offset];
+			int r1 = (d >> 16 & 0xFF) * invAlpha;
+			int g1 = (d >> 8 & 0xFF) * invAlpha;
+			int b1 = (d & 0xFF) * invAlpha;
 			int rgb = (b0 + b1 >> 8) + (r0 + r1 >> 8 << 16) + (g0 + g1 >> 8 << 8);
-			data[offset++] = rgb;
+			data[offset++] = rgb | seeThrough(d, invAlpha);
 		}
 	}
 
@@ -277,11 +292,12 @@ public class Pix2D extends DoublyLinkable {
 		int offset = width2d * y + x;
 
 		for (int i = 0; i < height; i++) {
-			int r1 = (data[offset] >> 16 & 0xFF) * invAlpha;
-			int g1 = (data[offset] >> 8 & 0xFF) * invAlpha;
-			int b1 = (data[offset] & 0xFF) * invAlpha;
+			int d = data[offset];
+			int r1 = (d >> 16 & 0xFF) * invAlpha;
+			int g1 = (d >> 8 & 0xFF) * invAlpha;
+			int b1 = (d & 0xFF) * invAlpha;
 			int rgb = (b0 + b1 >> 8) + (r0 + r1 >> 8 << 16) + (g0 + g1 >> 8 << 8);
-			data[offset] = rgb;
+			data[offset] = rgb | seeThrough(d, invAlpha);
 
 			offset += width2d;
 		}

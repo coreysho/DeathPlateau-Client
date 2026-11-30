@@ -22,7 +22,7 @@
 # on a PNG means stamping bytes into the middle of an image. The window icons are resources now,
 # so the filter is what keeps them from being quietly corrupted the day someone ships a
 # proguarded build (release.yml ships the plain jar today).
--adaptresourcefilecontents !**.png,**
+-adaptresourcefilecontents !**.png,!**.so,!**.dll,!**.dylib,**
 
 # THE PLUGIN API IS A PUBLISHED CONTRACT. A plugin jar is compiled against these names and loaded
 # by name at run time, so obfuscating them means no plugin ever loads again - and it would fail as
@@ -35,3 +35,11 @@
 # annotation attributes they are not there to read, and every plugin loads as an unnamed one with
 # no settings and no event handlers.
 -keepattributes *Annotation*, RuntimeVisibleAnnotations, AnnotationDefault, Signature
+
+# LWJGL (the GPU plugin's OpenGL, DeathPlateau-Bugs#131) IS NOT OURS TO RENAME. Its native code
+# calls back into Java classes and fields by name, and it finds its own natives as resources by
+# path, so a renamed or shrunk LWJGL fails at the first OpenGL call. The resource filter above also
+# leaves its .so/.dll/.dylib files alone: rewriting class names inside a native library corrupts it.
+-keep class org.lwjgl.** { *; }
+-dontwarn org.lwjgl.**
+-dontnote org.lwjgl.**

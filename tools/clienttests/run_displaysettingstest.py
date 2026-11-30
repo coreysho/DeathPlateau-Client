@@ -76,7 +76,10 @@ def main():
         # javac pulls in from the source path along with what it needs.
         srcs = [os.path.join(SRC, 'DisplaySettings.java'), os.path.join(SRC, 'Layout.java'), TEST]
         r = subprocess.run([shutil.which('javac'), '-nowarn', '-encoding', 'UTF-8', '-d', work,
-                            '-sourcepath', os.path.join(ROOT, 'src/main/java')] + srcs,
+                            # And launcher/src, as build.gradle has it: the stores save through
+                            # lostcity.AtomicFile, which lives there so the launcher can use it too.
+                            '-sourcepath', os.path.join(ROOT, 'src/main/java') + os.pathsep
+                            + os.path.join(ROOT, 'launcher/src')] + srcs,
                            capture_output=True, text=True)
         if r.returncode != 0:
             print(r.stderr[-4000:])

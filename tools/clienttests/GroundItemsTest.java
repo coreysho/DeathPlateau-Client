@@ -1108,7 +1108,7 @@ public class GroundItemsTest {
 			"...one each way, so no side is left bare");
 		check(countOf(body, "drawStringTag(") == 1,
 			"the outline passes are flat, or each would cast a shadow of its own");
-		check(body.indexOf("drawStringTag(colour, left, top, false, text)") >= 0,
+		check(body.indexOf("drawStringTag(colour & 0xFFFFFF, left, top, false, text)") >= 0,
 			"...and the coloured pass on top is unshadowed too");
 		check(body.indexOf("stringWidTag(text) / 2") >= 0,
 			"outlined text is centred, so a row still sits on its tile");

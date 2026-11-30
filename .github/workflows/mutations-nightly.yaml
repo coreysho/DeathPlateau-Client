@@ -121,6 +121,9 @@ jobs:
           - chatcommands
           - friendmenu
           - settingsprofiles
+          - pickonly
+          - seethrough
+          - atomicsave
           - itemidentification
           - itemcharges
           - inventorytags
@@ -136,6 +139,9 @@ jobs:
           - pyramidplunder
           - kingdom
           - warriorsguild
+          - gpunatives
+          - gpuscene
+          - filestream
     steps:
     - uses: actions/checkout@v7
       with:

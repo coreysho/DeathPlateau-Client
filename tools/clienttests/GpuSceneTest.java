@@ -1,0 +1,188 @@
+// GPU SCENE GROUND (DeathPlateau-Bugs#142): the ground the GPU plugin builds stands where the software
+// renderer draws it. Built by hand - no cache, no OpenGL: GpuScene's chunk build is plain Java, and
+// its triangles are read straight out of the chunk's ground mesh.
+//
+// THE BRIDGE. A map square flagged as a bridge (the Lumbridge bridge over the River Lum is one) has
+// its walkway on level 1, over the river on level 0. World3D.method276 moves the walkway down into
+// level 0's slot so it is drawn with the ground, keeps the river under it as the square's field1402,
+// and leaves the walkway's own level in field1383 - which is the level whose heights World3D.draw
+// uses for it (method315 with var7 = field1383). The GPU scene used the slot's level, 0, so the
+// walkway lay flat at the river's height, under the water: "the bridge walkway disappears and turns
+// see-through".
+//
+// Run by tools/clienttests/run_gpuscenetest.py, with the client jar (LWJGL) on the class path.
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
+
+import jagex2.dash3d.World3D;
+
+public class GpuSceneTest {
+
+	static final int WATER = 0;         // level 0's height: the river
+	static final int DECK = -300;       // level 1's height: the walkway, 300 above it (y is down)
+	static int ok;
+	static int bad;
+
+	public static void main(String[] args) throws Exception {
+		int[][][] heights = new int[4][105][105];
+		for (int x = 0; x < 105; x++) {
+			for (int z = 0; z < 105; z++) {
+				heights[0][x][z] = WATER;
+				heights[1][x][z] = DECK;
+			}
+		}
+		World3D scene = new World3D(heights, 104, 4, 104);
+		// THE BRIDGE at 50,50: the river below, the walkway above, then made a bridge as World.build
+		// does for a square whose level 1 is flagged 2.
+		tile(scene, 0, 50, 50, 8000);
+		tile(scene, 1, 50, 50, 9000);
+		scene.method276(true, 50, 50);
+		// AN UPPER FLOOR at 52,50, no bridge: level 1 stays level 1. The control - drawn at DECK before
+		// the fix and after it.
+		tile(scene, 0, 52, 50, 8000);
+		tile(scene, 1, 52, 50, 9000);
+
+		List<int[]> ground = build(scene, 50 / 8, 50 / 8);
+		List<Integer> bridge = heightsAt(ground, 50, 50);
+		List<Integer> floor = heightsAt(ground, 52, 50);
+		int deck = count(bridge, DECK), river = count(bridge, WATER);
+		check("the bridge's walkway is built at its own level's height, above the river (" + deck + " of 6 corners)", deck == 6,
+			"heights " + bridge);
+		check("and the river under it at level 0's (" + river + " of 6 corners)", river == 6, "heights " + bridge);
+		check("a plain upper floor is at its level's height, as ever", count(floor, DECK) == 6 && count(floor, WATER) == 6,
+			"heights " + floor);
+
+		failures();
+
+		System.out.println(ok + " ok, " + bad + " FAIL");
+		System.exit(bad == 0 ? 0 : 1);
+	}
+
+	/**
+	 * WHY DRAWING STOPPED. When the game thread's half of a frame throws - the scene's preparation or
+	 * the hand-over - GpuHost lets the presenter go and the game draws in software. A player saw
+	 * "GPU: drawing stopped" three times with no reason (30 Nov 2026): GpuHost logged the error and
+	 * kept nothing, so the plugin had nothing to say. Now it keeps it, until a new presenter goes in.
+	 */
+	static void failures() throws Exception {
+		Class<?> host = Class.forName("jagex2.client.GpuHost");
+		Method sceneDrawn = host.getDeclaredMethod("sceneDrawn", World3D.class, int.class, int.class, int.class, int.class, int.class,
+			int.class, int.class, int.class, int.class, int.class, int.class, int.class, int.class, int.class);
+		Method present = host.getDeclaredMethod("present", int[].class, int.class, int.class, int.class, int.class, int.class,
+			int.class, int.class, int.class);
+		sceneDrawn.setAccessible(true);
+		present.setAccessible(true);
+		World3D scene = new World3D(new int[4][105][105], 104, 4, 104);
+
+		jagex2.client.GpuHost.install(new Throwing("the scene broke", true));
+		sceneDrawn.invoke(null, scene, 0, 0, 0, 0, 0, 0, 25, 512, 256, 167, 0, 0, 512, 334);
+		Throwable why = jagex2.client.GpuHost.lastFailure();
+		check("a scene that throws on the game thread lets the presenter go", !jagex2.client.GpuHost.installed(), "");
+		check("and GpuHost keeps why", why != null && "the scene broke".equals(why.getMessage()), "kept: " + why);
+
+		jagex2.client.GpuHost.install(new Throwing("the hand-over broke", false));
+		check("a new presenter starts with no reason left over from the last", jagex2.client.GpuHost.lastFailure() == null, "");
+		present.invoke(null, new int[4], 2, 2, 0, 0, 2, 2, 2, 2);
+		why = jagex2.client.GpuHost.lastFailure();
+		check("a hand-over that throws is kept too", !jagex2.client.GpuHost.installed() && why != null
+			&& "the hand-over broke".equals(why.getMessage()), "kept: " + why);
+	}
+
+	static final class Throwing implements jagex2.client.GpuHost.Presenter, jagex2.client.GpuHost.SceneHook {
+
+		final String message;
+		final boolean inScene;
+
+		Throwing(String message, boolean inScene) {
+			this.message = message;
+			this.inScene = inScene;
+		}
+
+		public boolean present(int[] pixels, int width, int height, int dx, int dy, int dw, int dh, int windowW, int windowH,
+			boolean smooth) {
+			throw new IllegalStateException(this.message);
+		}
+
+		public boolean sceneDrawn(World3D scene, int camX, int camY, int camZ, int yaw, int pitch, int topLevel, int reach, int zoom,
+			int centreX, int centreY, int vpX, int vpY, int vpW, int vpH) {
+			if (this.inScene) {
+				throw new IllegalStateException(this.message);
+			}
+			return false;
+		}
+
+		public boolean drawsScene() {
+			return true;
+		}
+	}
+
+	/** A flat, plain-coloured tile, as PickOnlyTest makes them. */
+	static void tile(World3D scene, int level, int x, int z, int hsl) {
+		scene.method279(level, x, z, 0, 0, -1, 0, 0, 0, 0, hsl, hsl, hsl, hsl, 0, 0, 0, 0, 0x00FF00, 0x00FF00);
+	}
+
+	/** GpuScene's own build of one chunk; every ground vertex as { x, y, z }. */
+	static List<int[]> build(World3D scene, int cx, int cz) throws Exception {
+		Class<?> gs = Class.forName("jagex2.client.plugin.builtin.GpuScene");
+		Class<?> chunkClass = Class.forName("jagex2.client.plugin.builtin.GpuScene$Chunk");
+		Constructor<?> make = gs.getDeclaredConstructor();
+		make.setAccessible(true);
+		Object gpu = make.newInstance();
+		Constructor<?> makeChunk = chunkClass.getDeclaredConstructor();
+		makeChunk.setAccessible(true);
+		Object chunk = makeChunk.newInstance();
+		Method build = gs.getDeclaredMethod("build", World3D.class, int.class, int.class, chunkClass);
+		build.setAccessible(true);
+		build.invoke(gpu, scene, cx, cz, chunk);
+		Object target = get(chunk, "built");
+		Object mesh = get(target, "ground");
+		float[] v = (float[]) get(mesh, "v");
+		int n = (Integer) get(mesh, "n");
+		Field floats = gs.getDeclaredField("FLOATS");
+		floats.setAccessible(true);
+		int stride = floats.getInt(null);
+		List<int[]> out = new ArrayList<int[]>();
+		for (int i = 0; i + stride <= n; i += stride) {
+			out.add(new int[] { Math.round(v[i]), Math.round(v[i + 1]), Math.round(v[i + 2]) });
+		}
+		return out;
+	}
+
+	/** The heights of every vertex on one tile. */
+	static List<Integer> heightsAt(List<int[]> vertices, int tileX, int tileZ) {
+		List<Integer> out = new ArrayList<Integer>();
+		for (int[] p : vertices) {
+			if (p[0] >= tileX * 128 && p[0] <= tileX * 128 + 128 && p[2] >= tileZ * 128 && p[2] <= tileZ * 128 + 128) {
+				out.add(p[1]);
+			}
+		}
+		return out;
+	}
+
+	static int count(List<Integer> values, int value) {
+		int n = 0;
+		for (int v : values) {
+			n += v == value ? 1 : 0;
+		}
+		return n;
+	}
+
+	static Object get(Object o, String name) throws Exception {
+		Field f = o.getClass().getDeclaredField(name);
+		f.setAccessible(true);
+		return f.get(o);
+	}
+
+	static void check(String what, boolean pass, String detail) {
+		if (pass) {
+			ok++;
+			System.out.println("ok    " + what);
+		} else {
+			bad++;
+			System.out.println("FAIL  " + what + (detail.isEmpty() ? "" : "   " + detail));
+		}
+	}
+}

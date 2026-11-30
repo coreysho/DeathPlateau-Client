@@ -367,7 +367,10 @@ public class Pix32 extends Pix2D {
 					arg7++;
 				} else {
 					int var16 = arg9[arg7];
-					arg9[arg7++] = ((var15 & 0xFF00FF) * arg6 + (var16 & 0xFF00FF) * var12 & 0xFF00FF00) + ((var15 & 0xFF00) * arg6 + (var16 & 0xFF00) * var12 & 0xFF0000) >> 8;
+					// >>> and not >>: the red-and-blue sum is negative from red 128 up, and >> filled
+					// the top byte with ones - nothing in software, a hole for the GPU plugin to show
+					// its scene through (Pix2D.seeThrough).
+					arg9[arg7++] = (((var15 & 0xFF00FF) * arg6 + (var16 & 0xFF00FF) * var12 & 0xFF00FF00) + ((var15 & 0xFF00) * arg6 + (var16 & 0xFF00) * var12 & 0xFF0000) >>> 8) | Pix2D.seeThrough(var16, var12);
 				}
 			}
 			arg7 += arg3;

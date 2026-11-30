@@ -4,7 +4,6 @@ import java.awt.Desktop;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -194,7 +193,6 @@ final class DiscordSignIn {
         }
         loaded = true;
 
-        OutputStream out = null;
         try {
             File f = file();
             File dir = f.getParentFile();
@@ -211,25 +209,18 @@ final class DiscordSignIn {
             p.setProperty(KEY_TOKEN, token);
             p.setProperty(KEY_ACCOUNTS, join(accounts));
             p.setProperty(KEY_CHECKED, String.valueOf(System.currentTimeMillis()));
-            if (!f.exists()) {
-                f.createNewFile();
-            }
-            // Narrowed before anything is written. These fail quietly on filesystems without the
-            // bits, which is nothing we can act on from here.
-            f.setReadable(false, false);
-            f.setWritable(false, false);
-            f.setReadable(true, true);
-            f.setWritable(true, true);
-            out = new FileOutputStream(f);
-            p.store(out, "Death Plateau launcher. " + KEY_TOKEN + " is a Discord sign-in for THIS LAUNCHER:"
+            // Stored to memory and put in place whole, narrowed to its owner before anything is
+            // written (AtomicFile). Written in place, a launcher closed mid-save left the file empty
+            // and the player signed out without being told.
+            java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+            p.store(bytes, "Death Plateau launcher. " + KEY_TOKEN + " is a Discord sign-in for THIS LAUNCHER:"
                 + " it lets the launcher list the characters linked to your Discord account so the login screen can"
                 + " offer them. It is NOT a password and cannot log in to any of them - you still type your password"
                 + " the first time on each computer. Delete this file to sign out; /unlink in our Discord cancels it"
                 + " everywhere.");
+            AtomicFile.write(f, bytes.toByteArray(), true);
         } catch (Exception ignored) {
             // The sign-in still works for this run; it is only not remembered for the next one.
-        } finally {
-            close(out);
         }
     }
 
@@ -751,15 +742,6 @@ final class DiscordSignIn {
         try {
             if (in != null) {
                 in.close();
-            }
-        } catch (Exception ignored) {
-        }
-    }
-
-    private static void close(OutputStream out) {
-        try {
-            if (out != null) {
-                out.close();
             }
         } catch (Exception ignored) {
         }
