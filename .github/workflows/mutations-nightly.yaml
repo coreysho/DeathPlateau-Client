@@ -129,6 +129,8 @@ jobs:
           - fightcave
           - castlewars
           - duelarena
+          - runecraft
+          - blastfurnace
     steps:
     - uses: actions/checkout@v7
       with:

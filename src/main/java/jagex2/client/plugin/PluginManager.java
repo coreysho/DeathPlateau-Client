@@ -102,7 +102,10 @@ public final class PluginManager {
 		// Arena round: RuneLite's Fight Cave waves, Castle Wars and the Duel Arena.
 		"jagex2.client.plugin.builtin.FightCavePlugin",
 		"jagex2.client.plugin.builtin.CastleWarsPlugin",
-		"jagex2.client.plugin.builtin.DuelArenaPlugin"
+		"jagex2.client.plugin.builtin.DuelArenaPlugin",
+		// Runecraft round: RuneLite's Runecraft and Blast Furnace.
+		"jagex2.client.plugin.builtin.RunecraftPlugin",
+		"jagex2.client.plugin.builtin.BlastFurnacePlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */

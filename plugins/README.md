@@ -1106,6 +1106,8 @@ are small enough that a jar of their own would be more ceremony than code:
 | Fight Cave | no | RuneLite's wave overlay: the wave you are on and the next one's monsters with their levels. No prayer helper. |
 | Castle Wars | no | Your team, the time left, each side's captures and standard, and a notice when your game starts. |
 | Duel Arena | no | The duel's rules set out on the confirm screen, a warning when their stake or a rule changes after you accepted, and your wins and losses. |
+| Runecraft | no | RuneLite's: the Abyss's rifts boxed and named by their rune, a switch per rift, the outer ring's ways in, the essence in each pouch and the fills before it wears, and the Dark mage marked while a pouch needs mending. |
+| Blast furnace | no | RuneLite's: the ores and bars in the machine, the belt and the bar dispenser coloured for load-ore and take-bars, the Foreman's ten minutes on the info box row, and a notice as bars come out. |
 
 The first five were client features and are on because turning them off would change what
 existing players see. The other six are additions and start off: an addition that turns itself
