@@ -236,6 +236,18 @@ public final class PluginContext {
 		return varps == null || id < 0 || id >= varps.length ? 0 : varps[id];
 	}
 
+	/**
+	 * Whether the server has sent this varp since you logged in (client API 17). A varp the content
+	 * does not mark {@code transmit=yes} never arrives, and {@link #getVarp} reads 0 for it - the same
+	 * 0 a sent varp has when it is 0. The server sends every transmitted varp at login, zeros
+	 * included, so once you are in game false means this server does not send it, and a plugin
+	 * should fall back to whatever else it has.
+	 */
+	public boolean isVarpSent(int id) {
+		boolean[] sent = this.client.varpSent;
+		return sent != null && id >= 0 && id < sent.length && sent[id];
+	}
+
 	/** How many varbits this cache defines. */
 	public int getVarbitCount() {
 		VarbitType[] all = VarbitType.field1760;

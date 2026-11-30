@@ -161,10 +161,4 @@ final class AmmoItems {
 	/** The player's %blowpipe_darts and %blowpipe_dart_type (pack/varp.pack). */
 	static final int VARP_DARTS = 1561;
 	static final int VARP_DART_TYPE = 1562;
-
-	/**
-	 * Whether the content sends those two varps (transmit=yes in toxic_blowpipe/configs/blowpipe.varp).
-	 * While it does not, the client only learns the darts from the Check message.
-	 */
-	static final boolean DARTS_SENT = false;
 }

@@ -219,6 +219,19 @@ final class ItemSlotTesting {
 		return true;
 	}
 
+	/** A varp as the server sends one: through Client.applyVarp, the body every varp packet shares. */
+	static void sendVarp(int varp, int value) throws Exception {
+		if (jagex2.config.VarpType.field1507 == null) {
+			jagex2.config.VarpType.field1507 = new jagex2.config.VarpType[Client.VARP_COUNT];
+			for (int i = 0; i < Client.VARP_COUNT; i++) {
+				jagex2.config.VarpType.field1507[i] = new jagex2.config.VarpType();
+			}
+		}
+		java.lang.reflect.Method m = Client.class.getDeclaredMethod("applyVarp", int.class, int.class);
+		m.setAccessible(true);
+		m.invoke(client, varp, value);
+	}
+
 	static PluginManager.Entry entry(String key) {
 		for (PluginManager.Entry entry : manager.getPlugins()) {
 			if (entry.key.equals(key)) {

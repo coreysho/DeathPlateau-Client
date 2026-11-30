@@ -283,6 +283,14 @@ public class Client extends GameShell implements PixMap.Target {
 
 	public int[] varps = new int[VARP_COUNT];
 
+	/**
+	 * Which varps the server has sent since this login, for ctx.isVarpSent (plugin API 17). A varp the
+	 * content does not mark transmit=yes never arrives and reads 0, the same 0 a sent one has when it
+	 * is 0. The server sends every transmitted varp at login, zeros included, so this is cleared at
+	 * login and set by each of the three ways a varp arrives.
+	 */
+	public boolean[] varpSent = new boolean[VARP_COUNT];
+
 	@ObfuscatedName("client.Le")
 	public boolean redrawFrame = false;
 
@@ -4538,6 +4546,8 @@ public class Client extends GameShell implements PixMap.Target {
 				this.field595 = 0;
 				this.mouseTracking.field99 = 0;
 				super.hasFocus = true;
+				// A fresh login: nothing sent yet. Not on a reconnect (15), which is the same session.
+				java.util.Arrays.fill(this.varpSent, false);
 				this.field571 = true;
 				this.ingame = true;
 				DevLog.log("SESSION", "logged in as \"" + arg0 + "\"");
@@ -10377,6 +10387,7 @@ public class Client extends GameShell implements PixMap.Target {
 			return;
 		}
 		this.varCache[varp] = value;
+		this.varpSent[varp] = true;
 		if (this.varps[varp] != value) {
 			this.varps[varp] = value;
 			this.updateVarp(varp);
@@ -10522,6 +10533,7 @@ public class Client extends GameShell implements PixMap.Target {
 					return true;
 				}
 				this.varCache[var17] = var18;
+				this.varpSent[var17] = true;
 				if (this.varps[var17] != var18) {
 					this.varps[var17] = var18;
 					this.updateVarp(var17);
@@ -10797,6 +10809,7 @@ public class Client extends GameShell implements PixMap.Target {
 					return true;
 				}
 				this.varCache[var44] = var43;
+				this.varpSent[var44] = true;
 				if (this.varps[var44] != var43) {
 					this.varps[var44] = var43;
 					this.updateVarp(var44);
