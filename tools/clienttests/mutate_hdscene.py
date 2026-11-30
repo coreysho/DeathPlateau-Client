@@ -120,6 +120,18 @@ MUTS = [
      'light.staticFog = "Static".equals(this.fogMode);', 'light.staticFog = false;'),
     (HDPLUGIN, 'anisotropic filtering past 16',
      'light.anisotropy = clamp(this.anisotropicFiltering, 0, 16);', 'light.anisotropy = this.anisotropicFiltering;'),
+    (SCENE, 'a day an hour run at the wrong speed',
+     'return (millis % 3600000L) / 3600000f;', 'return (millis % 1800000L) / 1800000f;'),
+    (SCENE, 'the time zone left out of real time',
+     'long local = millis + zone.getOffset(millis);', 'long local = millis;'),
+    (SCENE, 'the moon not lighting at night (the sun from under the ground)',
+     'System.arraycopy(sunUp ? d.sun : d.moon, 0, d.light, 0, 3);', 'System.arraycopy(d.sun, 0, d.light, 0, 3);'),
+    (SCENE, 'night brightness ignored',
+     'float nightAmb = new float[] { 0.24f, 0.28f, 0.42f }[i] * night;', 'float nightAmb = new float[] { 0.24f, 0.28f, 0.42f }[i];'),
+    (SCENE, 'the noon sun not where the settings put it',
+     'double az = round + (t - 0.5) * Math.PI;', 'double az = round + t * Math.PI;'),
+    (SCENE, 'the sky\'s line of sight with its pitch turned the wrong way',
+     '"  float dy = rot.y * c.y + rot.x * c.z;', '"  float dy = rot.y * c.y - rot.x * c.z;'),
 ]
 
 def main():

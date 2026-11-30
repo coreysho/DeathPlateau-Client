@@ -132,6 +132,28 @@ public final class HdPlugin extends Plugin {
 		description = "Light in the game's own whole shading steps, as the plain game does, instead of smoothly")
 	public boolean vanillaBanding = false;
 
+	@ConfigItem(keyName = "dayCycle", name = "Day and night",
+		description = "Off: the sun stays put. Default: a day every hour. Real time: your own clock. Custom: a day every"
+			+ " so many minutes (below). Or one time of day, held",
+		choices = { "Off", "Default", "Real time", "Custom", "Dawn", "Sunrise", "Day", "Sunset", "Dusk", "Night" })
+	public String dayCycle = "Off";
+
+	@ConfigItem(keyName = "customCycleMinutes", name = "Custom day length",
+		description = "Minutes in a day, with Day and night on Custom")
+	public int customCycleMinutes = 60;
+
+	@ConfigItem(keyName = "nightBrightness", name = "Night brightness",
+		description = "How light the night stays, in percent: your eyes getting used to the dark. 100 is normal, 0 is dark")
+	public int nightBrightness = 100;
+
+	@ConfigItem(keyName = "stars", name = "Stars",
+		description = "Stars in the night sky")
+	public boolean stars = true;
+
+	@ConfigItem(keyName = "sunAndMoon", name = "Sun and moon",
+		description = "The sun's and the moon's discs in the sky")
+	public boolean sunAndMoon = true;
+
 	@ConfigItem(keyName = "wireframe", name = "Wireframe",
 		description = "Shows the edges of every triangle; for looking at how the world is built")
 	public boolean wireframe = false;
@@ -164,7 +186,8 @@ public final class HdPlugin extends Plugin {
 			this.smoothTextures ? 1 : 0, this.hdTextures ? 1 : 0, this.groundTextures ? 1 : 0, this.anisotropicFiltering,
 			this.shadowFiltering.hashCode(), this.terrainShadows ? 1 : 0, this.waterReflections ? 1 : 0, this.glare, this.fogMode.hashCode(),
 			this.overrideSky ? 1 : 0, this.saturation, this.contrast, this.colourFilter.hashCode(), this.flatShading ? 1 : 0,
-			this.vanillaBanding ? 1 : 0, this.wireframe ? 1 : 0 };
+			this.vanillaBanding ? 1 : 0, this.wireframe ? 1 : 0, this.dayCycle.hashCode(), this.customCycleMinutes, this.nightBrightness,
+			this.stars ? 1 : 0, this.sunAndMoon ? 1 : 0 };
 		if (this.applied != null && java.util.Arrays.equals(now, this.applied)) {
 			return;
 		}
@@ -191,6 +214,12 @@ public final class HdPlugin extends Plugin {
 		light.flatShading = this.flatShading;
 		light.vanillaBanding = this.vanillaBanding;
 		light.wireframe = this.wireframe;
+		light.cycle = Math.max(0, java.util.Arrays.asList("Off", "Default", "Real time", "Custom", "Dawn", "Sunrise", "Day", "Sunset",
+			"Dusk", "Night").indexOf(this.dayCycle));
+		light.cycleMinutes = clamp(this.customCycleMinutes, 1, 24 * 60);
+		light.nightBrightness = clamp(this.nightBrightness, 0, 300) / 100f;
+		light.stars = this.stars;
+		light.sunMoon = this.sunAndMoon;
 		GpuScene.hd = light;
 	}
 

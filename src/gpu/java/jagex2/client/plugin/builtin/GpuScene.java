@@ -577,6 +577,8 @@ final class GpuScene {
 	private int hdProgram;
 	/** The sun's depth-only pass, and the shadow map it fills: made at the size asked, again when it changes. */
 	private int shadowProgram;
+	/** The sky behind the world when day and night are on; 0 when it would not compile. */
+	private int skyProgram;
 	private int shadowFbo;
 	private int shadowTex;
 	private int shadowMade;
@@ -1860,6 +1862,152 @@ final class GpuScene {
 		.replace("    colour = vec4(float((c >> 16) & 255u), float((c >> 8) & 255u), float(c & 255u), 255.0) / 255.0;\n",
 			"    colour = vec4(hdMaterial(hdSample(uv, c)), 1.0);\n");
 
+	/**
+	 * DAY AND NIGHT (117HD's cycle; DeathPlateau-Bugs#146): this moment's sun or moon, light and sky,
+	 * from the HD settings and the clock. At noon the sun stands where the Sun height and Sun direction
+	 * settings put it, and the light, sky and fog are exactly those of the cycle switched off; it rises
+	 * in the east of that, warm and low, sets in the west, and through the night a dim, cool moon lights
+	 * the world (and casts the shadows) while the sky light falls to Night brightness's share.
+	 */
+	static final class DaySky {
+
+		/** The light that lights: the sun's while it is up, else the moon's. Towards it, game axes. */
+		final float[] light = new float[3];
+		/** Times the sun's colour, and times the sky's (ambient) colour. */
+		final float[] lightMul = new float[3];
+		final float[] ambientMul = new float[3];
+		/** The sky at the horizon (the fog's colour) and overhead. */
+		final float[] horizon = new float[3];
+		final float[] zenith = new float[3];
+		final float[] sun = new float[3];
+		final float[] moon = new float[3];
+		/** How much of the sun's and the moon's discs show, and of the stars, 0 to 1. */
+		float sunShows;
+		float moonShows;
+		float stars;
+		/** The time of day: 0 midnight, 0.25 sunrise, 0.5 noon, 0.75 sunset. */
+		float time;
+	}
+
+	/** The fixed times the cycle setting can hold: dawn, sunrise, day, sunset, dusk, night. */
+	static final float[] FIXED_TIMES = { 0.22f, 0.26f, 0.5f, 0.74f, 0.78f, 0f };
+
+	/** This moment's time of day for the setting: -1 when the cycle is off. */
+	static float timeOfDay(HdLight l, long millis, java.util.TimeZone zone) {
+		switch (l.cycle) {
+		case 1:                                            // one day an hour
+			return (millis % 3600000L) / 3600000f;
+		case 2: {                                          // the player's own clock
+			long local = millis + zone.getOffset(millis);
+			return (float) (((local % 86400000L) + 86400000L) % 86400000L) / 86400000f;
+		}
+		case 3: {                                          // a day every so many minutes
+			long day = Math.max(1, l.cycleMinutes) * 60000L;
+			return (millis % day) / (float) day;
+		}
+		default:
+			return l.cycle >= 4 && l.cycle - 4 < FIXED_TIMES.length ? FIXED_TIMES[l.cycle - 4] : -1f;
+		}
+	}
+
+	static float smooth(float a, float b, float x) {
+		float t = Math.max(0f, Math.min(1f, (x - a) / (b - a)));
+		return t * t * (3f - 2f * t);
+	}
+
+	/** The sky at this time of day, over the day's own sky colour; null when the cycle is off. */
+	static DaySky daySky(HdLight l, float t, float[] day) {
+		if (t < 0f) {
+			return null;
+		}
+		DaySky d = new DaySky();
+		d.time = t;
+		double peak = Math.asin(Math.max(0.05, Math.min(1.0, -l.sunDir[1])));      // the setting's height
+		double round = Math.atan2(l.sunDir[0], l.sunDir[2]);                         // and its direction
+		double a = 2 * Math.PI * (t - 0.25);
+		double elev = peak * Math.sin(a);
+		double az = round + (t - 0.5) * Math.PI;
+		d.sun[0] = (float) (Math.sin(az) * Math.cos(elev));
+		d.sun[1] = (float) -Math.sin(elev);
+		d.sun[2] = (float) (Math.cos(az) * Math.cos(elev));
+		d.moon[0] = -d.sun[0];
+		d.moon[1] = -d.sun[1];
+		d.moon[2] = -d.sun[2];
+		float s = (float) Math.sin(elev);
+		float dayW = smooth(-0.10f, 0.20f, s);
+		float warm = 1f - smooth(0.05f, 0.40f, s);
+		float night = l.nightBrightness;
+		float up = smooth(-0.02f, 0.12f, s);
+		boolean sunUp = s >= -0.02f;
+		System.arraycopy(sunUp ? d.sun : d.moon, 0, d.light, 0, 3);
+		float[] warmSun = { 1.1f, 0.62f, 0.32f };
+		float moonW = smooth(-0.02f, 0.15f, -s);
+		float[] moonLight = { 0.28f, 0.34f, 0.5f };
+		for (int i = 0; i < 3; i++) {
+			d.lightMul[i] = sunUp ? (1f + (warmSun[i] - 1f) * warm) * up : moonLight[i] * 0.55f * night * moonW;
+			float dayAmb = 1f + (new float[] { 1.12f, 0.86f, 0.7f }[i] - 1f) * warm * 0.8f;
+			float nightAmb = new float[] { 0.24f, 0.28f, 0.42f }[i] * night;
+			d.ambientMul[i] = nightAmb + (dayAmb - nightAmb) * dayW;
+			float sunset = new float[] { 0.95f, 0.55f, 0.35f }[i];
+			float dark = new float[] { 0.015f, 0.02f, 0.05f }[i];
+			float lit = day[i] + (sunset - day[i]) * warm * 0.8f;
+			d.horizon[i] = dark + (lit - dark) * dayW;
+			d.zenith[i] = dark * 0.6f + (day[i] * new float[] { 0.75f, 0.85f, 1f }[i] - dark * 0.6f) * dayW;
+		}
+		d.sunShows = l.sunMoon ? up : 0f;
+		d.moonShows = l.sunMoon ? moonW : 0f;
+		d.stars = l.stars ? 1f - smooth(-0.25f, 0f, s) : 0f;
+		return d;
+	}
+
+	/** The sky behind the world, when day and night are on: a whole-viewport triangle, no vertices. */
+	static final String VERTEX_SKY = "#version 330 core\n"
+		+ "out vec2 screen;\n"
+		+ "void main() {\n"
+		+ "  vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);\n"
+		+ "  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);\n"
+		+ "  screen = p;\n"
+		+ "}\n";
+
+	/**
+	 * Each pixel's line of sight, the camera's projection run backwards (the scene's vertex shader
+	 * forwards): the gradient from horizon to overhead, the sun's and the moon's discs, and stars.
+	 */
+	static final String FRAGMENT_SKY = "#version 330 core\n"
+		+ "in vec2 screen;\n"
+		+ "uniform vec4 rot;\n"
+		+ "uniform vec3 view;\n"
+		+ "uniform vec2 centre;\n"
+		+ "uniform vec3 horizon;\n"
+		+ "uniform vec3 zenith;\n"
+		+ "uniform vec3 sunDir;\n"
+		+ "uniform vec3 moonDir;\n"
+		+ "uniform vec3 sunColour;\n"
+		+ "uniform float sunShows;\n"
+		+ "uniform float moonShows;\n"
+		+ "uniform float stars;\n"
+		+ "uniform float time;\n"
+		+ "out vec4 colour;\n"
+		+ "void main() {\n"
+		+ "  vec2 px = vec2(screen.x * view.x, (1.0 - screen.y) * view.y);\n"
+		+ "  vec3 c = vec3((px - centre) / view.z, 1.0);\n"                 // x1, y1, depth
+		+ "  float dy = rot.y * c.y + rot.x * c.z;\n"
+		+ "  float z1 = rot.y * c.z - rot.x * c.y;\n"
+		+ "  vec3 d = normalize(vec3(rot.w * c.x - rot.z * z1, dy, rot.z * c.x + rot.w * z1));\n"
+		+ "  float up = -d.y;\n"
+		+ "  vec3 col = mix(horizon, zenith, smoothstep(0.0, 0.55, max(up, 0.0)));\n"
+		+ "  float sd = dot(d, sunDir);\n"
+		+ "  col += sunColour * (smoothstep(0.9990, 0.9994, sd) * 1.5 + pow(max(sd, 0.0), 300.0) * 0.5) * sunShows;\n"
+		+ "  col += vec3(0.85, 0.88, 1.0) * smoothstep(0.99935, 0.99965, dot(d, moonDir)) * moonShows;\n"
+		+ "  if (stars > 0.0 && up > 0.0) {\n"
+		+ "    vec3 q = floor(d * 320.0);\n"
+		+ "    float h = fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453);\n"
+		+ "    float dot0 = 1.0 - smoothstep(0.08, 0.22, length(fract(d * 320.0) - 0.5));\n"
+		+ "    if (h > 0.996) col += vec3(stars * dot0 * (h - 0.996) / 0.004 * (0.75 + 0.25 * sin(time * 2.5 + h * 300.0)) * smoothstep(0.0, 0.15, up));\n"
+		+ "  }\n"
+		+ "  colour = vec4(clamp(col, 0.0, 1.0), 1.0);\n"
+		+ "}\n";
+
 	/** The HD plugin's light, or null when it is off: read on the render thread every frame. */
 	static volatile HdLight hd;
 
@@ -1922,6 +2070,13 @@ final class GpuScene {
 		/** The game's whole shading steps, unblended. */
 		boolean vanillaBanding;
 		boolean wireframe;
+		/** Day and night: 0 off, 1 a day an hour, 2 the player's clock, 3 custom, 4-9 a fixed time (FIXED_TIMES). */
+		int cycle;
+		int cycleMinutes = 60;
+		/** How light the night stays, 0 to 3 (1 is 117HD's 100%). */
+		float nightBrightness = 1f;
+		boolean stars = true;
+		boolean sunMoon = true;
 		/** The sky behind the world and the fog's colour, red, green, blue 0-1; and the fog's depth in tiles. */
 		float[] sky = { 0.55f, 0.68f, 0.84f };
 		int fogTiles;
@@ -1953,6 +2108,7 @@ final class GpuScene {
 		try {
 			this.hdProgram = GpuPresenter.Canvas.program(VERTEX_HD, FRAGMENT_HD);
 			this.shadowProgram = GpuPresenter.Canvas.program(VERTEX_SHADOW, FRAGMENT_SHADOW);
+			this.skyProgram = GpuPresenter.Canvas.program(VERTEX_SKY, FRAGMENT_SKY);
 		} catch (RuntimeException refused) {
 			// A driver that will not take the HD shader still draws plain GPU.
 			this.hdProgram = 0;
@@ -2110,10 +2266,17 @@ final class GpuScene {
 		long t0 = System.nanoTime();
 		this.uploadTextures();
 		HdLight sunLight = hd;
+		// DAY AND NIGHT: this frame's sun or moon and sky (none underground, where there is no day)
+		DaySky day = null;
+		if (sunLight != null && this.hdProgram != 0 && !f.underground) {
+			float[] where = sunLight.overrideSky ? null : area(f.worldX, f.worldZ);
+			float[] daySkyColour = where != null ? new float[] { where[4], where[5], where[6] } : sunLight.sky;
+			day = daySky(sunLight, timeOfDay(sunLight, System.currentTimeMillis(), ZONE), daySkyColour);
+		}
 		boolean sunShadows = sunLight != null && sunLight.shadowSize > 0 && this.hdProgram != 0 && this.shadowProgram != 0
 			&& !f.underground;
 		if (sunShadows) {
-			this.shadowPass(f, sunLight);
+			this.shadowPass(f, sunLight, day != null ? day.light : sunLight.sunDir);
 		}
 		glEnable(GL_SCISSOR_TEST);
 		glViewport(x, framebufferH - y - h, w, h);
@@ -2121,7 +2284,9 @@ final class GpuScene {
 		HdLight skyLight = hd;
 		boolean skyBehind = skyLight != null && this.hdProgram != 0 && !f.underground;
 		float[] skyArea = skyBehind && !skyLight.overrideSky ? area(f.worldX, f.worldZ) : null;
-		if (skyArea != null) {
+		if (day != null) {
+			glClearColor(day.horizon[0], day.horizon[1], day.horizon[2], 1f);
+		} else if (skyArea != null) {
 			glClearColor(skyArea[4], skyArea[5], skyArea[6], 1f);
 		} else if (skyBehind) {
 			glClearColor(skyLight.sky[0], skyLight.sky[1], skyLight.sky[2], 1f);
@@ -2129,6 +2294,9 @@ final class GpuScene {
 			glClearColor(0f, 0f, 0f, 1f);
 		}
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+		if (day != null && this.skyProgram != 0) {
+			this.drawSky(f, day);
+		}
 		glEnable(GL_DEPTH_TEST);
 		glDepthFunc(GL_LESS);
 		HdLight light = hd;
@@ -2159,15 +2327,18 @@ final class GpuScene {
 		glUniform1f(glGetUniformLocation(prog, "colourBlindStrength"), lk != null ? lk.colourBlindStrength : 0f);
 		int dropNear = glGetUniformLocation(prog, "dropNear");
 		if (this.drewHd) {
-			glUniform3f(glGetUniformLocation(prog, "sunDir"), light.sunDir[0], light.sunDir[1], light.sunDir[2]);
+			float[] towards = day != null ? day.light : light.sunDir;
+			glUniform3f(glGetUniformLocation(prog, "sunDir"), towards[0], towards[1], towards[2]);
 			float[] where = f.underground ? null : area(f.worldX, f.worldZ);
 			float sun = f.underground ? UNDERGROUND_SUN : where != null ? where[8] : 1f;
 			// Indoors - the game has taken a roof off (top level under 3) - the roof's shade keeps the sun
 			// off, and the light through windows and doors is the sky's: a little more of it.
 			float sky = (f.underground ? UNDERGROUND_SKY : f.topLevel < 3 ? INDOOR_SKY : 1f) * (where != null ? where[9] : 1f);
-			glUniform3f(glGetUniformLocation(prog, "sunColour"), light.sunColour[0] * sun, light.sunColour[1] * sun, light.sunColour[2] * sun);
-			glUniform3f(glGetUniformLocation(prog, "ambientColour"), light.ambientColour[0] * sky, light.ambientColour[1] * sky,
-				light.ambientColour[2] * sky * 1.08f);
+			float[] lm = day != null ? day.lightMul : ONES, am = day != null ? day.ambientMul : ONES;
+			glUniform3f(glGetUniformLocation(prog, "sunColour"), light.sunColour[0] * sun * lm[0], light.sunColour[1] * sun * lm[1],
+				light.sunColour[2] * sun * lm[2]);
+			glUniform3f(glGetUniformLocation(prog, "ambientColour"), light.ambientColour[0] * sky * am[0], light.ambientColour[1] * sky * am[1],
+				light.ambientColour[2] * sky * 1.08f * am[2]);
 			glUniform1f(glGetUniformLocation(prog, "brightness"), light.brightness);
 			glUniform1f(glGetUniformLocation(prog, "lightScale"), LIGHT_SCALE);
 			glUniform1f(glGetUniformLocation(prog, "gameShading"), light.gameShading);
@@ -2197,6 +2368,8 @@ final class GpuScene {
 			glActiveTexture(GL_TEXTURE0);
 			if (f.underground) {
 				glUniform3f(glGetUniformLocation(prog, "fogColour"), 0f, 0f, 0f);
+			} else if (day != null) {
+				glUniform3f(glGetUniformLocation(prog, "fogColour"), day.horizon[0], day.horizon[1], day.horizon[2]);
 			} else if (where != null && !light.overrideSky) {
 				glUniform3f(glGetUniformLocation(prog, "fogColour"), where[4], where[5], where[6]);
 			} else {
@@ -2312,7 +2485,35 @@ final class GpuScene {
 	 * square-on, into the shadow map - the ground, the kept chunks and this frame's moving things.
 	 * See-through faces cast nothing. Leaves the default framebuffer bound, as it found it.
 	 */
-	private void shadowPass(Frame f, HdLight light) {
+	static final float[] ONES = { 1f, 1f, 1f };
+	static final java.util.TimeZone ZONE = java.util.TimeZone.getDefault();
+
+	/** The sky behind the world (FRAGMENT_SKY), over the cleared viewport, before the scene. */
+	private void drawSky(Frame f, DaySky day) {
+		int p = this.skyProgram;
+		glDisable(GL_DEPTH_TEST);
+		glDepthMask(false);
+		glUseProgram(p);
+		glUniform4f(glGetUniformLocation(p, "rot"), Model.sinTable[f.pitch] / 65536f, Model.cosTable[f.pitch] / 65536f,
+			Model.sinTable[f.yaw] / 65536f, Model.cosTable[f.yaw] / 65536f);
+		glUniform3f(glGetUniformLocation(p, "view"), f.vpW, f.vpH, f.zoom);
+		glUniform2f(glGetUniformLocation(p, "centre"), f.centreX, f.centreY);
+		glUniform3f(glGetUniformLocation(p, "horizon"), day.horizon[0], day.horizon[1], day.horizon[2]);
+		glUniform3f(glGetUniformLocation(p, "zenith"), day.zenith[0], day.zenith[1], day.zenith[2]);
+		glUniform3f(glGetUniformLocation(p, "sunDir"), day.sun[0], day.sun[1], day.sun[2]);
+		glUniform3f(glGetUniformLocation(p, "moonDir"), day.moon[0], day.moon[1], day.moon[2]);
+		glUniform3f(glGetUniformLocation(p, "sunColour"), Math.min(1f, day.lightMul[0] + 0.2f), Math.min(1f, day.lightMul[1] + 0.15f),
+			Math.min(1f, day.lightMul[2] + 0.1f));
+		glUniform1f(glGetUniformLocation(p, "sunShows"), day.sunShows);
+		glUniform1f(glGetUniformLocation(p, "moonShows"), day.moonShows);
+		glUniform1f(glGetUniformLocation(p, "stars"), day.stars);
+		glUniform1f(glGetUniformLocation(p, "time"), (System.nanoTime() / 1000000L % 1000000L) / 1000f);
+		glBindVertexArray(this.vao);
+		glDrawArrays(GL_TRIANGLES, 0, 3);
+		glDepthMask(true);
+	}
+
+	private void shadowPass(Frame f, HdLight light, float[] lightDir) {
 		int size = light.shadowSize;
 		if (this.shadowMade != size) {
 			if (this.shadowFbo == 0) {
@@ -2333,7 +2534,7 @@ final class GpuScene {
 		}
 		// the shadow map covers the game's draw distance, not the far scene's too: spread over that
 		// much more it would be coarse everywhere (past it the sun just lights)
-		lightMatrix(this.lightMatrix, light.sunDir, f.camX, f.camY, f.camZ, Math.min(f.reach, jagex2.dash3d.World3D.MAX_DISTANCE));
+		lightMatrix(this.lightMatrix, lightDir, f.camX, f.camY, f.camZ, Math.min(f.reach, jagex2.dash3d.World3D.MAX_DISTANCE));
 		glBindFramebuffer(GL_FRAMEBUFFER, this.shadowFbo);
 		glViewport(0, 0, size, size);
 		glDisable(GL_SCISSOR_TEST);

@@ -239,6 +239,68 @@ public class HdSceneTest {
 				&& Integer.valueOf(16).equals(field(light, "anisotropy")) && Float.valueOf(0.3f).equals(field(light, "glare")), "");
 	}
 
+	/**
+	 * DAY AND NIGHT: the time of day for each setting, and the light and sky it gives - at noon exactly
+	 * the cycle switched off, at midnight the moon, dim and cool, with stars.
+	 */
+	static void dayNight() throws Exception {
+		Class<?> gs = Class.forName("jagex2.client.plugin.builtin.GpuScene");
+		Class<?> hp = Class.forName("jagex2.client.plugin.builtin.HdPlugin");
+		Method lightFor = hp.getDeclaredMethod("light", int.class, int.class, int.class, int.class, int.class, int.class, int.class);
+		lightFor.setAccessible(true);
+		Object light = lightFor.invoke(null, 100, 100, 100, 50, 225, 0, 100);
+		Method timeOf = gs.getDeclaredMethod("timeOfDay", light.getClass(), long.class, java.util.TimeZone.class);
+		Method skyAt = gs.getDeclaredMethod("daySky", light.getClass(), float.class, float[].class);
+		timeOf.setAccessible(true);
+		skyAt.setAccessible(true);
+		java.util.TimeZone utc = java.util.TimeZone.getTimeZone("UTC");
+		Field cycle = light.getClass().getDeclaredField("cycle");
+		cycle.setAccessible(true);
+		check("off: no time of day, so nothing changes", (Float) timeOf.invoke(null, light, 0L, utc) < 0f, "");
+		cycle.setInt(light, 1);
+		check("default: a day an hour (a quarter past the hour is sunrise)",
+			Math.abs((Float) timeOf.invoke(null, light, 15 * 60000L, utc) - 0.25f) < 1e-4f, "");
+		cycle.setInt(light, 2);
+		check("real time: the clock (18:00 is sunset)", Math.abs((Float) timeOf.invoke(null, light, 18 * 3600000L, utc) - 0.75f) < 1e-4f, "");
+		check("in the player's own time zone (16:00 UTC is 18:00, sunset, two hours east)",
+			Math.abs((Float) timeOf.invoke(null, light, 16 * 3600000L, java.util.TimeZone.getTimeZone("GMT+02:00")) - 0.75f) < 1e-4f, "");
+		cycle.setInt(light, 6);
+		check("held at Day: noon", (Float) timeOf.invoke(null, light, 123456789L, utc) == 0.5f, "");
+		float[] day = { 0.55f, 0.68f, 0.84f };
+		Object noon = skyAt.invoke(null, light, 0.5f, day);
+		float[] sunDir = (float[]) field(light, "sunDir");
+		float[] towards = (float[]) field(noon, "light"), lm = (float[]) field(noon, "lightMul"), am = (float[]) field(noon, "ambientMul");
+		float[] horizon = (float[]) field(noon, "horizon");
+		boolean same = true;
+		for (int i = 0; i < 3; i++) {
+			same &= Math.abs(towards[i] - sunDir[i]) < 1e-3f && Math.abs(lm[i] - 1f) < 1e-3f && Math.abs(am[i] - 1f) < 1e-3f
+				&& Math.abs(horizon[i] - day[i]) < 1e-3f;
+		}
+		check("at noon the sun, its light, the sky light and the fog are those of the cycle switched off", same,
+			java.util.Arrays.toString(towards) + " vs " + java.util.Arrays.toString(sunDir));
+		Object midnight = skyAt.invoke(null, light, 0f, day);
+		float[] night = (float[]) field(midnight, "light"), nm = (float[]) field(midnight, "lightMul");
+		float[] na = (float[]) field(midnight, "ambientMul"), nh = (float[]) field(midnight, "horizon");
+		check("at midnight the moon is up and lights, dim and cool, under a dark sky full of stars",
+			night[1] < 0f && nm[2] > nm[0] && nm[0] < 0.3f && na[0] < 0.5f && nh[0] < 0.1f && (Float) field(midnight, "stars") > 0.99f, "");
+		Field nightBright = light.getClass().getDeclaredField("nightBrightness");
+		nightBright.setAccessible(true);
+		nightBright.setFloat(light, 0f);
+		float dark = ((float[]) field(skyAt.invoke(null, light, 0f, day), "ambientMul"))[0];
+		nightBright.setFloat(light, 2f);
+		float light2 = ((float[]) field(skyAt.invoke(null, light, 0f, day), "ambientMul"))[0];
+		nightBright.setFloat(light, 1f);
+		check("night brightness lights the night: 0% dark, 200% twice 100% (" + dark + ", " + light2 + ")",
+			dark < 1e-3f && Math.abs(light2 - 2f * na[0]) < 1e-3f, "");
+		Object sunset = skyAt.invoke(null, light, 0.74f, day);
+		float[] sl = (float[]) field(sunset, "lightMul");
+		check("at sunset the sun is low and warm", ((float[]) field(sunset, "light"))[1] > -0.2f && sl[0] > sl[2] * 1.5f, "");
+		String fs = (String) staticField("FRAGMENT_SKY");
+		check("the sky runs the camera's projection backwards to each pixel's line of sight",
+			fs.contains("float dy = rot.y * c.y + rot.x * c.z;") && fs.contains("float z1 = rot.y * c.z - rot.x * c.y;")
+				&& fs.contains("rot.w * c.x - rot.z * z1") && fs.contains("rot.z * c.x + rot.w * z1"), "");
+	}
+
 	/** String.replace finds nothing quietly: each HD part must really be in the HD shader. */
 	static void shaders() throws Exception {
 		String vhd = (String) staticField("VERTEX_HD"), fhd = (String) staticField("FRAGMENT_HD");
@@ -333,6 +395,7 @@ public class HdSceneTest {
 		check("model and ground textures are on by default (the owner tried them: \"everything looks good\")",
 			pluginHdTex.getBoolean(plugin) && pluginGroundTex.getBoolean(plugin), "");
 		looks(f, fhd, hdPlugin, plugin);
+		dayNight();
 		check("and its surface ripples, so the open sea's glint breaks up across it instead of one spot",
 			fhd.contains("vec3 n = hdRipple(") && fhd.contains("time * 1.3") && fhd.contains("0.06 * pow(toward, 10.0)"), "");
 		// A uniform used but not declared stops the HD shader compiling, and HD falls back to plain
