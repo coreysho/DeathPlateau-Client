@@ -30213,8 +30213,8 @@
    "stageVar": "giantdwarf_quest",
    "done": 60,
    "start": [
-    2966,
-    9811,
+    2780,
+    10161,
     0
    ],
    "stages": [
@@ -30223,20 +30223,32 @@
      "headings": [
       {
        "at": 0,
-       "text": "Hammerspike Stoutbeard, in the tunnels between the dwarven mine and the city."
+       "text": "The cave entrance in the troll cave, through the rock to the dock, and the boatman there rows you to the city - the boat crashes and the quest starts."
       }
      ],
      "marks": [],
      "steps": [
       {
+       "kind": "loc",
+       "text": "Go-through Cave entrance.",
+       "why": "Through the cave entrance.",
+       "target": "dwarf_cavewall_tunnel",
+       "id": 5973,
+       "label": "Cave entrance",
+       "at": [
+        2781,
+        10161
+       ]
+      },
+      {
        "kind": "talk",
-       "text": "Talk to Hammerspike Stoutbeard.",
-       "why": "He explains the city.",
-       "target": "favour_hammerspike_stoutbeard",
-       "id": 1794,
-       "label": "Hammerspike Stoutbeard",
+       "text": "Talk to Dwarven Boatman.",
+       "why": "The boat and the arrest.",
+       "target": "dwarf_city_boatman_mines_prequest",
+       "id": 2205,
+       "label": "Dwarven Boatman",
        "picks": [
-        "What's down it?"
+        "Take me to Keldagrim"
        ]
       }
      ],
@@ -30244,26 +30256,15 @@
      "worn": []
     },
     {
-     "from": 5,
+     "from": 10,
      "headings": [
       {
-       "at": 2,
+       "at": 1,
        "text": "The trade floor referee, who explains why nobody will talk to you and what to do about it one conversation covers both halves of it - the refusal and the way round it - so the quest goes 5 to 15 in one go and never sits at 10."
       }
      ],
      "marks": [],
      "steps": [
-      {
-       "kind": "talk",
-       "text": "Talk to Hammerspike Stoutbeard.",
-       "why": "Takes the cart down.",
-       "target": "favour_hammerspike_stoutbeard",
-       "id": 1794,
-       "label": "Hammerspike Stoutbeard",
-       "picks": [
-        "Take me to Keldagrim"
-       ]
-      },
       {
        "text": "Go up to the trade floor.",
        "kind": "walk",
