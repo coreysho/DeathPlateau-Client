@@ -251,7 +251,7 @@ final class GpuScene {
 	 * made. Sun and sky on flat open ground come to about 0.5, which this makes about 0.8 - where the
 	 * game's own light (L = 96 + slope, over 128) puts it.
 	 */
-	static final float LIGHT_SCALE = 1.5f;
+	static final float LIGHT_SCALE = 1.42f;
 
 	/** The most chunks built in one frame (see prepare). */
 	static final int BUILD_BUDGET = 8;
@@ -1317,7 +1317,9 @@ final class GpuScene {
 		// A texel: the game shades textures by scaling their colour, so the light scales it here.
 		+ "vec3 hdTexel(vec3 rgb) {\n"
 		+ "  vec3 l = hdLightAt();\n"
-		+ "  return clamp(rgb * hdLevel(l) * hdTint(l), 0.0, 1.0);\n"
+		// The game shades a texel on open ground to 7/8 of it (Pix3D's step for a shade of 127 - L, L
+		// about 96); the HD light there comes to about 0.72 - so a texel takes 1.15 times it.
+		+ "  return clamp(rgb * hdLevel(l) * 1.15 * hdTint(l), 0.0, 1.0);\n"
 		+ "}\n"
 		+ "float sunShadow() {\n"
 		+ "  if (shadows == 0) return 1.0;\n"
