@@ -8,14 +8,13 @@ import jagex2.client.plugin.ConfigItem;
 import jagex2.client.plugin.Plugin;
 import jagex2.client.plugin.PluginDescriptor;
 import jagex2.client.plugin.Subscribe;
-import jagex2.client.plugin.event.ClientTick;
 import jagex2.client.plugin.event.GameStateChanged;
 import jagex2.client.plugin.event.KeyPressed;
 
 /**
  * RuneLite's Key Remapping: the chat line is locked until you press Enter, and while it is, W A S
- * D turn the camera as the arrow keys do, the number keys can open the side tabs, and another key
- * can stand in for Escape or for space in a conversation.
+ * D turn the camera as the arrow keys do, and another key can stand in for Escape or for space in
+ * a conversation.
  *
  * HOW THIS CLIENT TAKES KEYS, which is what decided the shape of it.
  * <ul>
@@ -34,18 +33,16 @@ import jagex2.client.plugin.event.KeyPressed;
  *     line; while any OTHER text box is open, ctx.isTextInputOpen, every key is left alone - you
  *     can always type a bank search or an amount. The sidebar's own text boxes are Swing fields
  *     and never send keys to the game in the first place.</li>
- * <li>The client had no F-key tabs. F7 is its world map, F8 the plugin sidebar and F9 the settings,
- *     taken before any plugin sees them. So the tabs F1-F6 and F10-F12 open are this plugin's own,
- *     laid out as Old School's default keybinds lay them out (see FKEY_TABS); and a number key
- *     standing in for F7, F8 or F9 opens that F-key's TAB directly, rather than the client's window.</li>
  * <li>Space already continues a conversation and Escape already closes an interface - the F9
  *     panel's "Space advances dialogue" and "Escape closes interfaces", both on unless switched
  *     off. So the Space and ESC settings here are, as in RuneLite, a key that stands in for them.</li>
  * </ul>
  *
- * WHAT IS LEFT OUT: RuneLite's Control remap (this client's Ctrl is only the run-on-click flag sent
- * with a walk), and its per-modifier bindings (a binding here is a plain key; shift does not change
- * it).
+ * WHAT IS LEFT OUT: RuneLite's F-key section, on the owner's word - no key opens a side tab. The
+ * client never had F-key tabs, so neither the number keys nor F1-F12 switch tabs here, and F7, F8
+ * and F9 stay the client's world map, plugin sidebar and settings. Also RuneLite's Control remap
+ * (this client's Ctrl is only the run-on-click flag sent with a walk), and its per-modifier bindings
+ * (a binding here is a plain key; shift does not change it).
  *
  * LOCKING, as RuneLite does it: Enter, '/' or ':' on the chat line unlocks (Enter is swallowed so a
  * line left over from before cannot be sent by it; '/' and ':' are typed, since they start a clan
@@ -54,7 +51,7 @@ import jagex2.client.plugin.event.KeyPressed;
  */
 @PluginDescriptor(
 	name = "Key Remapping",
-	description = "Allows use of WASD keys for camera movement with 'Press Enter to Chat', and remapping number keys to F-keys",
+	description = "Allows use of WASD keys for camera movement with 'Press Enter to Chat'",
 	key = "key-remapping",
 	apiLevel = 18
 )
@@ -81,84 +78,14 @@ public final class KeyRemappingPlugin extends Plugin {
 	@ConfigItem(keyName = "right", name = "Camera right key", description = "The key which will replace right.")
 	public String right = "D";
 
-	// ---- F-keys, RuneLite's "F-key remapping" section.
-
-	@ConfigItem(keyName = "fkeyRemap", name = "Remap F-keys",
-		description = "The keys below open tabs.")
-	public boolean fkeyRemap = false;
-
-	@ConfigItem(keyName = "f1", name = "F1", description = "Replaces F1: the combat tab.")
-	public String f1 = "1";
-
-	@ConfigItem(keyName = "f2", name = "F2", description = "Replaces F2: the skills tab.")
-	public String f2 = "2";
-
-	@ConfigItem(keyName = "f3", name = "F3", description = "Replaces F3: the quests tab.")
-	public String f3 = "3";
-
-	@ConfigItem(keyName = "f4", name = "F4", description = "Replaces F4: the worn equipment tab.")
-	public String f4 = "4";
-
-	@ConfigItem(keyName = "f5", name = "F5", description = "Replaces F5: the prayer tab.")
-	public String f5 = "5";
-
-	@ConfigItem(keyName = "f6", name = "F6", description = "Replaces F6: the magic tab.")
-	public String f6 = "6";
-
-	@ConfigItem(keyName = "f7", name = "F7", description = "Replaces F7: the clan chat tab.")
-	public String f7 = "7";
-
-	@ConfigItem(keyName = "f8", name = "F8", description = "Replaces F8: the friends tab.")
-	public String f8 = "8";
-
-	@ConfigItem(keyName = "f9", name = "F9", description = "Replaces F9: the ignore list tab.")
-	public String f9 = "9";
-
-	@ConfigItem(keyName = "f10", name = "F10", description = "Replaces F10: the settings tab.")
-	public String f10 = "0";
-
-	@ConfigItem(keyName = "f11", name = "F11", description = "Replaces F11: the emotes tab.")
-	public String f11 = "-";
-
-	@ConfigItem(keyName = "f12", name = "F12", description = "Replaces F12: the music tab.")
-	public String f12 = "=";
+	// ---- Escape and space.
 
 	@ConfigItem(keyName = "esc", name = "ESC", description = "The key which will replace Escape.")
 	public String esc = "Esc";
 
-	/**
-	 * Not a RuneLite setting, because in Old School the game itself does this. This client never
-	 * had F-key tabs, so the real F-keys get them here, on the same layout as the number keys.
-	 */
-	@ConfigItem(keyName = "fkeyTabs", name = "F-keys open tabs",
-		description = "F1-F6 and F10-F12 open tabs.")
-	public boolean fkeyTabs = true;
-
 	@ConfigItem(keyName = "space", name = "Space",
 		description = "The key which will replace space when dialogs are open.")
 	public String space = "Space";
-
-	// ---- Which tab each F-key opens.
-
-	/**
-	 * Old School's default F-keys - combat, skills, quests, worn equipment, prayer, magic, clan chat,
-	 * friends, account management, settings, emotes, music - as this game's tabs number them
-	 * (DeathPlateau-Content scripts/general/configs/tabs.constant). This game has no account
-	 * management tab; its ignore list (9) is the one left between friends and settings, so F9 is
-	 * that. The inventory (3) and logout (10) have no F-key, as in Old School.
-	 */
-	static final int[] FKEY_TABS = { 0, 1, 2, 4, 5, 6, 7, 8, 9, 11, 12, 13 };
-
-	/** The client's code for F1 (GameShell.keyPressed: 1008 + code - VK_F1). */
-	static final int F1 = 1008;
-
-	/**
-	 * F7, F8 and F9: the client's world map, plugin sidebar and settings (Client WORLD_MAP_KEY,
-	 * PLUGIN_PANEL_KEY, QOL_PANEL_KEY). They are taken before a plugin sees them where those exist,
-	 * and left alone here where they do not (the applet has no world map), so they mean one thing.
-	 */
-	static final int CLIENT_F7 = 1014;
-	static final int CLIENT_F9 = 1016;
 
 	/** The client's code for Enter and Backspace (GameShell.keyPressed). */
 	static final int ENTER = 10;
@@ -175,9 +102,6 @@ public final class KeyRemappingPlugin extends Plugin {
 	/** Escape locked the line on the input thread; the game thread swallows it and empties the line. */
 	volatile boolean clearOnEscape;
 
-	/** A tab a number key asked for on the input thread, opened on the next frame; -1 for none. */
-	volatile int pendingTab = -1;
-
 	/**
 	 * What each held key was answered as, by AWT key code, so its release lets go of the same
 	 * thing even if the lock changed while it was down (RuneLite's {@code modified} map).
@@ -187,7 +111,6 @@ public final class KeyRemappingPlugin extends Plugin {
 	protected void startUp() {
 		this.typing = false;
 		this.clearOnEscape = false;
-		this.pendingTab = -1;
 		this.modified.clear();
 		this.ctx.requestChatRedraw();
 	}
@@ -195,7 +118,6 @@ public final class KeyRemappingPlugin extends Plugin {
 	protected void shutDown() {
 		this.typing = false;
 		this.clearOnEscape = false;
-		this.pendingTab = -1;
 		this.ctx.requestChatRedraw();
 	}
 
@@ -237,10 +159,8 @@ public final class KeyRemappingPlugin extends Plugin {
 
 	/**
 	 * What a key is while chat is locked, or {@link #NONE} to leave it alone. RuneLite's order:
-	 * the camera, then the F-keys and Escape when no conversation is open (its number keys pick
-	 * options), then space when a conversation that is not an options box is open (that one never
-	 * listens for space). A number key standing in for an F-key is answered 0 - swallowed - and its
-	 * tab queued for the game thread to open.
+	 * the camera, then Escape when no conversation is open, then space when a conversation that is
+	 * not an options box is open (that one never listens for space). No key opens a side tab.
 	 */
 	int mapLocked(int code, boolean dialogue, boolean optionsDialogue) {
 		if (this.cameraRemap) {
@@ -257,27 +177,13 @@ public final class KeyRemappingPlugin extends Plugin {
 				return 2;
 			}
 		}
-		if (this.fkeyRemap && !dialogue) {
-			String[] fkeys = this.fkeys();
-			for (int i = 0; i < fkeys.length; i++) {
-				if (code == keyCode(fkeys[i])) {
-					this.pendingTab = FKEY_TABS[i];
-					return 0;
-				}
-			}
-			if (code == keyCode(this.esc)) {
-				return GameShell.KEY_ESCAPE;
-			}
+		if (!dialogue && code == keyCode(this.esc)) {
+			return GameShell.KEY_ESCAPE;
 		}
 		if (dialogue && !optionsDialogue && code == keyCode(this.space)) {
 			return ' ';
 		}
 		return NONE;
-	}
-
-	private String[] fkeys() {
-		return new String[] { this.f1, this.f2, this.f3, this.f4, this.f5, this.f6, this.f7, this.f8, this.f9,
-			this.f10, this.f11, this.f12 };
 	}
 
 	private void lock() {
@@ -295,12 +201,6 @@ public final class KeyRemappingPlugin extends Plugin {
 			this.clearOnEscape = false;
 			event.consume();
 			this.ctx.clearChatInput();
-			return;
-		}
-		if (this.fkeyTabs && key >= F1 && key < F1 + FKEY_TABS.length && (key < CLIENT_F7 || key > CLIENT_F9)) {
-			if (this.ctx.openTab(FKEY_TABS[key - F1])) {
-				event.consume();
-			}
 			return;
 		}
 		if (!this.ctx.isChatInputFocused()) {
@@ -321,20 +221,10 @@ public final class KeyRemappingPlugin extends Plugin {
 	}
 
 	@Subscribe
-	public void onClientTick(ClientTick event) {
-		int tab = this.pendingTab;
-		if (tab >= 0) {
-			this.pendingTab = -1;
-			this.ctx.openTab(tab);
-		}
-	}
-
-	@Subscribe
 	public void onGameStateChanged(GameStateChanged event) {
 		// every login starts locked, with nothing held over from the last
 		this.typing = false;
 		this.clearOnEscape = false;
-		this.pendingTab = -1;
 		this.modified.clear();
 	}
 

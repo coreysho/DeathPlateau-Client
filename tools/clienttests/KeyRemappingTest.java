@@ -4,8 +4,8 @@
  * WHAT THIS GUARDS. Every way this goes wrong is a keyboard that quietly does the wrong thing: a W
  * that types into chat instead of turning the camera, or turns the camera while you are typing a
  * bank search; a camera that keeps turning after the key is let go; Enter that sends a line left
- * over from before; Escape that leaves chat and closes the bank as well; a number key that picks
- * a dialogue option AND opens a tab. So the keys go in where the operating system puts them -
+ * over from before; Escape that leaves chat and closes the bank as well; a number key or an F-key
+ * that switches the side tab, which no key does here. So the keys go in where the operating system puts them -
  * GameShell.keyPressed and keyReleased with real KeyEvents - and come out of the client's own key
  * loop (Client.handleInputKey) into its own chat line, camera table and packet buffer.
  */
@@ -93,8 +93,13 @@ public class KeyRemappingTest {
 			"W S A D are the client's up, down, left and right arrows (3, 4, 1, 2)");
 		check(p.mapLocked(KeyEvent.VK_W, true, true) == 3, "the camera keys work with a conversation open too");
 		check(p.mapLocked(KeyEvent.VK_Q, false, false) == KeyRemappingPlugin.NONE, "Q is left alone");
-		check(p.mapLocked(KeyEvent.VK_1, false, false) == KeyRemappingPlugin.NONE && p.pendingTab == -1,
-			"F-key remapping starts off, as RuneLite's does: 1 is left alone");
+		int[] digits = { KeyEvent.VK_1, KeyEvent.VK_2, KeyEvent.VK_3, KeyEvent.VK_4, KeyEvent.VK_5, KeyEvent.VK_6,
+			KeyEvent.VK_7, KeyEvent.VK_8, KeyEvent.VK_9, KeyEvent.VK_0, KeyEvent.VK_MINUS, KeyEvent.VK_EQUALS };
+		boolean none = true;
+		for (int code : digits) {
+			none &= p.mapLocked(code, false, false) == KeyRemappingPlugin.NONE;
+		}
+		check(none, "1 to 0, - and = are left alone: no key stands in for an F-key or opens a tab");
 		p.up = "I";
 		check(p.mapLocked(KeyEvent.VK_I, false, false) == 3 && p.mapLocked(KeyEvent.VK_W, false, false) == KeyRemappingPlugin.NONE,
 			"camera up bound to I: I is up, and W is not");
@@ -103,38 +108,13 @@ public class KeyRemappingTest {
 		check(p.mapLocked(KeyEvent.VK_W, false, false) == KeyRemappingPlugin.NONE, "Remap camera off: W is left alone");
 		p.cameraRemap = true;
 
-		p.fkeyRemap = true;
-		int[] codes = { KeyEvent.VK_1, KeyEvent.VK_2, KeyEvent.VK_3, KeyEvent.VK_4, KeyEvent.VK_5, KeyEvent.VK_6,
-			KeyEvent.VK_7, KeyEvent.VK_8, KeyEvent.VK_9, KeyEvent.VK_0, KeyEvent.VK_MINUS, KeyEvent.VK_EQUALS };
-		int[] tabs = { 0, 1, 2, 4, 5, 6, 7, 8, 9, 11, 12, 13 };
-		boolean all = true;
-		String bad = "";
-		for (int i = 0; i < codes.length; i++) {
-			p.pendingTab = -1;
-			int got = p.mapLocked(codes[i], false, false);
-			if (got != 0 || p.pendingTab != tabs[i]) {
-				all = false;
-				bad += " F" + (i + 1) + "->" + p.pendingTab;
-			}
-		}
-		check(all, "1 to 0, - and = are swallowed and open F1's to F12's tabs: combat, skills, quests, worn,"
-			+ " prayer, magic, clan chat, friends, ignore, settings, emotes, music" + bad);
-		p.pendingTab = -1;
-		check(p.mapLocked(KeyEvent.VK_1, true, false) == KeyRemappingPlugin.NONE && p.pendingTab == -1,
-			"with a conversation open the number keys are left alone - they pick its options");
-		p.f4 = "I";
-		p.pendingTab = -1;
-		check(p.mapLocked(KeyEvent.VK_I, false, false) == 0 && p.pendingTab == 4, "F4 bound to I: I opens worn equipment");
-		p.f4 = "4";
 		check(p.mapLocked(KeyEvent.VK_ESCAPE, false, false) == GameShell.KEY_ESCAPE,
 			"ESC left as Escape answers Escape (no change)");
 		p.esc = "`";
 		check(p.mapLocked(KeyEvent.VK_BACK_QUOTE, false, false) == GameShell.KEY_ESCAPE, "ESC bound to `: ` is Escape");
 		check(p.mapLocked(KeyEvent.VK_BACK_QUOTE, true, false) == KeyRemappingPlugin.NONE,
-			"...but not with a conversation open, as RuneLite's F-key section");
+			"...but not with a conversation open, as RuneLite's");
 		p.esc = "Esc";
-		p.fkeyRemap = false;
-		check(p.mapLocked(KeyEvent.VK_BACK_QUOTE, false, false) == KeyRemappingPlugin.NONE, "...and not with Remap F-keys off");
 
 		p.space = "E";
 		check(p.mapLocked(KeyEvent.VK_E, true, false) == ' ', "Space bound to E: in a conversation, E is space");
@@ -346,7 +326,6 @@ public class KeyRemappingTest {
 		check(client.socialInput.equals("was"), "a private message box open: \"was\" is typed into it (" + client.socialInput + ")");
 		client.showSocialInput = false;
 		client.viewportInterfaceId = 7424; // bankpin_main
-		p.fkeyRemap = true;
 		check(p.remapKey(KeyEvent.VK_1, '1', true) == '1' && p.remapKey(KeyEvent.VK_W, 'w', true) == 'w',
 			"the bank PIN keypad open: 1 and W are left for it");
 		client.viewportInterfaceId = -1;
@@ -354,44 +333,31 @@ public class KeyRemappingTest {
 		check(p.remapKey(KeyEvent.VK_W, 'w', true) == 'w', "on the login screen: W is a w, for a username");
 		client.ingame = true;
 
-		// The number keys and the F-keys.
+		// No key switches the side tab: not the number keys, not F1-F12.
 		client.selectedTab = 3;
-		tap(client, KeyEvent.VK_4, '4');
-		check(drain(client).isEmpty(), "Remap F-keys on: 4 is swallowed");
-		manager.onClientTick(1);
-		check(client.selectedTab == 4, "...and opens worn equipment, F4's tab, on the next frame");
-		tap(client, KeyEvent.VK_7, '7');
-		manager.onClientTick(2);
-		check(client.selectedTab == 7, "7 opens clan chat - F7's tab - not the world map F7 is in this client");
-		client.chatInterfaceId = 4882; // a conversation
-		client.selectedTab = 3;
-		tap(client, KeyEvent.VK_1, '1');
-		manager.onClientTick(3);
-		check(client.selectedTab == 3 && drain(client).equals("49"), "a conversation open: 1 stays a 1 for it, no tab");
-		client.chatInterfaceId = -1;
-		p.fkeyRemap = false;
-		tap(client, KeyEvent.VK_F1, KeyEvent.CHAR_UNDEFINED);
-		client.handleInputKey();
-		check(client.selectedTab == 0, "F1 opens combat");
-		tap(client, KeyEvent.VK_F12, KeyEvent.CHAR_UNDEFINED);
-		client.handleInputKey();
-		check(client.selectedTab == 13, "F12 opens music");
-		tap(client, KeyEvent.VK_F10, KeyEvent.CHAR_UNDEFINED);
-		client.handleInputKey();
-		check(client.selectedTab == 11, "F10 opens the settings tab");
-		tap(client, KeyEvent.VK_F7, KeyEvent.CHAR_UNDEFINED);
-		client.handleInputKey();
-		check(client.selectedTab == 11, "F7 is left to the client (its world map), even where there is no map window");
-		client.tabInterfaceId[5] = -1;
-		tap(client, KeyEvent.VK_F5, KeyEvent.CHAR_UNDEFINED);
-		client.handleInputKey();
-		check(client.selectedTab == 11, "F5 with no prayer tab sent does nothing");
-		client.tabInterfaceId[5] = 105;
-		p.fkeyTabs = false;
-		tap(client, KeyEvent.VK_F2, KeyEvent.CHAR_UNDEFINED);
-		client.handleInputKey();
-		check(client.selectedTab == 11, "F-keys open tabs off: F2 does nothing");
-		p.fkeyTabs = true;
+		int tick = 1;
+		int[] numbers = { KeyEvent.VK_1, KeyEvent.VK_4, KeyEvent.VK_7, KeyEvent.VK_0, KeyEvent.VK_MINUS, KeyEvent.VK_EQUALS };
+		for (int code : numbers) {
+			tap(client, code, (char) code);
+			client.handleInputKey();
+			manager.onClientTick(tick++);
+		}
+		check(client.selectedTab == 3, "1, 4, 7, 0, - and = leave the inventory open: no number key opens a tab (tab " + client.selectedTab + ")");
+		drain(client);
+		int[] functionKeys = { KeyEvent.VK_F1, KeyEvent.VK_F2, KeyEvent.VK_F3, KeyEvent.VK_F4, KeyEvent.VK_F5, KeyEvent.VK_F6,
+			KeyEvent.VK_F10, KeyEvent.VK_F11, KeyEvent.VK_F12 };
+		String moved = "";
+		for (int code : functionKeys) {
+			tap(client, code, KeyEvent.CHAR_UNDEFINED);
+			client.handleInputKey();
+			manager.onClientTick(tick++);
+			if (client.selectedTab != 3) {
+				moved += " F" + (code - KeyEvent.VK_F1 + 1) + "->" + client.selectedTab;
+				client.selectedTab = 3;
+			}
+		}
+		check(moved.isEmpty(), "F1-F6 and F10-F12 leave the inventory open: no F-key opens a tab" + moved);
+		drain(client);
 
 		// Space in a conversation.
 		p.space = "E";
@@ -424,28 +390,6 @@ public class KeyRemappingTest {
 		String shell = new String(Files.readAllBytes(gameShell.toPath()), StandardCharsets.UTF_8);
 		check(shell.contains("if (code == 37) {\n\t\t\tch = 1;") || shell.contains("if (code == 37) {\r\n\t\t\tch = 1;"),
 			"GameShell.keyPressed: left arrow is 1, so A answering 1 is the left arrow");
-		check(shell.contains("ch = code + 1008 - 112;"), "GameShell.keyPressed: F1 is 1008, as KeyRemappingPlugin.F1 says");
-
-		File constants = new File(System.getProperty("dp.content", "../DeathPlateau-Content"),
-			"scripts/general/configs/tabs.constant");
-		if (!constants.exists()) {
-			skip("no DeathPlateau-Content beside this repo: the tab numbers are not checked against it");
-			return;
-		}
-		String tabs = new String(Files.readAllBytes(constants.toPath()), StandardCharsets.UTF_8);
-		String[] names = { "tab_combat_options", "tab_skills", "tab_quest_journal", "tab_wornitems", "tab_prayer",
-			"tab_magic", "tab_clan_chat", "tab_friends", "tab_ignore", "tab_game_options", "tab_emotes", "tab_musicplayer" };
-		boolean all = true;
-		String bad = "";
-		for (int i = 0; i < names.length; i++) {
-			java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\^" + names[i] + " = (\\d+)").matcher(tabs);
-			if (!m.find() || Integer.parseInt(m.group(1)) != KeyRemappingPlugin.FKEY_TABS[i]) {
-				all = false;
-				bad += " F" + (i + 1) + "=" + names[i];
-			}
-		}
-		check(all, "F1 to F12 are the content's combat, skills, quest, worn, prayer, magic, clan chat, friends,"
-			+ " ignore, options, emotes and music tabs (tabs.constant)" + bad);
 	}
 
 	static Object plugin(PluginManager.Entry entry) throws Exception {

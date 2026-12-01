@@ -7,8 +7,8 @@ checks run_keyremappingtest notices - by NAMING a check, not by crashing.
 WHY THIS NEEDS A SUITE. Every one of these is a keyboard that still mostly works: W turning the
 camera the wrong way, a camera that keeps turning after the key is let go, W turning the camera in
 the middle of a bank search, a line left over sent by the Enter that only meant to unlock, Escape
-that leaves chat and closes the bank too, locked keys still typed, a number key that picks a
-dialogue option and opens a tab, the client's own F7 taken over.
+that leaves chat and closes the bank too, locked keys still typed, a number key or an F-key
+switching the side tab, which no key does here.
 
     python3 tools/clienttests/mutate_keyremapping.py [filter]
 """
@@ -83,19 +83,18 @@ MUTS = [
      '\t\treturn this.typing ? null : PRESS_ENTER_TO_CHAT;',
      '\t\treturn null;'),
 
-    # ---- F-KEYS, ESCAPE AND SPACE.
-    (PLUGIN, 'number keys opening tabs with a conversation open, where they pick options',
-     '\t\tif (this.fkeyRemap && !dialogue) {',
-     '\t\tif (this.fkeyRemap) {'),
-    (PLUGIN, 'the tabs in index order, so F4 is the inventory and F9 the ignore list is the logout',
-     '\tstatic final int[] FKEY_TABS = { 0, 1, 2, 4, 5, 6, 7, 8, 9, 11, 12, 13 };',
-     '\tstatic final int[] FKEY_TABS = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12 };'),
-    (PLUGIN, "the client's own F7 taken for a tab",
-     ' && (key < CLIENT_F7 || key > CLIENT_F9)) {',
-     ') {'),
-    (PLUGIN, 'real F-keys opening tabs with the setting off',
-     '\t\tif (this.fkeyTabs && key >= F1',
-     '\t\tif (key >= F1'),
+    # ---- ESCAPE AND SPACE, AND NO TAB KEYS.
+    (PLUGIN, 'the Escape stand-in working with a conversation open, as RuneLite never does',
+     '\t\tif (!dialogue && code == keyCode(this.esc)) {',
+     '\t\tif (code == keyCode(this.esc)) {'),
+    (PLUGIN, 'a number key taken for a side tab again (swallowed, as the old F-key remap did)',
+     '\t\tif (!dialogue && code == keyCode(this.esc)) {',
+     '\t\tif (!dialogue && code >= 49 && code <= 57) {\n\t\t\treturn 0;\n\t\t}\n'
+     '\t\tif (!dialogue && code == keyCode(this.esc)) {'),
+    (PLUGIN, 'the F-keys opening side tabs again',
+     '\t\tif (!this.ctx.isChatInputFocused()) {\n\t\t\treturn;\n\t\t}',
+     '\t\tif (key >= 1008 && key <= 1019 && this.ctx.openTab(key - 1008)) {\n\t\t\tevent.consume();\n\t\t\treturn;\n\t\t}\n'
+     '\t\tif (!this.ctx.isChatInputFocused()) {\n\t\t\treturn;\n\t\t}'),
     (PLUGIN, 'the space key remapped in an options box, which never listens for space',
      '\t\tif (dialogue && !optionsDialogue && code == keyCode(this.space)) {',
      '\t\tif (dialogue && code == keyCode(this.space)) {'),
