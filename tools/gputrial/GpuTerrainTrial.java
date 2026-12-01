@@ -410,9 +410,10 @@ public class GpuTerrainTrial {
 		}
 		GroundObject objs = s.field1389;
 		if (objs != null && seen.add(objs)) {                // a pile of dropped items, up to three models
-			model(m, LAYER_GROUND_DECOR, objs.field639, 0, objs.field637, objs.field636, objs.field638);
-			model(m, LAYER_GROUND_DECOR, objs.field640, 0, objs.field637, objs.field636, objs.field638);
-			model(m, LAYER_GROUND_DECOR, objs.field641, 0, objs.field637, objs.field636, objs.field638);
+			int y = objs.field636 - objs.field643;         // raised onto a table, as World3D draws it
+			model(m, LAYER_GROUND_DECOR, objs.field639, 0, objs.field637, y, objs.field638);
+			model(m, LAYER_GROUND_DECOR, objs.field640, 0, objs.field637, y, objs.field638);
+			model(m, LAYER_GROUND_DECOR, objs.field641, 0, objs.field637, y, objs.field638);
 		}
 		GroundDecor g = s.field1388;
 		if (g != null && seen.add(g)) {

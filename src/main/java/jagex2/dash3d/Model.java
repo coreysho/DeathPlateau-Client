@@ -816,6 +816,9 @@ public class Model extends ModelSource {
 
 	public Model(boolean arg0, boolean arg1, int arg2, Model arg3) {
 		field1189++;
+		// The copy LocType.method569 makes for a hillskew or sharelight loc. Without this its
+		// raiseobject height was lost, so an item put on a banquet table lay on the floor under it.
+		this.field1222 = arg3.field1222;
 		this.field1195 = arg3.field1195;
 		this.field1199 = arg3.field1199;
 		this.field1211 = arg3.field1211;
