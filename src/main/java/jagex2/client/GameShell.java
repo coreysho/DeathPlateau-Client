@@ -765,7 +765,10 @@ public class GameShell extends Applet implements Runnable, MouseListener, MouseM
 			ch = KEY_ALT;
 		}
 
+		int unmapped = ch;
 		ch = this.remapKey(code, ch, true); // Key Remapping: WASD as the arrows while chat is locked
+		// Says in dev-client.log when a key did not type, and why (owner, 1 Dec 2026).
+		KeyDiagnostics.pressed(code, e.getKeyChar(), e.getModifiersEx(), e.isActionKey(), unmapped, ch, this.keyboardLanguage());
 
 		if (ch > 0 && ch < 128) {
 			this.actionKey[ch] = 1;
@@ -1086,5 +1089,16 @@ public class GameShell extends Applet implements Runnable, MouseListener, MouseM
 	 */
 	protected int remapKey(int code, int ch, boolean pressed) {
 		return ch;
+	}
+
+	/** The keyboard language Windows has for this window, for KeyDiagnostics; null if Java cannot say. */
+	private String keyboardLanguage() {
+		try {
+			java.awt.im.InputContext context = this.getInputContext();
+			java.util.Locale locale = context == null ? null : context.getLocale();
+			return locale == null ? null : locale.toString();
+		} catch (RuntimeException e) {
+			return null;
+		}
 	}
 }

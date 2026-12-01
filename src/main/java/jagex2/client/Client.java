@@ -7424,6 +7424,7 @@ public class Client extends GameShell implements PixMap.Target {
 					// everything must never be able to lock the player out of the panel that turns
 					// it off.
 					if (this.plugins != null && this.plugins.onKeyPressed(key)) {
+						KeyDiagnostics.taken(key, this.plugins.lastKeyTakenBy());
 						continue;
 					}
 

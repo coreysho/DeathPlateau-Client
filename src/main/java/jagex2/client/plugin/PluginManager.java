@@ -1220,7 +1220,15 @@ public final class PluginManager {
 		}
 		KeyPressed event = new KeyPressed(key);
 		this.bus.post(event);
+		this.lastKeyTakenBy = event.consumedBy();
 		return event.isConsumed();
+	}
+
+	/** Which plugin class consumed the last key, for KeyDiagnostics; null when none did. */
+	private volatile String lastKeyTakenBy;
+
+	public String lastKeyTakenBy() {
+		return this.lastKeyTakenBy;
 	}
 
 	/**
