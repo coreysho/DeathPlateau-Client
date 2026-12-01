@@ -1109,9 +1109,13 @@ final class GpuScene {
 		}
 		GroundObject objs = s.field1389;
 		if (objs != null && this.seen.add(objs)) {
-			this.place(t, c, LAYER_GROUND_DECOR, objs.field639, 0, objs.field637, objs.field636, objs.field638);
-			this.place(t, c, LAYER_GROUND_DECOR, objs.field640, 0, objs.field637, objs.field636, objs.field638);
-			this.place(t, c, LAYER_GROUND_DECOR, objs.field641, 0, objs.field637, objs.field636, objs.field638);
+			// field643 is how far the pile is raised onto the loc under it - the top of a table, a
+			// counter. World3D draws it that much above the ground and picks it there too, so leaving
+			// it out drew an item on the floor under the table while its clickbox stayed on top.
+			int y = objs.field636 - objs.field643;
+			this.place(t, c, LAYER_GROUND_DECOR, objs.field639, 0, objs.field637, y, objs.field638);
+			this.place(t, c, LAYER_GROUND_DECOR, objs.field640, 0, objs.field637, y, objs.field638);
+			this.place(t, c, LAYER_GROUND_DECOR, objs.field641, 0, objs.field637, y, objs.field638);
 		}
 		GroundDecor g = s.field1388;
 		if (g != null && this.seen.add(g)) {
