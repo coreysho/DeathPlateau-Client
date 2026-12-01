@@ -15,12 +15,29 @@ public final class KeyPressed {
 
 	private boolean consumed;
 
+	/** The class that consumed it, for the key diagnostics in dev-client.log. */
+	private String consumedBy;
+
 	public KeyPressed(int key) {
 		this.key = key;
 	}
 
 	public void consume() {
 		this.consumed = true;
+		if (this.consumedBy == null) {
+			// Who, for dev-client.log (KeyDiagnostics): the caller is the plugin's handler. Only
+			// paid when a key is consumed, which is a hotkey press or a key held back while locked.
+			StackTraceElement[] stack = new Throwable().getStackTrace();
+			if (stack.length > 1) {
+				String name = stack[1].getClassName();
+				this.consumedBy = name.substring(name.lastIndexOf('.') + 1);
+			}
+		}
+	}
+
+	/** The simple name of the class that consumed it, or null. */
+	public String consumedBy() {
+		return this.consumedBy;
 	}
 
 	public boolean isConsumed() {

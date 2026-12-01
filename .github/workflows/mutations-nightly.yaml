@@ -153,6 +153,7 @@ jobs:
           - chatcolor
           - animationsmoothing
           - launcherheap
+          - keydiagnostics
     steps:
     - uses: actions/checkout@v7
       with:
