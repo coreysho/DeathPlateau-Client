@@ -44540,8 +44540,8 @@
       },
       {
        "kind": "loc",
-       "text": "Close Cupboard.",
-       "why": "Search it.",
+       "text": "Search Cupboard.",
+       "why": "Search it (its options are Close, then Search).",
        "target": "samplecupboardopen",
        "id": 2374,
        "label": "Cupboard",
@@ -44549,6 +44549,7 @@
         3355,
         3337
        ],
+       "op": 2,
        "gives": [
         675
        ]
