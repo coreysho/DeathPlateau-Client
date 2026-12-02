@@ -626,6 +626,11 @@ final class GpuScene {
 		int pitch;
 		int topLevel;
 		int reach;
+		/**
+		 * The game's own draw distance, without what extended map loading adds to `reach`: what the
+		 * sun's shadow map covers (shadowReach). DeathPlateau-Bugs#164.
+		 */
+		int gameReach;
 		int zoom;
 		int centreX;
 		int centreY;
@@ -635,6 +640,8 @@ final class GpuScene {
 		int vpH;
 		int fogTiles;
 		final boolean[] near = new boolean[SLOTS];
+		/** The chunks the sun's shadow pass draws: near, and within shadowReach of the camera. */
+		final boolean[] shadowNear = new boolean[SLOTS];
 		final Target[] built = new Target[SLOTS];
 		final int[] version = new int[SLOTS];
 		/** The frame's players, NPCs and everything else posed afresh. Reused: Frames are pooled. */
@@ -775,6 +782,7 @@ final class GpuScene {
 		World3D far = jagex2.client.GpuHost.farScene();
 		int farMargin = far == null ? 0 : jagex2.client.GpuHost.farMargin();
 		int farVersion = far == null ? -1 : jagex2.client.GpuHost.farVersion();
+		out.gameReach = reach;
 		reach += farMargin;
 		out.reach = reach;
 		out.zoom = zoom;
@@ -870,9 +878,11 @@ final class GpuScene {
 		// chunks set aside as not plain.
 		Target f = out.moving;
 		f.reset();
+		int sunX = camX >> 7, sunZ = camZ >> 7, sunReach = shadowReach(out.gameReach);
 		for (int k = 0; k < this.chunks.length; k++) {
 			Chunk c = this.chunks[k];
 			out.near[k] = c.near;
+			out.shadowNear[k] = c.near && shadowChunk(k / CHUNKS * CHUNK, k % CHUNKS * CHUNK, sunX, sunZ, sunReach);
 			out.built[k] = c.built;
 			out.version[k] = c.version;
 			if (!c.near) {
@@ -902,6 +912,8 @@ final class GpuScene {
 			Chunk c = this.farChunks[j];
 			int k = CHUNKS * CHUNKS + j;
 			out.near[k] = c.near && far != null;
+			out.shadowNear[k] = out.near[k]
+				&& shadowChunk(j / FAR_CHUNKS * CHUNK - farMargin, j % FAR_CHUNKS * CHUNK - farMargin, sunX, sunZ, sunReach);
 			out.built[k] = c.built;
 			out.version[k] = c.version;
 			if (!out.near[k]) {
@@ -2893,8 +2905,11 @@ final class GpuScene {
 			this.shadowMade = size;
 		}
 		// the shadow map covers the game's draw distance, not the far scene's too: spread over that
-		// much more it would be coarse everywhere (past it the sun just lights)
-		lightMatrix(this.lightMatrix, lightDir, f.camX, f.camY, f.camZ, Math.min(f.reach, jagex2.dash3d.World3D.MAX_DISTANCE));
+		// much more it would be coarse everywhere (past it the sun just lights). f.reach is NOT that
+		// with extended map loading on - it has the far margin in it - so this is shadowReach of the
+		// game's own (DeathPlateau-Bugs#164: turning extended loading up made every shadow blockier).
+		int sunReach = shadowReach(f.gameReach);
+		lightMatrix(this.lightMatrix, lightDir, f.camX, f.camY, f.camZ, sunReach);
 		glBindFramebuffer(GL_FRAMEBUFFER, this.shadowFbo);
 		glViewport(0, 0, size, size);
 		glDisable(GL_SCISSOR_TEST);
@@ -2906,14 +2921,15 @@ final class GpuScene {
 		glUniformMatrix4fv(glGetUniformLocation(this.shadowProgram, "lightMatrix"), false, this.lightMatrix);
 		// EVERY LEVEL: a roof the game takes off while you are indoors still keeps the sun off you,
 		// as 117HD has it - the shadow pass is not culled by the top level, only by the draw distance.
-		glUniform4i(glGetUniformLocation(this.shadowProgram, "reach"), f.camX >> 7, f.camZ >> 7, f.reach, 3);
+		// and only what lands in it: the far scene past it is not drawn into the shadow map at all
+		glUniform4i(glGetUniformLocation(this.shadowProgram, "reach"), f.camX >> 7, f.camZ >> 7, sunReach, 3);
 		glUniform1i(glGetUniformLocation(this.shadowProgram, "texels"), 1);
 		glActiveTexture(GL_TEXTURE1);
 		glBindTexture(GL_TEXTURE_2D_ARRAY, this.texels);
 		glActiveTexture(GL_TEXTURE0);
 		glBindVertexArray(this.vao);
 		for (int k = 0; k < f.near.length; k++) {
-			if (!f.near[k] || f.built[k] == null) {
+			if (!f.shadowNear[k] || f.built[k] == null) {
 				continue;
 			}
 			if (this.uploadedTarget[k] != f.built[k] || this.uploadedVersion[k] != f.version[k]) {
@@ -2937,6 +2953,19 @@ final class GpuScene {
 			glDrawArrays(GL_TRIANGLES, 0, m.solid.vertices());
 		}
 		glBindFramebuffer(GL_FRAMEBUFFER, 0);
+	}
+
+	/**
+	 * How far the sun's shadow map reaches from the camera, in tiles: the game's own draw distance,
+	 * never what extended map loading adds, and never past World3D.MAX_DISTANCE (DeathPlateau-Bugs#164).
+	 */
+	static int shadowReach(int gameReach) {
+		return Math.min(gameReach, jagex2.dash3d.World3D.MAX_DISTANCE);
+	}
+
+	/** Whether the CHUNK-square chunk at tile x0, z0 overlaps the square `reach` tiles round the camera's tile. */
+	static boolean shadowChunk(int x0, int z0, int camTileX, int camTileZ, int reach) {
+		return x0 < camTileX + reach && x0 + CHUNK > camTileX - reach && z0 < camTileZ + reach && z0 + CHUNK > camTileZ - reach;
 	}
 
 	/**
