@@ -132,7 +132,8 @@ public final class PluginManager {
 		// Areas round: RuneLite's Barrows (which took over the Barrows doors row and its key), God
 		// Wars, Random Events and Player-owned house.
 		"jagex2.client.plugin.builtin.BarrowsPlugin",
-		"jagex2.client.plugin.builtin.GodWarsPlugin"
+		"jagex2.client.plugin.builtin.GodWarsPlugin",
+		"jagex2.client.plugin.builtin.RandomEventsPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */

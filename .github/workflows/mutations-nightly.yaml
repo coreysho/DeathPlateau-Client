@@ -154,6 +154,7 @@ jobs:
           - animationsmoothing
           - barrows
           - godwars
+          - randomevents
           - launcherheap
           - keydiagnostics
     steps:
