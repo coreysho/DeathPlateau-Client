@@ -154,6 +154,7 @@ jobs:
           - animationsmoothing
           - launcherheap
           - keydiagnostics
+          - itemstats
     steps:
     - uses: actions/checkout@v7
       with:
