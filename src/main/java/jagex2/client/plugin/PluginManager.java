@@ -59,7 +59,6 @@ public final class PluginManager {
 	private static final String[] BUILT_IN = {
 		"jagex2.client.plugin.builtin.AntiDragPlugin",
 		"jagex2.client.plugin.builtin.XpDropsPlugin",
-		"jagex2.client.plugin.builtin.BarrowsDoorsPlugin",
 		"jagex2.client.plugin.builtin.MenuSwapperPlugin",
 		"jagex2.client.plugin.builtin.GroundItemsPlugin",
 		"jagex2.client.plugin.builtin.BoostsPlugin",
@@ -125,11 +124,26 @@ public final class PluginManager {
 		"jagex2.client.plugin.builtin.ChatColorPlugin",
 		// Animation round: RuneLite's Animation Smoothing.
 		"jagex2.client.plugin.builtin.AnimationSmoothingPlugin",
+		// Item stats round: RuneLite's Item Stats.
+		"jagex2.client.plugin.builtin.ItemStatsPlugin",
 		// In src/gpu/java with LWJGL (DeathPlateau-Bugs#131). Loaded by name like the rest, so a build
 		// without it - every test runner that compiles src/main/java alone - just has no GPU row.
 		"jagex2.client.plugin.builtin.GpuPlugin",
 		// HD lighting on the GPU plugin's pipeline (DeathPlateau-Bugs#146), in src/gpu/java beside it.
-		"jagex2.client.plugin.builtin.HdPlugin"
+		"jagex2.client.plugin.builtin.HdPlugin",
+		// Markers round: RuneLite's Ground Markers, Object Markers, Player Indicators and Entity Hider.
+		"jagex2.client.plugin.builtin.GroundMarkersPlugin",
+		"jagex2.client.plugin.builtin.ObjectMarkersPlugin",
+		"jagex2.client.plugin.builtin.PlayerIndicatorsPlugin",
+		"jagex2.client.plugin.builtin.EntityHiderPlugin",
+		// Areas round: RuneLite's Barrows (which took over the Barrows doors row and its key), God
+		// Wars, Random Events and Player-owned house.
+		"jagex2.client.plugin.builtin.BarrowsPlugin",
+		"jagex2.client.plugin.builtin.GodWarsPlugin",
+		"jagex2.client.plugin.builtin.RandomEventsPlugin",
+		"jagex2.client.plugin.builtin.PohPlugin",
+		// Map round: RuneLite's World Map layers.
+		"jagex2.client.plugin.builtin.WorldMapPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */
@@ -1908,6 +1922,115 @@ public final class PluginManager {
 			}
 		}
 		return false;
+	}
+
+	// ---- Entity hider (API 20, Markers round): what the running plugins asked not to be drawn.
+
+	private static final EntityHider[] NO_HIDERS = new EntityHider[0];
+
+	/** The running plugins' hiders as of this frame, and whose each one is. */
+	private EntityHider[] hiders = NO_HIDERS;
+	private Plugin[] hiderOwners = new Plugin[0];
+
+	/**
+	 * Collects this frame's hiders; returns whether there are any. Called by the client once a
+	 * frame, before it puts anything in the scene, so the per-entity questions below walk a short
+	 * array rather than every plugin - they are asked for every player and npc, every frame.
+	 */
+	public boolean refreshEntityHiders() {
+		if (this.idle()) {
+			this.hiders = NO_HIDERS;
+			return false;
+		}
+		int n = 0;
+		for (int i = 0; i < this.entries.size(); i++) {
+			Entry entry = this.entries.get(i);
+			if (entry.enabled && entry.plugin.getEntityHider() != null) {
+				n++;
+			}
+		}
+		if (n == 0) {
+			this.hiders = NO_HIDERS;
+			return false;
+		}
+		EntityHider[] next = new EntityHider[n];
+		Plugin[] owners = new Plugin[n];
+		n = 0;
+		for (int i = 0; i < this.entries.size(); i++) {
+			Entry entry = this.entries.get(i);
+			EntityHider hider = entry.enabled ? entry.plugin.getEntityHider() : null;
+			if (hider != null) {
+				next[n] = hider;
+				owners[n] = entry.plugin;
+				n++;
+			}
+		}
+		this.hiders = next;
+		this.hiderOwners = owners;
+		return true;
+	}
+
+	/** Whether a running plugin hides this player (or the words over them, for overhead). */
+	public boolean hidesPlayer(String name, boolean self, boolean overhead) {
+		EntityHider[] list = this.hiders;
+		for (int i = 0; i < list.length; i++) {
+			try {
+				if (list[i].hidePlayer(name == null ? "" : name, self, overhead)) {
+					return true;
+				}
+			} catch (Throwable error) {
+				this.hiderThrew(i, error);
+				return false;
+			}
+		}
+		return false;
+	}
+
+	/** Whether a running plugin hides this npc (or the words over it, for overhead). */
+	public boolean hidesNpc(int npcId, String name, boolean yourPet, boolean someonesPet, boolean overhead) {
+		EntityHider[] list = this.hiders;
+		for (int i = 0; i < list.length; i++) {
+			try {
+				if (list[i].hideNpc(npcId, name == null ? "" : name, yourPet, someonesPet, overhead)) {
+					return true;
+				}
+			} catch (Throwable error) {
+				this.hiderThrew(i, error);
+				return false;
+			}
+		}
+		return false;
+	}
+
+	/** Whether a running plugin hides projectiles. */
+	public boolean hidesProjectiles() {
+		EntityHider[] list = this.hiders;
+		for (int i = 0; i < list.length; i++) {
+			try {
+				if (list[i].hideProjectiles()) {
+					return true;
+				}
+			} catch (Throwable error) {
+				this.hiderThrew(i, error);
+				return false;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * A hider that throws is asked every frame for everyone in view, so it is not given a second
+	 * chance the way an overlay is: its plugin is turned off at once and this frame shows everyone,
+	 * which is the safe way for "is this hidden" to fail.
+	 */
+	private void hiderThrew(int index, Throwable error) {
+		Plugin owner = index < this.hiderOwners.length ? this.hiderOwners[index] : null;
+		this.hiders = NO_HIDERS;
+		Entry entry = owner == null ? null : this.entryOf(owner);
+		DevLog.log("PLUGIN", (entry == null ? "an entity hider" : entry.name) + " threw", error);
+		if (owner != null) {
+			this.disableFaulty(owner, "it kept throwing while hiding players and npcs");
+		}
 	}
 
 	// ---- Key Remapping (API 18): a key answered as another on the input thread, and the chat line.

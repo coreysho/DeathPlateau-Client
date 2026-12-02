@@ -183,7 +183,7 @@ public class LocType {
 
 	/**
 	 * Whether the opened Barrows doors keep the green the cache ships them in. Set by the
-	 * Barrows doors plugin (jagex2.client.plugin.builtin.BarrowsDoorsPlugin) through
+	 * Barrows plugin (jagex2.client.plugin.builtin.BarrowsPlugin, "Keep the open door's green") through
 	 * PluginContext, and static because this decision is made while DECODING a loc type - there
 	 * is no client, no frame and no event anywhere near it.
 	 *

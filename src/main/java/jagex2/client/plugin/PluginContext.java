@@ -807,6 +807,38 @@ public final class PluginContext {
 		return new int[] { this.client.mapMarkX, this.client.mapMarkZ, this.client.mapMarkLevel };
 	}
 
+	/**
+	 * Map round: a layer of points on the world map, each with a tooltip, replacing any layer of
+	 * the same name. An empty or null list takes the layer off.
+	 *
+	 * NOT THE MARK. The mark above is one spot, and a second plugin's replaces the first's; a
+	 * layer is any number of points and is keyed by name, so two plugins only collide if they
+	 * pick the same one. Prefix it with the plugin's own key. The title is what the map's corner
+	 * key calls it, and the colour what its points are drawn in unless a point says otherwise.
+	 *
+	 * Drawn by the map window on its own thread from a copy, so this can be called from any
+	 * handler; it is cheap enough for a tick but there is no need - set it when it changes, and
+	 * take it off in shutDown, because nothing else will.
+	 */
+	public void setWorldMapLayer(String layer, String title, int colour, java.util.List<WorldMapPoint> points) {
+		java.util.List<jagex2.client.worldmap.MapLayers.Point> out =
+			new java.util.ArrayList<jagex2.client.worldmap.MapLayers.Point>();
+		if (points != null) {
+			for (int i = 0; i < points.size(); i++) {
+				WorldMapPoint p = points.get(i);
+				if (p != null) {
+					out.add(new jagex2.client.worldmap.MapLayers.Point(p.x, p.z, p.level, p.colour, p.lines));
+				}
+			}
+		}
+		jagex2.client.worldmap.MapLayers.set(layer, title, colour, out);
+	}
+
+	/** Map round: takes a layer {@link #setWorldMapLayer} put on the map off it again. */
+	public void clearWorldMapLayer(String layer) {
+		jagex2.client.worldmap.MapLayers.remove(layer);
+	}
+
 	// ------------------------------------------------------------------ chat
 
 	/**
@@ -2521,5 +2553,390 @@ public final class PluginContext {
 	/** Whether interface models are posed between frames. */
 	public boolean isInterpolateWidgetAnimations() {
 		return jagex2.dash3d.Model.smoothWidgets;
+	}
+
+	// ------------------------------------------------------------------ level 20: the Markers round
+
+	/**
+	 * What a row of the menu as it stands is about - an npc, a loc, a player, an item - worked out
+	 * the way {@link jagex2.client.plugin.event.MenuOptionClicked#target} is, or a NONE target out
+	 * of range.
+	 *
+	 * For a {@link jagex2.client.plugin.event.SettingsMenuOpening} handler that needs more than the
+	 * name and verb its targets carry: Object markers keys a loc by its id and the tile it stands
+	 * on, which only the row's own parameters hold. The client asks the plugins about the settings
+	 * menu while the real rows are still in place (only Cancel's slot is rewritten first), so walking
+	 * 1 to {@link #getMenuSize()} - 1 there reads what was under the cursor.
+	 */
+	public jagex2.client.plugin.event.MenuOptionClicked.Target getMenuTarget(int index) {
+		if (index < 0 || index >= this.client.menuSize) {
+			return new jagex2.client.plugin.event.MenuOptionClicked.Target(
+				jagex2.client.plugin.event.MenuOptionClicked.Target.NONE, -1, 0, -1, -1);
+		}
+		int action = this.client.menuAction[index];
+		// The 2000 is the client's "this npc outlevels you" offset, taken off as the click path does.
+		return this.client.resolveMenuTarget(action >= 2000 ? action - 2000 : action,
+			this.client.menuParamA[index], this.client.menuParamB[index], this.client.menuParamC[index]);
+	}
+
+	/**
+	 * The outline of a loc's model as the last frame drew it: the convex hull of its projected
+	 * vertices, as {x0, y0, x1, y1, ...} in viewport coordinates and ring order, or null when it
+	 * has no model, is not there any more, or is off screen. RuneLite's object hull.
+	 *
+	 * PROJECTED THE WAY THE SCENE PROJECTED IT - the model's own vertices, turned by the loc's own
+	 * angle and placed where the scene placed it, through the same camera as {@link #project} - so
+	 * it is the shape the software pass hit-tests a click against. Where the GPU plugin draws a model
+	 * somewhere else, this follows the click, which is the one that decides what gets clicked.
+	 *
+	 * A DIAGONAL WALL DECORATION is null: the scene draws those at a corner offset of its own, and
+	 * an outline in the wrong place is worse than the tile outline a plugin falls back to.
+	 *
+	 * Call it from a scene-layer overlay, after the scene is drawn. It walks a few hundred vertices
+	 * for an ordinary loc, so keep it to the locs that are actually marked.
+	 */
+	public int[] getLocHull(SceneLoc loc) {
+		if (loc == null || this.client.scene == null || !this.isInScene(loc.sceneTileX, loc.sceneTileZ)
+			|| loc.level < 0 || loc.level >= this.client.scene.field1018.length) {
+			return null;
+		}
+		jagex2.dash3d.Square square = this.client.scene.field1018[loc.level][loc.sceneTileX][loc.sceneTileZ];
+		if (square == null) {
+			return null;
+		}
+		Points points = new Points();
+		switch (loc.layer) {
+			case SceneLoc.LAYER_WALL: {
+				jagex2.dash3d.Wall wall = square.field1386;
+				if (wall == null || (wall.field1539 >> 14 & 0x7FFF) != loc.id) {
+					return null;
+				}
+				this.projectModel(wall.field1537, 0, wall.field1533, wall.field1532, wall.field1534, points);
+				this.projectModel(wall.field1538, 0, wall.field1533, wall.field1532, wall.field1534, points);
+				break;
+			}
+			case SceneLoc.LAYER_WALL_DECOR: {
+				jagex2.dash3d.Decor decor = square.field1387;
+				if (decor == null || (decor.field1412 >> 14 & 0x7FFF) != loc.id || (decor.field1409 & 0x300) != 0) {
+					return null;
+				}
+				this.projectModel(decor.field1411, decor.field1410, decor.field1407, decor.field1406, decor.field1408, points);
+				break;
+			}
+			case SceneLoc.LAYER_SCENERY: {
+				for (int i = 0; i < square.field1390; i++) {
+					jagex2.dash3d.Sprite sprite = square.field1391[i];
+					if (sprite != null && (sprite.field88 >> 29 & 0x3) == 2 && (sprite.field88 >> 14 & 0x7FFF) == loc.id
+						&& sprite.field82 == loc.sceneTileX && sprite.field84 == loc.sceneTileZ) {
+						this.projectModel(sprite.field80, sprite.field81, sprite.field78, sprite.field77, sprite.field79, points);
+						break;
+					}
+				}
+				break;
+			}
+			case SceneLoc.LAYER_GROUND_DECOR: {
+				jagex2.dash3d.GroundDecor decor = square.field1388;
+				if (decor == null || (decor.field1314 >> 14 & 0x7FFF) != loc.id) {
+					return null;
+				}
+				this.projectModel(decor.field1313, 0, decor.field1311, decor.field1310, decor.field1312, points);
+				break;
+			}
+			default:
+				return null;
+		}
+		return points.n < 3 ? null : convexHull(points.xs, points.ys, points.n);
+	}
+
+	/** Projected points, grown as a model's vertices are added. */
+	private static final class Points {
+
+		int[] xs = new int[64];
+		int[] ys = new int[64];
+		int n;
+
+		void add(int x, int y) {
+			if (this.n == this.xs.length) {
+				this.xs = java.util.Arrays.copyOf(this.xs, this.n * 2);
+				this.ys = java.util.Arrays.copyOf(this.ys, this.n * 2);
+			}
+			this.xs[this.n] = x;
+			this.ys[this.n] = y;
+			this.n++;
+		}
+	}
+
+	/**
+	 * Every vertex of one model, turned by `yaw` and placed at (x, y, z) in scene units, projected
+	 * and added to `out`.
+	 *
+	 * The arithmetic is Model.method381's, line for line, with the camera projectFromGround uses:
+	 * the loc's angle first, then the camera's yaw and pitch, then the perspective divide. A vertex
+	 * closer than the near plane (50) is left out, as the scene leaves it out.
+	 */
+	private void projectModel(jagex2.dash3d.ModelSource source, int yaw, int x, int y, int z, Points out) {
+		if (source == null) {
+			return;
+		}
+		jagex2.dash3d.Model model = source instanceof jagex2.dash3d.Model ? (jagex2.dash3d.Model) source : source.method239();
+		if (model == null || model.field1196 == null || model.field1197 == null || model.field1198 == null) {
+			return;
+		}
+		int camX = x - this.client.cameraX;
+		int camY = y - this.client.cameraY;
+		int camZ = z - this.client.cameraZ;
+		int pitchSin = jagex2.dash3d.Model.sinTable[this.client.cameraPitch & 0x7FF];
+		int pitchCos = jagex2.dash3d.Model.cosTable[this.client.cameraPitch & 0x7FF];
+		int yawSin = jagex2.dash3d.Model.sinTable[this.client.cameraYaw & 0x7FF];
+		int yawCos = jagex2.dash3d.Model.cosTable[this.client.cameraYaw & 0x7FF];
+		int locSin = yaw == 0 ? 0 : jagex2.dash3d.Model.sinTable[yaw & 0x7FF];
+		int locCos = yaw == 0 ? 0 : jagex2.dash3d.Model.cosTable[yaw & 0x7FF];
+		int n = Math.min(model.field1195, Math.min(model.field1196.length, Math.min(model.field1197.length, model.field1198.length)));
+		for (int i = 0; i < n; i++) {
+			int vx = model.field1196[i];
+			int vy = model.field1197[i];
+			int vz = model.field1198[i];
+			if (yaw != 0) {
+				int turned = locSin * vz + locCos * vx >> 16;
+				vz = locCos * vz - locSin * vx >> 16;
+				vx = turned;
+			}
+			int px = camX + vx;
+			int py = camY + vy;
+			int pz = camZ + vz;
+			int across = pz * yawSin + px * yawCos >> 16;
+			int ahead = pz * yawCos - px * yawSin >> 16;
+			int up = py * pitchCos - pitchSin * ahead >> 16;
+			int depth = py * pitchSin + pitchCos * ahead >> 16;
+			if (depth < 50) {
+				continue;
+			}
+			out.add(across * jagex2.graphics.Pix3D.zoom / depth + jagex2.graphics.Pix3D.centerX,
+				up * jagex2.graphics.Pix3D.zoom / depth + jagex2.graphics.Pix3D.centerY);
+		}
+	}
+
+	/**
+	 * The convex hull of n points, anticlockwise on screen, flattened to {x0, y0, x1, y1, ...}.
+	 * Andrew's monotone chain. Static and package-visible so it can be tested on points chosen to
+	 * break it - duplicates, a straight line, a single point - without a scene.
+	 */
+	static int[] convexHull(int[] xs, int[] ys, int n) {
+		if (n <= 0) {
+			return null;
+		}
+		long[] points = new long[n];
+		for (int i = 0; i < n; i++) {
+			// x in the high half and y in the low, both offset to be positive, so a plain sort is
+			// by x then y.
+			points[i] = ((long) (xs[i] + (1 << 30)) << 32) | (ys[i] + (1L << 30));
+		}
+		java.util.Arrays.sort(points);
+		int[] hx = new int[2 * n];
+		int[] hy = new int[2 * n];
+		int k = 0;
+		for (int pass = 0; pass < 2; pass++) {
+			int start = k;
+			for (int j = 0; j < n; j++) {
+				long p = points[pass == 0 ? j : n - 1 - j];
+				int px = (int) ((p >>> 32) - (1 << 30));
+				int py = (int) ((p & 0xFFFFFFFFL) - (1L << 30));
+				while (k >= start + 2 && cross(hx[k - 2], hy[k - 2], hx[k - 1], hy[k - 1], px, py) <= 0) {
+					k--;
+				}
+				hx[k] = px;
+				hy[k] = py;
+				k++;
+			}
+			k--; // the last point of each chain is the first of the other
+		}
+		if (k < 1) {
+			k = 1;
+		}
+		int[] out = new int[k * 2];
+		for (int i = 0; i < k; i++) {
+			out[i * 2] = hx[i];
+			out[i * 2 + 1] = hy[i];
+		}
+		return out;
+	}
+
+	private static long cross(int ox, int oy, int ax, int ay, int bx, int by) {
+		return (long) (ax - ox) * (by - oy) - (long) (ay - oy) * (bx - ox);
+	}
+
+	/**
+	 * Where a place in the scene is on the minimap, as {x, y} in the minimap panel's coordinates -
+	 * the ones a {@link Overlay#LAYER_MINIMAP} overlay draws in - or null when it is off the round
+	 * map, the map is blacked out, or there is no player to centre it on.
+	 *
+	 * Fine scene coordinates, 128 to a tile, as {@link #project} takes: a tile's middle is
+	 * tile * 128 + 64. The arithmetic is the client's own drawOnMinimap, so a dot here sits exactly
+	 * where the game would put its own dot for the same place - with the map's turn and zoom - and
+	 * the same 80-unit reach; a point is also refused unless the round map's hole surrounds it by
+	 * two pixels, so a small dot never lands on the frame around the map.
+	 */
+	public int[] projectMinimap(int sceneX, int sceneZ) {
+		ClientPlayer me = Client.localPlayer;
+		if (me == null || this.client.minimapType == 2) {
+			return null;
+		}
+		int dx = sceneX / 32 - me.field1157 / 32;
+		int dz = sceneZ / 32 - me.field1158 / 32;
+		if (dx * dx + dz * dz > 6400) {
+			return null;
+		}
+		int angle = this.client.orbitCameraYaw + this.client.macroMinimapAngle & 0x7FF;
+		int sin = jagex2.dash3d.Model.sinTable[angle] * 256 / (this.client.macroMinimapZoom + 256);
+		int cos = jagex2.dash3d.Model.cosTable[angle] * 256 / (this.client.macroMinimapZoom + 256);
+		int x = (dz * sin + dx * cos >> 16) + MINIMAP_CENTRE_X;
+		int y = MINIMAP_CENTRE_Y - (dz * cos - dx * sin >> 16);
+		return onMinimap(this.client.imageMapback, x, y) ? new int[] { x, y } : null;
+	}
+
+	/** Your own white dot's middle on the minimap panel: Client.drawMinimap's fillRect(3, 78, .., 3, 97). */
+	static final int MINIMAP_CENTRE_X = 98;
+	static final int MINIMAP_CENTRE_Y = 79;
+
+	/** Whether a point and the two pixels round it are all inside the round map's hole. */
+	static boolean onMinimap(jagex2.graphics.Pix8 mapback, int x, int y) {
+		if (mapback == null || mapback.pixels == null || mapback.wi <= 0) {
+			return false;
+		}
+		for (int dy = -2; dy <= 2; dy++) {
+			for (int dx = -2; dx <= 2; dx++) {
+				int px = x + dx;
+				int py = y + dy;
+				if (px < 0 || py < 0 || px >= mapback.wi || py >= mapback.hi
+					|| py * mapback.wi + px >= mapback.pixels.length || mapback.pixels[py * mapback.wi + px] != 0) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	// ------------------------------------------------------------------ Item stats
+
+	/**
+	 * Run energy in whole percent, 0 to 100, as the server last sent it (UPDATE_RUNENERGY). For
+	 * Item stats, so an energy potion at 95% says +5 and not +20. The server counts in hundredths
+	 * of a percent and sends the whole percent, so this is up to 0.99 below the truth.
+	 */
+	public int getRunEnergy() {
+		return this.client.runenergy;
+	}
+
+	// ------------------------------------------------------------------ Areas round: whom an npc faces
+
+	/*
+	 * WHO AN NPC IS LOOKING AT, which is the server's own word for whose business it is.
+	 *
+	 * Added for Random Events. A random event npc is spawned beside one player and set to follow
+	 * them (npc_setmode(playerfollow), "macro events" in the content), and the engine says so on
+	 * the wire: its FACE_ENTITY mask names that player for as long as it is theirs (Engine-TS
+	 * PathingEntity.setFaceEntity). The client keeps the number to turn the model (field1156: an
+	 * npc index below 32768, a player's slot plus 32768 above it) and that is all this reads -
+	 * which is also exactly RuneLite's test, npc.getInteracting() == the local player.
+	 *
+	 * A READ OF WHAT IS DRAWN. Every player near the npc is sent the same mask and sees the npc
+	 * turn to face its target, so this says nothing the screen does not.
+	 */
+
+	/** {@link #getMenuNpcFacing}: the npc faces nothing in particular. */
+	public static final int FACING_NOBODY = 0;
+	/** {@link #getMenuNpcFacing}: the npc faces the player running this client. */
+	public static final int FACING_YOU = 1;
+	/** {@link #getMenuNpcFacing}: the npc faces some other player. */
+	public static final int FACING_ANOTHER_PLAYER = 2;
+	/** {@link #getMenuNpcFacing}: the npc faces another npc. */
+	public static final int FACING_AN_NPC = 3;
+
+	/**
+	 * The npcs in the scene that are facing you, nearest first - each one built as
+	 * {@link #getNpcs()} builds it. A monster fighting you is among them, and so is anything that
+	 * has come to talk.
+	 */
+	public List<Actor> getNpcsFacingYou() {
+		List<Actor> actors = new ArrayList<Actor>();
+		if (Client.localPlayer == null) {
+			return actors;
+		}
+		for (int n = 0; n < this.client.npcCount; n++) {
+			int id = this.client.npcIds[n];
+			if (id < 0 || id >= this.client.npcs.length) {
+				continue;
+			}
+			ClientNpc npc = this.client.npcs[id];
+			if (npc == null || !npc.method351() || npc.field1370 == null || !inScene(npc.field1157, npc.field1158)) {
+				continue;
+			}
+			if (this.facing(npc.field1156) != FACING_YOU) {
+				continue;
+			}
+			// Built as getNpcs builds one: the child's words, the shell's id, the last health bar.
+			NpcType shown = shown(npc.field1370);
+			int health = npc.field1144 > 0 ? npc.field1143 : -1;
+			int maxHealth = npc.field1144 > 0 ? npc.field1144 : -1;
+			actors.add(new Actor(shown.field1455, shown.field1442, (int) npc.field1370.field1431, npc.field1157,
+				npc.field1158, npc.field1148, false, health, maxHealth));
+		}
+		sortByDistanceFromPlayer(actors);
+		return actors;
+	}
+
+	/**
+	 * The config id of the npc a menu row is about, or -1 for a row about anything else. The same
+	 * id {@link #getNpcs()} and MenuOptionClicked report, read off the row the way the client
+	 * reads it when the row is clicked (Client.resolveMenuTarget), so the two cannot disagree.
+	 */
+	public int getMenuNpcId(int index) {
+		ClientNpc npc = this.menuNpc(index);
+		return npc == null ? -1 : (int) npc.field1370.field1431;
+	}
+
+	/**
+	 * Whom the npc a menu row is about is facing: {@link #FACING_YOU}, {@link
+	 * #FACING_ANOTHER_PLAYER}, {@link #FACING_AN_NPC} or {@link #FACING_NOBODY} - the last also for a
+	 * row that is not about an npc at all.
+	 */
+	public int getMenuNpcFacing(int index) {
+		ClientNpc npc = this.menuNpc(index);
+		return npc == null ? FACING_NOBODY : this.facing(npc.field1156);
+	}
+
+	/** The npc a menu row acts on, or null. paramA is its index into npcs[] for every npc row. */
+	private ClientNpc menuNpc(int index) {
+		if (index < 0 || index >= this.client.menuSize) {
+			return null;
+		}
+		int action = this.client.menuAction[index];
+		// An npc that outlevels you has its row's action raised by 2000 when the menu is built, and
+		// the client takes it off again before it resolves the click.
+		if (action >= 2000) {
+			action -= 2000;
+		}
+		int paramA = this.client.menuParamA[index];
+		jagex2.client.plugin.event.MenuOptionClicked.Target target = this.client.resolveMenuTarget(action, paramA,
+			this.client.menuParamB[index], this.client.menuParamC[index]);
+		if (!target.is(jagex2.client.plugin.event.MenuOptionClicked.Target.NPC) || paramA < 0
+			|| paramA >= this.client.npcs.length) {
+			return null;
+		}
+		ClientNpc npc = this.client.npcs[paramA];
+		return npc == null || npc.field1370 == null ? null : npc;
+	}
+
+	/** What a FACE_ENTITY value points at, from this client's side. See the note above. */
+	private int facing(int entity) {
+		if (entity < 0) {
+			return FACING_NOBODY;
+		}
+		if (entity < 32768) {
+			return FACING_AN_NPC;
+		}
+		// Client.java's own reading of the same field: a player slot plus 32768, and the local
+		// player is the one whose slot the login packet gave as localPid.
+		return entity - 32768 == this.client.localPid ? FACING_YOU : FACING_ANOTHER_PLAYER;
 	}
 }

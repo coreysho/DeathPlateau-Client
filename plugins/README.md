@@ -288,6 +288,7 @@ public class MyToolPlugin extends Plugin {
 | 17 | `ctx.isVarpSent`: whether the server has sent a varp since login, so a real 0 can be told from a varp this server does not send. |
 | 18 | Key Remapping: `Plugin.remapKey` (a key answered as another, on the input thread; 0 swallows it) and `Plugin.chatInputText` (what the chat line shows after your name), `ctx.isChatInputFocused`, `ctx.isTextInputOpen`, `ctx.getChatInput` / `clearChatInput`, `ctx.openTab` / `getSelectedTab`. Combat Level: `ctx.getCombatLevel`, `ctx.getSidebarComponentBounds`, `ctx.getOverlayInterfaceId` / `getOverlayComponentBounds`. Friend Notes: `FriendMenuOpening` (rows of your own on a name in the friends or ignore list; chosen, they arrive as `PlayerMenuOptionClicked`), `ctx.getSocialListRows` and `SocialListRow` (the names those lists show and where, on the sidebar), `ctx.getFriendNames`, and `Plugin.openTextInput` (a line typed into the game's own input box over the chat). Notes: `ConfigList.textArea` / `textAreaText` / `onTextArea`, a page that is one box of free text. Chat history, Chat filter and Chat colour: `Plugin.filterChatMessage` and `filterOverheadText` (what a chat message says, or nothing, on this screen), `Plugin.chatPartColour` with `CHAT_TEXT`, `CHAT_NAME` and `CHAT_CHANNEL`, rows of a plugin's own on a chat line or a chat button (`ChatMenuOpening`, `ChatMenuOptionClicked`), and `ctx.restoreChatMessage`, `removeChatMessage`, `clearChatMessages`, `getChatChannel`, `isFriend`, `isClanMember`, `getPrivateMessageTarget` and `setPrivateMessageTarget`. |
 | 19 | Animation Smoothing: `ctx.setInterpolatePlayerAnimations`, `setInterpolateNpcAnimations`, `setInterpolateObjectAnimations` and `setInterpolateWidgetAnimations`, each with an `is`: whether players, npcs, animated scenery and interface models are posed between the frames of their animations. Settings the model code reads; a plugin that turns one on turns it off when it stops. |
+| 20 | The Markers round: `ctx.getMenuTarget` (what a menu row is about, read in a `SettingsMenuOpening` handler - which is now also offered over bare ground), `ctx.getLocHull` (a loc's model outline as drawn), `Overlay.LAYER_MINIMAP` with `ctx.projectMinimap`, and `EntityHider` with `Plugin.setEntityHider` (players, npcs, pets and projectiles neither drawn, by either renderer, nor clickable; on this screen only). The same round also added `ctx.getRunEnergy` (Item stats), `ctx.getNpcsFacingYou`, `ctx.getMenuNpcId` and `ctx.getMenuNpcFacing` (Random events), and `ctx.setWorldMapLayer` / `ctx.clearWorldMapLayer` with `WorldMapPoint` (World map). |
 
 Note what did **not** move the level: Alt-drag arrived between 1 and 2 and a plugin calls nothing
 for it - overlays became movable underneath them. A level only goes up when there is something new
@@ -523,10 +524,10 @@ two readings of `F3` would eventually differ by one — which is a hotkey that f
 indistinguishable from one that does nothing. It lives in `Hotkey` now, with no delegate left behind
 in either plugin.
 
-**Barrows doors has no settings, and that is the answer.** The green is the cache's own data that
-377 threw away — the unlocked form of each door ships with a recolour and a little extra light — so
-there is no drawn highlight to configure and no colour to expose. A setting there would be invented
-rather than configurable.
+**The Barrows door's green is one switch, and that is the answer.** It was the whole of Barrows
+doors before Barrows took that row over. The green is the cache's own data that 377 threw away —
+the unlocked form of each door ships with a recolour and a little extra light — so there is no
+drawn highlight to configure and no colour to expose: on or off, and nothing more.
 
 ### Boosts and the Idle notifier, in detail
 
@@ -629,7 +630,7 @@ right ones. `ctx.isMenuOpen()` is what makes it askable, and is level 7.
 
 ### Npc indicators, in detail
 
-Twelve settings, plus the two ways of filling the list.
+Fourteen settings, plus the two ways of filling the list.
 
 | | |
 | --- | --- |
@@ -639,6 +640,7 @@ Twelve settings, plus the two ways of filling the list.
 | Menu | Colour their right-click options |
 | Bounds | Most marked at once |
 | Notify | When one you named appears |
+| Respawn | When a killed npc comes back, on the tile it comes back to - for marked npcs or every npc |
 
 **Two ways to add one, and they are the same store.** Typing the list is the escape hatch;
 shift-right-click is the path. A `Tag` row appears on the settings menu over any npc, and choosing
@@ -684,6 +686,40 @@ it: moving an npc's `Attack` row is a change to what a click does, which is the 
 A row is identified by its kind tag (`@yel@` is an npc), because that is the only thing separating
 `Attack @yel@Goblin` from `Take @lre@Bones` — without the check, a term like `bones` would colour
 rows about items.
+
+**Respawn timers know where, rather than learning it.** RuneLite's version waits for an npc to die
+and come back once before it can say anything. Here the content's own spawn table ships with the
+client (`NpcRespawns`, generated by `tools/bosstimers/make_respawns.py` from the same readers as
+Boss timers' table): every npc the maps place, its spawn tiles, its `respawnrate` and how far from
+its spawn it can be when it dies. A death - the npc leaving with its health bar at zero - starts a
+countdown of `respawnrate` ticks from the despawn, which is when the engine's `npc_del` starts its
+own, on the nearest spawn of that npc within its reach that is not already waiting. That is the
+tile the engine puts it back on, whatever tile it died on. One goblin is never ambiguous; in a field
+of six, two killed side by side get two different spawns, and the time is right whichever goblin
+each was, because every spawn of one npc shares its respawn time. An npc no map places - a summon,
+a random event - gets no timer, because it never comes back. The engine brings npcs back a few
+percent early when the world is busy, and the client cannot see how busy, so an npc seen standing
+on its spawn in the last tenth of the wait ends its timer.
+
+### World map, in detail
+
+Seven layers over the world map's own icons, each with its own switch, every point a disc in its
+layer's colour with a tooltip saying what it is, and a key in the map's corner while any is on.
+Discs rather than the cache's pictures, because most of what a layer marks sits a few tiles from
+one of the map's own icons, and the same picture twice reads as the map drawing everything double.
+
+Every position is the content's, generated into `WorldMapPoints` by `tools/worldmap/make_layers.py`:
+a quest's first npc from the quest helper table and its spawn in the maps; every `[oploc]` outside
+the agility courses that gates on `stat(agility) < n`, at its placed locs; the spell rows with a
+`tele_coord` and the enchanted jewellery's destinations; each fairy ring code's far end; the placed
+farming patches, trees from teak up and mining rocks, grouped into sites. Minigames and dungeon
+entrances are not a layer: the map already draws both, and the content says nothing more about
+either than its icon does.
+
+A plugin of your own can add a layer the same way: `ctx.setWorldMapLayer(name, title, colour,
+points)` with a list of `WorldMapPoint` (world tile, colour, tooltip lines), and
+`ctx.clearWorldMapLayer(name)` in `shutDown`. A layer is replaced whole and keyed by name, so prefix
+the name with your plugin's key.
 
 ### Agility, in detail
 
@@ -945,6 +981,60 @@ this client cannot draw in a colour of the player's, and Chat notifications has 
 RuneLite's opaque and transparent sets are one set: this client has one chatbox. The split private
 chat over the game view keeps its own shadowed colours.
 
+### Ground markers, Object markers, Player indicators and Entity hider, in detail
+
+Four of RuneLite's plugins about what is in the world: tiles you chose, objects you chose, people by
+who they are to you, and what you would rather not see at all.
+
+**Ground markers has seven settings**: the colour for new markers, whether each marker keeps its own
+colour, the outline's thickness, the fill, labels, the minimap, and the saved markers themselves.
+Shift-right-click a tile and choose Mark tile; on a marked tile the menu offers Unmark tile, Label
+tile and Colour tile, and the last two ask in the game's own input box (a colour by name - red,
+green, cyan, orange - or six hex digits). Bare ground has no target in a menu, only Walk here, so
+the tile is the one under the cursor; that is read only while Shift is held, so nobody who never
+marks a tile pays for the hit test, and only after a few frames of it, because the first answer is
+whatever was last asked.
+
+**Object markers has seven settings**: the colour, keeping each marker's own, the object's shape,
+its tiles, the thickness, the fill and the saved objects. Shift-right-click an object and Mark
+object; marked, it offers Unmark object and Colour object. A marker is the object's id AND its tile,
+as RuneLite keys it, so marking one tree does not light up the forest; for a door or a farming patch
+the id is the one the scene holds, so it stays marked whichever way it is showing. The shape is the
+outline of the model as the scene drew it - the convex hull of its projected vertices,
+`ctx.getLocHull` - and where there is no shape to be had (a diagonal wall decoration, or no model)
+its tiles are drawn instead, so a marker never silently draws nothing. The scene is walked once a
+game tick, and only when something is marked on your level.
+
+Both keep their markers **in their own setting, as text** - `x,z,level,colour,label` per tile and
+`id,x,z,level,colour` per object, separated by `;`. That is saved with every other setting, so it
+follows a settings profile (which can be linked to an account), and it is RuneLite's import and
+export: copy the box, paste it into someone else's. A paste is read leniently - an entry that does
+not parse is skipped rather than costing the rest.
+
+**Player indicators has thirteen settings**: whether to mark yourself, your friends, the people in
+your clan chat and everyone else, a colour for each, where the name goes (over the head, at the
+feet, or not at all), the combat level, tiles, the minimap and the menu. Friends are the client's
+friends list and the clan is the channel you are in now. The groups are checked in RuneLite's order -
+you, friends, clan chat, everyone else - and a switched-off group hands a person on: with friends off,
+a friend in your clan is drawn in the clan colour. "Everyone else" is only people in neither group.
+Menu rows are coloured, never moved. Left out: team-cape colours and clan rank icons, which the
+client is not told.
+
+**Entity hider has eleven settings**: other players, friends, clan chat, the words and hitsplats over
+the players hidden, yourself, the words over you, every npc, npcs by name (whole names, `*` for
+anything), your own pet, other players' pets, and projectiles. A hidden thing is kept out of the
+scene before it is drawn, so neither the software renderer nor the GPU plugin draws it and the mouse
+cannot find it - no right-click rows, nothing to misclick. It is only gone from this screen: nothing
+is sent, the server still has it, and turning the plugin off brings everyone back at once. Your pet
+is the one the server's follower slot names; anyone else's is an npc whose config marks it a
+follower. Left out from RuneLite: thralls (not in this game), random events (they have to be
+answered, so hiding one only hides the question), dead npcs and the npcs attacking you.
+
+**The minimap** (`Overlay.LAYER_MINIMAP`, `ctx.projectMinimap`) is new with these: a dot drawn where
+the game would put its own for the same place, turned and zoomed with the map, and never on the
+frame round it. Player indicators colours a marked person's dot over the game's white one; Ground
+markers puts a dot on each marked tile.
+
 ## Restyling the right-click menu
 
 Level 6. From a `MenuBuilt` handler, a plugin can draw one row in another colour and move one row
@@ -1180,13 +1270,13 @@ are small enough that a jar of their own would be more ceremony than code:
 | Ground items | yes | Names and values over what is on the floor, with rules per item, value tiers you colour, notifications and beams. |
 | Left-click swaps | yes | Which option a left click performs, optionally colouring the row it promoted. |
 | XP drops | yes | Experience gained, in the top-right corner, with the colour, the motion, grouping, experience per hour and a level-up notification. |
-| Barrows doors | yes | Highlights the door that opens. |
+| Barrows | yes | RuneLite's Barrows Brothers: brothers slain and the reward potential, which brother is in the tunnel, each grave named over its mound and sarcophagus, the prayer drain's countdown, the door puzzle's answer outlined and the chest's worth in chat. Took over Barrows doors, whose green on the opening door is a setting here. |
 | Boosts | no | Which stats are boosted or drained, by how much, in your colours, with a notice when one wears off. |
 | Skills | no | Levels, true levels past 99, combat level, experience to the next level, in the order you choose. |
 | Idle notifier | no | Says when you stop gaining experience, optionally in one skill only, once or repeating. |
 | Mouse highlight | no | What a left click would do, next to the cursor - its colour, size, outline and box, and it stands aside for a menu. |
 | Tile indicators | no | Outlines and optionally fills the cursor's tile, your own, and the one the server has you on, at a thickness you choose. |
-| Npc indicators | no | Marks the npcs you name - tiles, name tags, a colour per name, their menu options - and shift-right-click to tag one. |
+| Npc indicators | no | Marks the npcs you name - tiles, name tags, a colour per name, their menu options - and shift-right-click to tag one. A countdown on the tile a killed npc respawns on, for marked npcs or every npc. |
 | Timers | no | Countdown boxes for potions, spells, freezes and cooldowns running on you. |
 | Boss timers | no | A countdown box to a boss's return, after you see it die. |
 | Screenshot | no | RuneLite's: saves a picture on level ups, quests, caskets and Barrows chests, pets, boss kills, valuable drops, deaths, PvP kills, duels won, collection log entries and a hotkey, into `screenshots/<name>/<folder>/`. |
@@ -1214,6 +1304,14 @@ are small enough that a jar of their own would be more ceremony than code:
 | Chat filter | no | RuneLite's: words, regexes and names censored with asterisks, replaced or hidden, repeated lines collapsed with a count, and a player repeating themselves cut off. |
 | Chat colour | no | RuneLite's: a colour of your own for public, private, clan, trade, duel, game and examine lines, and for the names on them. |
 | Animation Smoothing | no | RuneLite's: players, npcs, animated scenery and interface models such as the chat heads move between the frames of an animation instead of jumping from one to the next, each with a switch of its own. |
+| Ground markers | no | RuneLite's: shift-right-click a tile to mark it, with a label and a colour of its own, a fill, and a dot on the minimap; the list copies and pastes to share. |
+| Object markers | no | RuneLite's: shift-right-click an object to outline its shape (or its tiles), in a colour of its own, wherever you see it again. |
+| Player indicators | no | RuneLite's: you, your friends, your clan chat and everyone else in their own colours - names, tiles, minimap dots and menu rows. |
+| Entity hider | no | RuneLite's: other players (friends and clan chat separately), yourself, npcs by name, pets and projectiles off your screen, and not clickable while hidden. |
+| God Wars | no | The altar's ten-minute cooldown on the info box row, /40 after each count on the dungeon's own killcount panel, and which gods' followers leave you alone in what you are wearing. |
+| Random events | no | RuneLite's: a notification when a random event is for you or takes you away, and other players' random events moved to the bottom of the menu. |
+| Player-owned house | no | RuneLite's, in words rather than icons: where each portal goes, the exit, the altar with what it pays, the glory and lectern, and which burners, torches and fireplaces are lit. |
+| World map | no | RuneLite's: quest starts, Agility shortcuts (green or red by your level), teleport destinations, fairy rings by code, farming patches, rare trees and mining sites on the world map, a switch per layer and a tooltip on every point. |
 
 The first five were client features and are on because turning them off would change what
 existing players see. The other six are additions and start off: an addition that turns itself

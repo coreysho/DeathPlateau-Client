@@ -177,7 +177,7 @@ public class ConfigTest {
 		// a place for a second implementation to appear. This says the thing the delegate was
 		// standing in for, for every plugin at once.
 		String[] builtins = {
-			"AntiDragPlugin", "BarrowsDoorsPlugin", "BoostsPlugin", "GroundItemsPlugin",
+			"AntiDragPlugin", "BarrowsPlugin", "BoostsPlugin", "GroundItemsPlugin",
 			"IdleNotifierPlugin", "MenuSwapperPlugin", "MouseHighlightPlugin",
 			"NpcIndicatorsPlugin", "SkillsPlugin", "TileIndicatorsPlugin", "XpDropsPlugin"
 		};

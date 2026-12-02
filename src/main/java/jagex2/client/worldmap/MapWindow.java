@@ -552,6 +552,9 @@ public final class MapWindow extends JFrame {
 				public void mouseMoved(MouseEvent event) {
 					MapWindow.this.readOut(event.getX(), event.getY(),
 						View.this.getWidth(), View.this.getHeight());
+					// Map round: a plugin layer's point says what it is when the mouse is on it.
+					View.this.setToolTipText(MapWindow.this.layerTip(event.getX(), event.getY(),
+						View.this.getWidth(), View.this.getHeight()));
 				}
 			});
 			this.addMouseWheelListener(new MouseWheelListener() {
@@ -608,6 +611,10 @@ public final class MapWindow extends JFrame {
 			MapWindow.this.drawIcons(g, originX, originZ, at,
 				firstX * MapSquare.SQUARE, firstZ * MapSquare.SQUARE,
 				(lastX + 1) * MapSquare.SQUARE, (lastZ + 1) * MapSquare.SQUARE);
+			// Map round: plugin layers over the cache's icons and under the names - see MapLayers.
+			MapWindow.this.drawLayers(g, originX, originZ, at,
+				firstX * MapSquare.SQUARE, firstZ * MapSquare.SQUARE,
+				(lastX + 1) * MapSquare.SQUARE, (lastZ + 1) * MapSquare.SQUARE);
 			// LABELS OVER THE ICONS, which is the way round the picture settled. Under them
 			// was the first guess and it argued itself well - a bank icon with the word
 			// Varrock across it is a bank you cannot find - but the view that needs names
@@ -620,6 +627,7 @@ public final class MapWindow extends JFrame {
 				(lastX + 1) * MapSquare.SQUARE, (lastZ + 1) * MapSquare.SQUARE);
 			MapWindow.this.drawMark(g, originX, originZ, at);
 			MapWindow.this.drawPlayer(g, originX, originZ, at);
+			MapWindow.this.drawLayerKey(g, wide, high);
 		}
 	}
 
@@ -917,6 +925,102 @@ public final class MapWindow extends JFrame {
 			this.zoom = ZOOMS[want];
 			this.view.repaint();
 		}
+	}
+
+	// ------------------------------------------------------------------ plugin layers (Map round)
+
+	/** How far from a point's centre the mouse can be and still get its tooltip, in pixels. */
+	static final int LAYER_REACH = 7;
+
+	/**
+	 * Every plugin layer's points in view on this level, as discs in the layer's colour.
+	 *
+	 * DISCS, NOT THE CACHE'S PICTURES. Most of what a layer marks is near one of the map's own
+	 * icons - a quest's first npc a few tiles from the quest icon, a mining site beside the pick -
+	 * and the same picture twice a few pixels apart reads as the map drawing everything double.
+	 * A disc with a dark rim is plainly something else, and the key in the corner says what.
+	 */
+	private void drawLayers(Graphics2D g, int originX, int originZ, int at,
+			int x0, int z0, int x1, int z1) {
+		List<MapLayers.Layer> layers = MapLayers.all();
+		if (layers.isEmpty()) {
+			return;
+		}
+		Object was = g.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
+		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		int r = layerRadius(at);
+		for (int l = 0; l < layers.size(); l++) {
+			MapLayers.Layer layer = layers.get(l);
+			for (int i = 0; i < layer.points.size(); i++) {
+				MapLayers.Point p = layer.points.get(i);
+				if (p.level != this.level || p.x < x0 || p.x > x1 || p.z < z0 || p.z > z1) {
+					continue;
+				}
+				int px = acrossOf(originX, p.x, at) + at / 2;
+				int pz = downOf(originZ, p.z, at) + at / 2;
+				g.setColor(new Color(0x10, 0x0C, 0x08));
+				g.fillOval(px - r - 1, pz - r - 1, r * 2 + 2, r * 2 + 2);
+				g.setColor(new Color(p.colour != 0 ? p.colour : layer.colour));
+				g.fillOval(px - r, pz - r, r * 2, r * 2);
+			}
+		}
+		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+			was == null ? RenderingHints.VALUE_ANTIALIAS_DEFAULT : was);
+	}
+
+	/** A disc's radius at a zoom: a little bigger when there is room, never so big it hides a town. */
+	static int layerRadius(int zoom) {
+		return zoom >= 4 ? 5 : 4;
+	}
+
+	/**
+	 * The tooltip for whatever layer point is under a pixel of the map view, or null for none.
+	 * Public for the preview, which has to paint a tooltip Swing would only ever show on screen.
+	 */
+	public String layerTip(int px, int py, int wide, int high) {
+		int at = this.zoom;
+		MapLayers.Point p = MapLayers.near(MapLayers.all(), px, py,
+			originAcross(wide, this.centreX, at), originDown(high, this.centreZ, at), at, this.level,
+			LAYER_REACH);
+		return MapLayers.tooltip(p);
+	}
+
+	/**
+	 * Which colour is which layer, in the bottom-right corner, while any layer is on.
+	 *
+	 * ON THE MAP RATHER THAN IN THE KEY DOWN THE SIDE, because the side key is the cache's icons
+	 * and is built once, and a layer comes and goes with a plugin setting. Small, and in the
+	 * corner the readout and the floor are not in.
+	 */
+	private void drawLayerKey(Graphics2D g, int wide, int high) {
+		List<MapLayers.Layer> layers = MapLayers.all();
+		if (layers.isEmpty()) {
+			return;
+		}
+		Object was = g.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
+		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		g.setFont(this.placeFont);
+		int line = g.getFontMetrics().getHeight();
+		int widest = 0;
+		for (int i = 0; i < layers.size(); i++) {
+			widest = Math.max(widest, g.getFontMetrics().stringWidth(layers.get(i).title));
+		}
+		int boxWide = widest + 26;
+		int boxHigh = layers.size() * line + 8;
+		int bx = wide - boxWide - 8;
+		int by = high - boxHigh - 8;
+		g.setColor(new Color(0x10, 0x0C, 0x08, 0xC8));
+		g.fillRect(bx, by, boxWide, boxHigh);
+		for (int i = 0; i < layers.size(); i++) {
+			MapLayers.Layer layer = layers.get(i);
+			int y = by + 4 + i * line;
+			g.setColor(new Color(layer.colour));
+			g.fillOval(bx + 6, y + line / 2 - 4, 8, 8);
+			g.setColor(LABEL);
+			g.drawString(layer.title, bx + 20, y + line - 4);
+		}
+		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+			was == null ? RenderingHints.VALUE_ANTIALIAS_DEFAULT : was);
 	}
 
 	// ------------------------------------------------------------------ the key

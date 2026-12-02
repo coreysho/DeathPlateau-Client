@@ -152,8 +152,19 @@ jobs:
           - chatfilter
           - chatcolor
           - animationsmoothing
+          - barrows
+          - godwars
+          - randomevents
+          - poh
           - launcherheap
           - keydiagnostics
+          - groundmarkers
+          - objectmarkers
+          - playerindicators
+          - entityhider
+          - itemstats
+          - npcrespawn
+          - worldmaplayers
     steps:
     - uses: actions/checkout@v7
       with:

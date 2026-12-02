@@ -268,6 +268,31 @@ package jagex2.client.plugin;
  *     {@code setInterpolateWidgetAnimations}, with an {@code is} for each - whether players, npcs,
  *     animated scenery and interface models are posed between the frames of their animations.
  *     Settings the model code reads; a plugin that turns one on turns it off when it stops.</dd>
+ * <dt>20</dt><dd>The Markers round - Ground markers, Object markers, Player indicators and Entity
+ *     hider:
+ *     <ul>
+ *     <li>{@code ctx.getMenuTarget}: what a row of the menu is about, as
+ *         {@link jagex2.client.plugin.event.MenuOptionClicked.Target} - read in a
+ *         {@link jagex2.client.plugin.event.SettingsMenuOpening} handler, where a loc's id and tile
+ *         are only in the row's parameters. The settings menu is now also offered over bare ground,
+ *         so a plugin can add a row about the tile; if none does, the real menu opens as before.</li>
+ *     <li>{@code ctx.getLocHull}: a loc's model outline as last drawn, the convex hull of its
+ *         projected vertices.</li>
+ *     <li>{@link Overlay#LAYER_MINIMAP} and {@code ctx.projectMinimap}: drawing on the minimap, at
+ *         the place the game would put its own dot.</li>
+ *     <li>{@link EntityHider} and {@code Plugin.setEntityHider}: players, npcs (your pet and other
+ *         people's told apart) and projectiles the client neither draws - in either renderer -
+ *         nor lets the mouse find. On this screen only; nothing is sent.</li>
+ *     <li>{@code ctx.getRunEnergy} (Item stats round): run energy as the orb shows it, 0 to 100,
+ *         for what an energy potion would restore.</li>
+ *     <li>{@code ctx.getNpcsFacingYou}, {@code ctx.getMenuNpcId}, {@code ctx.getMenuNpcFacing} and
+ *         the {@code FACING_*} constants (Areas round): whom an npc is facing, read from the
+ *         face-entity the server already sends with every npc - how Random events tells your
+ *         event from someone else's.</li>
+ *     <li>{@code ctx.setWorldMapLayer} / {@code ctx.clearWorldMapLayer} with {@link WorldMapPoint}
+ *         (Map round): a named layer of points over the world map, each with a tooltip, replaced
+ *         whole; prefix the name with your plugin's key.</li>
+ *     </ul></dd>
  * </dl>
  */
 public final class PluginApi {
@@ -276,7 +301,7 @@ public final class PluginApi {
 	 * The highest API level this client provides. Compared against
 	 * {@link PluginDescriptor#apiLevel()} before a plugin is constructed.
 	 */
-	public static final int LEVEL = 19;
+	public static final int LEVEL = 20;
 
 	private PluginApi() {
 	}
