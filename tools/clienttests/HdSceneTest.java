@@ -31,6 +31,7 @@ public class HdSceneTest {
 		normals();
 		vertexData();
 		sunView();
+		sunReach();
 		shaders();
 		plugin();
 		lights();
@@ -173,6 +174,42 @@ public class HdSceneTest {
 			towardsSun[2] + " vs " + middle[2]);
 		check("the draw distance's far corner is still in view", Math.abs(edge[0]) < 1f && Math.abs(edge[1]) < 1f && Math.abs(edge[2]) < 1f,
 			edge[0] + "," + edge[1] + "," + edge[2]);
+	}
+
+	/**
+	 * EXTENDED MAP LOADING AND THE SHADOW MAP (DeathPlateau-Bugs#164). The shadow map covers the game's
+	 * own draw distance - never the far margin extended loading adds to the frame's reach, which
+	 * stretched it up to twice as wide each way (every shadow blockier) and drew the far scenery into
+	 * it for nothing. The rule is shadowReach and shadowChunk; the source checks are that the shadow
+	 * pass is the one using them, and that the frame keeps the game's reach before the margin.
+	 */
+	static void sunReach() throws Exception {
+		Method shadowReach = gs.getDeclaredMethod("shadowReach", int.class);
+		shadowReach.setAccessible(true);
+		Method shadowChunk = gs.getDeclaredMethod("shadowChunk", int.class, int.class, int.class, int.class, int.class);
+		shadowChunk.setAccessible(true);
+		check("the shadow map reaches the game's draw distance: 25", (Integer) shadowReach.invoke(null, 25) == 25, "" + shadowReach.invoke(null, 25));
+		check("...and 52 at most", (Integer) shadowReach.invoke(null, 52) == 52 && (Integer) shadowReach.invoke(null, 92) == 52,
+			shadowReach.invoke(null, 52) + "," + shadowReach.invoke(null, 92));
+		check("a chunk round the camera is drawn into the shadow map", (Boolean) shadowChunk.invoke(null, 48, 48, 52, 52, 25), "");
+		check("a chunk past the shadow reach is not", !(Boolean) shadowChunk.invoke(null, 0, 0, 52, 52, 25), "");
+		check("nor a far chunk, out in the extended margin", !(Boolean) shadowChunk.invoke(null, -40, 52, 52, 52, 25), "");
+		check("the reach's last tile is in, the one after is out", (Boolean) shadowChunk.invoke(null, 76, 52, 52, 52, 25)
+			&& !(Boolean) shadowChunk.invoke(null, 77, 52, 52, 52, 25), "");
+
+		String src = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(System.getProperty("client.root"),
+			"src/gpu/java/jagex2/client/plugin/builtin/GpuScene.java")), "UTF-8");
+		int from = src.indexOf("private void shadowPass(Frame f, HdLight light, float[] lightDir) {");
+		int to = src.indexOf("\n\t}\n", from);
+		// the code only: its comments are allowed to talk about f.reach
+		String pass = from < 0 || to < 0 ? "" : src.substring(from, to).replaceAll("//[^\\n]*", "");
+		check("the shadow pass is in GpuScene", pass.length() > 0, "");
+		check("its sun's view is sized by shadowReach of the game's reach", pass.contains("int sunReach = shadowReach(f.gameReach);")
+			&& pass.contains("lightMatrix(this.lightMatrix, lightDir, f.camX, f.camY, f.camZ, sunReach);"), "");
+		check("it culls to that reach, not the extended one", pass.contains("f.camZ >> 7, sunReach, 3);") && !pass.contains("f.reach"), "");
+		check("and draws only the chunks inside it", pass.contains("!f.shadowNear[k]") && !pass.contains("!f.near[k]"), "");
+		int kept = src.indexOf("out.gameReach = reach;"), added = src.indexOf("reach += farMargin;");
+		check("the frame keeps the game's reach before the far margin is added", kept > 0 && added > kept, kept + " < " + added);
 	}
 
 	static float[] apply(float[] m, float x, float y, float z) {

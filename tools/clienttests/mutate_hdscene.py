@@ -166,6 +166,19 @@ MUTS = [
      '* clamp((world.y - (feetY - 160.0)) / 200.0, 0.0, 1.0) * smoothstep(3.0, 20.0, tiles));', '* smoothstep(3.0, 20.0, tiles));'),
     (SCENE, 'every green face given the season, a player\'s shirt among them',
      '"  isPlant = int(look.z) < 0 && tp.x + tp.y + tp.z > 0.0 ? 1 : 0;', '"  isPlant = 1;'),
+    # DeathPlateau-Bugs#164: extended map loading must not widen the shadow map or fill it with far scenery
+    (SCENE, 'the shadow map sized by the extended reach again (blockier shadows)',
+     '\t\tint sunReach = shadowReach(f.gameReach);', '\t\tint sunReach = shadowReach(f.reach);'),
+    (SCENE, 'the shadow pass culled to the extended reach (far scenery drawn into it)',
+     'f.camZ >> 7, sunReach, 3);', 'f.camZ >> 7, f.reach, 3);'),
+    (SCENE, 'the shadow pass drawing every near chunk, far ones included',
+     'if (!f.shadowNear[k] || f.built[k] == null) {', 'if (!f.near[k] || f.built[k] == null) {'),
+    (SCENE, 'the shadow reach no longer capped at the game\'s furthest draw distance',
+     '\t\treturn Math.min(gameReach, jagex2.dash3d.World3D.MAX_DISTANCE);', '\t\treturn gameReach;'),
+    (SCENE, 'a chunk one tile past the shadow reach counted in',
+     '\t\treturn x0 < camTileX + reach && x0 + CHUNK > camTileX - reach', '\t\treturn x0 <= camTileX + reach && x0 + CHUNK > camTileX - reach'),
+    (SCENE, 'the game\'s reach recorded after the far margin is added',
+     '\t\tout.gameReach = reach;\n\t\treach += farMargin;', '\t\treach += farMargin;\n\t\tout.gameReach = reach;'),
 ]
 
 def main():
