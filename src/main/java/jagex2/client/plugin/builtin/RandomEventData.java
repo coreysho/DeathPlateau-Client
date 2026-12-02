@@ -186,6 +186,7 @@ final class RandomEventData {
 		49, // ^macro_drilldemon_landing
 		30, // ^macro_digger_landing
 		36, // ^macro_laf_landing
+		45, // ^macro_maze_landing
 	};
 	static final int[] ROOM_SQUARE_Z = {
 		74,
@@ -197,6 +198,7 @@ final class RandomEventData {
 		75,
 		78,
 		74,
+		71,
 	};
 
 	/** Whether an npc id is a random event npc. */
