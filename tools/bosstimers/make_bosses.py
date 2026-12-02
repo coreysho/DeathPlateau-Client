@@ -77,7 +77,10 @@ def read_bosses(content):
 
 
 def read_npc_configs(content):
-    """debugname -> {'name', 'respawnrate', 'where'} from every .npc file."""
+    """debugname -> {'name', 'respawnrate', 'where', ...} from every .npc file.
+
+    Also wanderrange, maxrange and size where the config says, which make_respawns.py reads.
+    """
     configs = {}
     for path in sorted(glob.glob(os.path.join(content, 'scripts', '**', '*.npc'), recursive=True)):
         rel = os.path.relpath(path, content).replace('\\', '/')
@@ -100,22 +103,44 @@ def read_npc_configs(content):
             elif line.startswith('respawnrate='):
                 configs[current]['respawnrate'] = int(line[12:])
                 configs[current]['rate_at'] = '%s:%d' % (rel, number)
+            elif line.startswith('wanderrange=') or line.startswith('maxrange=') or line.startswith('size='):
+                # For make_respawns.py: how far from its spawn an npc can be when it dies.
+                key, _, value = line.partition('=')
+                configs[current][key] = int(value)
     return configs
 
 
-def read_static_spawns(content):
-    """The npc ids placed in any map's NPC section."""
-    ids = set()
-    for path in glob.glob(os.path.join(content, 'maps', '*.jm2')):
+def read_spawn_tiles(content):
+    """npc id -> [(x, z, level), ...]: every static spawn, in world tiles.
+
+    A jm2 NPC line is "level x z: id" with x and z local to the square the file is named after
+    (m<mx>_<mz>.jm2), so the world tile is the square times 64 plus the local one - the tile the
+    engine puts in the npc's startX/startZ and brings it back to (World.addNpc).
+
+    Shared with make_respawns.py, which times every npc the maps place rather than only the
+    bosses: one reader of the spawns, so the two tables cannot disagree about where an npc is.
+    """
+    tiles = {}
+    for path in sorted(glob.glob(os.path.join(content, 'maps', '*.jm2'))):
+        square = re.match(r'm(\d+)_(\d+)\.jm2$', os.path.basename(path))
+        if not square:
+            continue
+        base_x, base_z = int(square.group(1)) * 64, int(square.group(2)) * 64
         text = open(path, encoding='utf-8', errors='replace').read()
         at = text.find('==== NPC ====')
         if at < 0:
             continue
         end = text.find('====', at + 13)
         section = text[at + 13:end if end >= 0 else len(text)]
-        for m in re.finditer(r'^\s*\d+ \d+ \d+: (\d+)', section, re.M):
-            ids.add(int(m.group(1)))
-    return ids
+        for m in re.finditer(r'^\s*(\d+) (\d+) (\d+): (\d+)', section, re.M):
+            level, x, z, npc = (int(g) for g in m.groups())
+            tiles.setdefault(npc, []).append((base_x + x, base_z + z, level))
+    return tiles
+
+
+def read_static_spawns(content):
+    """The npc ids placed in any map's NPC section."""
+    return set(read_spawn_tiles(content))
 
 
 HEADER = re.compile(r'^(\[\w+,[^\]]+\])', re.M)

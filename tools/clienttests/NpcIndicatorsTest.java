@@ -152,7 +152,7 @@ public class NpcIndicatorsTest {
 		int count = entry.getConfig().getItems().size();
 		check(read("plugins/README.md").indexOf("### Npc indicators, in detail") >= 0,
 			"the README has a section for this plugin");
-		check(read("plugins/README.md").indexOf("Twelve settings") >= 0 && count == 12,
+		check(read("plugins/README.md").indexOf("Fourteen settings") >= 0 && count == 14,
 			"...and says how many settings it has, which is " + count);
 	}
 
