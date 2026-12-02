@@ -8,7 +8,7 @@ package jagex2.client.plugin.builtin;
  * regenerate instead. ItemStatsTest runs the generator again with --check when the content repo
  * is beside this one, so a food retuned there and not regenerated here is a failing test.
  *
- * 444 consumables (202 eaten, 242 drunk, 68 of them potions) and 2530 wearable objs, 1582 with a
+ * 450 consumables (208 eaten, 242 drunk, 68 of them potions) and 2530 wearable objs, 1582 with a
  * bonus.
  *
  * AN EFFECT is a list of steps, run in order against the player's levels, as
@@ -32,17 +32,11 @@ package jagex2.client.plugin.builtin;
  * - 2dose2antipoison: Drink goes to consume_effect_super_antipoison (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
  * - 1dose2antipoison: Drink goes to consume_effect_super_antipoison (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
  * - poison_chalice: Drink goes to consume_effect_poison_chalice (scripts/player/scripts/consumption/effects/scripts/poison_chalice.rs2), not the consume table
- * - edible_seaweed: reaches the consume table through consume_effect_stat but has no row in it, so it changes no stat
  * - macro_triffidfruit: Eat goes to consume_effect_strange_fruit (scripts/player/scripts/consumption/effects/scripts/strange_fruit.rs2), not the consume table
  * - bravery_pot: Drink goes to [opheld1,bravery_pot] (scripts/quests/quest_legends/scripts/quest_legends.rs2), not the consume table
  * - cadava: Drink goes to [opheld2,cadava] (scripts/quests/quest_romeojuliet/scripts/quest_romeojuliet.rs2), not the consume table
  * - blamish_oil: Drink goes to [opheld1,blamish_oil] (scripts/quests/quest_hero/scripts/objs/oily_fishing_rod.rs2), not the consume table
- * - bowl_tomato: reaches the consume table through consume_effect_stat but has no row in it, so it changes no stat
- * - bowl_onion: reaches the consume table through consume_effect_stat but has no row in it, so it changes no stat
- * - bowl_oniontomato: reaches the consume table through consume_effect_stat but has no row in it, so it changes no stat
  * - ugthanki_kebab_bad: has a consume_table row, but Eat goes to consume_effect_ugthanki_kebab_bad (scripts/player/scripts/consumption/effects/scripts/ugthanki_kebab_bad.rs2), which never reads it
- * - potato: reaches the consume table through consume_effect_stat but has no row in it, so it changes no stat
- * - onion: reaches the consume table through consume_effect_stat but has no row in it, so it changes no stat
  * - kebab: Eat goes to consume_effect_kebab (scripts/player/scripts/consumption/effects/scripts/kebab.rs2), not the consume table
  * - rottenapples: Eat goes to [opheld1,rottenapples] (scripts/player/scripts/consumption/consume.rs2), not the consume table
  * - pineapple: Eat goes to [opheld1,pineapple] (scripts/player/scripts/consumption/consume.rs2), not the consume table
@@ -67,10 +61,10 @@ package jagex2.client.plugin.builtin;
  * - relicyms_balm2: Drink goes to consume_effect_relicym (scripts/player/scripts/consumption/effects/scripts/relicyms_balm.rs2), not the consume table
  * - relicyms_balm1: Drink goes to consume_effect_relicym (scripts/player/scripts/consumption/effects/scripts/relicyms_balm.rs2), not the consume table
  * - rotten_potato: Eat goes to [opheld2,rotten_potato] (scripts/general_use/scripts/item_ops_generated.rs2), not the consume table
- * - antidote+4: reaches the consume table through consume_effect_stat but has no row in it, so it changes no stat
- * - antidote+3: reaches the consume table through consume_effect_stat but has no row in it, so it changes no stat
- * - antidote+2: reaches the consume table through consume_effect_stat but has no row in it, so it changes no stat
- * - antidote+1: reaches the consume table through consume_effect_stat but has no row in it, so it changes no stat
+ * - antidote+4: Drink goes to consume_effect_antidote_p (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
+ * - antidote+3: Drink goes to consume_effect_antidote_p (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
+ * - antidote+2: Drink goes to consume_effect_antidote_p (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
+ * - antidote+1: Drink goes to consume_effect_antidote_p (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
  * - antidote++4: Drink goes to consume_effect_antidote_pp (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
  * - antidote++3: Drink goes to consume_effect_antidote_pp (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
  * - antidote++2: Drink goes to consume_effect_antidote_pp (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
@@ -205,8 +199,12 @@ final class ItemStatTable {
 		"385|H3,20,0", // shark, heal_20
 		"391|H3,22,0", // mantaray, heal_22
 		"397|H3,21,0", // seaturtle, heal_21
+		"403|H3,4,0", // edible_seaweed, heal_4
 		"712|B0,2,2;H3,3,0", // display_tea, gen_drink_heal3_up_attack_2_2
 		"1861|H3,3,0", // cooked_ugthanki_meat, heal_3
+		"1869|H3,2,0", // bowl_tomato, heal_2
+		"1871|H3,1,0", // bowl_onion, heal_1
+		"1875|H3,3,0", // bowl_oniontomato, heal_3
 		"1885|H3,19,0", // ugthanki_kebab, heal_19
 		"1891|H3,4,0", // cake, heal_4
 		"1893|H3,4,0", // partial_cake, heal_4
@@ -221,6 +219,8 @@ final class ItemStatTable {
 		"1913|B14,1,0;B13,1,0;D0,2,4;D2,2,4;D1,2,4;H3,1,0", // dwarven_stout, dwarven_stout_effect
 		"1915|B2,1,4;D0,5,3;H3,3,0", // grog, grog_effect
 		"1917|B2,1,2;D0,1,6;H3,1,0", // beer, beer_effect
+		"1942|H3,1,0", // potato, heal_1
+		"1957|H3,1,0", // onion, heal_1
 		"1959|H3,14,0", // pumpkin, heal_14
 		"1961|H3,14,0", // easter_egg, heal_14
 		"1963|H3,2,0", // banana, heal_2
