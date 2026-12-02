@@ -333,22 +333,23 @@
        "label": "Demonic tome"
       },
       {
-       "text": "Go to the circle.",
+       "text": "Go down to the demon's lair and the circle.",
        "kind": "walk",
        "at": [
-        3475,
-        3100,
+        2722,
+        4900,
         0
        ]
       },
       {
-       "kind": "obj",
-       "text": "Chant Demonic sigil.",
-       "why": "The summoning and the demon.",
-       "target": "agrith_sigil",
-       "id": 6748,
-       "label": "Demonic sigil",
+       "kind": "talk",
+       "text": "Talk to Matthew.",
+       "why": "Matthew starts it and the words go in order.",
+       "target": "agrith_matthew",
+       "id": 2911,
+       "label": "Matthew",
        "picks": [
+        "Start the ritual.",
         "Tar",
         "Naar",
         "Rekt",
@@ -31201,7 +31202,7 @@
        "text": "The curator, his pocket, and display case thirty."
       },
       {
-       "at": 8,
+       "at": 13,
        "text": "The statuette in the alcove, then the four statues."
       }
      ],
@@ -31277,7 +31278,52 @@
       {
        "kind": "talk",
        "text": "Grab-feather Desert Phoenix.",
-       "why": "Thieving 25.",
+       "why": "Thieving 25, grab 1.",
+       "target": "golem_phoenix",
+       "id": 1911,
+       "label": "Desert Phoenix",
+       "op": 3
+      },
+      {
+       "kind": "talk",
+       "text": "Grab-feather Desert Phoenix.",
+       "why": "Thieving 25, grab 2.",
+       "target": "golem_phoenix",
+       "id": 1911,
+       "label": "Desert Phoenix",
+       "op": 3
+      },
+      {
+       "kind": "talk",
+       "text": "Grab-feather Desert Phoenix.",
+       "why": "Thieving 25, grab 3.",
+       "target": "golem_phoenix",
+       "id": 1911,
+       "label": "Desert Phoenix",
+       "op": 3
+      },
+      {
+       "kind": "talk",
+       "text": "Grab-feather Desert Phoenix.",
+       "why": "Thieving 25, grab 4.",
+       "target": "golem_phoenix",
+       "id": 1911,
+       "label": "Desert Phoenix",
+       "op": 3
+      },
+      {
+       "kind": "talk",
+       "text": "Grab-feather Desert Phoenix.",
+       "why": "Thieving 25, grab 5.",
+       "target": "golem_phoenix",
+       "id": 1911,
+       "label": "Desert Phoenix",
+       "op": 3
+      },
+      {
+       "kind": "talk",
+       "text": "Grab-feather Desert Phoenix.",
+       "why": "Thieving 25, grab 6.",
        "target": "golem_phoenix",
        "id": 1911,
        "label": "Desert Phoenix",
