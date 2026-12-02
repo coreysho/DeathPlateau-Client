@@ -717,7 +717,7 @@ public final class NpcIndicatorsPlugin extends Plugin {
 		List<NpcRespawnTimers.Respawn> waiting = this.respawns.waiting(now);
 		int plane = this.ctx.getPlane();
 		int fallback = PluginConfig.parseColour(this.colour);
-		int width = borderFor(this.borderWidth);
+		int thickness = borderFor(this.borderWidth);
 		for (int i = 0; i < waiting.size(); i++) {
 			NpcRespawnTimers.Respawn r = waiting.get(i);
 			if (r.level != plane) {
@@ -731,7 +731,7 @@ public final class NpcIndicatorsPlugin extends Plugin {
 			int colour = respawnColour(r.name, this.names, fallback);
 			for (int dx = 0; dx < r.size; dx++) {
 				for (int dz = 0; dz < r.size; dz++) {
-					TileIndicatorsPlugin.outlineTile(this.ctx, g, sx + dx, sz + dz, colour, width);
+					TileIndicatorsPlugin.outlineTile(this.ctx, g, sx + dx, sz + dz, colour, thickness);
 				}
 			}
 			// The middle of what it will stand on, on the ground, as RuneLite writes it.

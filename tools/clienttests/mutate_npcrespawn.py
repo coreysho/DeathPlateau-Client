@@ -88,9 +88,12 @@ MUTS = [
     (GENERATOR, 'the default reach misread as the wander range alone',
      'MAXRANGE_OVER_WANDER = 2',
      'MAXRANGE_OVER_WANDER = 0'),
-    (GENERATOR, 'the dying type\'s respawnrate swapped for the spawned one\'s',
-     "            rate = configs[died]['respawnrate']",
-     "            rate = configs[spawned]['respawnrate']"),
+    # Not "the spawned type's respawnrate for the dying one's": both pairs the content has today
+    # happen to share a rate (the Queen's forms both default, the Kraken and its whirlpool both
+    # 14), so that mutant is equivalent and no check could tell. Dropping the links is not.
+    (GENERATOR, 'the npcs that die as another left unlinked',
+     '            dies_as.append((npc_ids[died], npc_ids[spawned], rate, died, spawned))',
+     '            pass'),
     (BOSSGEN, 'the spawn tile read without its square\'s offset',
      '        base_x, base_z = int(square.group(1)) * 64, int(square.group(2)) * 64',
      '        base_x, base_z = 0, 0'),
