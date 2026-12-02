@@ -280,7 +280,15 @@ public final class ItemPricesPlugin extends Plugin {
 	static final int TEXT = 0xFFFFFF;
 	static final int PAD = 4;
 
-	static void drawBox(OverlayGraphics g, int mx, int my, String[] lines) {
+	/**
+	 * Where the box was drawn in the pass being rendered, {x, y, width, height, layer}, or null.
+	 * For Item stats, whose box goes under this one rather than over it: its overlay is drawn
+	 * after this plugin's in the same pass, so it reads this frame's box, and each pass begins by
+	 * clearing its own layer's, so it never reads a box the cursor has left.
+	 */
+	static int[] drawn;
+
+	static int[] drawBox(OverlayGraphics g, int mx, int my, String[] lines) {
 		g.setFont(OverlayGraphics.FONT_NORMAL);
 		int w = 0;
 		for (int i = 0; i < lines.length; i++) {
@@ -298,6 +306,7 @@ public final class ItemPricesPlugin extends Plugin {
 			g.text(at[0] + PAD, baseline, lines[i], TEXT);
 			baseline += lineHeight;
 		}
+		return new int[] { at[0], at[1], w, h };
 	}
 
 	/** One overlay per layer the grids are drawn in: the sidebar's, and the window over the game. */
@@ -311,6 +320,9 @@ public final class ItemPricesPlugin extends Plugin {
 
 		@Override
 		public void render(OverlayGraphics g) {
+			if (drawn != null && drawn[4] == this.layer) {
+				drawn = null;
+			}
 			String[] lines = ItemPricesPlugin.this.shown;
 			if (lines == null || ItemPricesPlugin.this.shownLayer != this.layer || ItemPricesPlugin.this.ctx == null) {
 				return;
@@ -320,7 +332,8 @@ public final class ItemPricesPlugin extends Plugin {
 			if (mx < 0 || my < 0) {
 				return;
 			}
-			drawBox(g, mx, my, lines);
+			int[] box = drawBox(g, mx, my, lines);
+			drawn = new int[] { box[0], box[1], box[2], box[3], this.layer };
 		}
 
 		@Override
@@ -405,6 +418,7 @@ public final class ItemPricesPlugin extends Plugin {
 	@Override
 	protected void shutDown() {
 		this.shown = null;
+		drawn = null;
 		if (this.sidebarDirty && this.ctx != null) {
 			this.ctx.requestSidebarRedraw();
 		}

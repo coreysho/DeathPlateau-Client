@@ -2522,4 +2522,15 @@ public final class PluginContext {
 	public boolean isInterpolateWidgetAnimations() {
 		return jagex2.dash3d.Model.smoothWidgets;
 	}
+
+	// ------------------------------------------------------------------ Item stats
+
+	/**
+	 * Run energy in whole percent, 0 to 100, as the server last sent it (UPDATE_RUNENERGY). For
+	 * Item stats, so an energy potion at 95% says +5 and not +20. The server counts in hundredths
+	 * of a percent and sends the whole percent, so this is up to 0.99 below the truth.
+	 */
+	public int getRunEnergy() {
+		return this.client.runenergy;
+	}
 }
