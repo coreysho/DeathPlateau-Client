@@ -14,7 +14,7 @@ package jagex2.client.plugin.builtin;
  * (maxrange, or wanderrange + 2, wanderrange being 5 where the config does not say). Size is
  * the npc's own, so a big one's timer covers the tiles it will stand on.
  *
- * 2776 npcs, 12694 spawns.
+ * 2782 npcs, 12700 spawns.
  *
  * LEFT OUT:
  * - mmsnailround_red+black (1228): placed on the map, but no npc config or pack name
@@ -2070,7 +2070,13 @@ final class NpcRespawns {
 		"2897 100 7 1 3271,3158,0", // agrith_reen_alkharid, default respawn
 		"2898 100 7 1 3483,3093,0", // agrith_reen_uzer, default respawn
 		"2901 100 7 1 3483,3090,0", // agrith_badden_uzer, default respawn
+		"2904 100 2 1 2724,4900,0", // agrith_denath, default respawn
+		"2906 100 2 1 2720,4900,0", // agrith_eric, default respawn
 		"2908 100 7 1 2721,4910,0", // agrith_dave_at_portal, default respawn
+		"2911 100 2 1 2722,4902,0", // agrith_matthew, default respawn
+		"2913 100 2 1 2720,4898,0", // agrith_jennifer, default respawn
+		"2915 100 2 1 2724,4898,0", // agrith_tanya, default respawn
+		"2917 100 2 1 2722,4896,0", // agrith_patrick, default respawn
 		"2920 100 7 3 3472,3086,0 3475,3100,0 3482,3084,0 3489,3102,0", // agrith_sandstorm, default respawn
 		"2922 100 7 1 2723,4897,0", // agrith_dave_in_passage, default respawn
 		"2932 100 7 1 2437,3347,0", // makinghistory_jorral, default respawn
