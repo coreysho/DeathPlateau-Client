@@ -133,7 +133,8 @@ public final class PluginManager {
 		// Wars, Random Events and Player-owned house.
 		"jagex2.client.plugin.builtin.BarrowsPlugin",
 		"jagex2.client.plugin.builtin.GodWarsPlugin",
-		"jagex2.client.plugin.builtin.RandomEventsPlugin"
+		"jagex2.client.plugin.builtin.RandomEventsPlugin",
+		"jagex2.client.plugin.builtin.PohPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */

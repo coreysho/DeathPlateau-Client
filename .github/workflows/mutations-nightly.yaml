@@ -155,6 +155,7 @@ jobs:
           - barrows
           - godwars
           - randomevents
+          - poh
           - launcherheap
           - keydiagnostics
     steps:

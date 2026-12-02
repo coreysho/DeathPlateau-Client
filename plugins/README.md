@@ -1216,6 +1216,7 @@ are small enough that a jar of their own would be more ceremony than code:
 | Animation Smoothing | no | RuneLite's: players, npcs, animated scenery and interface models such as the chat heads move between the frames of an animation instead of jumping from one to the next, each with a switch of its own. |
 | God Wars | no | The altar's ten-minute cooldown on the info box row, /40 after each count on the dungeon's own killcount panel, and which gods' followers leave you alone in what you are wearing. |
 | Random events | no | RuneLite's: a notification when a random event is for you or takes you away, and other players' random events moved to the bottom of the menu. |
+| Player-owned house | no | RuneLite's, in words rather than icons: where each portal goes, the exit, the altar with what it pays, the glory and lectern, and which burners, torches and fireplaces are lit. |
 
 The first five were client features and are on because turning them off would change what
 existing players see. The other six are additions and start off: an addition that turns itself
