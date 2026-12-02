@@ -247,7 +247,8 @@ public class PluginSystemTest {
 		check(enabled(manager, "ground-items"), "Ground items is on by default, as it was");
 		check(enabled(manager, "anti-drag"), "Anti-drag is on by default, as it was");
 		check(enabled(manager, "xp-drops"), "XP drops is on by default, as it was");
-		check(enabled(manager, "barrows-doors"), "Barrows doors is on by default, as it was");
+		check(enabled(manager, "barrows-doors"),
+			"Barrows (Barrows doors, under its old key) is on by default, as it was");
 		check(enabled(manager, "menu-swapper"), "Left-click swaps is on by default, as it was");
 
 		// The cog in the plugin list is drawn from hasSettings(), which is a LIST OR SETTINGS -
@@ -263,7 +264,8 @@ public class PluginSystemTest {
 		check(!entry(manager, "menu-swapper").getConfig().getItems().isEmpty(),
 			"...from settings of its own now, as well as its list");
 		check(entry(manager, "xp-drops").hasSettings(), "XP drops has a page from its settings");
-		check(!entry(manager, "barrows-doors").hasSettings(),
+		// Boss timers, since Barrows doors became Barrows and gained settings of its own.
+		check(!entry(manager, "bosstimers").hasSettings(),
 			"a plugin with neither has no page, and no cog");
 
 		ListOnlyPlugin listOnly = new ListOnlyPlugin();

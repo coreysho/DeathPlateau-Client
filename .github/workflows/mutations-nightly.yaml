@@ -152,6 +152,10 @@ jobs:
           - chatfilter
           - chatcolor
           - animationsmoothing
+          - barrows
+          - godwars
+          - randomevents
+          - poh
           - launcherheap
           - keydiagnostics
           - groundmarkers

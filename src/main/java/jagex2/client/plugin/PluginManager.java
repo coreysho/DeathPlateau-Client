@@ -59,7 +59,6 @@ public final class PluginManager {
 	private static final String[] BUILT_IN = {
 		"jagex2.client.plugin.builtin.AntiDragPlugin",
 		"jagex2.client.plugin.builtin.XpDropsPlugin",
-		"jagex2.client.plugin.builtin.BarrowsDoorsPlugin",
 		"jagex2.client.plugin.builtin.MenuSwapperPlugin",
 		"jagex2.client.plugin.builtin.GroundItemsPlugin",
 		"jagex2.client.plugin.builtin.BoostsPlugin",
@@ -136,7 +135,13 @@ public final class PluginManager {
 		"jagex2.client.plugin.builtin.GroundMarkersPlugin",
 		"jagex2.client.plugin.builtin.ObjectMarkersPlugin",
 		"jagex2.client.plugin.builtin.PlayerIndicatorsPlugin",
-		"jagex2.client.plugin.builtin.EntityHiderPlugin"
+		"jagex2.client.plugin.builtin.EntityHiderPlugin",
+		// Areas round: RuneLite's Barrows (which took over the Barrows doors row and its key), God
+		// Wars, Random Events and Player-owned house.
+		"jagex2.client.plugin.builtin.BarrowsPlugin",
+		"jagex2.client.plugin.builtin.GodWarsPlugin",
+		"jagex2.client.plugin.builtin.RandomEventsPlugin",
+		"jagex2.client.plugin.builtin.PohPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */

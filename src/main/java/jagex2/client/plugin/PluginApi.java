@@ -283,6 +283,12 @@ package jagex2.client.plugin;
  *     <li>{@link EntityHider} and {@code Plugin.setEntityHider}: players, npcs (your pet and other
  *         people's told apart) and projectiles the client neither draws - in either renderer -
  *         nor lets the mouse find. On this screen only; nothing is sent.</li>
+ *     <li>{@code ctx.getRunEnergy} (Item stats round): run energy as the orb shows it, 0 to 100,
+ *         for what an energy potion would restore.</li>
+ *     <li>{@code ctx.getNpcsFacingYou}, {@code ctx.getMenuNpcId}, {@code ctx.getMenuNpcFacing} and
+ *         the {@code FACING_*} constants (Areas round): whom an npc is facing, read from the
+ *         face-entity the server already sends with every npc - how Random events tells your
+ *         event from someone else's.</li>
  *     </ul></dd>
  * </dl>
  */

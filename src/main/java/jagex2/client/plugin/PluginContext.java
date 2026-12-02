@@ -2792,5 +2792,117 @@ public final class PluginContext {
 	 */
 	public int getRunEnergy() {
 		return this.client.runenergy;
+
+	// ------------------------------------------------------------------ Areas round: whom an npc faces
+
+	/*
+	 * WHO AN NPC IS LOOKING AT, which is the server's own word for whose business it is.
+	 *
+	 * Added for Random Events. A random event npc is spawned beside one player and set to follow
+	 * them (npc_setmode(playerfollow), "macro events" in the content), and the engine says so on
+	 * the wire: its FACE_ENTITY mask names that player for as long as it is theirs (Engine-TS
+	 * PathingEntity.setFaceEntity). The client keeps the number to turn the model (field1156: an
+	 * npc index below 32768, a player's slot plus 32768 above it) and that is all this reads -
+	 * which is also exactly RuneLite's test, npc.getInteracting() == the local player.
+	 *
+	 * A READ OF WHAT IS DRAWN. Every player near the npc is sent the same mask and sees the npc
+	 * turn to face its target, so this says nothing the screen does not.
+	 */
+
+	/** {@link #getMenuNpcFacing}: the npc faces nothing in particular. */
+	public static final int FACING_NOBODY = 0;
+	/** {@link #getMenuNpcFacing}: the npc faces the player running this client. */
+	public static final int FACING_YOU = 1;
+	/** {@link #getMenuNpcFacing}: the npc faces some other player. */
+	public static final int FACING_ANOTHER_PLAYER = 2;
+	/** {@link #getMenuNpcFacing}: the npc faces another npc. */
+	public static final int FACING_AN_NPC = 3;
+
+	/**
+	 * The npcs in the scene that are facing you, nearest first - each one built as
+	 * {@link #getNpcs()} builds it. A monster fighting you is among them, and so is anything that
+	 * has come to talk.
+	 */
+	public List<Actor> getNpcsFacingYou() {
+		List<Actor> actors = new ArrayList<Actor>();
+		if (Client.localPlayer == null) {
+			return actors;
+		}
+		for (int n = 0; n < this.client.npcCount; n++) {
+			int id = this.client.npcIds[n];
+			if (id < 0 || id >= this.client.npcs.length) {
+				continue;
+			}
+			ClientNpc npc = this.client.npcs[id];
+			if (npc == null || !npc.method351() || npc.field1370 == null || !inScene(npc.field1157, npc.field1158)) {
+				continue;
+			}
+			if (this.facing(npc.field1156) != FACING_YOU) {
+				continue;
+			}
+			// Built as getNpcs builds one: the child's words, the shell's id, the last health bar.
+			NpcType shown = shown(npc.field1370);
+			int health = npc.field1144 > 0 ? npc.field1143 : -1;
+			int maxHealth = npc.field1144 > 0 ? npc.field1144 : -1;
+			actors.add(new Actor(shown.field1455, shown.field1442, (int) npc.field1370.field1431, npc.field1157,
+				npc.field1158, npc.field1148, false, health, maxHealth));
+		}
+		sortByDistanceFromPlayer(actors);
+		return actors;
+	}
+
+	/**
+	 * The config id of the npc a menu row is about, or -1 for a row about anything else. The same
+	 * id {@link #getNpcs()} and MenuOptionClicked report, read off the row the way the client
+	 * reads it when the row is clicked (Client.resolveMenuTarget), so the two cannot disagree.
+	 */
+	public int getMenuNpcId(int index) {
+		ClientNpc npc = this.menuNpc(index);
+		return npc == null ? -1 : (int) npc.field1370.field1431;
+	}
+
+	/**
+	 * Whom the npc a menu row is about is facing: {@link #FACING_YOU}, {@link
+	 * #FACING_ANOTHER_PLAYER}, {@link #FACING_AN_NPC} or {@link #FACING_NOBODY} - the last also for a
+	 * row that is not about an npc at all.
+	 */
+	public int getMenuNpcFacing(int index) {
+		ClientNpc npc = this.menuNpc(index);
+		return npc == null ? FACING_NOBODY : this.facing(npc.field1156);
+	}
+
+	/** The npc a menu row acts on, or null. paramA is its index into npcs[] for every npc row. */
+	private ClientNpc menuNpc(int index) {
+		if (index < 0 || index >= this.client.menuSize) {
+			return null;
+		}
+		int action = this.client.menuAction[index];
+		// An npc that outlevels you has its row's action raised by 2000 when the menu is built, and
+		// the client takes it off again before it resolves the click.
+		if (action >= 2000) {
+			action -= 2000;
+		}
+		int paramA = this.client.menuParamA[index];
+		jagex2.client.plugin.event.MenuOptionClicked.Target target = this.client.resolveMenuTarget(action, paramA,
+			this.client.menuParamB[index], this.client.menuParamC[index]);
+		if (!target.is(jagex2.client.plugin.event.MenuOptionClicked.Target.NPC) || paramA < 0
+			|| paramA >= this.client.npcs.length) {
+			return null;
+		}
+		ClientNpc npc = this.client.npcs[paramA];
+		return npc == null || npc.field1370 == null ? null : npc;
+	}
+
+	/** What a FACE_ENTITY value points at, from this client's side. See the note above. */
+	private int facing(int entity) {
+		if (entity < 0) {
+			return FACING_NOBODY;
+		}
+		if (entity < 32768) {
+			return FACING_AN_NPC;
+		}
+		// Client.java's own reading of the same field: a player slot plus 32768, and the local
+		// player is the one whose slot the login packet gave as localPid.
+		return entity - 32768 == this.client.localPid ? FACING_YOU : FACING_ANOTHER_PLAYER;
 	}
 }
