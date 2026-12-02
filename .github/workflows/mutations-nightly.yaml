@@ -158,6 +158,7 @@ jobs:
           - objectmarkers
           - playerindicators
           - entityhider
+          - itemstats
     steps:
     - uses: actions/checkout@v7
       with:

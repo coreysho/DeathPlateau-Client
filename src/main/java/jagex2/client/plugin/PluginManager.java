@@ -125,6 +125,8 @@ public final class PluginManager {
 		"jagex2.client.plugin.builtin.ChatColorPlugin",
 		// Animation round: RuneLite's Animation Smoothing.
 		"jagex2.client.plugin.builtin.AnimationSmoothingPlugin",
+		// Item stats round: RuneLite's Item Stats.
+		"jagex2.client.plugin.builtin.ItemStatsPlugin",
 		// In src/gpu/java with LWJGL (DeathPlateau-Bugs#131). Loaded by name like the rest, so a build
 		// without it - every test runner that compiles src/main/java alone - just has no GPU row.
 		"jagex2.client.plugin.builtin.GpuPlugin",
