@@ -205,7 +205,10 @@ public class ItemStatsTest {
 			"an energy potion restores 1000 hundredths, 10%");
 		check(ItemStats.steps(KEBAB) == null, "a kebab, whose effect is a random roll, is not in the table");
 		check(ItemStats.steps(ANTIPOISON) == null, "an antipoison, which changes no stat, is not either");
-		check(ItemStats.steps(POTATO) == null, "nor a potato, which the content eats through the table with no row");
+		// A potato healed nothing until content's consumables fix (DeathPlateau-Content#203, 2 Dec 2026)
+		// gave it, the onion and the chopped bowls rows in the consume table; it now heals 1.
+		check(java.util.Arrays.equals(ItemStats.steps(POTATO), new int[] { ItemStats.HEAL, HITPOINTS, 1, 0 }),
+			"a raw potato heals 1 hitpoint, as the content has it since its consumables fix");
 		check(ItemStats.steps(RUNE_SCIMITAR) == null, "a scimitar is not food");
 
 		// obj configs
