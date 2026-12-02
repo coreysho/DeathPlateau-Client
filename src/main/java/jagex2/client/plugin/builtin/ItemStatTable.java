@@ -25,35 +25,35 @@ package jagex2.client.plugin.builtin;
  * - chinacup_of_nettletea_milky: consume_effect_nettle_tea also calls healenergy outside the table, which is not shown
  *
  * LEFT OUT (an Eat or Drink option whose effect is not a consume_table row):
- * - 3doseantipoison: Drink goes to consume_effect_antipoison (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2:1), not the consume table
- * - 2doseantipoison: Drink goes to consume_effect_antipoison (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2:1), not the consume table
- * - 1doseantipoison: Drink goes to consume_effect_antipoison (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2:1), not the consume table
- * - 3dose2antipoison: Drink goes to consume_effect_super_antipoison (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2:13), not the consume table
- * - 2dose2antipoison: Drink goes to consume_effect_super_antipoison (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2:13), not the consume table
- * - 1dose2antipoison: Drink goes to consume_effect_super_antipoison (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2:13), not the consume table
- * - poison_chalice: Drink goes to consume_effect_poison_chalice (scripts/player/scripts/consumption/effects/scripts/poison_chalice.rs2:1), not the consume table
+ * - 3doseantipoison: Drink goes to consume_effect_antipoison (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
+ * - 2doseantipoison: Drink goes to consume_effect_antipoison (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
+ * - 1doseantipoison: Drink goes to consume_effect_antipoison (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
+ * - 3dose2antipoison: Drink goes to consume_effect_super_antipoison (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
+ * - 2dose2antipoison: Drink goes to consume_effect_super_antipoison (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
+ * - 1dose2antipoison: Drink goes to consume_effect_super_antipoison (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
+ * - poison_chalice: Drink goes to consume_effect_poison_chalice (scripts/player/scripts/consumption/effects/scripts/poison_chalice.rs2), not the consume table
  * - edible_seaweed: reaches the consume table through consume_effect_stat but has no row in it, so it changes no stat
- * - macro_triffidfruit: Eat goes to consume_effect_strange_fruit (scripts/player/scripts/consumption/effects/scripts/strange_fruit.rs2:1), not the consume table
- * - bravery_pot: Drink goes to [opheld1,bravery_pot] (scripts/quests/quest_legends/scripts/quest_legends.rs2:1457), not the consume table
- * - cadava: Drink goes to [opheld2,cadava] (scripts/quests/quest_romeojuliet/scripts/quest_romeojuliet.rs2:20), not the consume table
- * - blamish_oil: Drink goes to [opheld1,blamish_oil] (scripts/quests/quest_hero/scripts/objs/oily_fishing_rod.rs2:1), not the consume table
+ * - macro_triffidfruit: Eat goes to consume_effect_strange_fruit (scripts/player/scripts/consumption/effects/scripts/strange_fruit.rs2), not the consume table
+ * - bravery_pot: Drink goes to [opheld1,bravery_pot] (scripts/quests/quest_legends/scripts/quest_legends.rs2), not the consume table
+ * - cadava: Drink goes to [opheld2,cadava] (scripts/quests/quest_romeojuliet/scripts/quest_romeojuliet.rs2), not the consume table
+ * - blamish_oil: Drink goes to [opheld1,blamish_oil] (scripts/quests/quest_hero/scripts/objs/oily_fishing_rod.rs2), not the consume table
  * - bowl_tomato: reaches the consume table through consume_effect_stat but has no row in it, so it changes no stat
  * - bowl_onion: reaches the consume table through consume_effect_stat but has no row in it, so it changes no stat
  * - bowl_oniontomato: reaches the consume table through consume_effect_stat but has no row in it, so it changes no stat
- * - ugthanki_kebab_bad: has a consume_table row, but Eat goes to consume_effect_ugthanki_kebab_bad (scripts/player/scripts/consumption/effects/scripts/ugthanki_kebab_bad.rs2:1), which never reads it
+ * - ugthanki_kebab_bad: has a consume_table row, but Eat goes to consume_effect_ugthanki_kebab_bad (scripts/player/scripts/consumption/effects/scripts/ugthanki_kebab_bad.rs2), which never reads it
  * - potato: reaches the consume table through consume_effect_stat but has no row in it, so it changes no stat
  * - onion: reaches the consume table through consume_effect_stat but has no row in it, so it changes no stat
- * - kebab: Eat goes to consume_effect_kebab (scripts/player/scripts/consumption/effects/scripts/kebab.rs2:1), not the consume table
- * - rottenapples: Eat goes to [opheld1,rottenapples] (scripts/player/scripts/consumption/consume.rs2:7), not the consume table
- * - pineapple: Eat goes to [opheld1,pineapple] (scripts/player/scripts/consumption/consume.rs2:10), not the consume table
- * - rockcake: Eat goes to [opheld2,rockcake] (scripts/quests/quest_itwatchtower/scripts/quest_itwatchtower.rs2:339), not the consume table
- * - nightshade: Eat goes to [opheld2,nightshade] (scripts/player/scripts/consumption/nightshade.rs2:1), not the consume table
- * - 4doseantipoison: Drink goes to consume_effect_antipoison (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2:1), not the consume table
- * - 4dose2antipoison: Drink goes to consume_effect_super_antipoison (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2:13), not the consume table
- * - 4dose1antidragon: Drink goes to consume_effect_antidragon (scripts/player/scripts/consumption/effects/scripts/anti_fire.rs2:1), not the consume table
- * - 3dose1antidragon: Drink goes to consume_effect_antidragon (scripts/player/scripts/consumption/effects/scripts/anti_fire.rs2:1), not the consume table
- * - 2dose1antidragon: Drink goes to consume_effect_antidragon (scripts/player/scripts/consumption/effects/scripts/anti_fire.rs2:1), not the consume table
- * - 1dose1antidragon: Drink goes to consume_effect_antidragon (scripts/player/scripts/consumption/effects/scripts/anti_fire.rs2:1), not the consume table
+ * - kebab: Eat goes to consume_effect_kebab (scripts/player/scripts/consumption/effects/scripts/kebab.rs2), not the consume table
+ * - rottenapples: Eat goes to [opheld1,rottenapples] (scripts/player/scripts/consumption/consume.rs2), not the consume table
+ * - pineapple: Eat goes to [opheld1,pineapple] (scripts/player/scripts/consumption/consume.rs2), not the consume table
+ * - rockcake: Eat goes to [opheld2,rockcake] (scripts/quests/quest_itwatchtower/scripts/quest_itwatchtower.rs2), not the consume table
+ * - nightshade: Eat goes to [opheld2,nightshade] (scripts/player/scripts/consumption/nightshade.rs2), not the consume table
+ * - 4doseantipoison: Drink goes to consume_effect_antipoison (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
+ * - 4dose2antipoison: Drink goes to consume_effect_super_antipoison (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
+ * - 4dose1antidragon: Drink goes to consume_effect_antidragon (scripts/player/scripts/consumption/effects/scripts/anti_fire.rs2), not the consume table
+ * - 3dose1antidragon: Drink goes to consume_effect_antidragon (scripts/player/scripts/consumption/effects/scripts/anti_fire.rs2), not the consume table
+ * - 2dose1antidragon: Drink goes to consume_effect_antidragon (scripts/player/scripts/consumption/effects/scripts/anti_fire.rs2), not the consume table
+ * - 1dose1antidragon: Drink goes to consume_effect_antidragon (scripts/player/scripts/consumption/effects/scripts/anti_fire.rs2), not the consume table
  * - easter_egg_2005_lightblue: its Eat option has no script
  * - easter_egg_2005_darkblue: its Eat option has no script
  * - easter_egg_2005_white: its Eat option has no script
@@ -61,20 +61,20 @@ package jagex2.client.plugin.builtin;
  * - easter_egg_2005_red: its Eat option has no script
  * - easter_egg_2005_green: its Eat option has no script
  * - easter_egg_2005_pink: its Eat option has no script
- * - golem_mushroom: Eat goes to [opheld1,golem_mushroom] (scripts/quests/quest_golem/scripts/quest_golem.rs2:102), not the consume table
- * - relicyms_balm4: Drink goes to consume_effect_relicym (scripts/player/scripts/consumption/effects/scripts/relicyms_balm.rs2:12), not the consume table
- * - relicyms_balm3: Drink goes to consume_effect_relicym (scripts/player/scripts/consumption/effects/scripts/relicyms_balm.rs2:12), not the consume table
- * - relicyms_balm2: Drink goes to consume_effect_relicym (scripts/player/scripts/consumption/effects/scripts/relicyms_balm.rs2:12), not the consume table
- * - relicyms_balm1: Drink goes to consume_effect_relicym (scripts/player/scripts/consumption/effects/scripts/relicyms_balm.rs2:12), not the consume table
- * - rotten_potato: Eat goes to [opheld2,rotten_potato] (scripts/general_use/scripts/item_ops_generated.rs2:191), not the consume table
+ * - golem_mushroom: Eat goes to [opheld1,golem_mushroom] (scripts/quests/quest_golem/scripts/quest_golem.rs2), not the consume table
+ * - relicyms_balm4: Drink goes to consume_effect_relicym (scripts/player/scripts/consumption/effects/scripts/relicyms_balm.rs2), not the consume table
+ * - relicyms_balm3: Drink goes to consume_effect_relicym (scripts/player/scripts/consumption/effects/scripts/relicyms_balm.rs2), not the consume table
+ * - relicyms_balm2: Drink goes to consume_effect_relicym (scripts/player/scripts/consumption/effects/scripts/relicyms_balm.rs2), not the consume table
+ * - relicyms_balm1: Drink goes to consume_effect_relicym (scripts/player/scripts/consumption/effects/scripts/relicyms_balm.rs2), not the consume table
+ * - rotten_potato: Eat goes to [opheld2,rotten_potato] (scripts/general_use/scripts/item_ops_generated.rs2), not the consume table
  * - antidote+4: reaches the consume table through consume_effect_stat but has no row in it, so it changes no stat
  * - antidote+3: reaches the consume table through consume_effect_stat but has no row in it, so it changes no stat
  * - antidote+2: reaches the consume table through consume_effect_stat but has no row in it, so it changes no stat
  * - antidote+1: reaches the consume table through consume_effect_stat but has no row in it, so it changes no stat
- * - antidote++4: Drink goes to consume_effect_antidote_pp (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2:35), not the consume table
- * - antidote++3: Drink goes to consume_effect_antidote_pp (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2:35), not the consume table
- * - antidote++2: Drink goes to consume_effect_antidote_pp (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2:35), not the consume table
- * - antidote++1: Drink goes to consume_effect_antidote_pp (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2:35), not the consume table
+ * - antidote++4: Drink goes to consume_effect_antidote_pp (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
+ * - antidote++3: Drink goes to consume_effect_antidote_pp (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
+ * - antidote++2: Drink goes to consume_effect_antidote_pp (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
+ * - antidote++1: Drink goes to consume_effect_antidote_pp (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
  * - evil_bob_cooked_fish_correct: its Eat option has no script
  * - evil_bob_cooked_fish_incorrect: its Eat option has no script
  * - potato_chilli+carne: its Eat option has no script
@@ -85,8 +85,8 @@ package jagex2.client.plugin.builtin;
  * - bowl_egg+tomato: its Eat option has no script
  * - bowl_mushroom+onion: its Eat option has no script
  * - bowl_tuna+sweetcorn: its Eat option has no script
- * - hundred_dwarf_hot_rockcake: Eat goes to [opheld1,hundred_dwarf_hot_rockcake] (scripts/quests/quest_100/scripts/hundred_dwarf.rs2:290), not the consume table
- * - hundred_dwarf_cool_rockcake: has a consume_table row, but Eat goes to [opheld1,hundred_dwarf_cool_rockcake] (scripts/quests/quest_100/scripts/hundred_dwarf.rs2:264), which never reads it
+ * - hundred_dwarf_hot_rockcake: Eat goes to [opheld1,hundred_dwarf_hot_rockcake] (scripts/quests/quest_100/scripts/hundred_dwarf.rs2), not the consume table
+ * - hundred_dwarf_cool_rockcake: has a consume_table row, but Eat goes to [opheld1,hundred_dwarf_cool_rockcake] (scripts/quests/quest_100/scripts/hundred_dwarf.rs2), which never reads it
  * - poh_beer: its Drink option has no script
  * - poh_asgarnian_ale: its Drink option has no script
  * - poh_greenmans_ale: its Drink option has no script
@@ -101,15 +101,15 @@ package jagex2.client.plugin.builtin;
  * - easter06_egg_05: its Eat option has no script
  * - easter06_egg_06: its Eat option has no script
  * - pest_field_ration: its Eat option has no script
- * - swan_monkfish: Eat goes to [opheld1,swan_monkfish] (scripts/quests/quest_swansong/scripts/quest_swansong.rs2:470), not the consume table
- * - antivenom4: Drink goes to consume_effect_antivenom (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2:51), not the consume table
- * - antivenom3: Drink goes to consume_effect_antivenom (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2:51), not the consume table
- * - antivenom2: Drink goes to consume_effect_antivenom (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2:51), not the consume table
- * - antivenom1: Drink goes to consume_effect_antivenom (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2:51), not the consume table
- * - antivenom+4: Drink goes to consume_effect_antivenom_plus (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2:63), not the consume table
- * - antivenom+3: Drink goes to consume_effect_antivenom_plus (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2:63), not the consume table
- * - antivenom+2: Drink goes to consume_effect_antivenom_plus (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2:63), not the consume table
- * - antivenom+1: Drink goes to consume_effect_antivenom_plus (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2:63), not the consume table
+ * - swan_monkfish: Eat goes to [opheld1,swan_monkfish] (scripts/quests/quest_swansong/scripts/quest_swansong.rs2), not the consume table
+ * - antivenom4: Drink goes to consume_effect_antivenom (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
+ * - antivenom3: Drink goes to consume_effect_antivenom (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
+ * - antivenom2: Drink goes to consume_effect_antivenom (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
+ * - antivenom1: Drink goes to consume_effect_antivenom (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
+ * - antivenom+4: Drink goes to consume_effect_antivenom_plus (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
+ * - antivenom+3: Drink goes to consume_effect_antivenom_plus (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
+ * - antivenom+2: Drink goes to consume_effect_antivenom_plus (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
+ * - antivenom+1: Drink goes to consume_effect_antivenom_plus (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
  */
 final class ItemStatTable {
 

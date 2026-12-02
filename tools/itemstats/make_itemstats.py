@@ -160,7 +160,7 @@ def read_consume_rows(content):
 
 
 def read_scripts(content):
-    """'[trigger,subject]' -> (body, file:line) for every script in the content."""
+    """'[trigger,subject]' -> (body, the file it is in) for every script in the content."""
     blocks = {}
     for root, _dirs, files in os.walk(os.path.join(content, 'scripts')):
         for name in files:
@@ -172,7 +172,9 @@ def read_scripts(content):
             for i, m in enumerate(heads):
                 body = text[m.end():heads[i + 1].start() if i + 1 < len(heads) else len(text)]
                 body = re.sub(r'//[^\n]*', '', body)
-                where = '%s:%d' % (rel(path, content), text.count('\n', 0, m.start()) + 1)
+                # The file and not the line: these only explain a LEFT OUT row, and a line number
+                # would fail the --check on every unrelated edit above it in a quest script.
+                where = rel(path, content)
                 blocks['[%s,%s]' % (m.group(1), m.group(2))] = (body, where)
     return blocks
 
