@@ -289,6 +289,9 @@ package jagex2.client.plugin;
  *         the {@code FACING_*} constants (Areas round): whom an npc is facing, read from the
  *         face-entity the server already sends with every npc - how Random events tells your
  *         event from someone else's.</li>
+ *     <li>{@code ctx.setWorldMapLayer} / {@code ctx.clearWorldMapLayer} with {@link WorldMapPoint}
+ *         (Map round): a named layer of points over the world map, each with a tooltip, replaced
+ *         whole; prefix the name with your plugin's key.</li>
  *     </ul></dd>
  * </dl>
  */

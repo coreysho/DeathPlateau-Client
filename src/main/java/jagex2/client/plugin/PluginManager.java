@@ -141,7 +141,9 @@ public final class PluginManager {
 		"jagex2.client.plugin.builtin.BarrowsPlugin",
 		"jagex2.client.plugin.builtin.GodWarsPlugin",
 		"jagex2.client.plugin.builtin.RandomEventsPlugin",
-		"jagex2.client.plugin.builtin.PohPlugin"
+		"jagex2.client.plugin.builtin.PohPlugin",
+		// Map round: RuneLite's World Map layers.
+		"jagex2.client.plugin.builtin.WorldMapPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */

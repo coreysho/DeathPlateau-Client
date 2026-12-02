@@ -12,6 +12,7 @@ import jagex2.client.plugin.PluginDescriptor;
 import jagex2.client.plugin.Subscribe;
 import jagex2.client.plugin.event.GameTick;
 import jagex2.client.plugin.event.MenuBuilt;
+import jagex2.client.plugin.event.NpcDespawned;
 import jagex2.client.plugin.event.SettingsMenuOpening;
 import jagex2.client.MenuSwaps;
 
@@ -139,6 +140,37 @@ public final class NpcIndicatorsPlugin extends Plugin {
 		description = "When one you named was not in the scene a moment ago")
 	public boolean notifyAppears = false;
 
+	// Map round: respawn timers, the setting RuneLite's NPC Indicators has. See NpcRespawnTimers.
+
+	/** The two values {@link #respawnFor} takes. */
+	static final String RESPAWN_MARKED = "Npcs I mark";
+	static final String RESPAWN_EVERY = "Every npc";
+
+	@ConfigItem(keyName = "respawnTimer", name = "Show when a killed npc will respawn",
+		description = "A countdown on the tile it comes back to")
+	public boolean respawnTimer = false;
+
+	/**
+	 * Marked npcs only, as RuneLite does it, or every npc that dies in view.
+	 *
+	 * EVERY NPC IS OFFERED because the case it is for - waiting on a slayer monster, or on the
+	 * one cow nobody else is killing - is often an npc nobody thought to mark, and the timers
+	 * only ever appear on tiles where something just died in front of you.
+	 */
+	@ConfigItem(keyName = "respawnFor", name = "Respawn timers for",
+		description = "Only the npcs on your list, or anything you see die",
+		choices = { RESPAWN_MARKED, RESPAWN_EVERY })
+	public String respawnFor = RESPAWN_MARKED;
+
+	/**
+	 * Made on first use: the table is twelve thousand spawns, and most players never turn it on.
+	 * Package-visible so NpcRespawnTest can hand it a table of its own.
+	 */
+	NpcRespawnTimers respawns;
+
+	/** The clock. A field so NpcRespawnTest can run the timers on a clock of its own. */
+	TimersPlugin.Clock respawnClock = new TimersPlugin.Clock();
+
 	protected void startUp() {
 		this.addOverlay(new Overlay() {
 
@@ -150,6 +182,22 @@ public final class NpcIndicatorsPlugin extends Plugin {
 				NpcIndicatorsPlugin.this.draw(g);
 			}
 		});
+		this.addOverlay(new Overlay() {
+
+			public int layer() {
+				return Overlay.LAYER_SCENE;
+			}
+
+			public void render(OverlayGraphics g) {
+				NpcIndicatorsPlugin.this.drawRespawns(g);
+			}
+		});
+	}
+
+	protected void shutDown() {
+		if (this.respawns != null) {
+			this.respawns.clear();
+		}
 	}
 
 	private void draw(OverlayGraphics g) {
@@ -584,5 +632,124 @@ public final class NpcIndicatorsPlugin extends Plugin {
 			return MIN_MAX_DRAWN;
 		}
 		return most > MAX_MAX_DRAWN ? MAX_MAX_DRAWN : most;
+	}
+
+	// ------------------------------------------------------------------ respawn timers
+
+	/** Whether a dead npc of this name gets a timer under the current settings. */
+	static boolean timesRespawn(String name, String terms, boolean on, String which) {
+		if (!on) {
+			return false;
+		}
+		return RESPAWN_EVERY.equals(which) || matches(name, terms);
+	}
+
+	/** The timers, made the first time anything asks. Package-visible for the test. */
+	NpcRespawnTimers respawns() {
+		if (this.respawns == null) {
+			this.respawns = new NpcRespawnTimers();
+		}
+		return this.respawns;
+	}
+
+	/**
+	 * An npc left the scene. If it died and is one the settings time, a timer starts on the spawn
+	 * it will come back to.
+	 *
+	 * THE PLANE IS THE PLAYER'S: the client is only sent the npcs on the floor it is standing on,
+	 * so anything that left its list left from there.
+	 */
+	@Subscribe
+	public void onNpcDespawned(NpcDespawned event) {
+		if (!timesRespawn(event.name, this.names, this.respawnTimer, this.respawnFor)) {
+			return;
+		}
+		this.respawns().onDespawn(event.npcId, event.name, event.dead,
+			this.ctx.sceneToWorldX(event.sceneTileX), this.ctx.sceneToWorldZ(event.sceneTileZ),
+			this.ctx.getPlane(), this.respawnClock.now());
+	}
+
+	/**
+	 * Every npc in view, checked against the timers once a tick: one back on its own tile a little
+	 * early - the engine's busy-world scaling - ends its timer rather than leaving it to run out
+	 * over the npc's head. A second handler rather than a line in onGameTick, which returns early
+	 * whenever "notify when a marked npc appears" is off.
+	 */
+	@Subscribe
+	public void onRespawnTick(GameTick event) {
+		if (this.respawns == null) {
+			return;
+		}
+		if (!this.respawnTimer) {
+			// Turned off: nothing is kept, so turning it back on does not show stale timers.
+			this.respawns.clear();
+			return;
+		}
+		if (!this.ctx.isLoggedIn()) {
+			return;
+		}
+		long now = this.respawnClock.now();
+		if (this.respawns.waiting(now).isEmpty()) {
+			return;
+		}
+		List<Actor> npcs = this.ctx.getNpcs();
+		int level = this.ctx.getPlane();
+		for (int i = 0; i < npcs.size(); i++) {
+			Actor npc = npcs.get(i);
+			this.respawns.onSeen(npc.npcId, this.ctx.sceneToWorldX(npc.sceneTileX),
+				this.ctx.sceneToWorldZ(npc.sceneTileZ), level, now);
+		}
+	}
+
+	/**
+	 * Each waiting spawn's tiles outlined, with how long is left written on them.
+	 *
+	 * IN THE NPC'S OWN MARKER COLOUR when it is a marked one, so a goblin marked red counts down
+	 * in red; in the plugin's colour otherwise. Only on the floor the player is on, and only
+	 * where the scene reaches - a timer for somewhere you have walked away from keeps counting
+	 * and is drawn again when you are back.
+	 */
+	void drawRespawns(OverlayGraphics g) {
+		if (this.respawns == null || !this.respawnTimer || !this.ctx.isLoggedIn()) {
+			return;
+		}
+		long now = this.respawnClock.now();
+		List<NpcRespawnTimers.Respawn> waiting = this.respawns.waiting(now);
+		int plane = this.ctx.getPlane();
+		int fallback = PluginConfig.parseColour(this.colour);
+		int thickness = borderFor(this.borderWidth);
+		for (int i = 0; i < waiting.size(); i++) {
+			NpcRespawnTimers.Respawn r = waiting.get(i);
+			if (r.level != plane) {
+				continue;
+			}
+			int sx = this.ctx.worldToSceneX(r.x);
+			int sz = this.ctx.worldToSceneZ(r.z);
+			if (!this.ctx.isInScene(sx, sz)) {
+				continue;
+			}
+			int colour = respawnColour(r.name, this.names, fallback);
+			for (int dx = 0; dx < r.size; dx++) {
+				for (int dz = 0; dz < r.size; dz++) {
+					TileIndicatorsPlugin.outlineTile(this.ctx, g, sx + dx, sz + dz, colour, thickness);
+				}
+			}
+			// The middle of what it will stand on, on the ground, as RuneLite writes it.
+			if (this.ctx.project(sx * 128 + r.size * 64, sz * 128 + r.size * 64, 0)) {
+				g.textCentredOutlined(this.ctx.getProjectedX(), this.ctx.getProjectedY(),
+					respawnText(r.remaining(now)), colour);
+			}
+		}
+	}
+
+	/** A marked npc's own colour, or the plugin's for one that is not on the list. */
+	static int respawnColour(String name, String terms, int fallback) {
+		int own = termColour(name, terms, fallback);
+		return own == 0 ? fallback : own;
+	}
+
+	/** "0:42", rounded up, so the last second reads 0:01 and not 0:00. */
+	static String respawnText(long remaining) {
+		return EffectTimers.text(remaining);
 	}
 }

@@ -163,6 +163,8 @@ jobs:
           - playerindicators
           - entityhider
           - itemstats
+          - npcrespawn
+          - worldmaplayers
     steps:
     - uses: actions/checkout@v7
       with:
