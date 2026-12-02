@@ -2782,6 +2782,7 @@ public final class PluginContext {
 			}
 		}
 		return true;
+	}
 
 	// ------------------------------------------------------------------ Item stats
 
@@ -2792,6 +2793,7 @@ public final class PluginContext {
 	 */
 	public int getRunEnergy() {
 		return this.client.runenergy;
+	}
 
 	// ------------------------------------------------------------------ Areas round: whom an npc faces
 
