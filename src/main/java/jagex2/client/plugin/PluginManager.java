@@ -59,7 +59,6 @@ public final class PluginManager {
 	private static final String[] BUILT_IN = {
 		"jagex2.client.plugin.builtin.AntiDragPlugin",
 		"jagex2.client.plugin.builtin.XpDropsPlugin",
-		"jagex2.client.plugin.builtin.BarrowsDoorsPlugin",
 		"jagex2.client.plugin.builtin.MenuSwapperPlugin",
 		"jagex2.client.plugin.builtin.GroundItemsPlugin",
 		"jagex2.client.plugin.builtin.BoostsPlugin",
@@ -129,7 +128,10 @@ public final class PluginManager {
 		// without it - every test runner that compiles src/main/java alone - just has no GPU row.
 		"jagex2.client.plugin.builtin.GpuPlugin",
 		// HD lighting on the GPU plugin's pipeline (DeathPlateau-Bugs#146), in src/gpu/java beside it.
-		"jagex2.client.plugin.builtin.HdPlugin"
+		"jagex2.client.plugin.builtin.HdPlugin",
+		// Areas round: RuneLite's Barrows (which took over the Barrows doors row and its key), God
+		// Wars, Random Events and Player-owned house.
+		"jagex2.client.plugin.builtin.BarrowsPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */

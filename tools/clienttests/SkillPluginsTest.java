@@ -481,7 +481,7 @@ public class SkillPluginsTest {
 		// built-in that needs the current one, and it is the only one that had the leak; stated
 		// across all eleven so the next plugin to reach for it has to come past this check.
 		String[] builtins = {
-			"AntiDragPlugin", "BarrowsDoorsPlugin", "GroundItemsPlugin", "IdleNotifierPlugin",
+			"AntiDragPlugin", "BarrowsPlugin", "GroundItemsPlugin", "IdleNotifierPlugin",
 			"MenuSwapperPlugin", "MouseHighlightPlugin", "NpcIndicatorsPlugin", "SkillsPlugin",
 			"TileIndicatorsPlugin", "XpDropsPlugin"
 		};

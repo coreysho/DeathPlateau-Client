@@ -152,6 +152,7 @@ jobs:
           - chatfilter
           - chatcolor
           - animationsmoothing
+          - barrows
           - launcherheap
           - keydiagnostics
     steps:

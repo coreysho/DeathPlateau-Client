@@ -523,10 +523,10 @@ two readings of `F3` would eventually differ by one — which is a hotkey that f
 indistinguishable from one that does nothing. It lives in `Hotkey` now, with no delegate left behind
 in either plugin.
 
-**Barrows doors has no settings, and that is the answer.** The green is the cache's own data that
-377 threw away — the unlocked form of each door ships with a recolour and a little extra light — so
-there is no drawn highlight to configure and no colour to expose. A setting there would be invented
-rather than configurable.
+**The Barrows door's green is one switch, and that is the answer.** It was the whole of Barrows
+doors before Barrows took that row over. The green is the cache's own data that 377 threw away —
+the unlocked form of each door ships with a recolour and a little extra light — so there is no
+drawn highlight to configure and no colour to expose: on or off, and nothing more.
 
 ### Boosts and the Idle notifier, in detail
 
@@ -1180,7 +1180,7 @@ are small enough that a jar of their own would be more ceremony than code:
 | Ground items | yes | Names and values over what is on the floor, with rules per item, value tiers you colour, notifications and beams. |
 | Left-click swaps | yes | Which option a left click performs, optionally colouring the row it promoted. |
 | XP drops | yes | Experience gained, in the top-right corner, with the colour, the motion, grouping, experience per hour and a level-up notification. |
-| Barrows doors | yes | Highlights the door that opens. |
+| Barrows | yes | RuneLite's Barrows Brothers: brothers slain and the reward potential, which brother is in the tunnel, each grave named over its mound and sarcophagus, the prayer drain's countdown, the door puzzle's answer outlined and the chest's worth in chat. Took over Barrows doors, whose green on the opening door is a setting here. |
 | Boosts | no | Which stats are boosted or drained, by how much, in your colours, with a notice when one wears off. |
 | Skills | no | Levels, true levels past 99, combat level, experience to the next level, in the order you choose. |
 | Idle notifier | no | Says when you stop gaining experience, optionally in one skill only, once or repeating. |
