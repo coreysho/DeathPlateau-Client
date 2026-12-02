@@ -153,6 +153,7 @@ jobs:
           - chatcolor
           - animationsmoothing
           - barrows
+          - godwars
           - launcherheap
           - keydiagnostics
     steps:
