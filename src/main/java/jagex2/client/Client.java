@@ -971,7 +971,13 @@ public class Client extends GameShell implements PixMap.Target {
 				n++;
 			}
 		}
-		if (n == 0) {
+		// BARE GROUND IS ASKED ABOUT TOO (Markers round): Ground markers' "Mark tile" is a row about
+		// the tile under the cursor, which has no target of its own - only "Walk here". The plugins
+		// still decide: if none adds a row, size stays 1 below and the real menu opens untouched,
+		// exactly as before. Rows 1 and up of the real menu are still in place while the plugins
+		// are asked (only Cancel's slot is rewritten first), which is what PluginContext's
+		// getMenuTarget reads for Object markers.
+		if (n == 0 && !hasWalk) {
 			return false;
 		}
 		this.menuOption[0] = "Cancel";
@@ -8994,6 +9000,8 @@ public class Client extends GameShell implements PixMap.Target {
 	@ObfuscatedName("client.L(I)V")
 	public void drawScene() {
 		this.sceneCycle++;
+		// Entity hider (Markers round): asked once a frame, before anything is put in the scene.
+		this.hidingEntities = this.plugins != null && this.plugins.refreshEntityHiders();
 		this.pushNpcs(true);
 		this.pushPlayers(true);
 		this.pushNpcs(false);
@@ -9121,6 +9129,58 @@ public class Client extends GameShell implements PixMap.Target {
 	/** How many npcs have been dropped for sitting outside the 104x104 scene. */
 	private static int offScene = 0;
 
+	// ---- Entity hider (Markers round): players, npcs and projectiles a plugin asked not to be drawn.
+	//
+	// ANSWERED WHERE EACH IS PUT IN THE SCENE, so a hidden one is never in the scene at all. That is
+	// the one place both renderers and the mouse agree on: GpuScene draws what the scene holds, and
+	// the software pass that picks - which is what builds an npc's or a player's right-click rows -
+	// only picks what it draws. Hiding it anywhere later would leave one of the three seeing it: a
+	// player the GPU did not draw but the click still attacked, or the other way round.
+	//
+	// Asked once a frame in drawScene (refreshEntityHiders), and when nothing is hiding anything
+	// every check below is one boolean. The words, hitsplats and health bar over a thing are asked
+	// separately (overhead = true) in draw2DEntityElements, because "hide the people, keep my own
+	// hitsplats" is a thing players set.
+
+	/** Whether a running plugin hides anything this frame; set at the top of drawScene. */
+	private boolean hidingEntities;
+
+	private boolean hiddenPlayer(ClientPlayer player, boolean overhead) {
+		return this.hidingEntities && player != null
+			&& this.plugins.hidesPlayer(player.name, player == localPlayer, overhead);
+	}
+
+	/**
+	 * An npc, by its index in npcs[] - which is what says whether it is YOUR pet: the server keeps
+	 * that in the follower slot, and followerNpcIndex is the index it names. Somebody else's pet is
+	 * any other npc whose config says follower=yes. The name is the one the player sees, a
+	 * multinpc's child's rather than the shell's "null", the way PluginContext.getNpcs reports it.
+	 */
+	private boolean hiddenNpc(int index, ClientNpc npc, boolean overhead) {
+		if (!this.hidingEntities || npc == null || npc.field1370 == null) {
+			return false;
+		}
+		NpcType type = npc.field1370;
+		NpcType shown = type.field1425 != null ? type.method476() : type;
+		if (shown == null) {
+			shown = type;
+		}
+		boolean yours = index >= 0 && index == this.followerNpcIndex;
+		boolean someones = !yours && (type.follower || shown.follower);
+		return this.plugins.hidesNpc((int) type.field1431, shown.field1455, yours, someones, overhead);
+	}
+
+	/** For draw2DEntityElements: npcIndex is -1 for a player. */
+	private boolean hiddenOverhead(ClientEntity entity, int npcIndex) {
+		if (!this.hidingEntities) {
+			return false;
+		}
+		if (entity instanceof ClientPlayer) {
+			return this.hiddenPlayer((ClientPlayer) entity, true);
+		}
+		return entity instanceof ClientNpc && this.hiddenNpc(npcIndex, (ClientNpc) entity, true);
+	}
+
 
 
 
@@ -9129,7 +9189,8 @@ public class Client extends GameShell implements PixMap.Target {
 		for (int var4 = 0; var4 < this.npcCount; var4++) {
 			ClientNpc var5 = this.npcs[this.npcIds[var4]];
 			int var6 = (this.npcIds[var4] << 14) + 536870912;
-			if (var5 != null && var5.method351() && var5.field1370.field1447 == arg1 && var5.field1370.method473()) {
+			if (var5 != null && var5.method351() && var5.field1370.field1447 == arg1 && var5.field1370.method473()
+				&& !this.hiddenNpc(this.npcIds[var4], var5, false)) {
 				int var7 = var5.field1157 >> 7;
 				int var8 = var5.field1158 >> 7;
 				// THE NPC EXISTS BUT IS NOT PUT IN THE SCENE, which is the last way one can be absent
@@ -9180,7 +9241,7 @@ public class Client extends GameShell implements PixMap.Target {
 				var5 = this.players[this.playerIds[var4]];
 				var6 = this.playerIds[var4] << 14;
 			}
-			if (var5 != null && var5.method351()) {
+			if (var5 != null && var5.method351() && !this.hiddenPlayer(var5, false)) {
 				var5.field1685 = false;
 				if ((lowMem && this.playerCount > 50 || this.playerCount > 200) && !arg1 && var5.field1181 == var5.field1135) {
 					var5.field1685 = true;
@@ -9244,7 +9305,10 @@ public class Client extends GameShell implements PixMap.Target {
 				// projectile at all (tools/clienttests/run_projectilespantest.py: 194k frames, no wall moved,
 				// against 30k that moved at 60). A projectile is small; the cost is at most a sliver of dart
 				// overdrawn by a wall on the next tile for a frame.
-				this.scene.method285(-1, var2, (int) var2.field976, (int) var2.field978, false, 0, this.currentLevel, 0, (int) var2.field977, var2.field983);
+				// Entity hider: still moved above, so one shown again mid-flight is where it should be.
+				if (!this.hidingEntities || !this.plugins.hidesProjectiles()) {
+					this.scene.method285(-1, var2, (int) var2.field976, (int) var2.field978, false, 0, this.currentLevel, 0, (int) var2.field977, var2.field983);
+				}
 			}
 			var2 = (ClientProj) this.projectiles.next();
 		}
@@ -9442,7 +9506,7 @@ public class Client extends GameShell implements PixMap.Target {
 			} else {
 				var19 = this.npcs[this.npcIds[var2 - this.playerCount]];
 			}
-			if (var19 != null && var19.method351()) {
+			if (var19 != null && var19.method351() && !this.hiddenOverhead(var19, var2 < this.playerCount ? -1 : this.npcIds[var2 - this.playerCount])) {
 				if (var19 instanceof ClientNpc) {
 					NpcType var20 = ((ClientNpc) var19).field1370;
 					if (var20.field1425 != null) {
@@ -16606,6 +16670,13 @@ public class Client extends GameShell implements PixMap.Target {
 					this.drawOnMinimap(var26, this.imageMapdot2, var25);
 				}
 			}
+		}
+		// Plugin overlays on the minimap (Markers round): over the game's own dots, so a marked
+		// player's dot can be coloured over the white one, and under the hint arrow, the flag and
+		// your own dot. In the minimap's coordinates; PluginContext.projectMinimap gives them.
+		if (this.plugins != null) {
+			this.plugins.renderOverlays(this.areaMapback.width, this.areaMapback.height,
+				jagex2.client.plugin.Overlay.LAYER_MINIMAP);
 		}
 		if (this.hintType != 0 && loopCycle % 20 < 10) {
 			if (this.hintType == 1 && this.hintNpc >= 0 && this.hintNpc < this.npcs.length) {

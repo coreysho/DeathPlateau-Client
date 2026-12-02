@@ -2522,4 +2522,265 @@ public final class PluginContext {
 	public boolean isInterpolateWidgetAnimations() {
 		return jagex2.dash3d.Model.smoothWidgets;
 	}
+
+	// ------------------------------------------------------------------ level 20: the Markers round
+
+	/**
+	 * What a row of the menu as it stands is about - an npc, a loc, a player, an item - worked out
+	 * the way {@link jagex2.client.plugin.event.MenuOptionClicked#target} is, or a NONE target out
+	 * of range.
+	 *
+	 * For a {@link jagex2.client.plugin.event.SettingsMenuOpening} handler that needs more than the
+	 * name and verb its targets carry: Object markers keys a loc by its id and the tile it stands
+	 * on, which only the row's own parameters hold. The client asks the plugins about the settings
+	 * menu while the real rows are still in place (only Cancel's slot is rewritten first), so walking
+	 * 1 to {@link #getMenuSize()} - 1 there reads what was under the cursor.
+	 */
+	public jagex2.client.plugin.event.MenuOptionClicked.Target getMenuTarget(int index) {
+		if (index < 0 || index >= this.client.menuSize) {
+			return new jagex2.client.plugin.event.MenuOptionClicked.Target(
+				jagex2.client.plugin.event.MenuOptionClicked.Target.NONE, -1, 0, -1, -1);
+		}
+		int action = this.client.menuAction[index];
+		// The 2000 is the client's "this npc outlevels you" offset, taken off as the click path does.
+		return this.client.resolveMenuTarget(action >= 2000 ? action - 2000 : action,
+			this.client.menuParamA[index], this.client.menuParamB[index], this.client.menuParamC[index]);
+	}
+
+	/**
+	 * The outline of a loc's model as the last frame drew it: the convex hull of its projected
+	 * vertices, as {x0, y0, x1, y1, ...} in viewport coordinates and ring order, or null when it
+	 * has no model, is not there any more, or is off screen. RuneLite's object hull.
+	 *
+	 * PROJECTED THE WAY THE SCENE PROJECTED IT - the model's own vertices, turned by the loc's own
+	 * angle and placed where the scene placed it, through the same camera as {@link #project} - so
+	 * it is the shape the software pass hit-tests a click against. Where the GPU plugin draws a model
+	 * somewhere else, this follows the click, which is the one that decides what gets clicked.
+	 *
+	 * A DIAGONAL WALL DECORATION is null: the scene draws those at a corner offset of its own, and
+	 * an outline in the wrong place is worse than the tile outline a plugin falls back to.
+	 *
+	 * Call it from a scene-layer overlay, after the scene is drawn. It walks a few hundred vertices
+	 * for an ordinary loc, so keep it to the locs that are actually marked.
+	 */
+	public int[] getLocHull(SceneLoc loc) {
+		if (loc == null || this.client.scene == null || !this.isInScene(loc.sceneTileX, loc.sceneTileZ)
+			|| loc.level < 0 || loc.level >= this.client.scene.field1018.length) {
+			return null;
+		}
+		jagex2.dash3d.Square square = this.client.scene.field1018[loc.level][loc.sceneTileX][loc.sceneTileZ];
+		if (square == null) {
+			return null;
+		}
+		Points points = new Points();
+		switch (loc.layer) {
+			case SceneLoc.LAYER_WALL: {
+				jagex2.dash3d.Wall wall = square.field1386;
+				if (wall == null || (wall.field1539 >> 14 & 0x7FFF) != loc.id) {
+					return null;
+				}
+				this.projectModel(wall.field1537, 0, wall.field1533, wall.field1532, wall.field1534, points);
+				this.projectModel(wall.field1538, 0, wall.field1533, wall.field1532, wall.field1534, points);
+				break;
+			}
+			case SceneLoc.LAYER_WALL_DECOR: {
+				jagex2.dash3d.Decor decor = square.field1387;
+				if (decor == null || (decor.field1412 >> 14 & 0x7FFF) != loc.id || (decor.field1409 & 0x300) != 0) {
+					return null;
+				}
+				this.projectModel(decor.field1411, decor.field1410, decor.field1407, decor.field1406, decor.field1408, points);
+				break;
+			}
+			case SceneLoc.LAYER_SCENERY: {
+				for (int i = 0; i < square.field1390; i++) {
+					jagex2.dash3d.Sprite sprite = square.field1391[i];
+					if (sprite != null && (sprite.field88 >> 29 & 0x3) == 2 && (sprite.field88 >> 14 & 0x7FFF) == loc.id
+						&& sprite.field82 == loc.sceneTileX && sprite.field84 == loc.sceneTileZ) {
+						this.projectModel(sprite.field80, sprite.field81, sprite.field78, sprite.field77, sprite.field79, points);
+						break;
+					}
+				}
+				break;
+			}
+			case SceneLoc.LAYER_GROUND_DECOR: {
+				jagex2.dash3d.GroundDecor decor = square.field1388;
+				if (decor == null || (decor.field1314 >> 14 & 0x7FFF) != loc.id) {
+					return null;
+				}
+				this.projectModel(decor.field1313, 0, decor.field1311, decor.field1310, decor.field1312, points);
+				break;
+			}
+			default:
+				return null;
+		}
+		return points.n < 3 ? null : convexHull(points.xs, points.ys, points.n);
+	}
+
+	/** Projected points, grown as a model's vertices are added. */
+	private static final class Points {
+
+		int[] xs = new int[64];
+		int[] ys = new int[64];
+		int n;
+
+		void add(int x, int y) {
+			if (this.n == this.xs.length) {
+				this.xs = java.util.Arrays.copyOf(this.xs, this.n * 2);
+				this.ys = java.util.Arrays.copyOf(this.ys, this.n * 2);
+			}
+			this.xs[this.n] = x;
+			this.ys[this.n] = y;
+			this.n++;
+		}
+	}
+
+	/**
+	 * Every vertex of one model, turned by `yaw` and placed at (x, y, z) in scene units, projected
+	 * and added to `out`.
+	 *
+	 * The arithmetic is Model.method381's, line for line, with the camera projectFromGround uses:
+	 * the loc's angle first, then the camera's yaw and pitch, then the perspective divide. A vertex
+	 * closer than the near plane (50) is left out, as the scene leaves it out.
+	 */
+	private void projectModel(jagex2.dash3d.ModelSource source, int yaw, int x, int y, int z, Points out) {
+		if (source == null) {
+			return;
+		}
+		jagex2.dash3d.Model model = source instanceof jagex2.dash3d.Model ? (jagex2.dash3d.Model) source : source.method239();
+		if (model == null || model.field1196 == null || model.field1197 == null || model.field1198 == null) {
+			return;
+		}
+		int camX = x - this.client.cameraX;
+		int camY = y - this.client.cameraY;
+		int camZ = z - this.client.cameraZ;
+		int pitchSin = jagex2.dash3d.Model.sinTable[this.client.cameraPitch & 0x7FF];
+		int pitchCos = jagex2.dash3d.Model.cosTable[this.client.cameraPitch & 0x7FF];
+		int yawSin = jagex2.dash3d.Model.sinTable[this.client.cameraYaw & 0x7FF];
+		int yawCos = jagex2.dash3d.Model.cosTable[this.client.cameraYaw & 0x7FF];
+		int locSin = yaw == 0 ? 0 : jagex2.dash3d.Model.sinTable[yaw & 0x7FF];
+		int locCos = yaw == 0 ? 0 : jagex2.dash3d.Model.cosTable[yaw & 0x7FF];
+		int n = Math.min(model.field1195, Math.min(model.field1196.length, Math.min(model.field1197.length, model.field1198.length)));
+		for (int i = 0; i < n; i++) {
+			int vx = model.field1196[i];
+			int vy = model.field1197[i];
+			int vz = model.field1198[i];
+			if (yaw != 0) {
+				int turned = locSin * vz + locCos * vx >> 16;
+				vz = locCos * vz - locSin * vx >> 16;
+				vx = turned;
+			}
+			int px = camX + vx;
+			int py = camY + vy;
+			int pz = camZ + vz;
+			int across = pz * yawSin + px * yawCos >> 16;
+			int ahead = pz * yawCos - px * yawSin >> 16;
+			int up = py * pitchCos - pitchSin * ahead >> 16;
+			int depth = py * pitchSin + pitchCos * ahead >> 16;
+			if (depth < 50) {
+				continue;
+			}
+			out.add(across * jagex2.graphics.Pix3D.zoom / depth + jagex2.graphics.Pix3D.centerX,
+				up * jagex2.graphics.Pix3D.zoom / depth + jagex2.graphics.Pix3D.centerY);
+		}
+	}
+
+	/**
+	 * The convex hull of n points, anticlockwise on screen, flattened to {x0, y0, x1, y1, ...}.
+	 * Andrew's monotone chain. Static and package-visible so it can be tested on points chosen to
+	 * break it - duplicates, a straight line, a single point - without a scene.
+	 */
+	static int[] convexHull(int[] xs, int[] ys, int n) {
+		if (n <= 0) {
+			return null;
+		}
+		long[] points = new long[n];
+		for (int i = 0; i < n; i++) {
+			// x in the high half and y in the low, both offset to be positive, so a plain sort is
+			// by x then y.
+			points[i] = ((long) (xs[i] + (1 << 30)) << 32) | (ys[i] + (1L << 30));
+		}
+		java.util.Arrays.sort(points);
+		int[] hx = new int[2 * n];
+		int[] hy = new int[2 * n];
+		int k = 0;
+		for (int pass = 0; pass < 2; pass++) {
+			int start = k;
+			for (int j = 0; j < n; j++) {
+				long p = points[pass == 0 ? j : n - 1 - j];
+				int px = (int) ((p >>> 32) - (1 << 30));
+				int py = (int) ((p & 0xFFFFFFFFL) - (1L << 30));
+				while (k >= start + 2 && cross(hx[k - 2], hy[k - 2], hx[k - 1], hy[k - 1], px, py) <= 0) {
+					k--;
+				}
+				hx[k] = px;
+				hy[k] = py;
+				k++;
+			}
+			k--; // the last point of each chain is the first of the other
+		}
+		if (k < 1) {
+			k = 1;
+		}
+		int[] out = new int[k * 2];
+		for (int i = 0; i < k; i++) {
+			out[i * 2] = hx[i];
+			out[i * 2 + 1] = hy[i];
+		}
+		return out;
+	}
+
+	private static long cross(int ox, int oy, int ax, int ay, int bx, int by) {
+		return (long) (ax - ox) * (by - oy) - (long) (ay - oy) * (bx - ox);
+	}
+
+	/**
+	 * Where a place in the scene is on the minimap, as {x, y} in the minimap panel's coordinates -
+	 * the ones a {@link Overlay#LAYER_MINIMAP} overlay draws in - or null when it is off the round
+	 * map, the map is blacked out, or there is no player to centre it on.
+	 *
+	 * Fine scene coordinates, 128 to a tile, as {@link #project} takes: a tile's middle is
+	 * tile * 128 + 64. The arithmetic is the client's own drawOnMinimap, so a dot here sits exactly
+	 * where the game would put its own dot for the same place - with the map's turn and zoom - and
+	 * the same 80-unit reach; a point is also refused unless the round map's hole surrounds it by
+	 * two pixels, so a small dot never lands on the frame around the map.
+	 */
+	public int[] projectMinimap(int sceneX, int sceneZ) {
+		ClientPlayer me = Client.localPlayer;
+		if (me == null || this.client.minimapType == 2) {
+			return null;
+		}
+		int dx = sceneX / 32 - me.field1157 / 32;
+		int dz = sceneZ / 32 - me.field1158 / 32;
+		if (dx * dx + dz * dz > 6400) {
+			return null;
+		}
+		int angle = this.client.orbitCameraYaw + this.client.macroMinimapAngle & 0x7FF;
+		int sin = jagex2.dash3d.Model.sinTable[angle] * 256 / (this.client.macroMinimapZoom + 256);
+		int cos = jagex2.dash3d.Model.cosTable[angle] * 256 / (this.client.macroMinimapZoom + 256);
+		int x = (dz * sin + dx * cos >> 16) + MINIMAP_CENTRE_X;
+		int y = MINIMAP_CENTRE_Y - (dz * cos - dx * sin >> 16);
+		return onMinimap(this.client.imageMapback, x, y) ? new int[] { x, y } : null;
+	}
+
+	/** Your own white dot's middle on the minimap panel: Client.drawMinimap's fillRect(3, 78, .., 3, 97). */
+	static final int MINIMAP_CENTRE_X = 98;
+	static final int MINIMAP_CENTRE_Y = 79;
+
+	/** Whether a point and the two pixels round it are all inside the round map's hole. */
+	static boolean onMinimap(jagex2.graphics.Pix8 mapback, int x, int y) {
+		if (mapback == null || mapback.pixels == null || mapback.wi <= 0) {
+			return false;
+		}
+		for (int dy = -2; dy <= 2; dy++) {
+			for (int dx = -2; dx <= 2; dx++) {
+				int px = x + dx;
+				int py = y + dy;
+				if (px < 0 || py < 0 || px >= mapback.wi || py >= mapback.hi
+					|| py * mapback.wi + px >= mapback.pixels.length || mapback.pixels[py * mapback.wi + px] != 0) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
 }

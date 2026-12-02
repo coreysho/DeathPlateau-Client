@@ -154,6 +154,10 @@ jobs:
           - animationsmoothing
           - launcherheap
           - keydiagnostics
+          - groundmarkers
+          - objectmarkers
+          - playerindicators
+          - entityhider
     steps:
     - uses: actions/checkout@v7
       with:

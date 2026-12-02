@@ -104,6 +104,18 @@ public abstract class Overlay {
 	public static final int LAYER_CHAT = 3;
 
 	/**
+	 * On the MINIMAP (Markers round: Ground markers and Player indicators), over the game's own
+	 * dots and under the flag, the hint arrow and your own white dot. In the minimap panel's own
+	 * coordinates, like the sidebar's and the chatbox's; {@link
+	 * jagex2.client.plugin.PluginContext#projectMinimap(int, int)} turns a place in the scene into
+	 * a point here, with the map's turn and zoom applied and nothing outside the round map.
+	 *
+	 * Not drawn at all while the minimap is blacked out (the game's "minimap disabled" state),
+	 * because a dot on a hidden map would be the one thing on it.
+	 */
+	public static final int LAYER_MINIMAP = 4;
+
+	/**
 	 * Which of the four the client draws this overlay at. There are four because the client has
 	 * four points in its frame where an overlay can go, and the difference is visible: one is
 	 * under the names and hitsplats, one over them, one is on the sidebar and one in the chatbox.

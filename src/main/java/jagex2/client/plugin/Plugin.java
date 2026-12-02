@@ -292,6 +292,7 @@ public abstract class Plugin {
 		this.textSuffixes = null; // Item prices: the bank title goes back to its own words
 		this.clearItemOverlays(); // Item identification, charges and tags
 		this.clearHiddenComponents(); // Attack Styles: the combat tab's buttons come back
+		this.entityHider = null; // Entity hider: everyone it hid is drawn again
 	}
 
 	public final boolean isRunning() {
@@ -562,5 +563,22 @@ public abstract class Plugin {
 	 */
 	protected int chatPartColour(int type, boolean examine, int part, String sender) {
 		return -1;
+	}
+
+	// ---- Entity hider (API 20, Markers round): players, npcs and projectiles not drawn.
+
+	private EntityHider entityHider;
+
+	/**
+	 * Asks the client not to draw the players, npcs and projectiles this says to hide, for as long
+	 * as the plugin runs; null shows everything again. See {@link EntityHider} - a hidden thing is
+	 * neither drawn nor clickable, on this screen only.
+	 */
+	protected final void setEntityHider(EntityHider hider) {
+		this.entityHider = hider;
+	}
+
+	final EntityHider getEntityHider() {
+		return this.entityHider;
 	}
 }
