@@ -807,6 +807,38 @@ public final class PluginContext {
 		return new int[] { this.client.mapMarkX, this.client.mapMarkZ, this.client.mapMarkLevel };
 	}
 
+	/**
+	 * Map round: a layer of points on the world map, each with a tooltip, replacing any layer of
+	 * the same name. An empty or null list takes the layer off.
+	 *
+	 * NOT THE MARK. The mark above is one spot, and a second plugin's replaces the first's; a
+	 * layer is any number of points and is keyed by name, so two plugins only collide if they
+	 * pick the same one. Prefix it with the plugin's own key. The title is what the map's corner
+	 * key calls it, and the colour what its points are drawn in unless a point says otherwise.
+	 *
+	 * Drawn by the map window on its own thread from a copy, so this can be called from any
+	 * handler; it is cheap enough for a tick but there is no need - set it when it changes, and
+	 * take it off in shutDown, because nothing else will.
+	 */
+	public void setWorldMapLayer(String layer, String title, int colour, java.util.List<WorldMapPoint> points) {
+		java.util.List<jagex2.client.worldmap.MapLayers.Point> out =
+			new java.util.ArrayList<jagex2.client.worldmap.MapLayers.Point>();
+		if (points != null) {
+			for (int i = 0; i < points.size(); i++) {
+				WorldMapPoint p = points.get(i);
+				if (p != null) {
+					out.add(new jagex2.client.worldmap.MapLayers.Point(p.x, p.z, p.level, p.colour, p.lines));
+				}
+			}
+		}
+		jagex2.client.worldmap.MapLayers.set(layer, title, colour, out);
+	}
+
+	/** Map round: takes a layer {@link #setWorldMapLayer} put on the map off it again. */
+	public void clearWorldMapLayer(String layer) {
+		jagex2.client.worldmap.MapLayers.remove(layer);
+	}
+
 	// ------------------------------------------------------------------ chat
 
 	/**

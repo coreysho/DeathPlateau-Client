@@ -700,6 +700,26 @@ a random event - gets no timer, because it never comes back. The engine brings n
 percent early when the world is busy, and the client cannot see how busy, so an npc seen standing
 on its spawn in the last tenth of the wait ends its timer.
 
+### World map, in detail
+
+Seven layers over the world map's own icons, each with its own switch, every point a disc in its
+layer's colour with a tooltip saying what it is, and a key in the map's corner while any is on.
+Discs rather than the cache's pictures, because most of what a layer marks sits a few tiles from
+one of the map's own icons, and the same picture twice reads as the map drawing everything double.
+
+Every position is the content's, generated into `WorldMapPoints` by `tools/worldmap/make_layers.py`:
+a quest's first npc from the quest helper table and its spawn in the maps; every `[oploc]` outside
+the agility courses that gates on `stat(agility) < n`, at its placed locs; the spell rows with a
+`tele_coord` and the enchanted jewellery's destinations; each fairy ring code's far end; the placed
+farming patches, trees from teak up and mining rocks, grouped into sites. Minigames and dungeon
+entrances are not a layer: the map already draws both, and the content says nothing more about
+either than its icon does.
+
+A plugin of your own can add a layer the same way: `ctx.setWorldMapLayer(name, title, colour,
+points)` with a list of `WorldMapPoint` (world tile, colour, tooltip lines), and
+`ctx.clearWorldMapLayer(name)` in `shutDown`. A layer is replaced whole and keyed by name, so prefix
+the name with your plugin's key.
+
 ### Agility, in detail
 
 Marks every agility obstacle around you - all three courses, every shortcut, and the Yanille
@@ -1201,7 +1221,7 @@ are small enough that a jar of their own would be more ceremony than code:
 | Idle notifier | no | Says when you stop gaining experience, optionally in one skill only, once or repeating. |
 | Mouse highlight | no | What a left click would do, next to the cursor - its colour, size, outline and box, and it stands aside for a menu. |
 | Tile indicators | no | Outlines and optionally fills the cursor's tile, your own, and the one the server has you on, at a thickness you choose. |
-| Npc indicators | no | Marks the npcs you name - tiles, name tags, a colour per name, their menu options - and shift-right-click to tag one. |
+| Npc indicators | no | Marks the npcs you name - tiles, name tags, a colour per name, their menu options - and shift-right-click to tag one. A countdown on the tile a killed npc respawns on, for marked npcs or every npc. |
 | Timers | no | Countdown boxes for potions, spells, freezes and cooldowns running on you. |
 | Boss timers | no | A countdown box to a boss's return, after you see it die. |
 | Screenshot | no | RuneLite's: saves a picture on level ups, quests, caskets and Barrows chests, pets, boss kills, valuable drops, deaths, PvP kills, duels won, collection log entries and a hotkey, into `screenshots/<name>/<folder>/`. |
@@ -1229,6 +1249,7 @@ are small enough that a jar of their own would be more ceremony than code:
 | Chat filter | no | RuneLite's: words, regexes and names censored with asterisks, replaced or hidden, repeated lines collapsed with a count, and a player repeating themselves cut off. |
 | Chat colour | no | RuneLite's: a colour of your own for public, private, clan, trade, duel, game and examine lines, and for the names on them. |
 | Animation Smoothing | no | RuneLite's: players, npcs, animated scenery and interface models such as the chat heads move between the frames of an animation instead of jumping from one to the next, each with a switch of its own. |
+| World map | no | RuneLite's: quest starts, Agility shortcuts (green or red by your level), teleport destinations, fairy rings by code, farming patches, rare trees and mining sites on the world map, a switch per layer and a tooltip on every point. |
 
 The first five were client features and are on because turning them off would change what
 existing players see. The other six are additions and start off: an addition that turns itself
