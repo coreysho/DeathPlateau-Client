@@ -133,27 +133,9 @@
        "id": 1835,
        "label": "Desert robe",
        "item": 4622
-      },
-      {
-       "kind": "obj",
-       "text": "Use Black mushroom ink on Silverlight.",
-       "why": "The sword - the mesbox for this one is not captured, so the obj below is the check.",
-       "target": "silverlight",
-       "id": 2402,
-       "label": "Silverlight",
-       "item": 4622,
-       "gives": [
-        6745
-       ]
       }
      ],
      "items": [
-      {
-       "name": "Silverlight",
-       "id": 6745,
-       "n": 1,
-       "bring": false
-      },
       {
        "name": "Black mushroom ink",
        "id": 4622,
@@ -199,28 +181,36 @@
      "headings": [
       {
        "at": 1,
-       "text": "\"use a silver bar on any furnace and select demonic sigil\" - here it is the one kiln of the four that still works, and 30 Crafting, which was not asked for before."
+       "text": "\"use a silver bar on any furnace and select demonic sigil\" - any furnace, and 30 Crafting."
       }
      ],
      "marks": [],
      "steps": [
       {
-       "text": "Go north-west to the working kiln.",
+       "text": "Go to the Al Kharid furnace.",
        "kind": "walk",
        "at": [
-        3467,
-        3124,
+        3272,
+        3186,
         0
        ]
       },
       {
-       "kind": "obj",
-       "text": "Use Demonic sigil mould on Silver bar.",
-       "why": "Cast the sigil.",
-       "target": "silver_bar",
-       "id": 2355,
-       "label": "Silver bar",
-       "item": 6747
+       "kind": "loc",
+       "text": "Use Silver bar on Furnace.",
+       "why": "Open the casting panel.",
+       "target": "furnace1",
+       "id": 2781,
+       "label": "Furnace",
+       "item": 2355,
+       "at": [
+        3272,
+        3185
+       ]
+      },
+      {
+       "kind": "note",
+       "text": "The demonic sigil."
       }
      ],
      "items": [
@@ -229,6 +219,24 @@
        "id": 6747,
        "n": 1,
        "bring": false
+      },
+      {
+       "name": "Demonic sigil",
+       "id": 6748,
+       "n": 1,
+       "bring": false
+      },
+      {
+       "name": "Demonic sigil mould",
+       "id": 6747,
+       "n": 1,
+       "bring": false
+      },
+      {
+       "name": "Silver bar",
+       "id": 2355,
+       "n": 1,
+       "bring": true
       }
      ],
      "worn": []
@@ -239,29 +247,61 @@
      "marks": [],
      "steps": [
       {
-       "kind": "loc",
-       "text": "Use Broken kiln.",
-       "why": "Take the sigil.",
-       "target": "agrith_kiln_1",
-       "id": 10242,
-       "label": "Broken kiln",
-       "at": [
-        3467,
-        3123
-       ],
+       "kind": "obj",
+       "text": "Use Black mushroom ink on Silverlight.",
+       "why": "The sword - the mesbox for this one is not captured, so the obj below is the check.",
+       "target": "silverlight",
+       "id": 2402,
+       "label": "Silverlight",
+       "item": 4622,
        "gives": [
-        6748,
-        6749
+        6745
        ]
       }
      ],
      "items": [
       {
-       "name": "Demonic sigil",
-       "id": 6748,
+       "name": "Silverlight",
+       "id": 6745,
        "n": 1,
        "bring": false
       },
+      {
+       "name": "Black mushroom ink",
+       "id": 4622,
+       "n": 1,
+       "bring": true
+      }
+     ],
+     "worn": []
+    },
+    {
+     "from": 70,
+     "headings": [],
+     "marks": [],
+     "steps": [
+      {
+       "text": "Go back to the golem.",
+       "kind": "walk",
+       "at": [
+        3487,
+        3090,
+        0
+       ]
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Broken clay golem.",
+       "why": "The tome.",
+       "target": "golem_golem",
+       "id": 1907,
+       "label": "Broken clay golem",
+       "gives": [
+        6749
+       ]
+      }
+     ],
+     "items": [
       {
        "name": "Demonic tome",
        "id": 6749,
