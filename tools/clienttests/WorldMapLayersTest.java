@@ -318,6 +318,75 @@ public class WorldMapLayersTest {
 			"and on again puts it back, last in the key where it belongs");
 		manager.setEnabled(entry, false);
 		check(MapLayers.all().isEmpty(), "turning the plugin off takes every layer off the map");
+		painted();
+	}
+
+	/**
+	 * THE WINDOW REALLY PAINTS THEM. A source check can say the call is there; only pixels say it
+	 * runs. A map with no squares at all - nothing to fetch - and one magenta point in the middle.
+	 */
+	static void painted() {
+		jagex2.client.worldmap.WorldMap empty = new jagex2.client.worldmap.WorldMap(new jagex2.client.worldmap.WorldMap.Supply() {
+
+			public int fileFor(int x, int z, int type) {
+				return -1;
+			}
+
+			public void request(int file) {
+			}
+
+			public void prefetchAll() {
+			}
+
+			public int[] squares() {
+				return new int[0];
+			}
+		});
+		MapWindow window = new MapWindow(empty);
+		window.centreOn(3200, 3200);
+		List<MapLayers.Point> one = new ArrayList<MapLayers.Point>();
+		one.add(new MapLayers.Point(3200, 3200, 0, 0, new String[] { "Here" }));
+		MapLayers.set("test:paint", "Painted", 0xFF00FF, one);
+		int with = magenta(window);
+		MapLayers.remove("test:paint");
+		int without = magenta(window);
+		check(with > 20 && without == 0, "the window paints a layer's point, and stops when it is taken off ("
+			+ with + " pixels, then " + without + ")");
+		window.dispose();
+	}
+
+	static int magenta(MapWindow window) {
+		java.awt.Container pane = window.getContentPane();
+		pane.setSize(pane.getPreferredSize());
+		layOut(pane);
+		java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(pane.getWidth(), pane.getHeight(),
+			java.awt.image.BufferedImage.TYPE_INT_RGB);
+		java.awt.Graphics2D g = img.createGraphics();
+		pane.paint(g);
+		g.dispose();
+		// AROUND THE POINT ONLY: the key in the corner draws the layer's colour too, and a check
+		// that counted it would pass with the point never drawn.
+		java.awt.Component view = pane.getComponent(0);
+		int cx = view.getX() + view.getWidth() / 2;
+		int cy = view.getY() + view.getHeight() / 2;
+		int n = 0;
+		for (int y = cy - 10; y <= cy + 10; y++) {
+			for (int x = cx - 10; x <= cx + 10; x++) {
+				if ((img.getRGB(x, y) & 0xFFFFFF) == 0xFF00FF) {
+					n++;
+				}
+			}
+		}
+		return n;
+	}
+
+	static void layOut(java.awt.Container of) {
+		of.doLayout();
+		for (int i = 0; i < of.getComponentCount(); i++) {
+			if (of.getComponent(i) instanceof java.awt.Container) {
+				layOut((java.awt.Container) of.getComponent(i));
+			}
+		}
 	}
 
 	/** A font with nothing in it: nothing here draws, and the manager only wants three. */
