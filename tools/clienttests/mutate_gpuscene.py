@@ -84,6 +84,14 @@ MUTS = [
      '"  const float N = 50.0, F = 32768.0;', '"  const float N = 50.0, F = 16384.0;'),
     (SCENE, 'every floor pushed back, so the walls and doors below show through an upstairs floor',
      't.nudge = own == 0 ? GROUND_SINK : -0.01f;', 't.nudge = GROUND_SINK;'),
+    # A LOC THAT STARTS TO ANIMATE (DeathPlateau-Bugs#163): the multicannon's turn.
+    (SCENE, 'a loc\'s model left out of its chunk\'s fingerprint, so a cannon given LOC_ANIM keeps its first pose',
+     '\t\t\t\t\t\t\t\th = h * 31 + shape(sp.field80);\n', ''),
+    (SCENE, 'a posed loc drawn from the model it had when its chunk was built, not the one it has now',
+     'return slotOf(this.holder, this.slot, this.source);', 'return this.source;'),
+    (SCENE, 'every posed model in the fingerprint by identity, so a turning cannon builds its chunk every tick',
+     'return source == null ? 0 : source instanceof Model ? System.identityHashCode(source) : 1;',
+     'return source == null ? 0 : System.identityHashCode(source);'),
 ]
 
 

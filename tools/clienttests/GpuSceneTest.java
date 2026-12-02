@@ -152,6 +152,7 @@ public class GpuSceneTest {
 		failures();
 		memory(scene);
 		distance();
+		locAnim();
 
 		System.out.println(ok + " ok, " + bad + " FAIL");
 		System.exit(bad == 0 ? 0 : 1);
@@ -383,6 +384,141 @@ public class GpuSceneTest {
 		public boolean drawsScene() {
 			return true;
 		}
+	}
+
+	/**
+	 * A LOC THAT STARTS TO ANIMATE (DeathPlateau-Bugs#163, "cannon doesnt rotate when gpu is on"). The
+	 * multicannon has no animation of its own, so World builds it as a plain Model and the GPU scene
+	 * bakes it into its chunk. The server turns it with loc_anim every tick, and the client's LOC_ANIM
+	 * puts a new ClientLocAnim on the SAME Sprite (Client.java, packet 142). The chunk's fingerprint
+	 * hashed the Sprite and not its model, so the chunk was never built again and the GPU drew the
+	 * cannon's first pose for ever, while the software scene (and so clicking) turned it.
+	 */
+	static void locAnim() throws Exception {
+		World3D scene = new World3D(new int[4][105][105], 104, 4, 104);
+		for (int x = 48; x < 56; x++) {
+			for (int z = 48; z < 56; z++) {
+				tile(scene, 0, x, z, 8000);
+			}
+		}
+		// A 1x1 loc at 50,50, as World.addLoc places a loc with no animation: a plain Model.
+		scene.method284(0, 1, 50, box(240), (byte) 10, 0, 50, 1, 0, 1);
+		jagex2.dash3d.Sprite loc = scene.field1018[0][50][50].field1391[0];
+
+		Class<?> gs = Class.forName("jagex2.client.plugin.builtin.GpuScene");
+		Constructor<?> make = gs.getDeclaredConstructor();
+		make.setAccessible(true);
+		Object gpu = make.newInstance();
+		Class<?> frameClass = Class.forName("jagex2.client.plugin.builtin.GpuScene$Frame");
+		Constructor<?> makeFrame = frameClass.getDeclaredConstructor();
+		makeFrame.setAccessible(true);
+		Method prepare = gs.getDeclaredMethod("prepare", frameClass, World3D.class, int.class, int.class, int.class, int.class, int.class,
+			int.class, int.class, int.class, int.class, int.class, int.class, int.class, int.class, int.class);
+		prepare.setAccessible(true);
+		Field rebuiltField = gs.getDeclaredField("rebuilt");
+		rebuiltField.setAccessible(true);
+		Object chunk = ((Object[]) get(gpu, "chunks"))[6 * 13 + 6];
+
+		Object frame = null;
+		for (int i = 0; i < 50; i++) {
+			frame = makeFrame.newInstance();
+			prepare.invoke(gpu, frame, scene, 50 * 128, -600, 45 * 128, 0, 300, 3, 25, 512, 256, 167, 0, 0, 512, 334);
+			if (rebuiltField.getInt(gpu) == 0) {
+				break;
+			}
+		}
+		int built = (Integer) get(chunk, "version");
+		check("a plain loc is built into its chunk (" + count(get(chunk, "built")) + " floats), nothing posed each frame",
+			count(get(chunk, "built")) > 0 && ((List<?>) get(chunk, "moving")).isEmpty(), "");
+
+		// LOC_ANIM: the same Sprite is handed a model posed by the client.
+		loc.field80 = new Posed(box(240));
+		frame = makeFrame.newInstance();
+		prepare.invoke(gpu, frame, scene, 50 * 128, -600, 45 * 128, 0, 300, 3, 25, 512, 256, 167, 0, 0, 512, 334);
+		check("a loc given an animation builds its chunk again (version " + built + " -> " + get(chunk, "version") + ")",
+			(Integer) get(chunk, "version") == built + 1, "");
+		check("and is posed each frame, not left baked in its first pose (" + ((List<?>) get(chunk, "moving")).size() + " moving)",
+			((List<?>) get(chunk, "moving")).size() == 1 && count(get(frame, "moving")) > 0, "");
+
+		// The next tick's turn: another new ClientLocAnim on the same Sprite.
+		loc.field80 = new Posed(box(480));
+		frame = makeFrame.newInstance();
+		prepare.invoke(gpu, frame, scene, 50 * 128, -600, 45 * 128, 0, 300, 3, 25, 512, 256, 167, 0, 0, 512, 334);
+		float top = top(get(frame, "moving"));
+		check("each new animation is drawn as it is handed over (top at " + top + ", the new model's -480)", Math.round(top) == -480, "");
+		check("without building the chunk again every game tick (version " + get(chunk, "version") + ")",
+			(Integer) get(chunk, "version") == built + 1, "");
+	}
+
+	/** A model posed by the client, as a ClientLocAnim is: not a plain Model. */
+	static final class Posed extends jagex2.dash3d.ModelSource {
+
+		final jagex2.dash3d.Model model;
+
+		Posed(jagex2.dash3d.Model model) {
+			this.model = model;
+		}
+
+		@Override
+		public jagex2.dash3d.Model method239() {
+			return this.model;
+		}
+	}
+
+	/** A 120-wide box standing on the ground, `height` tall, as PickOnlyTest's cube. */
+	static jagex2.dash3d.Model box(int height) {
+		jagex2.dash3d.Model m = new jagex2.dash3d.Model(0);
+		int[][] v = { { -60, 0, -60 }, { 60, 0, -60 }, { 60, 0, 60 }, { -60, 0, 60 }, { -60, -height, -60 }, { 60, -height, -60 },
+			{ 60, -height, 60 }, { -60, -height, 60 } };
+		int[][] f = { { 0, 1, 2 }, { 0, 2, 3 }, { 4, 6, 5 }, { 4, 7, 6 }, { 0, 4, 5 }, { 0, 5, 1 }, { 1, 5, 6 }, { 1, 6, 2 },
+			{ 2, 6, 7 }, { 2, 7, 3 }, { 3, 7, 4 }, { 3, 4, 0 } };
+		m.field1195 = v.length;
+		m.field1196 = new int[v.length];
+		m.field1197 = new int[v.length];
+		m.field1198 = new int[v.length];
+		for (int i = 0; i < v.length; i++) {
+			m.field1196[i] = v[i][0];
+			m.field1197[i] = v[i][1];
+			m.field1198[i] = v[i][2];
+		}
+		m.field1199 = f.length;
+		m.field1200 = new int[f.length];
+		m.field1201 = new int[f.length];
+		m.field1202 = new int[f.length];
+		m.field1203 = new int[f.length];
+		m.field1204 = new int[f.length];
+		m.field1205 = new int[f.length];
+		for (int i = 0; i < f.length; i++) {
+			m.field1200[i] = f[i][0];
+			m.field1201[i] = f[i][1];
+			m.field1202[i] = f[i][2];
+			m.field1203[i] = 100;
+			m.field1204[i] = 100;
+			m.field1205[i] = 100;
+		}
+		m.method363();
+		return m;
+	}
+
+	/** How many floats a Target's models (solid and see-through) hold. */
+	static int count(Object target) throws Exception {
+		return (Integer) get(get(target, "solid"), "n") + (Integer) get(get(target, "alpha"), "n");
+	}
+
+	/** The highest point (least y) of a Target's models. */
+	static float top(Object target) throws Exception {
+		Field floats = Class.forName("jagex2.client.plugin.builtin.GpuScene").getDeclaredField("FLOATS");
+		floats.setAccessible(true);
+		int stride = floats.getInt(null);
+		float top = Float.MAX_VALUE;
+		for (String mesh : new String[] { "solid", "alpha" }) {
+			float[] v = (float[]) get(get(target, mesh), "v");
+			int n = (Integer) get(get(target, mesh), "n");
+			for (int i = 0; i + stride <= n; i += stride) {
+				top = Math.min(top, v[i + 1]);
+			}
+		}
+		return top;
 	}
 
 	/** A flat, plain-coloured tile, as PickOnlyTest makes them. */

@@ -234,10 +234,17 @@ final class GpuScene {
 		}
 	}
 
-	/** A model that changes by itself, kept so it can be built again every frame. */
+	/**
+	 * A model that changes by itself, kept so it can be built again every frame. It is read off the
+	 * square's wall, decoration, item pile, ground decoration or loc (`holder`, and which of its
+	 * models: `slot`) each frame, not kept: a loc animation (LOC_ANIM) puts a new ClientLocAnim on
+	 * the same holder, and the multicannon gets one every turn (DeathPlateau-Bugs#163).
+	 */
 	static final class Moving {
 
 		final ModelSource source;
+		final Object holder;
+		final int slot;
 		final int layer;
 		final int yaw;
 		final int x;
@@ -247,8 +254,10 @@ final class GpuScene {
 		final int tileZ;
 		final int level;
 
-		Moving(ModelSource source, int layer, int yaw, int x, int y, int z, int tileX, int tileZ, int level) {
+		Moving(ModelSource source, Object holder, int slot, int layer, int yaw, int x, int y, int z, int tileX, int tileZ, int level) {
 			this.source = source;
+			this.holder = holder;
+			this.slot = slot;
 			this.layer = layer;
 			this.yaw = yaw;
 			this.x = x;
@@ -258,6 +267,41 @@ final class GpuScene {
 			this.tileZ = tileZ;
 			this.level = level;
 		}
+
+		/** The model its holder carries now, as World3D.draw reads it. */
+		ModelSource current() {
+			return slotOf(this.holder, this.slot, this.source);
+		}
+	}
+
+	/**
+	 * Which of a holder's models a slot names: a wall's two (0, 1), an item pile's three (0-2), and the
+	 * one of a wall decoration, ground decoration or loc (0). `otherwise` when there is no holder.
+	 */
+	static ModelSource slotOf(Object holder, int slot, ModelSource otherwise) {
+		if (holder instanceof Sprite) {
+			return ((Sprite) holder).field80;
+		} else if (holder instanceof Wall) {
+			return slot == 0 ? ((Wall) holder).field1537 : ((Wall) holder).field1538;
+		} else if (holder instanceof Decor) {
+			return ((Decor) holder).field1411;
+		} else if (holder instanceof GroundDecor) {
+			return ((GroundDecor) holder).field1313;
+		} else if (holder instanceof GroundObject) {
+			GroundObject o = (GroundObject) holder;
+			return slot == 0 ? o.field639 : slot == 1 ? o.field640 : o.field641;
+		}
+		return otherwise;
+	}
+
+	/**
+	 * What a chunk's fingerprint takes from one model: a plain Model by its identity, since it is built
+	 * into the chunk's mesh; anything else only as "posed each frame", since that is read again every
+	 * frame anyway. So a loc that starts to animate (a plain cannon given LOC_ANIM's ClientLocAnim)
+	 * builds its chunk once more, and one handed a fresh animation every game tick does not.
+	 */
+	static int shape(ModelSource source) {
+		return source == null ? 0 : source instanceof Model ? System.identityHashCode(source) : 1;
 	}
 
 	static final class Chunk {
@@ -896,7 +940,7 @@ final class GpuScene {
 				f.tileX = m.tileX;
 				f.tileZ = m.tileZ;
 				f.level = m.level;
-				model(f, m.layer, m.source, m.yaw, m.x, m.y, m.z);
+				model(f, m.layer, m.current(), m.yaw, m.x, m.y, m.z);
 			}
 		}
 		for (int i = 0; i < scene.field1020; i++) {
@@ -925,7 +969,7 @@ final class GpuScene {
 				f.tileX = m.tileX - farMargin;
 				f.tileZ = m.tileZ - farMargin;
 				f.level = m.level;
-				model(f, m.layer, m.source, m.yaw, m.x - farMargin * 128, m.y, m.z - farMargin * 128);
+				model(f, m.layer, m.current(), m.yaw, m.x - farMargin * 128, m.y, m.z - farMargin * 128);
 			}
 		}
 		long t2 = System.nanoTime();
@@ -1035,10 +1079,25 @@ final class GpuScene {
 						h = h * 31 + System.identityHashCode(s.field1388);
 						h = h * 31 + System.identityHashCode(s.field1389);
 						h = h * 31 + s.field1394;
+						// The models on them too, not only the holders: LOC_ANIM swaps a holder's model
+						// for a ClientLocAnim and leaves the holder where it was, so a plain cannon
+						// given its turning animation kept its first pose (DeathPlateau-Bugs#163).
+						Wall w = s.field1386;
+						if (w != null) {
+							h = h * 31 + shape(w.field1537);
+							h = h * 31 + shape(w.field1538);
+						}
+						if (s.field1387 != null) {
+							h = h * 31 + shape(s.field1387.field1411);
+						}
+						if (s.field1388 != null) {
+							h = h * 31 + shape(s.field1388.field1313);
+						}
 						for (int i = 0; i < s.field1390; i++) {
 							Sprite sp = s.field1391[i];
 							if (sp != null && !this.temporaries.contains(sp)) {
 								h = h * 31 + System.identityHashCode(sp);
+								h = h * 31 + shape(sp.field80);
 							}
 						}
 					}
@@ -1096,25 +1155,25 @@ final class GpuScene {
 	private void scenery(Target t, Chunk c, Square s, int x, int z) {
 		Wall w = s.field1386;
 		if (w != null && this.seen.add(w)) {
-			this.place(t, c, LAYER_WALL, w.field1537, 0, w.field1533, w.field1532, w.field1534);
-			this.place(t, c, LAYER_WALL, w.field1538, 0, w.field1533, w.field1532, w.field1534);
+			this.place(t, c, LAYER_WALL, w, 0, 0, w.field1533, w.field1532, w.field1534);
+			this.place(t, c, LAYER_WALL, w, 1, 0, w.field1533, w.field1532, w.field1534);
 			this.light(c, w.field1539, w.field1537, w.field1533, w.field1532, w.field1534, t.level);
 		}
 		Decor d = s.field1387;
 		if (d != null && this.seen.add(d)) {
 			this.light(c, d.field1412, d.field1411, d.field1407, d.field1406, d.field1408, t.level);
 			if ((d.field1409 & 0xFF) != 0) {
-				this.place(t, c, LAYER_DECOR, d.field1411, d.field1410, d.field1407, d.field1406, d.field1408);
+				this.place(t, c, LAYER_DECOR, d, 0, d.field1410, d.field1407, d.field1406, d.field1408);
 			} else if ((d.field1409 & 0x300) != 0) {
 				// A decoration on a diagonal wall has a face for each side it is flagged for. World3D
 				// picks one by where the camera is; both are drawn here and culling keeps the near one.
 				int rot = d.field1410;
 				if ((d.field1409 & 0x100) != 0) {
-					this.place(t, c, LAYER_DECOR, d.field1411, rot * 512 + 256, d.field1407 + World3D.field1040[rot], d.field1406,
+					this.place(t, c, LAYER_DECOR, d, 0, rot * 512 + 256, d.field1407 + World3D.field1040[rot], d.field1406,
 						d.field1408 + World3D.field1041[rot]);
 				}
 				if ((d.field1409 & 0x200) != 0) {
-					this.place(t, c, LAYER_DECOR, d.field1411, rot * 512 + 1280 & 0x7FF, d.field1407 + World3D.field1042[rot],
+					this.place(t, c, LAYER_DECOR, d, 0, rot * 512 + 1280 & 0x7FF, d.field1407 + World3D.field1042[rot],
 						d.field1406, d.field1408 + World3D.field1043[rot]);
 				}
 			}
@@ -1125,13 +1184,13 @@ final class GpuScene {
 			// counter. World3D draws it that much above the ground and picks it there too, so leaving
 			// it out drew an item on the floor under the table while its clickbox stayed on top.
 			int y = objs.field636 - objs.field643;
-			this.place(t, c, LAYER_GROUND_DECOR, objs.field639, 0, objs.field637, y, objs.field638);
-			this.place(t, c, LAYER_GROUND_DECOR, objs.field640, 0, objs.field637, y, objs.field638);
-			this.place(t, c, LAYER_GROUND_DECOR, objs.field641, 0, objs.field637, y, objs.field638);
+			this.place(t, c, LAYER_GROUND_DECOR, objs, 0, 0, objs.field637, y, objs.field638);
+			this.place(t, c, LAYER_GROUND_DECOR, objs, 1, 0, objs.field637, y, objs.field638);
+			this.place(t, c, LAYER_GROUND_DECOR, objs, 2, 0, objs.field637, y, objs.field638);
 		}
 		GroundDecor g = s.field1388;
 		if (g != null && this.seen.add(g)) {
-			this.place(t, c, LAYER_GROUND_DECOR, g.field1313, 0, g.field1311, g.field1310, g.field1312);
+			this.place(t, c, LAYER_GROUND_DECOR, g, 0, 0, g.field1311, g.field1310, g.field1312);
 			this.light(c, g.field1314, g.field1313, g.field1311, g.field1310, g.field1312, t.level);
 		}
 		for (int i = 0; i < s.field1390; i++) {
@@ -1140,20 +1199,24 @@ final class GpuScene {
 			if (loc == null || this.temporaries.contains(loc) || loc.field82 != x || loc.field84 != z || !this.seen.add(loc)) {
 				continue;
 			}
-			this.place(t, c, LAYER_WALL, loc.field80, loc.field81, loc.field78, loc.field77, loc.field79);
+			this.place(t, c, LAYER_WALL, loc, 0, loc.field81, loc.field78, loc.field77, loc.field79);
 			this.light(c, loc.field88, loc.field80, loc.field78, loc.field77, loc.field79, t.level);
 		}
 	}
 
-	/** A plain Model is built into the chunk; anything else is posed by the client each frame. */
-	private void place(Target t, Chunk c, int layer, ModelSource source, int yaw, int x, int y, int z) {
+	/**
+	 * A plain Model is built into the chunk; anything else is posed by the client each frame, read off
+	 * its holder again each time (Moving.current).
+	 */
+	private void place(Target t, Chunk c, int layer, Object holder, int slot, int yaw, int x, int y, int z) {
+		ModelSource source = slotOf(holder, slot, null);
 		if (source == null) {
 			return;
 		}
 		if (source instanceof Model) {
 			model(t, layer, source, yaw, x, y, z);
 		} else {
-			c.moving.add(new Moving(source, layer, yaw, x, y, z, t.tileX, t.tileZ, t.level));
+			c.moving.add(new Moving(source, holder, slot, layer, yaw, x, y, z, t.tileX, t.tileZ, t.level));
 		}
 	}
 
@@ -1182,6 +1245,9 @@ final class GpuScene {
 	}
 
 	static void model(Target t, int layer, ModelSource source, int yaw, int x, int y, int z) {
+		if (source == null) {
+			return;
+		}
 		Model model;
 		try {
 			model = source instanceof Model ? (Model) source : source.method239();
