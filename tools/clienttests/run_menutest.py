@@ -35,9 +35,13 @@ DECLS = [
     # reachable from the button below it (showContextMenu's chatTabMenu).
     'BAR_Y', 'BAR_BUTTON_W', 'BAR_PITCH', 'BAR_REPORT_X', 'BAR_REPORT_W', 'BAR_LABELS',
     'menuReachBelow',
+    # A menu pushed up by its area's edge opens with a row under the pointer; that row takes no
+    # click until the pointer has left it (the chatbox's "Remove friend", DeathPlateau-Bugs#178).
+    'menuRowAtOpen',
 ]
 METHODS = ['menuRowsFor', 'menuRowIndex', 'menuRowY', 'handleMenuScroll', 'drawMenu',
-           'showContextMenu', 'fitMenuText', 'chatBarButtonAt']
+           'showContextMenu', 'fitMenuText', 'chatBarButtonAt', 'menuRowAt', 'menuAreaX',
+           'menuAreaY']
 
 
 def read(p):
@@ -73,11 +77,22 @@ def source_checks(src):
     """The two claims about the click, which cannot be lifted out of handleMouseInput()."""
     out = []
     # the block that turns a click into a row: it is the one that calls useMenuOption
-    i = src.index('int var10 = -1;')
+    i = src.index('int row = this.menuRowAt(var8, var9);')
     block = src[i:src.index('this.menuVisible = false;', i)]
-    out.append(('the click that picks a row goes through menuRowY() and menuRowIndex(), so it '
-                'cannot disagree with the draw about which row is where',
-                'this.menuRowY(p)' in block and 'this.menuRowIndex(p)' in block))
+    helper = method(src, 'menuRowAt')
+    out.append(('the click that picks a row goes through menuRowAt() (which is menuRowY()) and '
+                'menuRowIndex(), so it cannot disagree with the draw about which row is where',
+                'this.menuRowY(p)' in helper and 'this.menuRowIndex(row)' in block))
+    # The row the menu opened under the pointer: the click on it is refused - BEFORE anything can
+    # act on it, and without closing the menu, so the next, aimed, click still has it.
+    guard = re.search(r'if \(row != -1 && row == this\.menuRowAtOpen\) \{\s*return;\s*\}', block)
+    out.append(('a click on the row the menu opened under the pointer is refused before '
+                'useMenuOption, and leaves the menu open',
+                bool(guard) and block.find('useMenuOption') > guard.end()))
+    # ...and only until the pointer has left that row: the every-frame check, in the same method.
+    out.append(('the pointer leaving that row lifts the refusal, every frame the menu is open',
+                bool(re.search(r'if \(this\.menuRowAtOpen != -1 && this\.menuRowAt\(var3, var4\) '
+                               r'!= this\.menuRowAtOpen\) \{\s*this\.menuRowAtOpen = -1;', src))))
     # ...and no copy of the old arithmetic survives anywhere in the file
     old = re.findall(r'\(this\.menuSize - 1 - \w+\) \* 15', src)
     out.append(('and no copy of the old (menuSize - 1 - i) * 15 arithmetic is left in the file: '

@@ -210,6 +210,8 @@ public class MenuTest extends MenuShellBase {
 		resizableTests();
 		System.out.println("8. a plugin's per-row colour");
 		overrideTests();
+		System.out.println("9. a row the menu opened under the pointer (DeathPlateau-Bugs#178)");
+		openRowTests();
 		System.out.println();
 		System.out.println(fail == 0 ? (pass + " CHECKS, ALL PASS")
 			: (fail + " FAILED of " + (pass + fail)));
@@ -502,6 +504,73 @@ public class MenuTest extends MenuShellBase {
 		this.drawMenu();
 		Pix2D.bind(520, 340, buf);
 		return this.fontBold12.rows;
+	}
+
+	// ---------------------------------------------------------------- 9
+	/** The menu a friend's chat line builds: Cancel, then ignore, then friend on top. */
+	MenuTest friendMenu() {
+		this.menu(1);
+		this.menuOption[1] = "Add ignore @whi@Bob";
+		this.menuOption[2] = "Remove friend @whi@Bob";
+		this.menuSize = 3;
+		return this;
+	}
+
+	/** The y of chat line k (0 = the newest, at the bottom), as handleChatMouseInput hits it. */
+	static int chatLine(int k) {
+		return CHAT_Y + (CHAT_H - 19) - 7 + 4 - k * 14 - 7;
+	}
+
+	/** The option under the pointer where the menu opened, or null. */
+	String underPointer() {
+		int p = this.menuRowAt(this.menuAreaX(this.mouseClickX), this.menuAreaY(this.mouseClickY));
+		return p == -1 ? null : this.menuOption[this.menuRowIndex(p)];
+	}
+
+	static void openRowTests() {
+		// The bug as the owner met it: a left-click on a friend's name opens this menu, the chatbox
+		// is too short for it below the pointer, so it is pushed up - and "Remove friend" lands
+		// exactly where the click was. The second click of a double-click took it.
+		MenuTest c = new MenuTest().friendMenu();
+		c.openAt(CHAT_X + 100, chatLine(1));
+		check(c.menuVisible && c.menuArea == 2, "a click on the second-newest chat line opens the menu in the chatbox");
+		check("Remove friend @whi@Bob".equals(c.underPointer()),
+			"...pushed up, so \"Remove friend\" is right under the pointer (" + c.underPointer() + ")");
+		check(c.menuRowAtOpen == 0, "...and the menu knows it opened on that row (" + c.menuRowAtOpen + ")");
+
+		MenuTest n = new MenuTest().friendMenu();
+		n.openAt(CHAT_X + 100, chatLine(0));
+		check(n.underPointer() != null && n.menuRowAtOpen != -1
+			&& n.underPointer().equals(n.menuOption[n.menuRowIndex(n.menuRowAtOpen)]),
+			"the newest line lands on a row too (" + n.underPointer() + "), and it is the one held back");
+
+		MenuTest high = new MenuTest().friendMenu();
+		high.openAt(CHAT_X + 100, chatLine(5));
+		check(high.underPointer() == null && high.menuRowAtOpen == -1,
+			"a line high enough for the menu to fit below it opens on the title, and nothing is held back");
+
+		MenuTest v = new MenuTest().menu(5);
+		v.openAt(200, 100);
+		check(v.menuRowAtOpen == -1, "a viewport menu with room below the pointer is untouched (" + v.menuRowAtOpen + ")");
+		MenuTest low = new MenuTest().menu(5);
+		low.openAt(200, low.layout.vpY + 330);
+		check(low.menuRowAtOpen != -1 && low.underPointer() != null,
+			"one pushed up from the viewport's bottom edge holds back the row it landed on ("
+				+ low.underPointer() + ")");
+
+		MenuTest sb = new MenuTest().menu(5);
+		sb.openAt(SIDE_X + 100, 460);
+		check(sb.menuArea == 1 && sb.menuRowAtOpen != -1 && sb.underPointer() != null,
+			"and so does one pushed up from the sidebar's (" + sb.underPointer() + ")");
+
+		// The wheel moves the rows under a still pointer, so what is there now was scrolled to.
+		MenuTest w = new MenuTest().menu(12);
+		w.openAt(CHAT_X + 100, chatLine(0));
+		boolean held = w.menuRowAtOpen != -1;
+		w.mouseScrollDelta = 1;
+		w.handleMenuScroll();
+		check(held && w.menuRowAtOpen == -1,
+			"scrolling the menu lifts the hold: the row under the pointer was scrolled to, not landed on");
 	}
 
 	// ---------------------------------------------------------------- 5
