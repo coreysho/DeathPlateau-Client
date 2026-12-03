@@ -216,8 +216,13 @@ public class OrbsTest {
 		check(c.known() && c.anchor() == 1201, "a change off the beat does not move a known clock");
 		c.reset();
 		check(!c.known(), "reset forgets");
-		c.observe(1301, 100);
-		check(!c.known(), "and the changes before a reset do not count after it");
+		// A lock already forgets the changes it was learned from, so what a reset must forget is a
+		// half-learned one: a heal seen, then Rapid Heal pressed, then a heal a period later.
+		RegenClock half = new RegenClock(false, 100, 50);
+		half.observe(1300, 100);
+		half.reset();
+		half.observe(1400, 100);
+		check(!half.known(), "and the changes before a reset do not count after it");
 
 		c.observe(2000, 100);
 		c.observe(2300, 100);
