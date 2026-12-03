@@ -798,7 +798,7 @@ public class OpponentTest {
 			"the plugin is in the built-in list");
 		String plugin = read(new File(root, "src/main/java/jagex2/client/plugin/builtin/OpponentInfoPlugin.java"));
 		check(plugin != null && plugin.indexOf("enabledByDefault = true") < 0, "the plugin does not ask to be on");
-		check(plugin != null && plugin.indexOf("apiLevel = 20") >= 0, "and declares the level its PluginContext calls came in at");
+		check(plugin != null && plugin.indexOf("apiLevel = 21") >= 0, "and declares the level its PluginContext calls came in at");
 		String clientSource = read(new File(root, "src/main/java/jagex2/client/Client.java"));
 		check(clientSource != null && clientSource.indexOf("arg2.field1142 = loopCycle + 300;") >= 0,
 			"the client still keeps a health bar up for 300 cycles, the six seconds isInCombat promises");
