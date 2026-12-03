@@ -584,4 +584,21 @@ public final class OverlayGraphics {
 		int b = ((colour & 0xFF) * alpha + (under & 0xFF) * inv) >> 8;
 		Pix2D.data[at] = r << 16 | g << 8 | b;
 	}
+
+	// ---- Opponent information: whether the cursor is on something this overlay draws.
+
+	/**
+	 * Whether a point from the context - ctx.getMouseX / getMouseY - is inside a rectangle this
+	 * overlay draws at x, y.
+	 *
+	 * The one sum a plugin cannot do for itself. What it draws is moved by wherever the player
+	 * dragged it and the cursor is not, and the drag is never told to the plugin - which is the
+	 * point of it, see offsetX. So a hover test written in the plugin is right until the first
+	 * time the box is moved, and then it is a box that answers to empty space.
+	 */
+	public boolean covers(int x, int y, int width, int height, int pointX, int pointY) {
+		int left = this.tx(x);
+		int top = this.ty(y);
+		return pointX >= left && pointX < left + width && pointY >= top && pointY < top + height;
+	}
 }

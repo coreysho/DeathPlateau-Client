@@ -167,6 +167,7 @@ jobs:
           - worldmaplayers
           - orbs
           - statusbars
+          - opponent
     steps:
     - uses: actions/checkout@v7
       with:

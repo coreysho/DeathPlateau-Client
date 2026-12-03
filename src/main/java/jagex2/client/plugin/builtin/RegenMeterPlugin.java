@@ -51,7 +51,7 @@ import jagex2.client.plugin.event.GameTick;
 	// The Orbs round's ctx.getStatusOrb and getSpecialAttackEnergy belong to the API level after
 	// 20, which the merge of the round assigns; this says 20 until then because a builtin asking
 	// for a level the client does not have yet would be refused.
-	apiLevel = 20
+	apiLevel = 21
 )
 public final class RegenMeterPlugin extends Plugin {
 

@@ -292,9 +292,22 @@ package jagex2.client.plugin;
  *     <li>{@code ctx.setWorldMapLayer} / {@code ctx.clearWorldMapLayer} with {@link WorldMapPoint}
  *         (Map round): a named layer of points over the world map, each with a tooltip, replaced
  *         whole; prefix the name with your plugin's key.</li>
- *     <li>{@code ctx.getSidebarInvBounds} and {@code ctx.getOwnHitsplats} (Status bars round): an
- *         inventory grid's whole pixel bounds on the side panel showing, and the splats over your
- *         own head with the cycle each appeared on.</li>
+ *     </ul></dd>
+ * <dt>21</dt><dd>The status round - the status orbs, Regeneration Meter, Status bars and Opponent
+ *     information:
+ *     <ul>
+ *     <li>{@code ctx.getStatusOrb} with the {@code ORB_*} constants: where an orb's ball is, in the
+ *         minimap panel's coordinates, or null with the orbs off in F9; and
+ *         {@code ctx.getSpecialAttackEnergy}, varp 300 as the server keeps it, 0 to 1000.</li>
+ *     <li>{@code ctx.getSidebarInvBounds} and {@code ctx.getOwnHitsplats}: an inventory grid's whole
+ *         pixel bounds on the side panel showing, and the splats over your own head with the cycle
+ *         each appeared on.</li>
+ *     <li>An npc or a player named by its FACE_ENTITY number (an npc's index, a player's slot plus
+ *         32768), so a plugin can follow one from tick to tick: {@code ctx.getLocalEntity},
+ *         {@code ctx.getInteracting}, {@code ctx.getActor} (which, for a player, carries their last
+ *         health bar; {@code getPlayers} still does not), {@code ctx.getEntitiesFacingYou} and
+ *         {@code ctx.isInCombat}; and {@code OverlayGraphics.covers}, a hover test that still works
+ *         after the overlay is dragged.</li>
  *     </ul></dd>
  * </dl>
  */
@@ -304,7 +317,7 @@ public final class PluginApi {
 	 * The highest API level this client provides. Compared against
 	 * {@link PluginDescriptor#apiLevel()} before a plugin is constructed.
 	 */
-	public static final int LEVEL = 20;
+	public static final int LEVEL = 21;
 
 	private PluginApi() {
 	}

@@ -289,6 +289,7 @@ public class MyToolPlugin extends Plugin {
 | 18 | Key Remapping: `Plugin.remapKey` (a key answered as another, on the input thread; 0 swallows it) and `Plugin.chatInputText` (what the chat line shows after your name), `ctx.isChatInputFocused`, `ctx.isTextInputOpen`, `ctx.getChatInput` / `clearChatInput`, `ctx.openTab` / `getSelectedTab`. Combat Level: `ctx.getCombatLevel`, `ctx.getSidebarComponentBounds`, `ctx.getOverlayInterfaceId` / `getOverlayComponentBounds`. Friend Notes: `FriendMenuOpening` (rows of your own on a name in the friends or ignore list; chosen, they arrive as `PlayerMenuOptionClicked`), `ctx.getSocialListRows` and `SocialListRow` (the names those lists show and where, on the sidebar), `ctx.getFriendNames`, and `Plugin.openTextInput` (a line typed into the game's own input box over the chat). Notes: `ConfigList.textArea` / `textAreaText` / `onTextArea`, a page that is one box of free text. Chat history, Chat filter and Chat colour: `Plugin.filterChatMessage` and `filterOverheadText` (what a chat message says, or nothing, on this screen), `Plugin.chatPartColour` with `CHAT_TEXT`, `CHAT_NAME` and `CHAT_CHANNEL`, rows of a plugin's own on a chat line or a chat button (`ChatMenuOpening`, `ChatMenuOptionClicked`), and `ctx.restoreChatMessage`, `removeChatMessage`, `clearChatMessages`, `getChatChannel`, `isFriend`, `isClanMember`, `getPrivateMessageTarget` and `setPrivateMessageTarget`. |
 | 19 | Animation Smoothing: `ctx.setInterpolatePlayerAnimations`, `setInterpolateNpcAnimations`, `setInterpolateObjectAnimations` and `setInterpolateWidgetAnimations`, each with an `is`: whether players, npcs, animated scenery and interface models are posed between the frames of their animations. Settings the model code reads; a plugin that turns one on turns it off when it stops. |
 | 20 | The Markers round: `ctx.getMenuTarget` (what a menu row is about, read in a `SettingsMenuOpening` handler - which is now also offered over bare ground), `ctx.getLocHull` (a loc's model outline as drawn), `Overlay.LAYER_MINIMAP` with `ctx.projectMinimap`, and `EntityHider` with `Plugin.setEntityHider` (players, npcs, pets and projectiles neither drawn, by either renderer, nor clickable; on this screen only). The same round also added `ctx.getRunEnergy` (Item stats), `ctx.getNpcsFacingYou`, `ctx.getMenuNpcId` and `ctx.getMenuNpcFacing` (Random events), and `ctx.setWorldMapLayer` / `ctx.clearWorldMapLayer` with `WorldMapPoint` (World map). |
+| 21 | The status round: `ctx.getStatusOrb` with the `ORB_*` constants (where an orb's ball is, null with the orbs off) and `ctx.getSpecialAttackEnergy` (varp 300, 0 to 1000); `ctx.getSidebarInvBounds` and `ctx.getOwnHitsplats` (Status bars); and an npc or a player named by its FACE_ENTITY number (an npc's index, a player's slot plus 32768) so a plugin can follow one from tick to tick - `ctx.getLocalEntity`, `ctx.getInteracting` (whom an actor faces, which for you is what you are interacting with), `ctx.getActor` (with a player's last health bar), `ctx.getEntitiesFacingYou` and `ctx.isInCombat` (its health bar is up) - and `OverlayGraphics.covers`, for a hover test that still works after the player drags the overlay. |
 
 Note what did **not** move the level: Alt-drag arrived between 1 and 2 and a plugin calls nothing
 for it - overlays became movable underneath them. A level only goes up when there is something new
@@ -531,12 +532,13 @@ drawn highlight to configure and no colour to expose: on or off, and nothing mor
 
 ### Boosts and the Idle notifier, in detail
 
-Boosts has eight settings, the Idle notifier five, and they share one piece of code: **"only these
+Boosts has nine settings, the Idle notifier five, and they share one piece of code: **"only these
 skills"**, a comma-separated list where part of a name is enough.
 
 | Boosts | |
 | --- | --- |
 | Shown | When nothing is boosted, the difference instead of the levels, the heading |
+| As | The panel (the default), a box per stat on the info box row with the stat's icon and level as RuneLite draws them, or both |
 | Looks | A colour for boosted and for drained, text size |
 | Which | Only these skills |
 | Notify | When a boost wears off |
@@ -1068,6 +1070,27 @@ pixels), "hide after combat" (the client is not told when you are in combat), an
 icon (377 has no special attack orb to take one from). The skill icons are the stats tab's, shrunk to
 the bar's width; run energy's is the Options tab's.
 
+### Opponent information, in detail
+
+**Who you are fighting** is RuneLite's rule. It is whatever your own player is facing - the server
+keeps that on what you are interacting with - once something has hit it, so talking to a banker
+draws nothing. Failing that it is whatever is hitting you: with auto retaliate off you face nothing,
+but the npc or player attacking you faces you, and the nearest one with a combat level is taken.
+The box goes five seconds after the fight ends, and five seconds after the killing blow.
+
+**The numbers are the server's.** The 377 hit mask sends an npc's current and most hitpoints as two
+bytes - the bar over its head is drawn from them - so "12/31" is what the server said, exactly. Above
+255 hitpoints the engine squeezes the pair into a byte, and the content's own hitpoints for every npc
+(`NpcHitpoints`, generated by `tools/opponent/make_hitpoints.py`) turn it back into numbers, never
+more than one out for anything in this game. A big npc the table does not know shows a percentage.
+Nothing is shown for an npc until something has hit it in view, rather than a guess.
+
+**Settings**: health as hitpoints, a percentage or both, and whom it is fighting - under the bar
+whenever that is somebody else, and when you hover over the box if it is you. A player you fight
+gets the same box, with their exact hitpoints once you or anyone has hit them. Left out from
+RuneLite: marking your opponent in the right-click menu (a menu row names an npc's kind, so every
+goblin's rows would be marked for the one you are fighting).
+
 ## Restyling the right-click menu
 
 Level 6. From a `MenuBuilt` handler, a plugin can draw one row in another colour and move one row
@@ -1347,6 +1370,7 @@ are small enough that a jar of their own would be more ceremony than code:
 | World map | no | RuneLite's: quest starts, Agility shortcuts (green or red by your level), teleport destinations, fairy rings by code, farming patches, rare trees and mining sites on the world map, a switch per layer and a tooltip on every point. |
 | Regeneration Meter | no | RuneLite's: an arc round the hitpoints and special attack orbs, in RuneLite's colours and stroke, filling towards the next point and the next tenth, timed from the changes you have seen rather than guessed, with Rapid Heal and Rapid Restore counted. With the orbs off in F9 it is a row of info boxes instead. |
 | Status bars | no | RuneLite's: hitpoints and prayer as bars down either side of the inventory - or run energy, special attack or nothing on either side - with the number and the icon at the top, green while poisoned, and a lighter section for what the food or potion you point at would restore. |
+| Opponent information | no | RuneLite's: the name of what you are fighting and its health bar with its hitpoints (12/31), as a percentage or both, in the top-left corner, and whom it is fighting under the bar. A player you fight shows their hitpoints too. |
 
 The first five were client features and are on because turning them off would change what
 existing players see. The other six are additions and start off: an addition that turns itself

@@ -289,8 +289,9 @@ public class PestControlTest {
 		check(never.health == -1 && never.maxHealth == -1, "-1 before anything has hit it");
 		Actor old = new Actor("Portal", 0, 3777, 640, 640, 3, false);
 		check(old.health == -1 && old.maxHealth == -1, "the old constructor still builds one, with no health");
-		Actor player = new Actor("Somebody", 3, -1, 640, 640, 1, false, 10, 10);
-		check(player.health == -1 && player.maxHealth == -1, "a player never carries health");
+		Actor player = new Actor("Somebody", 3, -1, 640, 640, 1, false, 7, 10);
+		check(player.health == 7 && player.maxHealth == 10,
+			"a player built with a health bar carries it (getActor, for Opponent information)");
 
 		String ctx = read("src/main/java/jagex2/client/plugin/PluginContext.java");
 		int at = ctx.indexOf("public List<Actor> getNpcs()");

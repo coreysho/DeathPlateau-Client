@@ -49,7 +49,7 @@ import jagex2.client.plugin.event.GameTick;
 	name = "Status bars",
 	description = "Hitpoints, prayer, run energy or special attack as bars beside the inventory",
 	key = "status-bars",
-	apiLevel = 20
+	apiLevel = 21
 )
 public final class StatusBarsPlugin extends Plugin {
 

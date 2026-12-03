@@ -3047,4 +3047,169 @@ public final class PluginContext {
 
 	/** How long a hitsplat stays up: ClientEntity.method353 sets its end to loopCycle + 70. */
 	private static final int HITSPLAT_CYCLES = 70;
+
+	// ------------------------------------------------------------------ Opponent round: whom you are fighting
+
+	/*
+	 * AN NPC OR A PLAYER BY ITS FACE_ENTITY NUMBER. Added for Opponent information, which has to
+	 * follow one npc from tick to tick - the goblin you are hitting, not every goblin - and an
+	 * Actor is a snapshot with no identity that outlives the tick it was built in. So these name
+	 * an actor the way the server's own FACE_ENTITY mask does, and the way the Areas round's notes
+	 * above already describe it: an npc's index below 32768, a player's slot plus 32768. A plugin
+	 * keeps the number and asks about it again next tick; the number is not a handle, and nothing
+	 * here acts on anything.
+	 *
+	 * THE SLOT CAN CHANGE HANDS. When an npc leaves, the client may give its index to the next
+	 * npc that arrives, so a plugin keeping a number should check the Actor it gets back is still
+	 * the npc it meant (the same npcId), as OpponentTracker does.
+	 *
+	 * A READ OF WHAT IS DRAWN, like the facing methods above: whom each actor turns to face, and
+	 * whether its health bar is up, are both on screen for every player nearby.
+	 */
+
+	/** The FACE_ENTITY number that names you - your slot plus 32768 - or -1 when not logged in. */
+	public int getLocalEntity() {
+		if (Client.localPlayer == null || this.client.localPid < 0) {
+			return -1;
+		}
+		return this.client.localPid + 32768;
+	}
+
+	/**
+	 * Whom an actor is facing, as a FACE_ENTITY number, or -1 for nobody (or an actor not in view).
+	 *
+	 * The server points FACE_ENTITY at whatever the actor is interacting with - attacking,
+	 * talking to, following - and clears it when that ends (Engine-TS
+	 * PathingEntity.setFaceEntity), so for your own player, {@code getInteracting(getLocalEntity())}
+	 * is RuneLite's {@code getLocalPlayer().getInteracting()}.
+	 */
+	public int getInteracting(int entity) {
+		jagex2.dash3d.ClientEntity e = this.liveEntity(entity);
+		return e == null || e.field1156 < 0 || e.field1156 == 65535 ? -1 : e.field1156;
+	}
+
+	/**
+	 * The actor a FACE_ENTITY number names, built as {@link #getNpcs()} and {@link #getPlayers()}
+	 * build them - a multinpc's child's name, the last health bar for an npc, none for a player -
+	 * or null for nobody in view.
+	 */
+	public Actor getActor(int entity) {
+		jagex2.dash3d.ClientEntity e = this.liveEntity(entity);
+		if (e == null || !inScene(e.field1157, e.field1158)) {
+			return null;
+		}
+		if (e instanceof ClientPlayer) {
+			// One player's last health bar, for Opponent information; see Actor.health.
+			ClientPlayer p = (ClientPlayer) e;
+			int barMost = p.field1144;
+			return new Actor(p.name, p.field1675, -1, p.field1157, p.field1158, p.field1148, p == Client.localPlayer,
+				barMost > 0 ? p.field1143 : -1, barMost > 0 ? barMost : -1);
+		}
+		ClientNpc npc = (ClientNpc) e;
+		NpcType shown = shown(npc.field1370);
+		// field1144 is 0 until the first hitsplat arrives, and then the bar's most.
+		int most = npc.field1144;
+		return new Actor(shown.field1455, shown.field1442, (int) npc.field1370.field1431, npc.field1157,
+			npc.field1158, npc.field1148, false, most > 0 ? npc.field1143 : -1, most > 0 ? most : -1);
+	}
+
+	/**
+	 * Every npc and player in view that is facing you, nearest first, as FACE_ENTITY numbers. The
+	 * same test as {@link #getNpcsFacingYou()}, with players included and numbers handed back, so
+	 * a plugin can follow one of them.
+	 */
+	public int[] getEntitiesFacingYou() {
+		ClientPlayer me = Client.localPlayer;
+		if (me == null) {
+			return new int[0];
+		}
+		List<long[]> found = new ArrayList<long[]>();
+		for (int n = 0; n < this.client.npcCount; n++) {
+			int id = this.client.npcIds[n];
+			if (id < 0 || id >= this.client.npcs.length) {
+				continue;
+			}
+			ClientNpc npc = this.client.npcs[id];
+			if (npc == null || !npc.method351() || npc.field1370 == null || !inScene(npc.field1157, npc.field1158)
+				|| this.facing(npc.field1156) != FACING_YOU) {
+				continue;
+			}
+			found.add(new long[] { distance(npc, me), id });
+		}
+		for (int n = 0; n < this.client.playerCount; n++) {
+			int id = this.client.playerIds[n];
+			if (id < 0 || id >= this.client.players.length) {
+				continue;
+			}
+			ClientPlayer other = this.client.players[id];
+			if (other == null || other == me || !other.method351() || !inScene(other.field1157, other.field1158)
+				|| this.facing(other.field1156) != FACING_YOU) {
+				continue;
+			}
+			found.add(new long[] { distance(other, me), id + 32768 });
+		}
+		java.util.Collections.sort(found, new java.util.Comparator<long[]>() {
+			public int compare(long[] a, long[] b) {
+				return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0;
+			}
+		});
+		int[] out = new int[found.size()];
+		for (int i = 0; i < out.length; i++) {
+			out[i] = (int) found.get(i)[1];
+		}
+		return out;
+	}
+
+	/**
+	 * Whether an actor's health bar is up: it took a hitsplat in the last six seconds (the 300
+	 * client cycles Client.java keeps the bar for). Works for you too, with {@link
+	 * #getLocalEntity()}: whether something has just hit you. Says nothing about how much.
+	 */
+	public boolean isInCombat(int entity) {
+		jagex2.dash3d.ClientEntity e = this.liveEntity(entity);
+		return e != null && e.field1142 > Client.loopCycle;
+	}
+
+	/** Squared distance between two actors' middles, in fine units. */
+	private static long distance(jagex2.dash3d.ClientEntity a, jagex2.dash3d.ClientEntity b) {
+		long dx = a.field1157 - b.field1157;
+		long dz = a.field1158 - b.field1158;
+		return dx * dx + dz * dz;
+	}
+
+	/**
+	 * The npc or player a FACE_ENTITY number names, if it is in the client's live lists this tick.
+	 *
+	 * THE LIVE LISTS, not the arrays alone: npcs[] and players[] are mostly empty and can hold an
+	 * entity the server has stopped sending, which is why getNpcs walks npcIds[] up to npcCount.
+	 * The same walk here, so a number that has left the scene answers null.
+	 */
+	private jagex2.dash3d.ClientEntity liveEntity(int entity) {
+		ClientPlayer me = Client.localPlayer;
+		if (entity < 0 || me == null) {
+			return null;
+		}
+		if (entity < 32768) {
+			for (int n = 0; n < this.client.npcCount; n++) {
+				if (this.client.npcIds[n] == entity && entity < this.client.npcs.length) {
+					ClientNpc npc = this.client.npcs[entity];
+					return npc == null || npc.field1370 == null || !npc.method351() ? null : npc;
+				}
+			}
+			return null;
+		}
+		int slot = entity - 32768;
+		// Client.java's own reading: the local player is not in playerIds[], it is the one whose
+		// slot the login packet gave as localPid.
+		if (slot == this.client.localPid) {
+			return me;
+		}
+		for (int n = 0; n < this.client.playerCount; n++) {
+			if (this.client.playerIds[n] == slot && slot < this.client.players.length) {
+				ClientPlayer p = this.client.players[slot];
+				return p == null || p == me || !p.method351() ? null : p;
+			}
+		}
+		return null;
+	}
 }
