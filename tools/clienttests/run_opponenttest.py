@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Test for the Opponent round: RuneLite's Opponent Information, and Boosts as info boxes.
+
+Who you are fighting, when the box goes and what a scaled health bar comes to are rules with no
+client under them (OpponentTracker), and run anywhere. The new PluginContext reads, the plugin's
+tick and what it draws, and Boosts' info boxes are driven through a real Client and a real
+PluginManager, which need a display - under xvfb when there is no DISPLAY. The npc hitpoints
+table is regenerated with --check against ../DeathPlateau-Content (or DP_CONTENT) when it is
+there, and the engine's own health bar scaling is read out of ../Engine-TS (or DP_ENGINE).
+
+    python3 tools/clienttests/run_opponenttest.py
+"""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+SRC = os.path.join(ROOT, 'src/main/java')
+LAUNCHER_SRC = os.path.join(ROOT, 'launcher/src')
+# Beside this repo by default; DP_CONTENT / DP_ENGINE say where when they are not, which is
+# how a mutation run in a copy of the repo still checks against the real ones.
+CONTENT = os.environ.get('DP_CONTENT') or os.path.join(os.path.dirname(ROOT), 'DeathPlateau-Content')
+ENGINE = os.environ.get('DP_ENGINE') or os.path.join(os.path.dirname(ROOT), 'Engine-TS')
+TEST = os.path.join(HERE, 'OpponentTest.java')
+
+
+def main():
+    javac = shutil.which('javac')
+    java = shutil.which('java')
+    if not javac or not java:
+        raise SystemExit('run_opponenttest: needs javac and java on PATH')
+
+    work = tempfile.mkdtemp(prefix='opponenttest')
+    try:
+        sources = []
+        for where in (SRC, LAUNCHER_SRC):
+            for root, _dirs, files in os.walk(where):
+                sources += [os.path.join(root, f) for f in files if f.endswith('.java')]
+        classes = os.path.join(work, 'classes')
+        os.makedirs(classes)
+        # The list goes in a file: a deep checkout's thousand paths are past what Windows
+        # allows on one command line.
+        listing = os.path.join(work, 'sources.txt')
+        with open(listing, 'w', encoding='utf-8') as out:
+            out.write('\n'.join('"%s"' % s.replace('\\', '/') for s in sources))
+        r = subprocess.run([javac, '-nowarn', '-encoding', 'UTF-8', '-d', classes, '@' + listing],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            print(r.stderr[-4000:])
+            raise SystemExit('run_opponenttest: the client does not compile')
+        print('client compiles: %d sources' % len(sources))
+
+        # Into `classes` so the test shares the package and can reach the model and the
+        # plugin's package-private methods without any of them having to be public.
+        r = subprocess.run([javac, '-nowarn', '-encoding', 'UTF-8', '-cp', classes,
+                            '-d', classes, TEST], capture_output=True, text=True)
+        if r.returncode != 0:
+            print(r.stderr[-6000:])
+            raise SystemExit('run_opponenttest: the test does not compile')
+
+        cache = os.path.join(work, 'cache')
+        os.makedirs(cache)
+        launcher = []
+        if os.name != 'nt' and not os.environ.get('DISPLAY'):
+            xvfb = shutil.which('xvfb-run')
+            if xvfb:
+                launcher = [xvfb, '-a']
+        r = subprocess.run(launcher + [java,
+                            '-Dlostcity.cachedir=' + cache,
+                            '-Duser.home=' + cache,
+                            # cwd is the temp work dir, so the source checks need to be told
+                            # where the repository is.
+                            '-Ddp.root=' + ROOT,
+                            '-Ddp.python=' + sys.executable,
+                            '-Ddp.content=' + CONTENT,
+                            '-Ddp.engine=' + ENGINE,
+                            '-cp', classes,
+                            'jagex2.client.plugin.builtin.OpponentTest'],
+                           capture_output=True, text=True, cwd=work)
+        lines = [l for l in r.stdout.split('\n') if l.strip()]
+        for l in lines:
+            print(l)
+        if not lines:
+            print(r.stderr[-4000:])
+            return 1
+        if r.returncode != 0 and not any(l.startswith('FAIL') for l in lines):
+            # NON-ZERO WITH NO FAILURE NAMED means the suite died part way through, and the
+            # reason is on stderr. Printing stdout alone here showed a run that simply stopped
+            # mid-section with nothing to say why, which cost an afternoon once.
+            print(r.stderr[-4000:])
+        return 0 if r.returncode == 0 else 1
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+if __name__ == '__main__':
+    sys.exit(main())
