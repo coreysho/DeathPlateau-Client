@@ -69,16 +69,17 @@ public final class Actor {
 	/**
 	 * Pest Control (level 15): the npc's hitpoints as its health bar last showed them, and the
 	 * most it can have. Both -1 when the client has never been told - nothing has hit it since
-	 * it came into view - and always -1 for a player.
+	 * it came into view. For a player, filled only by getActor (see below).
 	 *
 	 * WHAT THE CLIENT IS TOLD, and no more. 377 sends these two bytes with every hitsplat (the
 	 * DAMAGE and DAMAGE2 masks), and the bar over the npc's head is drawn from them, so this is
 	 * what the player can already see in the world, kept after the bar fades. An npc regaining
 	 * hitpoints between hits is not sent, so the number is the last hit's, not a live reading.
 	 *
-	 * NEVER FILLED FOR A PLAYER. This server does not put a player's vitals in front of anyone -
-	 * see the README's "What is not here" - and a health number on an Actor is one getPlayers
-	 * call away from being a panel of them.
+	 * A PLAYER'S ONLY ONE AT A TIME. getActor fills it for a player, so Opponent information can
+	 * show the health of a player you are fighting, as RuneLite does; the same two bytes draw the
+	 * bar over their head. getPlayers still leaves it -1, so no plugin gets a list of everyone's
+	 * health in one call.
 	 */
 	public final int health;
 
@@ -98,7 +99,7 @@ public final class Actor {
 	/** Pest Control (level 15): an actor with its last-shown health. See {@link #health}. */
 	public Actor(String name, int combatLevel, int npcId, int sceneX, int sceneZ, int size,
 			boolean self, int health, int maxHealth) {
-		boolean known = npcId >= 0 && maxHealth > 0 && health >= 0;
+		boolean known = maxHealth > 0 && health >= 0;
 		this.health = known ? Math.min(health, maxHealth) : -1;
 		this.maxHealth = known ? maxHealth : -1;
 		this.name = name == null ? "?" : name;

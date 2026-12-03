@@ -99,9 +99,9 @@ MUTS = [
      '\t\tif (false) {\n\t\t\treturn "DEAD";'),
 
     # ---- WHAT THE CLIENT HANDS OVER.
-    (ACTOR, 'a player\'s health carried on an Actor',
-     '\t\tboolean known = npcId >= 0 && maxHealth > 0 && health >= 0;',
-     '\t\tboolean known = maxHealth > 0 && health >= 0;'),
+    (ACTOR, 'a player\'s health bar dropped on the floor',
+     '\t\tboolean known = maxHealth > 0 && health >= 0;',
+     '\t\tboolean known = npcId >= 0 && maxHealth > 0 && health >= 0;'),
     (ACTOR, 'a health past the most passed through',
      '\t\tthis.health = known ? Math.min(health, maxHealth) : -1;',
      '\t\tthis.health = known ? health : -1;'),

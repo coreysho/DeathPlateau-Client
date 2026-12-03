@@ -26,10 +26,10 @@ import jagex2.client.plugin.event.GameTick;
  * (NpcHitpoints, generated) is only needed for the handful with more than 255, which the engine
  * squeezes into a byte; see {@link OpponentTracker#hitpoints}.
  *
+ * A PLAYER you are fighting gets the same box: the hit mask carries a player's current and most
+ * hitpoints too, and no player has more than 255, so their numbers are always exact.
+ *
  * WHAT IS LEFT OUT, AND WHY:
- *   - A player's health. The client is told it, but this server does not put a player's vitals
- *     in front of anyone, and an Actor never carries a player's health for exactly that reason.
- *     A player you are fighting gets the box with their name and no bar.
  *   - RuneLite's "Show opponents in menu", which marks your opponent's rows in the right-click
  *     menu. A menu row names an npc's config, not the npc, so every goblin's rows would be
  *     marked for the one goblin you are fighting.

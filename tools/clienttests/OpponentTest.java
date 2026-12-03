@@ -313,7 +313,7 @@ public class OpponentTest {
 			"something hitting you while you face nothing is your opponent - the goblin, not the banker nearer it");
 		check(tr.opponent(1600).health < 0, "...shown with no bar until you hit it back");
 
-		// A player attacking you: their name, never their health.
+		// A player attacking you: their name, and their health once a bar has shown it.
 		FakeWorld p = world();
 		p.actors.put(32768 + 40, player("Zezima", false));
 		p.faces.put(32768 + 40, p.me);
@@ -321,7 +321,16 @@ public class OpponentTest {
 		OpponentTracker tp = new OpponentTracker();
 		tp.tick(p, 1000);
 		check("Zezima".equals(opponentName(tp, 1000)), "a player hitting you is your opponent");
-		check(tp.opponent(1000).health < 0 && tp.opponent(1000).maxHealth < 0, "...and their health is not on it");
+		check(tp.opponent(1000).health < 0 && tp.opponent(1000).maxHealth < 0, "...with no numbers before any bar");
+		FakeWorld ph = world();
+		ph.actors.put(32768 + 40, new Actor("Zezima", 90, -1, 64, 64, 1, false, 61, 99));
+		ph.faces.put(32768 + 40, ph.me);
+		ph.hit(ph.me);
+		OpponentTracker tph = new OpponentTracker();
+		tph.tick(ph, 1000);
+		Actor pk = tph.opponent(1000);
+		check(pk != null && "61/99".equals(OpponentTracker.healthText(pk.health, pk.maxHealth, -1, "Hitpoints")),
+			"a player you fight shows their exact hitpoints, 61/99");
 
 		// You attack a player: you face them, and their bar is up once you hit.
 		FakeWorld pv = world();
@@ -567,8 +576,18 @@ public class OpponentTest {
 		facing = ctx.getEntitiesFacingYou();
 		check(facing.length == 2, "a player facing you is counted with the npcs (" + facing.length + ")");
 		Actor them = ctx.getActor(32768 + 40);
-		check(them != null && "Zezima".equals(them.name) && them.health == -1 && them.maxHealth == -1,
-			"a player reads by name, and their health is never handed over");
+		check(them != null && "Zezima".equals(them.name) && them.health == 40 && them.maxHealth == 99,
+			"a player reads by name, with their last health bar");
+		boolean listQuiet = true;
+		for (Actor a : ctx.getPlayers()) {
+			listQuiet &= a.health == -1 && a.maxHealth == -1;
+		}
+		check(listQuiet, "...but getPlayers still hands over nobody's health");
+		other.field1144 = 0;
+		Actor unhit = ctx.getActor(32768 + 40);
+		check(unhit != null && unhit.health == -1 && unhit.maxHealth == -1,
+			"a player nobody has hit in view has no health to show");
+		other.field1144 = 99;
 		// Out of the live list: the arrays still hold them, the client does not.
 		client.npcCount = 0;
 		check(ctx.getActor(SLOT) == null && ctx.getInteracting(SLOT) == -1 && !ctx.isInCombat(SLOT),

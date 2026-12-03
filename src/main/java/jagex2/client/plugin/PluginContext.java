@@ -2991,7 +2991,11 @@ public final class PluginContext {
 			return null;
 		}
 		if (e instanceof ClientPlayer) {
-			return player((ClientPlayer) e, e == Client.localPlayer);
+			// One player's last health bar, for Opponent information; see Actor.health.
+			ClientPlayer p = (ClientPlayer) e;
+			int barMost = p.field1144;
+			return new Actor(p.name, p.field1675, -1, p.field1157, p.field1158, p.field1148, p == Client.localPlayer,
+				barMost > 0 ? p.field1143 : -1, barMost > 0 ? barMost : -1);
 		}
 		ClientNpc npc = (ClientNpc) e;
 		NpcType shown = shown(npc.field1370);

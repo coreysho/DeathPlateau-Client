@@ -144,7 +144,7 @@ public class OpponentPreview {
 			{ "Zulrah", 128, 255, 500, "Hitpoints", "Somebody Else", true },
 			{ "Mystery boss", 128, 255, -1, "Hitpoints", null, false },
 			{ "Guard", -1, -1, 22, "Hitpoints", null, false },
-			{ "Zezima", -1, -1, -1, "Hitpoints", null, false },
+			{ "Zezima", 61, 99, -1, "Hitpoints", null, false },
 			{ "Greater abyssal demon (superior)", 1, 255, 400, "Both", null, false },
 		};
 		int x = 6;

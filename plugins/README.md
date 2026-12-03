@@ -1053,10 +1053,10 @@ more than one out for anything in this game. A big npc the table does not know s
 Nothing is shown for an npc until something has hit it in view, rather than a guess.
 
 **Settings**: health as hitpoints, a percentage or both, and whom it is fighting - under the bar
-whenever that is somebody else, and when you hover over the box if it is you. Left out from
-RuneLite: a player's health (this server does not put a player's vitals in front of anyone, so a
-player you fight gets their name and no bar), and marking your opponent in the right-click menu (a
-menu row names an npc's kind, so every goblin's rows would be marked for the one you are fighting).
+whenever that is somebody else, and when you hover over the box if it is you. A player you fight
+gets the same box, with their exact hitpoints once you or anyone has hit them. Left out from
+RuneLite: marking your opponent in the right-click menu (a menu row names an npc's kind, so every
+goblin's rows would be marked for the one you are fighting).
 
 ## Restyling the right-click menu
 
@@ -1335,7 +1335,7 @@ are small enough that a jar of their own would be more ceremony than code:
 | Random events | no | RuneLite's: a notification when a random event is for you or takes you away, and other players' random events moved to the bottom of the menu. |
 | Player-owned house | no | RuneLite's, in words rather than icons: where each portal goes, the exit, the altar with what it pays, the glory and lectern, and which burners, torches and fireplaces are lit. |
 | World map | no | RuneLite's: quest starts, Agility shortcuts (green or red by your level), teleport destinations, fairy rings by code, farming patches, rare trees and mining sites on the world map, a switch per layer and a tooltip on every point. |
-| Opponent information | no | RuneLite's: the name of what you are fighting and its health bar with its hitpoints (12/31), as a percentage or both, in the top-left corner, and whom it is fighting under the bar. A player you fight shows their name only. |
+| Opponent information | no | RuneLite's: the name of what you are fighting and its health bar with its hitpoints (12/31), as a percentage or both, in the top-left corner, and whom it is fighting under the bar. A player you fight shows their hitpoints too. |
 
 The first five were client features and are on because turning them off would change what
 existing players see. The other six are additions and start off: an addition that turns itself
