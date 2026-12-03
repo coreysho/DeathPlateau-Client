@@ -289,6 +289,7 @@ public class MyToolPlugin extends Plugin {
 | 18 | Key Remapping: `Plugin.remapKey` (a key answered as another, on the input thread; 0 swallows it) and `Plugin.chatInputText` (what the chat line shows after your name), `ctx.isChatInputFocused`, `ctx.isTextInputOpen`, `ctx.getChatInput` / `clearChatInput`, `ctx.openTab` / `getSelectedTab`. Combat Level: `ctx.getCombatLevel`, `ctx.getSidebarComponentBounds`, `ctx.getOverlayInterfaceId` / `getOverlayComponentBounds`. Friend Notes: `FriendMenuOpening` (rows of your own on a name in the friends or ignore list; chosen, they arrive as `PlayerMenuOptionClicked`), `ctx.getSocialListRows` and `SocialListRow` (the names those lists show and where, on the sidebar), `ctx.getFriendNames`, and `Plugin.openTextInput` (a line typed into the game's own input box over the chat). Notes: `ConfigList.textArea` / `textAreaText` / `onTextArea`, a page that is one box of free text. Chat history, Chat filter and Chat colour: `Plugin.filterChatMessage` and `filterOverheadText` (what a chat message says, or nothing, on this screen), `Plugin.chatPartColour` with `CHAT_TEXT`, `CHAT_NAME` and `CHAT_CHANNEL`, rows of a plugin's own on a chat line or a chat button (`ChatMenuOpening`, `ChatMenuOptionClicked`), and `ctx.restoreChatMessage`, `removeChatMessage`, `clearChatMessages`, `getChatChannel`, `isFriend`, `isClanMember`, `getPrivateMessageTarget` and `setPrivateMessageTarget`. |
 | 19 | Animation Smoothing: `ctx.setInterpolatePlayerAnimations`, `setInterpolateNpcAnimations`, `setInterpolateObjectAnimations` and `setInterpolateWidgetAnimations`, each with an `is`: whether players, npcs, animated scenery and interface models are posed between the frames of their animations. Settings the model code reads; a plugin that turns one on turns it off when it stops. |
 | 20 | The Markers round: `ctx.getMenuTarget` (what a menu row is about, read in a `SettingsMenuOpening` handler - which is now also offered over bare ground), `ctx.getLocHull` (a loc's model outline as drawn), `Overlay.LAYER_MINIMAP` with `ctx.projectMinimap`, and `EntityHider` with `Plugin.setEntityHider` (players, npcs, pets and projectiles neither drawn, by either renderer, nor clickable; on this screen only). The same round also added `ctx.getRunEnergy` (Item stats), `ctx.getNpcsFacingYou`, `ctx.getMenuNpcId` and `ctx.getMenuNpcFacing` (Random events), and `ctx.setWorldMapLayer` / `ctx.clearWorldMapLayer` with `WorldMapPoint` (World map). |
+| 21 | The status round: `ctx.getStatusOrb` with the `ORB_*` constants (where an orb's ball is, null with the orbs off) and `ctx.getSpecialAttackEnergy` (varp 300, 0 to 1000); `ctx.getSidebarInvBounds` and `ctx.getOwnHitsplats` (Status bars); and an npc or a player named by its FACE_ENTITY number (an npc's index, a player's slot plus 32768) so a plugin can follow one from tick to tick - `ctx.getLocalEntity`, `ctx.getInteracting` (whom an actor faces, which for you is what you are interacting with), `ctx.getActor` (with a player's last health bar), `ctx.getEntitiesFacingYou` and `ctx.isInCombat` (its health bar is up) - and `OverlayGraphics.covers`, for a hover test that still works after the player drags the overlay. |
 
 Note what did **not** move the level: Alt-drag arrived between 1 and 2 and a plugin calls nothing
 for it - overlays became movable underneath them. A level only goes up when there is something new
@@ -531,12 +532,13 @@ drawn highlight to configure and no colour to expose: on or off, and nothing mor
 
 ### Boosts and the Idle notifier, in detail
 
-Boosts has eight settings, the Idle notifier five, and they share one piece of code: **"only these
+Boosts has nine settings, the Idle notifier five, and they share one piece of code: **"only these
 skills"**, a comma-separated list where part of a name is enough.
 
 | Boosts | |
 | --- | --- |
 | Shown | When nothing is boosted, the difference instead of the levels, the heading |
+| As | The panel (the default), a box per stat on the info box row with the stat's icon and level as RuneLite draws them, or both |
 | Looks | A colour for boosted and for drained, text size |
 | Which | Only these skills |
 | Notify | When a boost wears off |
@@ -1035,6 +1037,60 @@ the game would put its own for the same place, turned and zoomed with the map, a
 frame round it. Player indicators colours a marked person's dot over the game's white one; Ground
 markers puts a dot on each marked tile.
 
+### Status bars, in detail
+
+RuneLite's Status Bars, asked back for after the earlier version was taken out: two bars beside the
+inventory, hitpoints on the left and prayer on the right unless the player picks run energy, special
+attack or nothing for a side. Off until the player turns it on.
+
+**The bars are inside the side panel**, in the sixteen pixels between the bag and the panel's edge,
+drawn on `Overlay.LAYER_SIDEBAR`. RuneLite hangs them off the inventory widget; here the panel is one
+190x261 picture that fixed mode draws at 547,205 and both resizable layouts copy wherever the window
+has room, so one placement is right in all three modes and at every HUD scale. They are drawn only
+while a bag is what the panel shows - the inventory tab, or the bag beside a bank, shop, trade or
+duel - because every other tab is full to its edges; and a panel folded away in the modern layout
+takes them with it. That is RuneLite's "hidden when the inventory is" in this client's terms.
+
+**The numbers**: hitpoints and prayer are the current level over the base, run energy is
+`ctx.getRunEnergy`, and special attack is varp 300, `sa_energy`, over ten - the packed id, which the
+test reads back out of the engine's `varp.dat`. Any of the prayer varps (83-100, 1209-1216) being
+on brightens the prayer bar. Pointing at food or a potion in the bag puts a lighter section on top of
+the fill for what it would restore - Item stats' own figure, uncapped as RuneLite draws it, turning
+pale green where it would go past full.
+
+**Poison is read off the screen.** The server never sends `%poison` or `%venom`, so the hitpoints bar
+goes green on a poison splat over your head or "You have been poisoned!", darker green for venom, and
+back to red on an antipoison's, anti-venom's or Cure Me's line, on death, or 35 ticks after the last
+splat - the poison timer's 30 and a little over. 377's disease splats are never sent by anything, so
+there is no disease colour. The two context methods it added are `ctx.getSidebarInvBounds` and
+`ctx.getOwnHitsplats`.
+
+**Left out from RuneLite**: the bar width setting (the strip beside a 377 bag is what it is, 13
+pixels), "hide after combat" (the client is not told when you are in combat), and the special attack
+icon (377 has no special attack orb to take one from). The skill icons are the stats tab's, shrunk to
+the bar's width; run energy's is the Options tab's.
+
+### Opponent information, in detail
+
+**Who you are fighting** is RuneLite's rule. It is whatever your own player is facing - the server
+keeps that on what you are interacting with - once something has hit it, so talking to a banker
+draws nothing. Failing that it is whatever is hitting you: with auto retaliate off you face nothing,
+but the npc or player attacking you faces you, and the nearest one with a combat level is taken.
+The box goes five seconds after the fight ends, and five seconds after the killing blow.
+
+**The numbers are the server's.** The 377 hit mask sends an npc's current and most hitpoints as two
+bytes - the bar over its head is drawn from them - so "12/31" is what the server said, exactly. Above
+255 hitpoints the engine squeezes the pair into a byte, and the content's own hitpoints for every npc
+(`NpcHitpoints`, generated by `tools/opponent/make_hitpoints.py`) turn it back into numbers, never
+more than one out for anything in this game. A big npc the table does not know shows a percentage.
+Nothing is shown for an npc until something has hit it in view, rather than a guess.
+
+**Settings**: health as hitpoints, a percentage or both, and whom it is fighting - under the bar
+whenever that is somebody else, and when you hover over the box if it is you. A player you fight
+gets the same box, with their exact hitpoints once you or anyone has hit them. Left out from
+RuneLite: marking your opponent in the right-click menu (a menu row names an npc's kind, so every
+goblin's rows would be marked for the one you are fighting).
+
 ## Restyling the right-click menu
 
 Level 6. From a `MenuBuilt` handler, a plugin can draw one row in another colour and move one row
@@ -1312,6 +1368,9 @@ are small enough that a jar of their own would be more ceremony than code:
 | Random events | no | RuneLite's: a notification when a random event is for you or takes you away, and other players' random events moved to the bottom of the menu. |
 | Player-owned house | no | RuneLite's, in words rather than icons: where each portal goes, the exit, the altar with what it pays, the glory and lectern, and which burners, torches and fireplaces are lit. |
 | World map | no | RuneLite's: quest starts, Agility shortcuts (green or red by your level), teleport destinations, fairy rings by code, farming patches, rare trees and mining sites on the world map, a switch per layer and a tooltip on every point. |
+| Regeneration Meter | no | RuneLite's: an arc round the hitpoints and special attack orbs, in RuneLite's colours and stroke, filling towards the next point and the next tenth, timed from the changes you have seen rather than guessed, with Rapid Heal and Rapid Restore counted. With the orbs off in F9 it is a row of info boxes instead. |
+| Status bars | no | RuneLite's: hitpoints and prayer as bars down either side of the inventory - or run energy, special attack or nothing on either side - with the number and the icon at the top, green while poisoned, and a lighter section for what the food or potion you point at would restore. |
+| Opponent information | no | RuneLite's: the name of what you are fighting and its health bar with its hitpoints (12/31), as a percentage or both, in the top-left corner, and whom it is fighting under the bar. A player you fight shows their hitpoints too. |
 
 The first five were client features and are on because turning them off would change what
 existing players see. The other six are additions and start off: an addition that turns itself
@@ -1325,24 +1384,19 @@ Two things RuneLite has that this deliberately does not:
   stops; this one waits for the experience that would have followed. Animation state is not
   something `PluginContext` exposes, and a notifier that guessed at it would fire at the wrong
   moments. Waiting for the xp is later, but it is never wrong.
-- **Anything reporting health, prayer or special attack.** Not a technical limit. A Status bars
-  plugin shipped for one release and was taken back out, and the low-hitpoints and low-prayer
-  warnings that were briefly part of the Idle notifier went with it. This server does not put a
-  player's vitals in front of them - not as an orb, not as a bar, and not as a popup either,
-  since a notification is only a quieter way of doing the same thing. The tests check for their
-  absence, so none of it can quietly come back.
-
-  **Boosts was leaking one and no longer does.** Hitpoints and prayer are skills as far as the
-  client is concerned, and the panel listed a damaged Hitpoints like any other drained stat -
-  which nobody had noticed because it reads as a boost display rather than as a health one. The
-  test for it is driven through damage rather than asked of the exclusion directly, because the
-  claim is that the exclusion is in the right place.
-- **A regen meter.** RuneLite counts down to the next hitpoint. The regen schedule lives on the
-  server and the client is never told it, so the only clock a plugin could use would be one it
-  made up - and a countdown that is wrong is worse than none, because a player would trust it.
 - **Virtual levels and combat level on the stats tab.** RuneLite writes over the tab itself. That
   needs drawing into the game's own interfaces, which `PluginContext` does not offer and should
   not offer lightly. The Skills page shows the same numbers without reaching into the interface.
+
+Health, prayer, run energy and special attack used to be on this list. They are on the screen now:
+as the client's own status orbs beside the minimap (F9, "Status orbs on the minimap"), display
+only, with no menu options, so a click on one neither walks nor toggles anything; as the Status
+bars plugin beside the inventory; and, for a player you are fighting, in Opponent information.
+
+**Boosts leaves Hitpoints and Prayer out.** They are skills as far as the client is concerned,
+and the panel once listed a damaged Hitpoints like any other drained stat. The test for it is
+driven through damage rather than asked of the exclusion directly, because the claim is that the
+exclusion is in the right place.
 
 ## Where things are saved
 

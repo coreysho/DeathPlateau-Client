@@ -218,7 +218,7 @@ public class RoofTest {
 	// ---------------------------------------------------------------- 3
 	static void panelTests() {
 		RoofTest c = new RoofTest().fresh();
-		check(QolSettings.COUNT == 15, "fifteen settings now (" + QolSettings.COUNT + ")");
+		check(QolSettings.COUNT == 16, "sixteen settings now (" + QolSettings.COUNT + ")");
 		// The panel lists PANEL_COUNT of them, not COUNT. "Login screen music" is stored and saved
 		// here like the rest but is toggled on the title screen, where the music it governs is
 		// playing and where F9 does nothing, so it is deliberately not a row.

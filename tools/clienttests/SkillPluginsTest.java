@@ -130,10 +130,11 @@ public class SkillPluginsTest {
 		}
 		check(entry("boosts") != null, "Boosts is one of the built-in plugins");
 		check(entry("skills") != null, "Skills is one of the built-in plugins");
-		// Status bars shipped for one release and was taken out again: this server does not put
-		// a player's health, prayer or special attack on the screen, as orbs, bars or anything
-		// else. Checked rather than assumed, so it cannot quietly come back.
-		check(entry("status-bars") == null, "Status bars is gone, and stays gone");
+		// Status bars shipped for one release and was taken out again, and came back in the
+		// Status bars round at the owner's request as RuneLite's plugin (StatusBarsTest is its
+		// suite). What stays true is that it is the player's choice: it must not turn itself on.
+		check(entry("status-bars") == null || !entry("status-bars").isEnabled(),
+			"Status bars, if it is here, does not turn itself on");
 		// Neither asks to be on: both are additions, and an addition that turns itself on
 		// changes what every existing player sees on their next launch.
 		check(entry("boosts") != null && !entry("boosts").isEnabled()

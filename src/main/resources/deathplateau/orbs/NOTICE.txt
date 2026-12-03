@@ -1,0 +1,25 @@
+The minimap status orbs (jagex2/client/StatusOrbs.java), lifted unchanged from an Old School
+cache (caches/osrs-2746, the flat layout tools/models/disk2flat.py writes) by
+tools/art/make_orbs.py. Each PNG is the sprite on its own full canvas, so the cache's offsets
+are kept. The ids are RuneLite's SpriteID.MINIMAP_ORB_* names, and each was checked by
+rendering it.
+
+  frame.png               1071  MINIMAP_ORB_FRAME
+  empty.png               1059  MINIMAP_ORB_EMPTY
+  hitpoints.png           1060  MINIMAP_ORB_HITPOINTS
+  hitpoints_poison.png    1061  MINIMAP_ORB_HITPOINTS_POISON
+  hitpoints_venom.png     1102  MINIMAP_ORB_HITPOINTS_VENOM
+  hitpoints_icon.png      1067  MINIMAP_ORB_HITPOINTS_ICON
+  prayer.png              1063  MINIMAP_ORB_PRAYER
+  prayer_active.png       1066  MINIMAP_ORB_PRAYER_ACTIVATED
+  prayer_icon.png         1068  MINIMAP_ORB_PRAYER_ICON
+  prayer_icon_active.png  1058  MINIMAP_ORB_PRAYER_ICON_ACTIVATED
+  run.png                 1064  MINIMAP_ORB_RUN
+  run_active.png          1065  MINIMAP_ORB_RUN_ACTIVATED
+  walk_icon.png           1069  MINIMAP_ORB_WALK_ICON
+  run_icon.png            1070  MINIMAP_ORB_RUN_ICON
+  special.png             1607  MINIMAP_ORB_SPECIAL
+  special_active.png      1608  MINIMAP_ORB_SPECIAL_ACTIVATED
+  special_icon.png        1610  MINIMAP_ORB_SPECIAL_ICON
+
+Regenerate with:  python3 tools/art/make_orbs.py ../caches/osrs-2746
