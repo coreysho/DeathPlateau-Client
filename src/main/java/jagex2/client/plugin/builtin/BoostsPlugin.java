@@ -143,9 +143,6 @@ public final class BoostsPlugin extends Plugin {
 	}
 
 	protected void startUp() {
-		// The manager took the last session's boxes off the row when the plugin stopped; these are
-		// only the plugin's own handles on them, and must not outlive that.
-		this.boxes.clear();
 		this.addOverlay(new Overlay() {
 
 			public void render(OverlayGraphics g) {
@@ -155,6 +152,8 @@ public final class BoostsPlugin extends Plugin {
 	}
 
 	protected void shutDown() {
+		// The manager takes the plugin's boxes off the row as it stops; these are only the plugin's
+		// own handles on them, and must not outlive that or none would come back at the next start.
 		this.boxes.clear();
 	}
 
