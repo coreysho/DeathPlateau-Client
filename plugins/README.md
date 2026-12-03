@@ -532,12 +532,13 @@ drawn highlight to configure and no colour to expose: on or off, and nothing mor
 
 ### Boosts and the Idle notifier, in detail
 
-Boosts has eight settings, the Idle notifier five, and they share one piece of code: **"only these
+Boosts has nine settings, the Idle notifier five, and they share one piece of code: **"only these
 skills"**, a comma-separated list where part of a name is enough.
 
 | Boosts | |
 | --- | --- |
 | Shown | When nothing is boosted, the difference instead of the levels, the heading |
+| As | The panel (the default), a box per stat on the info box row with the stat's icon and level as RuneLite draws them, or both |
 | Looks | A colour for boosted and for drained, text size |
 | Which | Only these skills |
 | Notify | When a boost wears off |

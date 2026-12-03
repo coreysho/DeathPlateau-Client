@@ -1,9 +1,12 @@
 package jagex2.client.plugin.builtin;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import jagex2.client.plugin.ConfigItem;
+import jagex2.client.plugin.InfoBox;
 import jagex2.client.plugin.Overlay;
 import jagex2.client.plugin.OverlayGraphics;
 import jagex2.client.plugin.Plugin;
@@ -23,6 +26,10 @@ import jagex2.client.plugin.PluginDescriptor;
  * NOTHING IS SHOWN WHEN NOTHING IS BOOSTED, by default. An overlay that is always there stops
  * being read; one that appears exactly when a potion is active is information. {@link #always}
  * is there for anyone who would rather have it pinned.
+ *
+ * A PANEL, INFO BOXES, OR BOTH ({@link #display}). RuneLite's Boosts Information draws each
+ * boosted stat as a box on the info box row - the stat's icon, its level along the bottom - and
+ * that is offered here too, sharing the row with Timers' potions. The panel stays the default.
  *
  * HITPOINTS AND PRAYER ARE NOT LISTED AT ALL - see {@link #isVital(String)}. They are skills as
  * far as the client is concerned, and in 377 the server sends a skill's CURRENT level, so for
@@ -47,6 +54,23 @@ public final class BoostsPlugin extends Plugin {
 
 	/** A skill the cache has no real name for. See {@link #isRealSkill(int)}. */
 	private static final char UNUSED_MARKER = '-';
+
+	/** Opponent round: RuneLite's Boosts Information can show each stat as an info box. */
+	static final String DISPLAY_PANEL = "Panel";
+	static final String DISPLAY_INFO_BOXES = "Info boxes";
+	static final String DISPLAY_BOTH = "Both";
+
+	/**
+	 * The panel, a box per stat on the info box row, or both.
+	 *
+	 * THE PANEL STAYS THE DEFAULT, so nobody's screen changes under them. The boxes are RuneLite's
+	 * look - the stat's own icon with its level written across the bottom - and they sit on the
+	 * shared row with Timers' potions, which is where a player looks for "what is running on me".
+	 */
+	@ConfigItem(keyName = "display", name = "Show boosts as",
+		description = "The panel, a box per stat on the info box row, or both",
+		choices = { DISPLAY_PANEL, DISPLAY_INFO_BOXES, DISPLAY_BOTH })
+	public String display = DISPLAY_PANEL;
 
 	@ConfigItem(keyName = "always", name = "Show when nothing is boosted",
 		description = "Keep the panel up with a - in it, instead of hiding it")
@@ -119,6 +143,9 @@ public final class BoostsPlugin extends Plugin {
 	}
 
 	protected void startUp() {
+		// The manager took the last session's boxes off the row when the plugin stopped; these are
+		// only the plugin's own handles on them, and must not outlive that.
+		this.boxes.clear();
 		this.addOverlay(new Overlay() {
 
 			public void render(OverlayGraphics g) {
@@ -127,7 +154,24 @@ public final class BoostsPlugin extends Plugin {
 		});
 	}
 
+	protected void shutDown() {
+		this.boxes.clear();
+	}
+
+	/** Whether the panel is drawn, under the display setting. Anything unreadable is the panel. */
+	boolean showsPanel() {
+		return !DISPLAY_INFO_BOXES.equals(this.display);
+	}
+
+	/** Whether each stat gets a box on the info box row. */
+	boolean showsBoxes() {
+		return DISPLAY_INFO_BOXES.equals(this.display) || DISPLAY_BOTH.equals(this.display);
+	}
+
 	private void draw(OverlayGraphics g) {
+		if (!this.showsPanel()) {
+			return;
+		}
 		if (!this.ctx.isLoggedIn()) {
 			return;
 		}
@@ -167,11 +211,16 @@ public final class BoostsPlugin extends Plugin {
 
 	private static final String TITLE = "Boosts";
 
-	/** One line per boosted or drained skill, in skill order, or empty for nothing to say. */
-	List<Line> lines() {
-		List<Line> lines = new ArrayList<Line>();
-		int boosted = PluginConfig.parseColour(this.boostedColour);
-		int drained = PluginConfig.parseColour(this.drainedColour);
+	/**
+	 * The skills to report on, in skill order: real, not a vital, allowed by the filter, and off
+	 * their base level.
+	 *
+	 * ONE LIST FOR THE PANEL AND THE BOXES, for the reason isVital is one method: two loops that
+	 * each decided which skills to leave out could come to disagree, and the one that kept
+	 * Hitpoints would be the leak.
+	 */
+	List<Integer> changed() {
+		List<Integer> out = new ArrayList<Integer>();
 		for (int skill = 0; skill < this.ctx.getSkillCount(); skill++) {
 			if (!this.isRealSkill(skill) || isVital(this.ctx.getSkillName(skill))
 					|| !SkillFilter.allows(this.ctx.getSkillName(skill), this.skills)) {
@@ -182,6 +231,19 @@ public final class BoostsPlugin extends Plugin {
 			if (now == base) {
 				continue;
 			}
+			out.add(skill);
+		}
+		return out;
+	}
+
+	/** One line per boosted or drained skill, in skill order, or empty for nothing to say. */
+	List<Line> lines() {
+		List<Line> lines = new ArrayList<Line>();
+		int boosted = PluginConfig.parseColour(this.boostedColour);
+		int drained = PluginConfig.parseColour(this.drainedColour);
+		for (int skill : this.changed()) {
+			int now = this.ctx.getSkillLevel(skill);
+			int base = this.ctx.getBaseLevel(skill);
 			int delta = now - base;
 			String name = name(this.ctx.getSkillName(skill));
 			// "+4" for a boost, "-4" for a drain: the sign is already on a negative number, and
@@ -209,6 +271,57 @@ public final class BoostsPlugin extends Plugin {
 	/** False until a tick has been seen, so turning this on does not report the current state. */
 	private boolean scanned;
 
+	/** The boxes on the info box row, by skill, in the order they were put there. */
+	private final Map<Integer, InfoBox> boxes = new LinkedHashMap<Integer, InfoBox>();
+
+	/**
+	 * Puts a box on the row for each boosted or drained stat and takes the rest off, the way
+	 * RuneLite's BoostIndicator does: the stat's icon, its level along the bottom in the boosted or
+	 * drained colour (or the difference, under "Show the difference"), and "Attack 54/50" on hover.
+	 *
+	 * IN SKILL ORDER, ALWAYS. The row draws boxes in the order they were added, so a stat boosted
+	 * after another would otherwise sit wherever it happened to arrive; when the set changes the
+	 * plugin's boxes are taken off and put back in order. Timers' boxes are not touched.
+	 */
+	void syncBoxes() {
+		List<Integer> want = this.showsBoxes() && this.ctx.isLoggedIn() ? this.changed() : new ArrayList<Integer>();
+		if (!want.equals(new ArrayList<Integer>(this.boxes.keySet()))) {
+			for (InfoBox box : this.boxes.values()) {
+				this.removeInfoBox(box);
+			}
+			this.boxes.clear();
+			for (int skill : want) {
+				InfoBox box = new InfoBox(name(this.ctx.getSkillName(skill)));
+				this.boxes.put(skill, box);
+				this.addInfoBox(box);
+			}
+		}
+		int upColour = PluginConfig.parseColour(this.boostedColour);
+		int downColour = PluginConfig.parseColour(this.drainedColour);
+		for (Map.Entry<Integer, InfoBox> entry : this.boxes.entrySet()) {
+			int skill = entry.getKey();
+			InfoBox box = entry.getValue();
+			int level = this.ctx.getSkillLevel(skill);
+			int real = this.ctx.getBaseLevel(skill);
+			String name = name(this.ctx.getSkillName(skill));
+			// The icon is asked for every time: before the cache has loaded there is none, and
+			// the label - the name, cut to fit - stands in until there is.
+			box.setIcon(this.ctx.getSkillIcon(skill));
+			box.setText(boxText(level, real, this.relative));
+			box.setTextColour(level > real ? upColour : downColour);
+			box.setTooltip(name + " " + level + "/" + real + "|"
+				+ (level > real ? "Boosted by " + (level - real) : "Drained by " + (real - level)));
+		}
+	}
+
+	/** What a stat's box says: its level, or under "Show the difference", "+4" or "-4". */
+	static String boxText(int level, int real, boolean relative) {
+		if (!relative) {
+			return String.valueOf(level);
+		}
+		return level > real ? "+" + (level - real) : String.valueOf(level - real);
+	}
+
 	/**
 	 * Notices a boost that has gone, once per skill.
 	 *
@@ -216,9 +329,12 @@ public final class BoostsPlugin extends Plugin {
 	 * rather than an empty string for "there was no last tick", because "nothing was boosted a
 	 * moment ago" and "this is the first look" are different answers and conflating them loses
 	 * the first expiry after a quiet spell.
+	 *
+	 * The info boxes are brought up to date first, whether or not the notice is on.
 	 */
 	@Subscribe
 	public void onGameTick(GameTick event) {
+		this.syncBoxes();
 		if (!this.notifyExpired || !this.ctx.isLoggedIn()) {
 			this.wasBoosted = "";
 			this.scanned = false;
