@@ -148,8 +148,8 @@ MUTS = [
      '\t\tjagex2.client.StatusOrbs.setArc(orb, part, OrbArc.mask(part), colour);\n',
      ''),
     (MANAGER, 'the Regeneration Meter left off the built-in list',
-     '\t\t"jagex2.client.plugin.builtin.RegenMeterPlugin"\n',
-     '\t\t"jagex2.client.plugin.builtin.NoSuchPlugin"\n'),
+     '\t\t"jagex2.client.plugin.builtin.RegenMeterPlugin",\n',
+     '\t\t"jagex2.client.plugin.builtin.NoSuchPlugin",\n'),
 
     # ---- THE CLOCK.
     (CLOCK, 'one heal taken as proof of the phase',
