@@ -165,6 +165,7 @@ jobs:
           - itemstats
           - npcrespawn
           - worldmaplayers
+          - statusbars
     steps:
     - uses: actions/checkout@v7
       with:
