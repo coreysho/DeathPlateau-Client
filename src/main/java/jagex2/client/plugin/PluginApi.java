@@ -292,6 +292,9 @@ package jagex2.client.plugin;
  *     <li>{@code ctx.setWorldMapLayer} / {@code ctx.clearWorldMapLayer} with {@link WorldMapPoint}
  *         (Map round): a named layer of points over the world map, each with a tooltip, replaced
  *         whole; prefix the name with your plugin's key.</li>
+ *     <li>{@code ctx.getSidebarInvBounds} and {@code ctx.getOwnHitsplats} (Status bars round): an
+ *         inventory grid's whole pixel bounds on the side panel showing, and the splats over your
+ *         own head with the cycle each appeared on.</li>
  *     </ul></dd>
  * </dl>
  */

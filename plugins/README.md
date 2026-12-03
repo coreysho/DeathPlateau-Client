@@ -1035,6 +1035,39 @@ the game would put its own for the same place, turned and zoomed with the map, a
 frame round it. Player indicators colours a marked person's dot over the game's white one; Ground
 markers puts a dot on each marked tile.
 
+### Status bars, in detail
+
+RuneLite's Status Bars, asked back for after the earlier version was taken out: two bars beside the
+inventory, hitpoints on the left and prayer on the right unless the player picks run energy, special
+attack or nothing for a side. Off until the player turns it on.
+
+**The bars are inside the side panel**, in the sixteen pixels between the bag and the panel's edge,
+drawn on `Overlay.LAYER_SIDEBAR`. RuneLite hangs them off the inventory widget; here the panel is one
+190x261 picture that fixed mode draws at 547,205 and both resizable layouts copy wherever the window
+has room, so one placement is right in all three modes and at every HUD scale. They are drawn only
+while a bag is what the panel shows - the inventory tab, or the bag beside a bank, shop, trade or
+duel - because every other tab is full to its edges; and a panel folded away in the modern layout
+takes them with it. That is RuneLite's "hidden when the inventory is" in this client's terms.
+
+**The numbers**: hitpoints and prayer are the current level over the base, run energy is
+`ctx.getRunEnergy`, and special attack is varp 300, `sa_energy`, over ten - the packed id, which the
+test reads back out of the engine's `varp.dat`. Any of the prayer varps (83-100, 1209-1216) being
+on brightens the prayer bar. Pointing at food or a potion in the bag puts a lighter section on top of
+the fill for what it would restore - Item stats' own figure, uncapped as RuneLite draws it, turning
+pale green where it would go past full.
+
+**Poison is read off the screen.** The server never sends `%poison` or `%venom`, so the hitpoints bar
+goes green on a poison splat over your head or "You have been poisoned!", darker green for venom, and
+back to red on an antipoison's, anti-venom's or Cure Me's line, on death, or 35 ticks after the last
+splat - the poison timer's 30 and a little over. 377's disease splats are never sent by anything, so
+there is no disease colour. The two context methods it added are `ctx.getSidebarInvBounds` and
+`ctx.getOwnHitsplats`.
+
+**Left out from RuneLite**: the bar width setting (the strip beside a 377 bag is what it is, 13
+pixels), "hide after combat" (the client is not told when you are in combat), and the special attack
+icon (377 has no special attack orb to take one from). The skill icons are the stats tab's, shrunk to
+the bar's width; run energy's is the Options tab's.
+
 ## Restyling the right-click menu
 
 Level 6. From a `MenuBuilt` handler, a plugin can draw one row in another colour and move one row
@@ -1312,6 +1345,7 @@ are small enough that a jar of their own would be more ceremony than code:
 | Random events | no | RuneLite's: a notification when a random event is for you or takes you away, and other players' random events moved to the bottom of the menu. |
 | Player-owned house | no | RuneLite's, in words rather than icons: where each portal goes, the exit, the altar with what it pays, the glory and lectern, and which burners, torches and fireplaces are lit. |
 | World map | no | RuneLite's: quest starts, Agility shortcuts (green or red by your level), teleport destinations, fairy rings by code, farming patches, rare trees and mining sites on the world map, a switch per layer and a tooltip on every point. |
+| Status bars | no | RuneLite's: hitpoints and prayer as bars down either side of the inventory - or run energy, special attack or nothing on either side - with the number and the icon at the top, green while poisoned, and a lighter section for what the food or potion you point at would restore. |
 
 The first five were client features and are on because turning them off would change what
 existing players see. The other six are additions and start off: an addition that turns itself

@@ -246,7 +246,9 @@ public class NotifyTest {
 	static void idleTests() {
 		PluginManager.Entry entry = entry("idle-notifier");
 		check(entry != null, "Idle notifier is one of the built-in plugins");
-		check(entry("alerts") == null && entry("status-bars") == null,
+		// Status bars came back in the Status bars round as bars beside the inventory, off until
+		// the player turns it on; it still notifies nothing, which is what this is about.
+		check(entry("alerts") == null,
 			"...and nothing warns about health, prayer or special attack any more");
 		if (entry == null) {
 			return;
