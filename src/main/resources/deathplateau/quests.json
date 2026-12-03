@@ -26424,8 +26424,8 @@
        "kind": "loc",
        "text": "Open Door.",
        "why": "The keys fit.",
-       "target": "feud_closed_door_left",
-       "id": 6238,
+       "target": "feud_closed_door_right",
+       "id": 6240,
        "label": "Door",
        "at": [
         3370,
@@ -26689,10 +26689,10 @@
       },
       {
        "kind": "walk",
-       "text": "Go behind the shop.",
+       "text": "Go into the camel pen.",
        "at": [
-        3347,
-        2967
+        3342,
+        2963
        ]
       },
       {
@@ -26703,8 +26703,8 @@
        "id": 6259,
        "label": "Dung",
        "at": [
-        3347,
-        2966
+        3341,
+        2963
        ],
        "gives": [
         4602
