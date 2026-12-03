@@ -2,10 +2,7 @@ package jagex2.client.plugin.builtin;
 
 import jagex2.client.plugin.ConfigItem;
 import jagex2.client.plugin.InfoBox;
-import jagex2.client.plugin.Overlay;
-import jagex2.client.plugin.OverlayGraphics;
 import jagex2.client.plugin.Plugin;
-import jagex2.client.plugin.PluginConfig;
 import jagex2.client.plugin.PluginContext;
 import jagex2.client.plugin.PluginDescriptor;
 import jagex2.client.plugin.Subscribe;
@@ -37,9 +34,14 @@ import jagex2.client.plugin.event.GameTick;
  * knowing nothing. The one exception is the special attack bar leaving full: that IS the tick the
  * timer starts (specwep.rs2's set_sa_vars), so the clock starts there.
  *
- * DRAWN ON THE ORBS, THE CLIENT'S OWN. The plugin draws in the minimap layer, over the rim the orbs
- * leave for it (StatusOrbs.RIM_INNER outwards). With the orbs switched off in F9 there is nothing
- * to draw round, so it falls back to an info box each, unless that is switched off too.
+ * DRAWN AS RUNELITE DRAWS IT (RegenMeterOverlay): a 2-pixel stroke, butt-ended, on a circle 26
+ * across laid on the orb's ball, from twelve o'clock clockwise, in HITPOINTS_COLOUR or
+ * SPECIAL_COLOUR - Old School's orb colours pushed to full saturation and brightness. Above base
+ * the hitpoints arc runs down instead, in the same colour: RuneLite has no colour of its own for
+ * it. The client draws the arc with the orbs (ctx.setStatusOrbArc), because three of the four
+ * orbs hang off the minimap panel, as they do in Old School, where no overlay layer reaches. With
+ * the orbs switched off in F9 there is nothing to draw round, so it falls back to an info box
+ * each, unless that is switched off too.
  */
 @PluginDescriptor(
 	name = "Regeneration Meter",
@@ -91,15 +93,18 @@ public final class RegenMeterPlugin extends Plugin {
 		description = "With the status orbs switched off (F9) there is nothing to draw round")
 	public boolean infoBoxes = true;
 
-	@ConfigItem(keyName = "hitpointsColour", name = "Hitpoints colour", colour = true)
-	public String hitpointsColour = "FF5A4A";
+	/** RegenMeterOverlay's HITPOINTS_COLOR, brighter(0x9B0703): for healing and for an overheal wearing off. */
+	static final int HITPOINTS_COLOUR = brighter(0x9B0703);
 
-	@ConfigItem(keyName = "overhealColour", name = "Hitpoints above base colour", colour = true,
-		description = "The arc counting down to the next point an overheal loses")
-	public String overhealColour = "FFB040";
+	/** RegenMeterOverlay's SPECIAL_COLOR, brighter(0x1E95B0). */
+	static final int SPECIAL_COLOUR = brighter(0x1E95B0);
 
-	@ConfigItem(keyName = "specialColour", name = "Special attack colour", colour = true)
-	public String specialColour = "5AE8E0";
+	/** RegenMeterOverlay.brighter: the colour's hue at full saturation and brightness. */
+	static int brighter(int colour) {
+		float[] hsv = new float[3];
+		java.awt.Color.RGBtoHSB(colour >>> 16, (colour >> 8) & 0xFF, colour & 0xFF, hsv);
+		return java.awt.Color.HSBtoRGB(hsv[0], 1.f, 1.f) & 0xFFFFFF;
+	}
 
 	final RegenClock hp = new RegenClock(false, NORMAL, RAPID);
 	final RegenClock spec = new RegenClock(true, SPEC_PERIOD);
@@ -124,24 +129,11 @@ public final class RegenMeterPlugin extends Plugin {
 
 	protected void startUp() {
 		this.forget();
-		this.addOverlay(new Overlay() {
-
-			public void render(OverlayGraphics g) {
-				RegenMeterPlugin.this.draw(g);
-			}
-
-			public int layer() {
-				return Overlay.LAYER_MINIMAP;
-			}
-
-			public boolean movable() {
-				return false;
-			}
-		});
 	}
 
 	protected void shutDown() {
 		this.forget();
+		this.arcs(-1, -1);
 	}
 
 	/** Back to knowing nothing about any of the four timers. */
@@ -176,12 +168,14 @@ public final class RegenMeterPlugin extends Plugin {
 		this.step(event.count, levelNow, baseNow, this.ctx.getSpecialAttackEnergy(),
 			this.ctx.getVarp(VARP_RAPID_HEAL), this.ctx.getVarp(VARP_RAPID_RESTORE));
 		this.boxes();
+		this.arcs();
 	}
 
 	@Subscribe
 	public void onClientTick(ClientTick event) {
-		// The boxes' seconds, between the ticks that move the clocks.
+		// The boxes' seconds and the arcs' sweep, between the ticks that move the clocks.
 		this.boxes();
+		this.arcs();
 	}
 
 	/**
@@ -387,58 +381,22 @@ public final class RegenMeterPlugin extends Plugin {
 		return gone <= 0 ? 0 : Math.min(1.0, gone / (double) TICK_NANOS);
 	}
 
-	private void draw(OverlayGraphics g) {
-		if (!this.ctx.isLoggedIn()) {
+	/** This frame's arcs, handed to the client to draw with the orbs. */
+	private void arcs() {
+		if (this.ctx == null || !this.ctx.isLoggedIn()) {
+			this.arcs(-1, -1);
 			return;
 		}
 		double within = this.within();
-		arc(g, this.ctx.getStatusOrb(PluginContext.ORB_HITPOINTS), this.hitpointsProgress(within),
-			PluginConfig.parseColour(this.level.length > SKILL_HITPOINTS
-				&& this.level[SKILL_HITPOINTS] > this.base[SKILL_HITPOINTS] ? this.overhealColour : this.hitpointsColour));
-		arc(g, this.ctx.getStatusOrb(PluginContext.ORB_SPECIAL), this.specialProgress(within),
-			PluginConfig.parseColour(this.specialColour));
+		this.arcs(this.hitpointsProgress(within), this.specialProgress(within));
 	}
 
-	/**
-	 * An arc over an orb's rim, clockwise from twelve o'clock, `part` of the way round.
-	 *
-	 * A PIXEL AT A TIME over the two rings StatusOrbs leaves for it (RIM_INNER to the outline), so
-	 * it is exactly as thick as the rim everywhere and never touches the number in the middle.
-	 * OverlayGraphics has no arc, and a few hundred one-pixel fills a frame is nothing.
-	 */
-	static void arc(OverlayGraphics g, int[] orb, double part, int colour) {
-		if (orb == null || part <= 0) {
+	private void arcs(double hitpoints, double special) {
+		if (this.ctx == null) {
 			return;
 		}
-		int cx = orb[0];
-		int cy = orb[1];
-		int r = orb[2];
-		double inner = r - RIM_IN;
-		double outer = r + RIM_OUT;
-		for (int dy = -r - 1; dy <= r + 1; dy++) {
-			for (int dx = -r - 1; dx <= r + 1; dx++) {
-				double d = Math.sqrt(dx * dx + dy * dy);
-				if (d <= inner || d > outer) {
-					continue;
-				}
-				if (around(dx, dy) <= part) {
-					g.fill(cx + dx, cy + dy, 1, 1, colour);
-				}
-			}
-		}
-	}
-
-	/**
-	 * The rim, measured in from and out past the radius ctx.getStatusOrb gives: the two pixels
-	 * StatusOrbs draws as its stone ring and dark outline (StatusOrbs.RIM_INNER outwards).
-	 */
-	static final double RIM_IN = 1.4;
-	static final double RIM_OUT = 0.4;
-
-	/** How far round from twelve o'clock, clockwise, a point is: 0 to 1. */
-	static double around(int dx, int dy) {
-		double a = Math.atan2(dx, -dy) / (2 * Math.PI);
-		return a < 0 ? a + 1 : a;
+		this.ctx.setStatusOrbArc(PluginContext.ORB_HITPOINTS, hitpoints, HITPOINTS_COLOUR);
+		this.ctx.setStatusOrbArc(PluginContext.ORB_SPECIAL, special, SPECIAL_COLOUR);
 	}
 
 	/** The info boxes, for whatever has no orb to be drawn on. */

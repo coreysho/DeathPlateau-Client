@@ -1086,26 +1086,80 @@ public class Client extends GameShell implements PixMap.Target {
 	}
 
 	/**
-	 * Orbs round: the Hitpoints, Prayer, Run energy and Special attack orbs, down the left of the
-	 * minimap panel (see StatusOrbs for where and why). Display only - no menu, and a click on one
-	 * is swallowed in handleMinimapInput.
+	 * Orbs round: Old School's Hitpoints, Prayer, Run energy and Special attack orbs, where Old
+	 * School's fixed screen has them - beside the minimap, hanging off its left onto the frame's
+	 * stone (see StatusOrbs). Display only - no menu, and a click on one is swallowed in
+	 * handleMinimapInput (and in Layout.areaAt where they hang over the scene).
 	 *
-	 * Drawn with areaMapback bound, after the compass and before the plugins' minimap overlays, so
-	 * the Regeneration Meter's arcs land on top of them. Drawn in the blacked-out branch too: they
-	 * say how you are, which a hidden map is not meant to take away, as the world map button stays.
+	 * Drawn once a frame into statusOrbLayer, at the top of drawMinimap, with the Regeneration
+	 * Meter's arcs in it; then laid onto the three areas of the fixed frame they cross - the
+	 * minimap panel here, the stone to its left (drawStatusOrbsOnFrame) and the strip above the tabs
+	 * (the side icons' redraw). In the resizable layouts that stone is not part of any panel, so
+	 * presentGame lays the layer over the scene instead, after the panels.
 	 */
+	private void renderStatusOrbs() {
+		boolean shown = this.statusOrbsShown() && StatusOrbs.render(this.statusOrbLayer, new int[] {
+			this.skillLevel[StatusOrbs.SKILL_HITPOINTS], this.skillLevel[StatusOrbs.SKILL_PRAYER], this.runenergy,
+			this.varps[StatusOrbs.VARP_SA_ENERGY] / 10 }, new int[] { this.skillBaseLevel[StatusOrbs.SKILL_HITPOINTS],
+			this.skillBaseLevel[StatusOrbs.SKILL_PRAYER], 100, 100 }, new int[] {
+			// Hitpoints: poison is not sent to this client, so never the poison or venom fill.
+			0,
+			// Prayer: lit is quick-prayers on, and there are none.
+			0,
+			this.varps[StatusOrbs.VARP_OPTION_RUN] == 1 ? 1 : 0,
+			this.varps[StatusOrbs.VARP_SA_ATTACK] > 0 ? 1 : 0 }, this.fontPlain11);
+		this.statusOrbsDrawn = shown;
+		StatusOrbs.onScreen = shown;
+	}
+
+	/** The orbs onto the minimap panel (areaMapback, bound), in the fixed frame only. */
 	private void drawStatusOrbs() {
-		if (!this.statusOrbsShown()) {
+		if (this.statusOrbsDrawn && !this.layout.resizable) {
+			StatusOrbs.composite(this.statusOrbLayer, StatusOrbs.ROOT_X + StatusOrbs.LAYER_X - MAP_X,
+				StatusOrbs.ROOT_Y + StatusOrbs.LAYER_Y - 4);
+		}
+	}
+
+	/**
+	 * The special attack orb's bottom rows, which hang onto the strip above the tabs (areaBackmid1,
+	 * at 516,160, bound) as in Old School. Fixed frame only.
+	 */
+	private void drawStatusOrbsOnStrip() {
+		if (this.statusOrbsDrawn && !this.layout.resizable) {
+			StatusOrbs.composite(this.statusOrbLayer, StatusOrbs.ROOT_X + StatusOrbs.LAYER_X - 516,
+				StatusOrbs.ROOT_Y + StatusOrbs.LAYER_Y - 160);
+		}
+	}
+
+	/**
+	 * The part of the orbs on the stone left of the minimap (backvmid1, at 516,4), redrawn with the
+	 * stone under it every frame they are shown and once more when they go; and a redraw of the strip
+	 * above the tabs whenever the special attack orb's bottom rows - the part that hangs onto it -
+	 * change. Fixed frame only: resizable lays the whole layer over the scene in presentGame.
+	 */
+	private void drawStatusOrbsOnFrame() {
+		if (this.layout.resizable || this.areaBackvmid1 == null || this.imageBackvmid1 == null) {
 			return;
 		}
-		StatusOrbs.draw(StatusOrbs.HITPOINTS, this.skillLevel[StatusOrbs.SKILL_HITPOINTS],
-			this.skillBaseLevel[StatusOrbs.SKILL_HITPOINTS], true, this.fontPlain11);
-		StatusOrbs.draw(StatusOrbs.PRAYER, this.skillLevel[StatusOrbs.SKILL_PRAYER],
-			this.skillBaseLevel[StatusOrbs.SKILL_PRAYER], true, this.fontPlain11);
-		StatusOrbs.draw(StatusOrbs.RUN, this.runenergy, 100,
-			this.varps[StatusOrbs.VARP_OPTION_RUN] == 1, this.fontPlain11);
-		StatusOrbs.draw(StatusOrbs.SPECIAL, this.varps[StatusOrbs.VARP_SA_ENERGY] / 10, 100, true,
-			this.fontPlain11);
+		boolean shown = this.statusOrbsDrawn;
+		if (shown || this.statusOrbsWereShown) {
+			this.areaBackvmid1.bind();
+			this.imageBackvmid1.quickPlotSprite(0, 0);
+			if (shown) {
+				StatusOrbs.composite(this.statusOrbLayer, StatusOrbs.ROOT_X + StatusOrbs.LAYER_X - 516,
+					StatusOrbs.ROOT_Y + StatusOrbs.LAYER_Y - 4);
+			}
+			this.areaBackvmid1.draw(4, 516, super.graphics);
+			this.areaViewport.bind();
+			Pix3D.lineOffset = this.areaViewportOffset;
+		}
+		// The rows that land at y 160 and below, on areaBackmid1.
+		int strip = shown ? StatusOrbs.signature(this.statusOrbLayer, 160 - StatusOrbs.ROOT_Y - StatusOrbs.LAYER_Y) : 0;
+		if (strip != this.statusOrbsStrip || shown != this.statusOrbsWereShown) {
+			this.statusOrbsStrip = strip;
+			this.redrawSideicons = true;
+		}
+		this.statusOrbsWereShown = shown;
 	}
 
 	/** Whether the status orbs are on the minimap: the F9 switch. PluginContext.getStatusOrb asks. */
@@ -2639,6 +2693,18 @@ public class Client extends GameShell implements PixMap.Target {
 	@ObfuscatedName("client.kd")
 	public Pix8 imageBackhmid1;
 
+	/** backvmid1, the stone left of the minimap, kept to redraw it under the status orbs. */
+	private Pix32 imageBackvmid1;
+
+	/** Orbs round: this frame's orbs (StatusOrbs.render), and what has been drawn from them. */
+	private final int[] statusOrbLayer = new int[StatusOrbs.LAYER_W * StatusOrbs.LAYER_H];
+
+	private boolean statusOrbsDrawn;
+
+	private boolean statusOrbsWereShown;
+
+	private int statusOrbsStrip;
+
 	@ObfuscatedName("client.Jf")
 	public Pix8 imageScrollbar0;
 
@@ -3524,6 +3590,7 @@ public class Client extends GameShell implements PixMap.Target {
 			Pix32 backvmid1 = new Pix32(jagMedia.read("backvmid1.dat", null), mediaIndex, 0);
 			this.areaBackvmid1 = new PixMap(backvmid1.hi, this.getBaseComponent(), backvmid1.wi);
 			backvmid1.quickPlotSprite(0, 0);
+			this.imageBackvmid1 = backvmid1;
 
 			Pix32 backvmid2 = new Pix32(jagMedia.read("backvmid2.dat", null), mediaIndex, 0);
 			this.areaBackvmid2 = new PixMap(backvmid2.hi, this.getBaseComponent(), backvmid2.wi);
@@ -6695,8 +6762,8 @@ public class Client extends GameShell implements PixMap.Target {
 		// THE STATUS ORBS, which are display only: the click is taken and nothing is done with
 		// it, so it cannot reach the walk-here below and send you to the ground behind the orb.
 		// No menu rows either - a right-click over them is the minimap's own Cancel-only menu.
-		if (super.mouseClickButton != 0 && this.statusOrbsShown()
-				&& StatusOrbs.orbAt(super.mouseClickX - MAP_X, super.mouseClickY - 4) != -1) {
+		if (super.mouseClickButton != 0 && this.statusOrbsDrawn
+				&& StatusOrbs.orbAt(super.mouseClickX, super.mouseClickY) != -1) {
 			super.mouseClickButton = 0;
 			return;
 		}
@@ -8949,6 +9016,7 @@ public class Client extends GameShell implements PixMap.Target {
 		if (this.sceneState == 2) {
 			this.drawMinimap();
 			this.areaMapback.draw(4, MAP_X, super.graphics);
+			this.drawStatusOrbsOnFrame();
 		}
 		if (this.flashingTab != -1) {
 			this.redrawSideicons = true;
@@ -8981,6 +9049,7 @@ public class Client extends GameShell implements PixMap.Target {
 					}
 				}
 			}
+			this.drawStatusOrbsOnStrip();
 			this.areaBackmid1.draw(160, 516, super.graphics);
 			this.areaBackbase2.bind();
 			this.imageBackbase2.plotSprite(0, 0);
@@ -16632,7 +16701,11 @@ public class Client extends GameShell implements PixMap.Target {
 
 	@ObfuscatedName("client.v(I)V")
 	public void drawMinimap() {
+		this.renderStatusOrbs();
 		this.areaMapback.bind();
+		// The frame's stone afresh, which nothing else redraws: the orbs are laid over it every frame,
+		// partly see-through, and would otherwise pile up - or stay behind when they are switched off.
+		this.imageMapback.plotSprite(0, 0);
 		if (this.minimapType == 2) {
 			byte[] var2 = this.imageMapback.pixels;
 			int[] var3 = Pix2D.data;
@@ -16709,7 +16782,7 @@ public class Client extends GameShell implements PixMap.Target {
 				}
 			}
 		}
-		this.drawStatusOrbs(); // Orbs round: before the plugins' minimap layer, which draws the meter on them
+		this.drawStatusOrbs(); // Orbs round: over the dots, under the plugins' minimap layer
 		// Plugin overlays on the minimap (Markers round): over the game's own dots, so a marked
 		// player's dot can be coloured over the white one, and under the hint arrow, the flag and
 		// your own dot. In the minimap's coordinates; PluginContext.projectMinimap gives them.
@@ -18737,6 +18810,16 @@ public class Client extends GameShell implements PixMap.Target {
 			scaleRect(this.frameBuffer, Layout.FIXED_W, this.layout.panelFixedX(p), this.layout.panelFixedY(p),
 				dst, dw, dh, dx, dy, this.layout.panelScreenWidth(p), this.layout.panelScreenHeight(p), cols, alpha,
 				mask, this.layout.panelWidth(p));
+		}
+		// Orbs round: over the scene beside the minimap, where the fixed frame has stone. After the
+		// panels, so the part over the minimap's own frame is drawn on it, as in the fixed frame.
+		if (this.statusOrbsDrawn) {
+			int k = Math.max(1, this.layout.scale / 100);
+			int ox = this.layout.panelScreenX(Layout.MINIMAP) - this.layout.vpScreenX
+				+ (StatusOrbs.ROOT_X + StatusOrbs.LAYER_X - this.layout.panelFixedX(Layout.MINIMAP)) * k;
+			int oy = this.layout.panelScreenY(Layout.MINIMAP) - this.layout.vpScreenY
+				+ (StatusOrbs.ROOT_Y + StatusOrbs.LAYER_Y - this.layout.panelFixedY(Layout.MINIMAP)) * k;
+			StatusOrbs.composite(this.statusOrbLayer, dst, dw, 0, 0, dw, dh, ox, oy, k);
 		}
 		if (menu && this.menuVisible && this.menuArea == 0) {
 			this.areaViewport.bind();

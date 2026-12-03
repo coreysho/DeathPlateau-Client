@@ -2949,17 +2949,30 @@ public final class PluginContext {
 	public static final int ORB_SPECIAL = jagex2.client.StatusOrbs.SPECIAL;
 
 	/**
-	 * Where one of the four status orbs is drawn, as {centreX, centreY, radius} in the minimap
-	 * panel's coordinates - the ones a {@link Overlay#LAYER_MINIMAP} overlay draws in - or null
-	 * while the player has the orbs switched off (F9). For drawing ON an orb, as the Regeneration
-	 * Meter does round its rim; the orbs themselves are the client's, and display only.
+	 * Where the middle of one of the four status orbs' balls is drawn, as {centreX, centreY,
+	 * radius} in the minimap panel's coordinates - the ones a {@link Overlay#LAYER_MINIMAP} overlay
+	 * draws in, so the three orbs hanging off the panel's left have a negative x - or null while
+	 * the player has the orbs switched off (F9). The radius is the ball's, 13. The orbs are Old
+	 * School's and the client's, and display only.
 	 */
 	public int[] getStatusOrb(int orb) {
 		if (orb < 0 || orb >= jagex2.client.StatusOrbs.COUNT || !this.client.statusOrbsShown()) {
 			return null;
 		}
-		return new int[] { jagex2.client.StatusOrbs.CENTRE_X[orb], jagex2.client.StatusOrbs.CENTRE_Y[orb],
-			jagex2.client.StatusOrbs.RADIUS };
+		int[] at = jagex2.client.StatusOrbs.ballCentre(orb);
+		return new int[] { at[0] - 545, at[1] - 4, jagex2.client.StatusOrbs.BALL / 2 };
+	}
+
+	/**
+	 * RuneLite's Regeneration Meter arc round one of the status orbs: clockwise from twelve o'clock,
+	 * {@code part} of the way round (0 to 1), in {@code colour} (0xRRGGBB); 0 or less takes it
+	 * away. It is RuneLite's RegenMeterOverlay stroke - 2 pixels on a circle 26 across round the
+	 * ball, rasterised by Java2D as RuneLite's is (OrbArc) - and the client lays it in with the orbs,
+	 * because most of an orb is outside the minimap panel, where no overlay layer reaches. It stays until it is changed, so a plugin that
+	 * sets one takes it away again when it stops.
+	 */
+	public void setStatusOrbArc(int orb, double part, int colour) {
+		jagex2.client.StatusOrbs.setArc(orb, part, OrbArc.mask(part), colour);
 	}
 
 	/**

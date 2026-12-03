@@ -1312,7 +1312,7 @@ are small enough that a jar of their own would be more ceremony than code:
 | Random events | no | RuneLite's: a notification when a random event is for you or takes you away, and other players' random events moved to the bottom of the menu. |
 | Player-owned house | no | RuneLite's, in words rather than icons: where each portal goes, the exit, the altar with what it pays, the glory and lectern, and which burners, torches and fireplaces are lit. |
 | World map | no | RuneLite's: quest starts, Agility shortcuts (green or red by your level), teleport destinations, fairy rings by code, farming patches, rare trees and mining sites on the world map, a switch per layer and a tooltip on every point. |
-| Regeneration Meter | yes | RuneLite's: an arc round the hitpoints and special attack orbs filling towards the next point and the next tenth, timed from the changes you have seen rather than guessed, with Rapid Heal and Rapid Restore counted. With the orbs off in F9 it is a row of info boxes instead. |
+| Regeneration Meter | yes | RuneLite's: an arc round the hitpoints and special attack orbs, in RuneLite's colours and stroke, filling towards the next point and the next tenth, timed from the changes you have seen rather than guessed, with Rapid Heal and Rapid Restore counted. With the orbs off in F9 it is a row of info boxes instead. |
 
 The first five were client features and are on because turning them off would change what
 existing players see. The other six are additions and start off: an addition that turns itself

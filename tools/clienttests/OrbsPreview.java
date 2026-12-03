@@ -1,29 +1,38 @@
-// Renders the status orbs and the Regeneration Meter on the minimap panel, into PNGs.
+// Renders the status orbs and the Regeneration Meter's arcs, into PNGs.
 //
-// WHAT IS REAL IN THESE PICTURES. The minimap's frame, the compass, the world map button and the
-// font are the game's own, read from the packed cache (DP_ENGINE); the orbs are drawn by the
-// client's own Client.drawStatusOrbs out of the client's own skill levels, run energy and varps;
-// the arcs are drawn by the shipped Regeneration Meter, started by a real PluginManager, fed a
-// session of game ticks and rendered through the minimap layer exactly as Client.drawMinimap
-// does. NOT REAL: the ground inside the round map is a stand-in (a headless run has no map
+// WHAT IS REAL IN THESE PICTURES. The minimap's frame, the stone round it, the compass, the world
+// map button and the font are the game's own, read from the packed cache (DP_ENGINE); the orbs are
+// Old School's sprites as the client bundles them, drawn by the client's own code -
+// Client.renderStatusOrbs out of the client's own skill levels, run energy and varps, then
+// drawStatusOrbs onto the minimap panel, drawStatusOrbsOnFrame onto the stone left of it and
+// drawStatusOrbsOnStrip onto the strip above the tabs, exactly as the fixed frame does each frame;
+// and the resizable picture is Client.presentGame's own output, panels and orbs over a scene. The
+// arcs are the shipped Regeneration Meter's, started by a real PluginManager and fed a session of
+// game ticks. NOT REAL: the ground inside the round map is a stand-in (a headless run has no map
 // squares to draw), and the resizable picture's scene is a chequer.
 //
-// Three pictures, each three times the size:
-//   orbs-fixed.png       the top-right of the fixed frame, panel in place, mid-fight values
-//   orbs-resizable.png   the panel alone over the scene, as both resizable layouts lay it out,
-//                        with an overheal, walking, no prayer and a full special attack bar
-//   orbs-off.png         the same panel with the orbs switched off in F9
+// The pictures, each three times the size:
+//   orbs-fixed.png       the top-right of the fixed frame, mid-fight values, with both arcs
+//   orbs-resizable.png   the top-right of a classic resizable window from presentGame: an
+//                        overheal running down, no prayer, walking, the special attack bar
+//                        full and switched on
+//   orbs-off.png         the fixed frame with the orbs switched off in F9 (the stone comes back)
+// and, one to one, for run_orbspreview.py to hold against Old School's own drawing of the same
+// values (orbs_reference.py): orbs-compare-client.png (no arcs - they are RuneLite's, not Old
+// School's), orbs-compare-bare.png (the same frame without the orbs) and orbs-compare-values.txt.
 //
 // Driven by tools/clienttests/run_orbspreview.py.
 package jagex2.client.plugin.builtin;
 
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.FileWriter;
 import java.nio.file.Files;
 
 import javax.imageio.ImageIO;
 
 import jagex2.client.Client;
+import jagex2.client.Layout;
 import jagex2.client.QolSettings;
 import jagex2.client.StatusOrbs;
 import jagex2.client.plugin.Overlay;
@@ -34,6 +43,7 @@ import jagex2.graphics.Pix2D;
 import jagex2.graphics.Pix32;
 import jagex2.graphics.Pix8;
 import jagex2.graphics.PixFont;
+import jagex2.graphics.PixMap;
 import jagex2.io.Jagfile;
 
 public class OrbsPreview {
@@ -41,6 +51,11 @@ public class OrbsPreview {
 	static final int W = 172;
 	static final int H = 156;
 	static final int SCALE = 3;
+
+	/** The fixed pictures: x 500 to 765, y 0 to 210 of the fixed frame. */
+	static final int CROP_X = 500;
+	static final int CROP_W = 265;
+	static final int CROP_H = 210;
 
 	static Client client;
 	static PluginManager manager;
@@ -84,6 +99,12 @@ public class OrbsPreview {
 		Client.localPlayer.name = "Tester";
 		client.fontPlain11 = new PixFont(false, title, "p11_full");
 		client.imageMapback = mapback;
+		client.imageBackhmid1 = new Pix8(media.read("backhmid1.dat", null), mediaIndex, 0);
+		Pix32 backvmid1 = new Pix32(media.read("backvmid1.dat", null), mediaIndex, 0);
+		set("imageBackvmid1", backvmid1);
+		client.areaBackvmid1 = new PixMap(backvmid1.hi, client, backvmid1.wi);
+		client.areaViewport = new PixMap(334, client, 512);
+		client.graphics = new BufferedImage(765, 503, BufferedImage.TYPE_INT_RGB).getGraphics();
 		manager = new PluginManager(client, client.fontPlain11, new PixFont(false, title, "p12_full"),
 			new PixFont(false, title, "b12_full"));
 		client.plugins = manager;
@@ -106,21 +127,51 @@ public class OrbsPreview {
 		session(72, 99, 31, 70, 700, 58, 17);
 		client.runenergy = 58;
 		client.varps[StatusOrbs.VARP_OPTION_RUN] = 1;
-		int[] panel = panel(true);
-		fixed(panel, new File(dir, "orbs-fixed.png"));
+		client.varps[StatusOrbs.VARP_SA_ATTACK] = 0;
+		write(fixed(), CROP_W, CROP_H, new File(dir, "orbs-fixed.png"), SCALE);
 
-		// The other states: an overheal running DOWN, no prayer left, walking, the bar full.
+		// The same values without the arcs, and without the orbs, for the comparison with Old School.
+		meter.forget();
+		arcs();
+		write(fixed(), CROP_W, CROP_H, new File(dir, "orbs-compare-client.png"), 1);
+		QolSettings.toggle(QolSettings.STATUS_ORBS);
+		int[] bare = fixed();
+		write(bare, CROP_W, CROP_H, new File(dir, "orbs-compare-bare.png"), 1);
+		write(bare, CROP_W, CROP_H, new File(dir, "orbs-off.png"), SCALE);
+		QolSettings.toggle(QolSettings.STATUS_ORBS);
+		try (FileWriter out = new FileWriter(new File(dir, "orbs-compare-values.txt"))) {
+			// value max state, per orb, as the client handed them to StatusOrbs.render; and where the crop starts.
+			out.write("crop " + CROP_X + " 0\n");
+			out.write("hitpoints 72 99 0\nprayer 31 70 0\nrun 58 100 1\nspecial 70 100 0\n");
+		}
+
+		// The other states: an overheal running DOWN, no prayer left, walking, the bar full and on.
 		session(105, 99, 0, 70, 1000, 30, 0);
 		client.runenergy = 100;
 		client.varps[StatusOrbs.VARP_OPTION_RUN] = 0;
-		int[] second = panel(true);
-		resizable(second, new File(dir, "orbs-resizable.png"));
-
-		QolSettings.toggle(QolSettings.STATUS_ORBS);
-		int[] off = panel(true);
-		resizable(off, new File(dir, "orbs-off.png"));
-		QolSettings.toggle(QolSettings.STATUS_ORBS);
+		client.varps[StatusOrbs.VARP_SA_ATTACK] = 1;
+		resizable(new File(dir, "orbs-resizable.png"));
 		System.exit(0);
+	}
+
+	static void set(String field, Object value) throws Exception {
+		java.lang.reflect.Field f = Client.class.getDeclaredField(field);
+		f.setAccessible(true);
+		f.set(client, value);
+	}
+
+	static Object call(String method) throws Exception {
+		java.lang.reflect.Method m = Client.class.getDeclaredMethod(method);
+		m.setAccessible(true);
+		return m.invoke(client);
+	}
+
+	/** The meter's arcs for this moment, as its ClientTick hands them to the client. */
+	static void arcs() throws Exception {
+		meter.tickAt = System.nanoTime();
+		java.lang.reflect.Method m = RegenMeterPlugin.class.getDeclaredMethod("arcs");
+		m.setAccessible(true);
+		m.invoke(meter);
 	}
 
 	/**
@@ -129,7 +180,7 @@ public class OrbsPreview {
 	 * sits full until `specAfter` ticks before the end, when a special takes it down to `spec` -
 	 * the tick the server's timer starts. Then the levels and varps the picture shows.
 	 */
-	static void session(int hp, int hpBase, int prayer, int prayerBase, int spec, int hpAfter, int specAfter) {
+	static void session(int hp, int hpBase, int prayer, int prayerBase, int spec, int hpAfter, int specAfter) throws Exception {
 		int skills = 25;
 		int[] level = new int[skills];
 		int[] base = new int[skills];
@@ -157,6 +208,7 @@ public class OrbsPreview {
 			client.skillBaseLevel[s] = base[s];
 		}
 		client.varps[StatusOrbs.VARP_SA_ENERGY] = spec;
+		arcs();
 	}
 
 	/** The plugin an entry holds, which the manager keeps to itself. */
@@ -166,14 +218,18 @@ public class OrbsPreview {
 		return field.get(e);
 	}
 
-	/** The minimap panel as Client.drawMinimap leaves it: frame, ground, compass, orbs, plugins, button. */
-	static int[] panel(boolean ground) throws Exception {
+	/**
+	 * The minimap panel as Client.drawMinimap leaves it: the orbs rendered first, the frame
+	 * afresh, ground, compass, the orbs on it, the plugins' layer, the world map button.
+	 */
+	static int[] panel() throws Exception {
+		call("renderStatusOrbs");
 		int[] px = new int[W * H];
 		Pix2D.bind(W, H, px);
 		mapback.plotSprite(0, 0);
 		for (int y = 0; y < H; y++) {
 			for (int x = 0; x < W; x++) {
-				if (ground && mapback.pixels[y * W + x] == 0 && (x > 34 || y > 34)) {
+				if (mapback.pixels[y * W + x] == 0 && (x > 34 || y > 34)) {
 					int c = (x / 8 + y / 8) % 2 == 0 ? 0x3E6B2A : 0x456F2E;
 					if (Math.abs(x - 60 - (y - 50) / 2) < 2) {
 						c = 0x7A6A50;
@@ -186,54 +242,94 @@ public class OrbsPreview {
 			}
 		}
 		compass.drawRotatedMasked(0, 33, 25, 33, compassLengths, 0, 0, 256, compassOffsets, 25);
-		java.lang.reflect.Method orbs = Client.class.getDeclaredMethod("drawStatusOrbs");
-		orbs.setAccessible(true);
-		orbs.invoke(client);
+		call("drawStatusOrbs");
 		manager.renderOverlays(W, H, Overlay.LAYER_MINIMAP);
 		Pix2D.fillRect(3, 78, 0xFFFFFF, 3, 97);
 		MapOrb.draw(false);
 		return px;
 	}
 
-	/** The panel in the fixed frame's top-right corner, with the stone round it. */
-	static void fixed(int[] panel, File out) throws Exception {
+	/**
+	 * The fixed frame's top-right, 765x210, cropped to CROP_X: the stone, the minimap panel, the
+	 * stone left of it as drawStatusOrbsOnFrame leaves it, and the strip above the tabs with
+	 * drawStatusOrbsOnStrip's rows on it.
+	 */
+	static int[] fixed() throws Exception {
 		int fw = 765;
 		int fh = 210;
+		int[] panel = panel();
 		int[] frame = new int[fw * fh];
 		Pix2D.bind(fw, fh, frame);
-		String[] names = { "backtop1", "backvmid1", "backright1" };
-		int[][] at = { { 0, 0 }, { 4, 516 }, { 4, 717 } };
-		for (int i = 0; i < names.length; i++) {
-			new Pix32(media.read(names[i] + ".dat", null), mediaIndex, 0).quickPlotSprite(at[i][0], at[i][1]);
+		new Pix32(media.read("backtop1.dat", null), mediaIndex, 0).quickPlotSprite(0, 0);
+		new Pix32(media.read("backright1.dat", null), mediaIndex, 0).quickPlotSprite(4, 717);
+		// The stone left of the minimap, through the client: every frame the orbs are up (and once after).
+		set("statusOrbsWereShown", Boolean.TRUE);
+		call("drawStatusOrbsOnFrame");
+		paste(client.areaBackvmid1.data, client.areaBackvmid1.width, client.areaBackvmid1.height, frame, fw, 516, 4);
+		// The strip above the tabs and the top row of tabs, as the side icons' redraw draws them.
+		int[] mid = new int[249 * 45];
+		Pix2D.bind(249, 45, mid);
+		client.imageBackhmid1.plotSprite(0, 0);
+		call("drawStatusOrbsOnStrip");
+		paste(mid, 249, 45, frame, fw, 516, 160);
+		paste(panel, W, H, frame, fw, 545, 4);
+		int[] crop = new int[CROP_W * CROP_H];
+		for (int y = 0; y < CROP_H; y++) {
+			System.arraycopy(frame, y * fw + CROP_X, crop, y * CROP_W, CROP_W);
 		}
-		new Pix8(media.read("backhmid1.dat", null), mediaIndex, 0).plotSprite(160, 516);
-		for (int y = 0; y < H; y++) {
-			System.arraycopy(panel, y * W, frame, (y + 4) * fw + 545, W);
-		}
-		BufferedImage img = new BufferedImage(fw, fh, BufferedImage.TYPE_INT_RGB);
-		img.setRGB(0, 0, fw, fh, frame, 0, fw);
-		write(img.getSubimage(500, 0, 265, fh), out);
+		return crop;
 	}
 
-	/** The panel alone in the top-right of a scene, as both resizable layouts place it. */
-	static void resizable(int[] panel, File out) throws Exception {
-		int rw = 260;
-		int rh = 180;
-		BufferedImage img = new BufferedImage(rw, rh, BufferedImage.TYPE_INT_RGB);
-		for (int y = 0; y < rh; y++) {
-			for (int x = 0; x < rw; x++) {
-				img.setRGB(x, y, (x / 16 + y / 16) % 2 == 0 ? 0x55703A : 0x4D6634);
+	/**
+	 * A classic resizable window, 900x520, through Client.presentGame: the fixed frame in its
+	 * buffer, the panels copied out of it onto a scene, and the orbs laid over that beside the map.
+	 */
+	static void resizable(File out) throws Exception {
+		int ww = 900;
+		int wh = 520;
+		Layout layout = Layout.resizable(Layout.CLASSIC, ww, wh);
+		set("layout", layout);
+		java.lang.reflect.Method masks = Client.class.getDeclaredMethod("buildHudMasks", Layout.class);
+		masks.setAccessible(true);
+		masks.invoke(client, layout);
+		int[] frameBuffer = new int[765 * 503];
+		Pix2D.bind(765, 503, frameBuffer);
+		client.imageBackhmid1.plotSprite(160, 516);
+		set("frameBuffer", frameBuffer);
+		// drawMinimap's work, which in resizable leaves the orbs off the panel for presentGame.
+		int[] panel = panel();
+		paste(panel, W, H, frameBuffer, 765, 545, 4);
+		PixMap vp = new PixMap(wh, client, ww);
+		for (int y = 0; y < wh; y++) {
+			for (int x = 0; x < ww; x++) {
+				vp.data[y * ww + x] = (x / 16 + y / 16) % 2 == 0 ? 0x55703A : 0x4D6634;
 			}
 		}
-		img.setRGB(rw - W, 0, W, H, panel, 0, W);
-		write(img, out);
+		client.areaViewport = vp;
+		java.lang.reflect.Method present = Client.class.getDeclaredMethod("presentGame", boolean.class);
+		present.setAccessible(true);
+		present.invoke(client, false);
+		int cw = 280;
+		int ch = 230;
+		int[] crop = new int[cw * ch];
+		for (int y = 0; y < ch; y++) {
+			System.arraycopy(vp.data, y * ww + ww - cw, crop, y * cw, cw);
+		}
+		write(crop, cw, ch, out, SCALE);
+		set("layout", Layout.fixed());
 	}
 
-	static void write(BufferedImage src, File out) throws Exception {
-		BufferedImage big = new BufferedImage(src.getWidth() * SCALE, src.getHeight() * SCALE, BufferedImage.TYPE_INT_RGB);
+	static void paste(int[] src, int sw, int sh, int[] dst, int dw, int x, int y) {
+		for (int j = 0; j < sh; j++) {
+			System.arraycopy(src, j * sw, dst, (y + j) * dw + x, sw);
+		}
+	}
+
+	static void write(int[] px, int w, int h, File out, int scale) throws Exception {
+		BufferedImage big = new BufferedImage(w * scale, h * scale, BufferedImage.TYPE_INT_RGB);
 		for (int y = 0; y < big.getHeight(); y++) {
 			for (int x = 0; x < big.getWidth(); x++) {
-				big.setRGB(x, y, src.getRGB(x / SCALE, y / SCALE));
+				big.setRGB(x, y, px[(y / scale) * w + x / scale]);
 			}
 		}
 		ImageIO.write(big, "png", out);

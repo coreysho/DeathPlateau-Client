@@ -504,7 +504,7 @@ public final class Layout {
 			if (scaled(PANEL_RECT[CHAT][2] + PANEL_RECT[SIDEBAR][2], s) > width) {
 				continue;
 			}
-			if (scaled(PANEL_RECT[MINIMAP][3] + PANEL_RECT[SIDEBAR][3], s) > height) {
+			if (scaled(PANEL_RECT[MINIMAP][3] + ORBS_BELOW_MINIMAP + PANEL_RECT[SIDEBAR][3], s) > height) {
 				continue;
 			}
 			if (s > best) {
@@ -600,7 +600,32 @@ public final class Layout {
 		return this.panelScreenY[panel];
 	}
 
-	/** The panel over window point (x, y), or VIEWPORT. In fixed mode the frame is not the viewport, but it is only ever asked in resizable. */
+	/**
+	 * How far the status orbs hang below the minimap panel: the special attack orb's frame ends at
+	 * 166 on the fixed screen and the panel at 160 (StatusOrbs). fit() keeps that clear of the side
+	 * column, which is where it would land at a scale chosen for a window only just tall enough.
+	 */
+	static final int ORBS_BELOW_MINIMAP = 6;
+
+	/** Whether a point of the fixed frame is on something the minimap draws past its own rectangle. */
+	public interface FixedHit {
+		boolean at(int fixedX, int fixedY);
+	}
+
+	/**
+	 * The status orbs' hit test, which StatusOrbs puts here when it is first used. A hook rather
+	 * than a call so that Layout stays pure geometry, compiled and tested on its own (LayoutTest).
+	 */
+	public static volatile FixedHit offPanel;
+
+	/**
+	 * The panel over window point (x, y), or VIEWPORT. In fixed mode the frame is not the viewport, but it is only ever asked in resizable.
+	 *
+	 * THE STATUS ORBS ARE THE MINIMAP'S, past its rectangle too. They hang off its left over the
+	 * scene (StatusOrbs, presentGame), and a point on one is turned into the fixed-frame point it
+	 * is drawn from, as the rest of the minimap is - so a click there is the minimap's to take,
+	 * which it does, rather than the scene's to walk to.
+	 */
 	public int areaAt(int x, int y) {
 		for (int p = 0; p < this.panels; p++) {
 			// A folded panel is not there to be clicked: the point belongs to the scene behind it.
@@ -609,6 +634,14 @@ public final class Layout {
 			}
 			if (x >= this.panelScreenX[p] && x < this.panelScreenX[p] + this.panelScreenW[p] && y >= this.panelScreenY[p] && y < this.panelScreenY[p] + this.panelScreenH[p]) {
 				return p;
+			}
+		}
+		FixedHit hit = offPanel;
+		if (hit != null && this.resizable) {
+			int fx = this.unscaled(x - this.panelScreenX[MINIMAP]) + this.panelX[MINIMAP];
+			int fy = this.unscaled(y - this.panelScreenY[MINIMAP]) + this.panelY[MINIMAP];
+			if (hit.at(fx, fy)) {
+				return MINIMAP;
 			}
 		}
 		return VIEWPORT;

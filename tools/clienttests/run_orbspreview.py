@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
-"""Renders the status orbs and the Regeneration Meter's arcs on the minimap panel, to
-build/preview/orbs-*.png.
+"""Renders the status orbs and the Regeneration Meter's arcs, to build/preview/orbs-*.png, and holds
+them against Old School's own.
 
-The suites show the orbs sit off the map and the meter learns the server's timing; they cannot show
-whether a player can READ an orb - whether three digits fit, whether the arc sits on the rim or on
-the number, whether the four look like they belong to the frame. So this draws them, through the
-client's own Client.drawStatusOrbs and the shipped plugin over the game's own minimap frame and
-fonts from the packed cache (DP_ENGINE, or ../Engine-TS), and checks what a machine can judge: that
-the colours each picture is about were drawn, and the ones it is not about were not. The rest is
-for looking at.
+The suites show the orbs are where interface 160 puts them and the meter learns the server's
+timing; they cannot show whether the result LOOKS like Old School. So this draws them through the
+client's own code (OrbsPreview: renderStatusOrbs, the three places the fixed frame lays them, and
+presentGame for resizable) with the shipped plugin, over the game's own frame and font from the
+packed cache (DP_ENGINE, or ../Engine-TS), and checks what a machine can judge: that the colours each
+picture is about were drawn, and the ones it is not about were not.
+
+Then, with an Old School cache (DP_OSRS_CACHE, or ../caches/osrs-2746), orbs_reference.py draws Old
+School's orbs for the same values straight from that cache's sprites, font, interface and script
+449 onto the same frame, and every pixel must agree: orbs-compare.png is the two side by side with
+the difference.
 
     python3 tools/clienttests/run_orbspreview.py
 
-Needs a packed cache; exits 2 (skipped) without one.
+Needs a packed cache; exits 2 (skipped) without one. Without an Old School cache the comparison is
+skipped and said so.
 """
 import os
 import shutil
@@ -29,23 +34,27 @@ SRC = os.path.join(ROOT, 'src/main/java')
 LAUNCHER_SRC = os.path.join(ROOT, 'launcher/src')
 PREVIEW = os.path.join(HERE, 'OrbsPreview.java')
 ENGINE = os.environ.get('DP_ENGINE') or os.path.join(os.path.dirname(ROOT), 'Engine-TS')
+OSRS_CACHE = os.environ.get('DP_OSRS_CACHE') or os.path.join(os.path.dirname(ROOT), 'caches', 'osrs-2746')
+RESOURCES = os.path.join(ROOT, 'src/main/resources')
 
-HP_ARC = (0xFF, 0x5A, 0x4A)
-OVERHEAL_ARC = (0xFF, 0xB0, 0x40)
-SPEC_ARC = (0x5A, 0xE8, 0xE0)
+# RuneLite's RegenMeterOverlay colours: brighter(0x9B0703) and brighter(0x1E95B0). An overheal
+# runs down in the hitpoints colour, as RuneLite's does.
+HP_ARC = (0xFF, 0x07, 0x00)
+SPEC_ARC = (0x00, 0xD0, 0xFF)
 GREEN_TEXT = (0x00, 0xFF, 0x00)
 RED_TEXT = (0xFF, 0x00, 0x00)
+# A number's colour by script 449: prayer 31 of 70 is (255, 255*31/35, 0).
+PRAYER_31_TEXT = (0xFF, 0xE1, 0x00)
 
 SHOTS = [
     ('orbs-fixed', [(HP_ARC, True, "the hitpoints arc"), (SPEC_ARC, True, "the special attack arc"),
-                    (OVERHEAL_ARC, False, "no overheal arc while healing")]),
-    ('orbs-resizable', [(OVERHEAL_ARC, True, "the overheal arc, counting down"),
+                    (PRAYER_31_TEXT, True, "prayer 31 of 70 in script 449's orange-yellow")]),
+    ('orbs-resizable', [(HP_ARC, True, "the overheal arc, counting down, in the hitpoints colour"),
                         (SPEC_ARC, False, "no special attack arc at a full bar"),
-                        (HP_ARC, False, "no healing arc above base"),
                         (RED_TEXT, True, "an empty prayer orb's number in red"),
                         (GREEN_TEXT, True, "a full orb's number in green")]),
-    ('orbs-off', [(HP_ARC, False, "no arc with the orbs off"), (OVERHEAL_ARC, False, "no overheal arc with the orbs off"),
-                  (GREEN_TEXT, False, "no orb numbers with the orbs off")]),
+    ('orbs-off', [(HP_ARC, False, "no arc with the orbs off"), (SPEC_ARC, False, "no special arc with the orbs off"),
+                  (PRAYER_31_TEXT, False, "no orb numbers with the orbs off")]),
 ]
 
 fails = 0
@@ -102,7 +111,7 @@ def main():
             if xvfb:
                 launcher = [xvfb, '-a']
         r = subprocess.run(launcher + [java, '-Dlostcity.cachedir=' + cache, '-Duser.home=' + home,
-                                       '-cp', classes, 'jagex2.client.plugin.builtin.OrbsPreview',
+                                       '-cp', classes + os.pathsep + RESOURCES, 'jagex2.client.plugin.builtin.OrbsPreview',
                                        out_dir, ENGINE],
                            capture_output=True, text=True, cwd=work)
         check(r.returncode == 0, 'the preview ran' + ('' if r.returncode == 0 else ' -- ' + (r.stdout + r.stderr)[-900:]))
@@ -116,6 +125,14 @@ def main():
                 n = pixels.get(colour, 0)
                 check((n > 10) if present else (n == 0), '%s: %s (%d pixels)' % (name, what, n))
             print('         -> ' + png)
+        if os.path.isfile(os.path.join(OSRS_CACHE, '8.flatcache')):
+            r = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'orbs_reference.py'), OSRS_CACHE, out_dir],
+                               capture_output=True, text=True)
+            for line in (r.stdout + r.stderr).strip().split(chr(10)):
+                print('         ' + line)
+            check(r.returncode == 0, "the client's orbs are Old School's, pixel for pixel, drawn from the Old School cache")
+        else:
+            print('  skip no Old School cache at %s (DP_OSRS_CACHE), so the comparison is not drawn' % OSRS_CACHE)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     print()

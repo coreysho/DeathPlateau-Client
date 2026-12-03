@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Test for the status orbs on the minimap and the Regeneration Meter (Orbs round).
 
-Where the orbs sit is checked against the real minimap frame from the packed cache (DP_ENGINE),
-that a click on one is taken rather than walked in a real Client, and the meter's clock is fed
+The orbs are Old School's, so the test holds them against an Old School cache (DP_OSRS_CACHE, the
+flat layout caches/osrs-2746 is in): every position, sprite and font advance, and client script 449
+itself run on a grid of values. The arc is held against RuneLite's own Arc2D stroke, a click on an
+orb is taken rather than walked in a real Client (fixed and resizable), and the meter's clock is fed
 sessions of game ticks with no client under it. The ids and timings it assumes are read back out of
-the content (DP_CONTENT) when it is there; without either, those sections SKIP.
+the content (DP_CONTENT) when it is there; without the cache or the content, those sections SKIP.
 
 A Client is an Applet and needs a display: on a machine without one this runs under xvfb-run if it
 can, and the in-client section skips if not.
@@ -25,6 +27,8 @@ LAUNCHER_SRC = os.path.join(ROOT, 'launcher/src')
 # how a mutation run in a copy of the repo still checks against the real ones.
 CONTENT = os.environ.get('DP_CONTENT') or os.path.join(os.path.dirname(ROOT), 'DeathPlateau-Content')
 ENGINE = os.environ.get('DP_ENGINE') or os.path.join(os.path.dirname(ROOT), 'Engine-TS')
+OSRS_CACHE = os.environ.get('DP_OSRS_CACHE') or os.path.join(os.path.dirname(ROOT), 'caches', 'osrs-2746')
+RESOURCES = os.path.join(ROOT, 'src/main/resources')
 TEST = os.path.join(HERE, 'OrbsTest.java')
 
 
@@ -81,7 +85,9 @@ def main():
                             '-Ddp.python=' + sys.executable,
                             '-Ddp.content=' + CONTENT,
                             '-Ddp.engine=' + ENGINE,
-                            '-cp', classes,
+                            '-Ddp.osrscache=' + OSRS_CACHE,
+                            # The orbs' sprites are resources, as they are in the jar.
+                            '-cp', classes + os.pathsep + RESOURCES,
                             'jagex2.client.plugin.builtin.OrbsTest'],
                            capture_output=True, text=True, cwd=work)
         lines = [l for l in r.stdout.split('\n') if l.strip()]
