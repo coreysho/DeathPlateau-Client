@@ -48,13 +48,13 @@ package jagex2.client.plugin.builtin;
  * - 3dose1antidragon: Drink goes to consume_effect_antidragon (scripts/player/scripts/consumption/effects/scripts/anti_fire.rs2), not the consume table
  * - 2dose1antidragon: Drink goes to consume_effect_antidragon (scripts/player/scripts/consumption/effects/scripts/anti_fire.rs2), not the consume table
  * - 1dose1antidragon: Drink goes to consume_effect_antidragon (scripts/player/scripts/consumption/effects/scripts/anti_fire.rs2), not the consume table
- * - easter_egg_2005_lightblue: its Eat option has no script
- * - easter_egg_2005_darkblue: its Eat option has no script
- * - easter_egg_2005_white: its Eat option has no script
- * - easter_egg_2005_purple: its Eat option has no script
- * - easter_egg_2005_red: its Eat option has no script
- * - easter_egg_2005_green: its Eat option has no script
- * - easter_egg_2005_pink: its Eat option has no script
+ * - easter_egg_2005_lightblue: Eat goes to consume_effect_halloween_sweet (scripts/player/scripts/consumption/effects/scripts/halloween_sweets.rs2), not the consume table
+ * - easter_egg_2005_darkblue: Eat goes to consume_effect_halloween_sweet (scripts/player/scripts/consumption/effects/scripts/halloween_sweets.rs2), not the consume table
+ * - easter_egg_2005_white: Eat goes to consume_effect_halloween_sweet (scripts/player/scripts/consumption/effects/scripts/halloween_sweets.rs2), not the consume table
+ * - easter_egg_2005_purple: Eat goes to consume_effect_halloween_sweet (scripts/player/scripts/consumption/effects/scripts/halloween_sweets.rs2), not the consume table
+ * - easter_egg_2005_red: Eat goes to consume_effect_halloween_sweet (scripts/player/scripts/consumption/effects/scripts/halloween_sweets.rs2), not the consume table
+ * - easter_egg_2005_green: Eat goes to consume_effect_halloween_sweet (scripts/player/scripts/consumption/effects/scripts/halloween_sweets.rs2), not the consume table
+ * - easter_egg_2005_pink: Eat goes to consume_effect_halloween_sweet (scripts/player/scripts/consumption/effects/scripts/halloween_sweets.rs2), not the consume table
  * - golem_mushroom: Eat goes to [opheld1,golem_mushroom] (scripts/quests/quest_golem/scripts/quest_golem.rs2), not the consume table
  * - relicyms_balm4: Drink goes to consume_effect_relicym (scripts/player/scripts/consumption/effects/scripts/relicyms_balm.rs2), not the consume table
  * - relicyms_balm3: Drink goes to consume_effect_relicym (scripts/player/scripts/consumption/effects/scripts/relicyms_balm.rs2), not the consume table
@@ -104,6 +104,7 @@ package jagex2.client.plugin.builtin;
  * - antivenom+3: Drink goes to consume_effect_antivenom_plus (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
  * - antivenom+2: Drink goes to consume_effect_antivenom_plus (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
  * - antivenom+1: Drink goes to consume_effect_antivenom_plus (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
+ * - purple_sweets: Eat goes to consume_effect_purple_sweets (scripts/player/scripts/consumption/effects/scripts/purple_sweets.rs2), not the consume table
  */
 final class ItemStatTable {
 
