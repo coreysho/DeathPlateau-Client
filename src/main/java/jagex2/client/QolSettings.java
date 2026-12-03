@@ -62,13 +62,19 @@ public final class QolSettings {
 	public static final int WHEEL_INTERFACE = 11;
 	public static final int ROOFS_OFF = 12;
 	public static final int DESKTOP_NOTIFY = 13;
-	public static final int LOGIN_MUSIC = 14;
+	/**
+	 * Orbs round: Hitpoints, Prayer, Run energy and Special attack on the minimap (StatusOrbs).
+	 * ON by default because the owner asked for them; one switch for all four, because the panel
+	 * has room for twenty rows and they are one thing to look at.
+	 */
+	public static final int STATUS_ORBS = 14;
+	public static final int LOGIN_MUSIC = 15;
 
 	/** Stable keys written to disk. NEVER rename one of these - it silently resets that setting. */
 	private static final String[] KEYS = {
 		"chat_history", "compass_north", "shift_drop", "space_continue", "dialogue_keys",
 		"bankpin_keys", "tab_reply", "esc_close", "mmb_camera", "wheel_zoom", "wheel_chat",
-		"wheel_interface", "roofs_off", "desktop_notify", "login_music"
+		"wheel_interface", "roofs_off", "desktop_notify", "status_orbs", "login_music"
 	};
 
 	private static final String[] LABELS = {
@@ -76,7 +82,8 @@ public final class QolSettings {
 		"Space advances dialogue", "Number keys pick dialogue option", "Number keys for bank PIN",
 		"Tab replies to last PM", "Escape closes interfaces", "Middle-mouse camera drag",
 		"Scroll wheel zooms camera", "Scroll wheel scrolls chat", "Scroll wheel scrolls interfaces",
-		"Hide roofs", "Plugin notifications on the desktop", "Login screen music"
+		"Hide roofs", "Plugin notifications on the desktop", "Status orbs on the minimap",
+		"Login screen music"
 	};
 
 	// Every default is ON, with ONE exception. For the twelve that predate this class that was the
@@ -103,7 +110,7 @@ public final class QolSettings {
 	// as another entry.
 	private static final boolean[] DEFAULTS = {
 		true, true, true, true, true, true, true, true, true, true, true, true,
-		false, true, true
+		false, true, true, true
 	};
 
 	public static final int COUNT = KEYS.length;

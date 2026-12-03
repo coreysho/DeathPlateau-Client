@@ -1085,6 +1085,34 @@ public class Client extends GameShell implements PixMap.Target {
 			jagex2.client.worldmap.MapOrb.contains(super.mouseX - MAP_X, super.mouseY - 4));
 	}
 
+	/**
+	 * Orbs round: the Hitpoints, Prayer, Run energy and Special attack orbs, down the left of the
+	 * minimap panel (see StatusOrbs for where and why). Display only - no menu, and a click on one
+	 * is swallowed in handleMinimapInput.
+	 *
+	 * Drawn with areaMapback bound, after the compass and before the plugins' minimap overlays, so
+	 * the Regeneration Meter's arcs land on top of them. Drawn in the blacked-out branch too: they
+	 * say how you are, which a hidden map is not meant to take away, as the world map button stays.
+	 */
+	private void drawStatusOrbs() {
+		if (!this.statusOrbsShown()) {
+			return;
+		}
+		StatusOrbs.draw(StatusOrbs.HITPOINTS, this.skillLevel[StatusOrbs.SKILL_HITPOINTS],
+			this.skillBaseLevel[StatusOrbs.SKILL_HITPOINTS], true, this.fontPlain11);
+		StatusOrbs.draw(StatusOrbs.PRAYER, this.skillLevel[StatusOrbs.SKILL_PRAYER],
+			this.skillBaseLevel[StatusOrbs.SKILL_PRAYER], true, this.fontPlain11);
+		StatusOrbs.draw(StatusOrbs.RUN, this.runenergy, 100,
+			this.varps[StatusOrbs.VARP_OPTION_RUN] == 1, this.fontPlain11);
+		StatusOrbs.draw(StatusOrbs.SPECIAL, this.varps[StatusOrbs.VARP_SA_ENERGY] / 10, 100, true,
+			this.fontPlain11);
+	}
+
+	/** Whether the status orbs are on the minimap: the F9 switch. PluginContext.getStatusOrb asks. */
+	public boolean statusOrbsShown() {
+		return QolSettings.on(QolSettings.STATUS_ORBS);
+	}
+
 	/** The player's tile in world coordinates, or -1 when they are not standing anywhere. */
 	private int playerTileX() {
 		return this.ingame && localPlayer != null && this.sceneState == 2
@@ -6661,6 +6689,15 @@ public class Client extends GameShell implements PixMap.Target {
 					super.mouseClickY - 4)) {
 			super.mouseClickButton = 0;
 			this.toggleWorldMap();
+			return;
+		}
+
+		// THE STATUS ORBS, which are display only: the click is taken and nothing is done with
+		// it, so it cannot reach the walk-here below and send you to the ground behind the orb.
+		// No menu rows either - a right-click over them is the minimap's own Cancel-only menu.
+		if (super.mouseClickButton != 0 && this.statusOrbsShown()
+				&& StatusOrbs.orbAt(super.mouseClickX - MAP_X, super.mouseClickY - 4) != -1) {
+			super.mouseClickButton = 0;
 			return;
 		}
 
@@ -16606,6 +16643,7 @@ public class Client extends GameShell implements PixMap.Target {
 				}
 			}
 			this.imageCompass.drawRotatedMasked(0, 33, 25, 33, this.compassMaskLineLengths, 0, this.orbitCameraYaw, 256, this.compassMaskLineOffsets, 25);
+			this.drawStatusOrbs();
 			this.drawWorldMapOrb();
 			this.areaViewport.bind();
 			Pix3D.lineOffset = this.areaViewportOffset;
@@ -16671,6 +16709,7 @@ public class Client extends GameShell implements PixMap.Target {
 				}
 			}
 		}
+		this.drawStatusOrbs(); // Orbs round: before the plugins' minimap layer, which draws the meter on them
 		// Plugin overlays on the minimap (Markers round): over the game's own dots, so a marked
 		// player's dot can be coloured over the white one, and under the hint arrow, the flag and
 		// your own dot. In the minimap's coordinates; PluginContext.projectMinimap gives them.
