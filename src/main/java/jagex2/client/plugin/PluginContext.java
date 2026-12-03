@@ -2982,4 +2982,69 @@ public final class PluginContext {
 	public int getSpecialAttackEnergy() {
 		return this.getVarp(jagex2.client.StatusOrbs.VARP_SA_ENERGY);
 	}
+
+	// ------------------------------------------------------------------ Status bars round
+
+	/**
+	 * Where a whole inventory grid is on the side panel that is showing, as {x, y, width, height}
+	 * in pixels in the sidebar's own coordinates (an {@link Overlay#LAYER_SIDEBAR} overlay's), or
+	 * null when that grid is not on it.
+	 *
+	 * THE GRID'S PIXELS, NOT ITS CELLS. {@link #getSidebarComponentBounds} answers an inventory's
+	 * width and height in cells, because that is what the component stores, and the gaps between
+	 * cells are the component's margins, which a plugin cannot read. Status bars draws in the strip
+	 * between the bag and the panel's edge, wherever a bag is showing - the inventory tab, or the
+	 * bag beside a bank, a shop, a trade or a duel - and this is where that strip ends.
+	 */
+	public int[] getSidebarInvBounds(int comId) {
+		int root = this.client.sidebarInterfaceId != -1 ? this.client.sidebarInterfaceId
+			: this.client.selectedTab >= 0 && this.client.selectedTab < this.client.tabInterfaceId.length
+				? this.client.tabInterfaceId[this.client.selectedTab] : -1;
+		Component open = root == -1 ? null : component(root);
+		Component com = component(comId);
+		if (open == null || !Component.holdsInv(com) || com.width <= 0 || com.height <= 0) {
+			return null;
+		}
+		int[] at = new int[2];
+		if (!locate(0, 0, open, 0, comId, at)) {
+			return null;
+		}
+		return new int[] { at[0], at[1], com.width * (CELL + com.marginX) - com.marginX,
+			com.height * (CELL + com.marginY) - com.marginY };
+	}
+
+	/**
+	 * The hitsplats showing on your own player right now, three ints to a splat: its type, the
+	 * number on it, and the client cycle it appeared on ({@link
+	 * jagex2.client.plugin.event.ClientTick#cycle}'s clock). An empty array when none are showing
+	 * or there is no player.
+	 *
+	 * The type is the server's hitmark: 0 a block, 1 damage, 2 poison, 5 venom
+	 * (DeathPlateau-Content skill_combat/configs/hitmark.constant). The cycle is what tells a new
+	 * splat from one already seen - each stays up for 70 cycles, so a plugin asking every client
+	 * tick sees every one, and one with a later cycle than the last it read is new.
+	 *
+	 * YOUR OWN ONLY, and only what is already drawn over your head. Status bars turns the health
+	 * bar green from it, because the poison itself is a varp the server keeps to itself.
+	 */
+	public int[] getOwnHitsplats() {
+		ClientPlayer me = Client.localPlayer;
+		if (me == null || me.field1179 == null || me.field1178 == null || me.field1177 == null) {
+			return new int[0];
+		}
+		int now = Client.loopCycle;
+		int n = 0;
+		int[] out = new int[me.field1179.length * 3];
+		for (int i = 0; i < me.field1179.length && i < me.field1178.length && i < me.field1177.length; i++) {
+			if (me.field1179[i] > now) {
+				out[n++] = me.field1178[i];
+				out[n++] = me.field1177[i];
+				out[n++] = me.field1179[i] - HITSPLAT_CYCLES;
+			}
+		}
+		return n == out.length ? out : java.util.Arrays.copyOf(out, n);
+	}
+
+	/** How long a hitsplat stays up: ClientEntity.method353 sets its end to loopCycle + 70. */
+	private static final int HITSPLAT_CYCLES = 70;
 }

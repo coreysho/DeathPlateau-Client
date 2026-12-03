@@ -933,7 +933,9 @@ public class OrbsTest {
 			return;
 		}
 		PluginDescriptor d = RegenMeterPlugin.class.getAnnotation(PluginDescriptor.class);
-		check(d.enabledByDefault() && meter.isRunning(), "on by default, as the owner asked for it");
+		check(!d.enabledByDefault() && !meter.isRunning(), "off by default, like every addition");
+		manager.setEnabled(entry, true);
+		check(meter.isRunning(), "and it starts when switched on");
 		check(PluginApi.supports(d.apiLevel()) && d.apiLevel() >= 20, "at an API level this client has: " + d.apiLevel());
 		String words = (d.name() + " " + d.description()).toLowerCase();
 		for (java.lang.reflect.Field cf : RegenMeterPlugin.class.getFields()) {

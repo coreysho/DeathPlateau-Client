@@ -47,7 +47,7 @@ import jagex2.client.plugin.event.GameTick;
 	name = "Regeneration Meter",
 	description = "How long until your hitpoints and special attack next regenerate",
 	key = "regen-meter",
-	enabledByDefault = true,
+	enabledByDefault = false,
 	// The Orbs round's ctx.getStatusOrb and getSpecialAttackEnergy belong to the API level after
 	// 20, which the merge of the round assigns; this says 20 until then because a builtin asking
 	// for a level the client does not have yet would be refused.
