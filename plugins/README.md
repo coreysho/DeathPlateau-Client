@@ -1312,6 +1312,7 @@ are small enough that a jar of their own would be more ceremony than code:
 | Random events | no | RuneLite's: a notification when a random event is for you or takes you away, and other players' random events moved to the bottom of the menu. |
 | Player-owned house | no | RuneLite's, in words rather than icons: where each portal goes, the exit, the altar with what it pays, the glory and lectern, and which burners, torches and fireplaces are lit. |
 | World map | no | RuneLite's: quest starts, Agility shortcuts (green or red by your level), teleport destinations, fairy rings by code, farming patches, rare trees and mining sites on the world map, a switch per layer and a tooltip on every point. |
+| Regeneration Meter | yes | RuneLite's: an arc round the hitpoints and special attack orbs filling towards the next point and the next tenth, timed from the changes you have seen rather than guessed, with Rapid Heal and Rapid Restore counted. With the orbs off in F9 it is a row of info boxes instead. |
 
 The first five were client features and are on because turning them off would change what
 existing players see. The other six are additions and start off: an addition that turns itself
@@ -1325,21 +1326,16 @@ Two things RuneLite has that this deliberately does not:
   stops; this one waits for the experience that would have followed. Animation state is not
   something `PluginContext` exposes, and a notifier that guessed at it would fire at the wrong
   moments. Waiting for the xp is later, but it is never wrong.
-- **Anything reporting health, prayer or special attack.** Not a technical limit. A Status bars
-  plugin shipped for one release and was taken back out, and the low-hitpoints and low-prayer
-  warnings that were briefly part of the Idle notifier went with it. This server does not put a
-  player's vitals in front of them - not as an orb, not as a bar, and not as a popup either,
-  since a notification is only a quieter way of doing the same thing. The tests check for their
-  absence, so none of it can quietly come back.
+- **Health, prayer and special attack, as a plugin.** They are on the screen now, but as the
+  client's own status orbs beside the minimap (F9, "Status orbs on the minimap"): display only,
+  with no menu options, so a click on one neither walks nor toggles anything. The Status bars
+  plugin that shipped for one release stays gone, and the tests still check that it does.
 
   **Boosts was leaking one and no longer does.** Hitpoints and prayer are skills as far as the
   client is concerned, and the panel listed a damaged Hitpoints like any other drained stat -
   which nobody had noticed because it reads as a boost display rather than as a health one. The
   test for it is driven through damage rather than asked of the exclusion directly, because the
   claim is that the exclusion is in the right place.
-- **A regen meter.** RuneLite counts down to the next hitpoint. The regen schedule lives on the
-  server and the client is never told it, so the only clock a plugin could use would be one it
-  made up - and a countdown that is wrong is worse than none, because a player would trust it.
 - **Virtual levels and combat level on the stats tab.** RuneLite writes over the tab itself. That
   needs drawing into the game's own interfaces, which `PluginContext` does not offer and should
   not offer lightly. The Skills page shows the same numbers without reaching into the interface.

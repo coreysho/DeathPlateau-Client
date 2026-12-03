@@ -2939,4 +2939,34 @@ public final class PluginContext {
 		// player is the one whose slot the login packet gave as localPid.
 		return entity - 32768 == this.client.localPid ? FACING_YOU : FACING_ANOTHER_PLAYER;
 	}
+
+	// ------------------------------------------------------------------ Orbs round: the status orbs
+
+	/** {@link #getStatusOrb}: which orb. The order they run down the minimap's frame. */
+	public static final int ORB_HITPOINTS = jagex2.client.StatusOrbs.HITPOINTS;
+	public static final int ORB_PRAYER = jagex2.client.StatusOrbs.PRAYER;
+	public static final int ORB_RUN = jagex2.client.StatusOrbs.RUN;
+	public static final int ORB_SPECIAL = jagex2.client.StatusOrbs.SPECIAL;
+
+	/**
+	 * Where one of the four status orbs is drawn, as {centreX, centreY, radius} in the minimap
+	 * panel's coordinates - the ones a {@link Overlay#LAYER_MINIMAP} overlay draws in - or null
+	 * while the player has the orbs switched off (F9). For drawing ON an orb, as the Regeneration
+	 * Meter does round its rim; the orbs themselves are the client's, and display only.
+	 */
+	public int[] getStatusOrb(int orb) {
+		if (orb < 0 || orb >= jagex2.client.StatusOrbs.COUNT || !this.client.statusOrbsShown()) {
+			return null;
+		}
+		return new int[] { jagex2.client.StatusOrbs.CENTRE_X[orb], jagex2.client.StatusOrbs.CENTRE_Y[orb],
+			jagex2.client.StatusOrbs.RADIUS };
+	}
+
+	/**
+	 * Special attack energy as the server keeps it, 0 to 1000 (100 is 10%) - content's sa_energy,
+	 * varp 300 in its pack. 0 before the server has sent it, as any varp reads.
+	 */
+	public int getSpecialAttackEnergy() {
+		return this.getVarp(jagex2.client.StatusOrbs.VARP_SA_ENERGY);
+	}
 }

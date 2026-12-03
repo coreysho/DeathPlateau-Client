@@ -143,7 +143,9 @@ public final class PluginManager {
 		"jagex2.client.plugin.builtin.RandomEventsPlugin",
 		"jagex2.client.plugin.builtin.PohPlugin",
 		// Map round: RuneLite's World Map layers.
-		"jagex2.client.plugin.builtin.WorldMapPlugin"
+		"jagex2.client.plugin.builtin.WorldMapPlugin",
+		// Orbs round: RuneLite's Regeneration Meter, drawn on the client's status orbs.
+		"jagex2.client.plugin.builtin.RegenMeterPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */
