@@ -303,6 +303,20 @@ public class Client extends GameShell implements PixMap.Target {
 	@ObfuscatedName("client.ef")
 	public boolean menuVisible = false;
 
+	/**
+	 * The row (0 = the top one, as drawn) the pointer was already on when the menu opened, or -1.
+	 * <p>
+	 * A menu opens where it was asked for, but one that would run off the bottom of its area is
+	 * pushed up, and then a row lands under the pointer. In the chatbox that is most of the time:
+	 * the box is short, and a name on any of the lower lines opens a menu whose top row - "Remove
+	 * friend" for a name already on the list - sits exactly where the click was. A left-click on a
+	 * name opens that menu (isAddFriendOption), so the second click of a double-click removed the
+	 * friend (DeathPlateau-Bugs#178; DeathPlateau-Bugs#126 left this open). That row now takes no click until the pointer
+	 * has left it: a row has to be aimed at, not landed on. Cleared as soon as the pointer leaves
+	 * the row, and when the menu scrolls, since the rows move under the pointer then.
+	 */
+	private int menuRowAtOpen = -1;
+
 	@ObfuscatedName("client.gf")
 	public boolean withinTutorialIsland = false;
 
@@ -1393,6 +1407,39 @@ public class Client extends GameShell implements PixMap.Target {
 		return this.menuY + 31 + p * MENU_ROW_H;
 	}
 
+	/** The row (0 = the top one, as drawn) at x, y in the open menu's own area coordinates, or -1. */
+	private int menuRowAt(int x, int y) {
+		for (int p = 0; p < this.menuRowsShown; p++) {
+			int baseline = this.menuRowY(p);
+			if (x > this.menuX && x < this.menuX + this.menuWidth && y > baseline - 13 && y < baseline + 3) {
+				return p;
+			}
+		}
+		return -1;
+	}
+
+	/** A screen x in the open menu's own area coordinates. */
+	private int menuAreaX(int x) {
+		if (this.menuArea == 0) {
+			return x - this.layout.vpX;
+		}
+		if (this.menuArea == 1) {
+			return x - SIDE_X;
+		}
+		return this.menuArea == 2 ? x - CHAT_X : x;
+	}
+
+	/** A screen y in the open menu's own area coordinates. */
+	private int menuAreaY(int y) {
+		if (this.menuArea == 0) {
+			return y - this.layout.vpY;
+		}
+		if (this.menuArea == 1) {
+			return y - 205;
+		}
+		return this.menuArea == 2 ? y - CHAT_Y : y;
+	}
+
 	/**
 	 * QoL: the wheel scrolls an open menu that is taller than its area. Consumed either way while a
 	 * menu is up - a wheel turn with a menu open is aimed at the menu, and zooming the camera behind
@@ -1411,6 +1458,7 @@ public class Client extends GameShell implements PixMap.Target {
 			if (this.menuScroll < 0) {
 				this.menuScroll = 0;
 			}
+			this.menuRowAtOpen = -1;
 			if (this.menuArea == 1) {
 				this.redrawSidebar = true;
 			}
@@ -6664,6 +6712,9 @@ public class Client extends GameShell implements PixMap.Target {
 				var3 -= CHAT_X;
 				var4 -= CHAT_Y;
 			}
+			if (this.menuRowAtOpen != -1 && this.menuRowAt(var3, var4) != this.menuRowAtOpen) {
+				this.menuRowAtOpen = -1;
+			}
 			if (var3 < this.menuX - 10 || var3 > this.menuWidth + this.menuX + 10 || var4 < this.menuY - 10 || var4 > this.menuHeight + this.menuY + 10 + (this.menuArea == 2 ? this.menuReachBelow : 0)) {
 				this.menuVisible = false;
 				if (this.menuArea == 1) {
@@ -6675,9 +6726,6 @@ public class Client extends GameShell implements PixMap.Target {
 			}
 		}
 		if (var2 == 1) {
-			int var5 = this.menuX;
-			int var6 = this.menuY;
-			int var7 = this.menuWidth;
 			int var8 = super.mouseClickX;
 			int var9 = super.mouseClickY;
 			if (this.menuArea == 0) {
@@ -6692,13 +6740,13 @@ public class Client extends GameShell implements PixMap.Target {
 				var8 -= CHAT_X;
 				var9 -= CHAT_Y;
 			}
-			int var10 = -1;
-			for (int p = 0; p < this.menuRowsShown; p++) {
-				int var12 = this.menuRowY(p);
-				if (var8 > var5 && var8 < var5 + var7 && var9 > var12 - 13 && var9 < var12 + 3) {
-					var10 = this.menuRowIndex(p);
-				}
+			int row = this.menuRowAt(var8, var9);
+			// The row the menu opened under the pointer, not yet left: the click was aimed at what
+			// was there before the menu, so it is taken by nothing and the menu stays open.
+			if (row != -1 && row == this.menuRowAtOpen) {
+				return;
 			}
+			int var10 = row == -1 ? -1 : this.menuRowIndex(row);
 			// QoL: a swap menu's rows configure, they never act. Cleared here rather than where it
 			// was set, so the mode cannot outlive the menu it belongs to.
 			if (this.menuSwapMode) {
@@ -13436,6 +13484,8 @@ public class Client extends GameShell implements PixMap.Target {
 			// pointer may travel up to it from there without the menu closing (handleMouseInput).
 			this.menuReachBelow = chatTabMenu ? Math.max(0, super.mouseClickY - CHAT_Y - CHAT_H) : 0;
 		}
+		this.menuRowAtOpen = this.menuVisible
+			? this.menuRowAt(this.menuAreaX(super.mouseClickX), this.menuAreaY(super.mouseClickY)) : -1;
 	}
 
 	@ObfuscatedName("client.b(IB)Z")

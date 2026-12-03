@@ -66,13 +66,26 @@ MUTS = [
     ('the bar drawn outside the menu box',
      'int barX = var2 + var4 - MENU_BAR_W - 1;', 'int barX = var2 + var4 + 4;'),
     # ---- the click, which is checked in source because it cannot be lifted out
+    ('the click indexing by the drawn row rather than the array, which is upside down',
+     'int var10 = row == -1 ? -1 : this.menuRowIndex(row);', 'int var10 = row;'),
     ('the click carrying its own copy of the row arithmetic again, so it can disagree with the draw',
-     '\t\t\t\tint var12 = this.menuRowY(p);\n\t\t\t\tif (var8 > var5 && var8 < var5 + var7 && '
-     'var9 > var12 - 13 && var9 < var12 + 3) {\n\t\t\t\t\tvar10 = this.menuRowIndex(p);',
-     '\t\t\t\tint var12 = (this.menuSize - 1 - p) * 15 + var6 + 31;\n\t\t\t\tif (var8 > var5 && '
-     'var8 < var5 + var7 && var9 > var12 - 13 && var9 < var12 + 3) {\n\t\t\t\t\tvar10 = p;'),
-    # The order the wheel is offered in. An overlay getting it first is the one that shows:
-    # scrolling an open menu that happens to be over a tall ground-item pile would move the pile.
+     '\t\t\tint baseline = this.menuRowY(p);',
+     '\t\t\tint baseline = (this.menuSize - 1 - p) * 15 + this.menuY + 31;'),
+    ('a click on the row the menu opened under the pointer taken after all (DeathPlateau-Bugs#178)',
+     '\t\t\tif (row != -1 && row == this.menuRowAtOpen) {\n\t\t\t\treturn;\n\t\t\t}\n', ''),
+    ('that row refused but the menu closed with it, so the aimed click has nothing to land on',
+     '\t\t\tif (row != -1 && row == this.menuRowAtOpen) {\n\t\t\t\treturn;\n\t\t\t}\n',
+     '\t\t\tif (row != -1 && row == this.menuRowAtOpen) {\n\t\t\t\tthis.menuVisible = false;\n'
+     '\t\t\t\treturn;\n\t\t\t}\n'),
+    ('the row under the pointer never noted when the menu opens',
+     '\t\tthis.menuRowAtOpen = this.menuVisible\n', '\t\tthis.menuRowAtOpen = false\n'),
+    ('the hold never lifted when the pointer leaves the row, so that row can never be chosen',
+     '\t\t\tif (this.menuRowAtOpen != -1 && this.menuRowAt(var3, var4) != this.menuRowAtOpen) {\n'
+     '\t\t\t\tthis.menuRowAtOpen = -1;\n\t\t\t}\n', ''),
+    ('the hold kept through a scroll, when the row under the pointer was scrolled to',
+     '\t\t\tthis.menuRowAtOpen = -1;\n\t\t\tif (this.menuArea == 1) {', '\t\t\tif (this.menuArea == 1) {'),
+    ('the chatbox menu measured from the top of the screen rather than the chatbox',
+     '\t\treturn this.menuArea == 2 ? y - CHAT_Y : y;', '\t\treturn y;'),
     ('an overlay offered the wheel before the open menu',
      '\t\t\tthis.handleMenuScroll();\n'
      '\t\t\t// An overlay that claimed this spot for the wheel takes the turn, before the camera\n'
