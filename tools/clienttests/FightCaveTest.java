@@ -217,9 +217,10 @@ public class FightCaveTest {
 		check(script.indexOf("mes(\"" + FightCavePlugin.LEAVE + "\");") >= 0, "and the exit");
 		check(script.indexOf("mes(\"" + FightCavePlugin.DRAGGED_OUT + "\");") >= 0, "and dying");
 		check(script.indexOf("mes(\"@red@" + FightCavePlugin.JAD_DEFEATED + "@bla@\");") >= 0, "and Jad's death");
-		check(script.indexOf("mes(\"@red@" + FightCavePlugin.WAVE_PREFIX + "<tostring($wave)>@bla@\");") >= 0
-			&& script.indexOf("mes(\"@red@" + FightCavePlugin.WAVE_PREFIX + "<tostring(%fightcave_wave)>@bla@\");") >= 0,
-			"both wave lines are \"@red@Wave n@bla@\"");
+		// One line now: ~fightcave_begin_wave prints it for a fresh wave and for a resumed run alike
+		// (content #225 folded the resume path into it), so there is no second copy to check.
+		check(script.indexOf("mes(\"@red@" + FightCavePlugin.WAVE_PREFIX + "<tostring($wave)>@bla@\");") >= 0,
+			"the wave line is \"@red@Wave n@bla@\"");
 
 		String npcPack = file(dir, "pack/npc.pack");
 		String all = file(dir, "scripts/_unpack/377/all.npc");

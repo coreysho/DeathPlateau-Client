@@ -11,11 +11,11 @@ package jagex2.client.plugin.builtin;
  * Agility shortcut's, a spell's Magic, a tree's Woodcutting, a site's easiest ore; 0 for
  * none), and the lines of its tooltip, the first being what it is.
  *
- * quests       106
+ * quests       105
  * shortcuts    40
  * teleports    43
  * fairy rings  30
- * farming      27
+ * farming      30
  * rare trees   66
  * mining       105
  *
@@ -70,7 +70,6 @@ final class WorldMapPoints {
 		"2739,3577,0|0|Murder Mystery|Talk to Guard",
 		"2760,3658,0|0|Mountain Daughter|Rockslide",
 		"2764,3515,0|0|Holy Grail|Merlin's Crystal|Talk to King Arthur",
-		"2781,10161,0|0|The Giant Dwarf|Cave entrance",
 		"2791,3182,0|0|Tribal Totem|Talk to Kangai Mau",
 		"2824,10168,0|0|Between a Rock...|Talk to Dondakan the Dwarf",
 		"2877,3483,0|0|Fishing Contest|Talk to Austri",
@@ -259,6 +258,8 @@ final class WorldMapPoints {
 	};
 
 	static final String[] FARMING = {
+		"2346,3161,0|0|Farming patches|Fruit tree patch",
+		"2435,3414,0|0|Farming patches|Tree patch",
 		"2475,3445,0|0|Farming patches|Fruit tree patch",
 		"2489,3179,0|0|Farming patches|Fruit tree patch",
 		"2575,3104,0|0|Farming patches|Hops patch",
@@ -286,6 +287,7 @@ final class WorldMapPoints {
 		"3315,3202,0|0|Farming patches|Cactus patch",
 		"3451,3472,0|0|Farming patches|Mushroom patch",
 		"3601,3525,0|0|Farming patches|Allotment x2, Flower patch, Herb patch",
+		"3789,2837,0|0|Farming patches|Allotment, Herb patch",
 	};
 
 	static final String[] RARE_TREES = {
