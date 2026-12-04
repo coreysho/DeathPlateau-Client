@@ -6175,7 +6175,7 @@ public class Client extends GameShell implements PixMap.Target {
 		this.lastHoveredInterfaceId = 0;
 		this.field611 = 0;
 		if (this.layout.inViewport(super.mouseX, super.mouseY)) {
-			if (this.viewportInterfaceId == -1) {
+			if (this.viewportInterfaceId == -1 || this.sceneShowsAroundMainInterface(super.mouseX, super.mouseY)) {
 				this.handleViewportOptions();
 			} else {
 				this.handleInterfaceInput(this.layout.vpY + this.layout.mainY, Component.get(this.viewportInterfaceId), 0, 0, this.layout.vpX + this.layout.mainX, super.mouseX, super.mouseY);
@@ -6423,6 +6423,107 @@ public class Client extends GameShell implements PixMap.Target {
 		int x = this.viewportMouseX();
 		int y = this.viewportMouseY();
 		return x >= 0 && y >= 0 && x < this.layout.openW && y < this.layout.openH;
+	}
+
+	// ---- CLICKING AWAY FROM A MAIN INTERFACE (Old School behaviour) ------------------------------------
+	// 377 handed the WHOLE viewport to a main interface: with a bank, a shop or a trade open, the
+	// scene around it took no hover and no click, so the only ways out were the close button and the
+	// minimap. Old School lets you click the world beside the window: the click walks (or talks, or
+	// takes) and the window closes.
+	//
+	// So a point in the viewport that lies outside everything the open main interface DRAWS picks
+	// the scene, exactly as if nothing were open. A point inside that box goes to the interface as it
+	// always did. The box is the union of the interface's drawn components - not its root, which the
+	// packer makes 512x334 for every interface whatever it draws - clipped by each layer the way
+	// drawInterfaceLayer clips them, and leaving out hidden layers.
+	//
+	// The client sends nothing extra. The server's MOVE_GAMECLICK and every op packet already call
+	// clearPendingAction() -> closeModal(), which runs the interface's [if_close] script and sends
+	// IF_CLOSE back; that is how the minimap walk has always closed a bank. A CLOSE_MODAL here as
+	// well would close it a second time from processQueues(). And when the server refuses the move
+	// (the player is delayed) it leaves the window open, so the two cannot disagree.
+	//
+	// Which interfaces: any main interface, except
+	//   - report abuse, which the client opens by itself: the server does not know it is open, so a
+	//     walk would never close it;
+	//   - the character design screen (it holds the client code 327 model), which is a step to
+	//     finish, not a window to walk out of;
+	//   - fullscreen interfaces, which never reach this code (handleInput returns before it).
+	// In the fixed layout the bank, shops and both trade screens draw over the whole 512x334, so
+	// there is no scene around them and nothing changes; in resizable they sit in the middle of a
+	// larger scene, which is where this matters.
+
+	private static final int CLIENT_CODE_DESIGN_MODEL = 327;
+
+	/** The drawn box of the open main interface, reused between frames: {left, top, right, bottom}. */
+	private final int[] mainInterfaceBox = new int[4];
+
+	/** True when (x, y) is scene the player can click although a main interface is open. */
+	private boolean sceneShowsAroundMainInterface(int x, int y) {
+		if (this.viewportInterfaceId == -1 || this.viewportInterfaceId == this.reportAbuseInterfaceId) {
+			return false;
+		}
+		Component root = Component.get(this.viewportInterfaceId);
+		if (root == null || root.type != 0 || root.children == null) {
+			return false;
+		}
+		int[] box = this.mainInterfaceBox;
+		box[0] = Integer.MAX_VALUE;
+		box[1] = Integer.MAX_VALUE;
+		box[2] = Integer.MIN_VALUE;
+		box[3] = Integer.MIN_VALUE;
+		int left = this.layout.vpX + this.layout.mainX;
+		int top = this.layout.vpY + this.layout.mainY;
+		if (!this.addDrawnBounds(root, left, top, 0, left, top, left + root.width, top + root.height, box)) {
+			return false; // the character design screen
+		}
+		if (box[0] >= box[2] || box[1] >= box[3]) {
+			return false; // draws nothing we can measure: leave it modal
+		}
+		return x < box[0] || y < box[1] || x >= box[2] || y >= box[3];
+	}
+
+	/**
+	 * Grows box by every component the layer draws, in the same coordinates handleInterfaceInput
+	 * tests the mouse in, each clipped to the layers around it. Returns false if the layer holds the
+	 * character design model, which keeps the whole interface modal.
+	 */
+	private boolean addDrawnBounds(Component layer, int x, int y, int scroll, int clipL, int clipT, int clipR, int clipB, int[] box) {
+		for (int i = 0; i < layer.children.length; i++) {
+			Component child = Component.get(layer.children[i]);
+			if (child == null) {
+				continue;
+			}
+			if (child.clientCode == CLIENT_CODE_DESIGN_MODEL) {
+				return false;
+			}
+			if (this.plugins != null && this.plugins.isComponentHidden(child.id)) {
+				continue;
+			}
+			int cx = layer.childX[i] + x + child.field710;
+			int cy = layer.childY[i] + y - scroll + child.field741;
+			int l = Math.max(cx, clipL);
+			int t = Math.max(cy, clipT);
+			int r = Math.min(cx + child.width, clipR);
+			int b = Math.min(cy + child.height, clipB);
+			if (child.type == 0) {
+				if (child.children == null || !this.isLayerShown(child)) {
+					continue;
+				}
+				if (!this.addDrawnBounds(child, cx, cy, child.field713, l, t, r, b, box)) {
+					return false;
+				}
+				continue;
+			}
+			if (l >= r || t >= b) {
+				continue;
+			}
+			box[0] = Math.min(box[0], l);
+			box[1] = Math.min(box[1], t);
+			box[2] = Math.max(box[2], r);
+			box[3] = Math.max(box[3], b);
+		}
+		return true;
 	}
 
 	@ObfuscatedName("client.h(B)V")
