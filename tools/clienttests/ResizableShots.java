@@ -28,6 +28,7 @@ import java.lang.reflect.Method;
 import java.net.InetAddress;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 
@@ -469,7 +470,8 @@ public class ResizableShots extends Client {
 		String prefix = args.length > 5 ? args[5] : mode + "_" + w + "x" + h;
 		log = new PrintWriter(new FileWriter(new File(out, prefix + ".log")));
 		// "modern" is the same run as "resizable", in Old School's modern layout instead of its classic one
-		boolean modern = mode.equals("modern") || mode.equals("swapsmodern");
+		boolean modern = mode.equals("modern") || mode.equals("swapsmodern")
+			|| mode.equals("walkaway") && Boolean.getBoolean("shots.modern");
 		// "swapsclassic" and "swapsmodern" are the swaps mode in the two resizable layouts, so the
 		// F10 panel is seen in the fixed frame that cannot grow and in the windows that can.
 		boolean resizable = modern || mode.equals("resizable") || mode.equals("drawdist") || mode.equals("title")
@@ -485,7 +487,9 @@ public class ResizableShots extends Client {
 			|| mode.equals("zulrah")
 			// and weaponanim for the cape mode's reason: the thing being judged is a pose, and in
 			// the fixed viewport the whole player is sixty pixels tall.
-			|| mode.equals("weaponanim");
+			|| mode.equals("weaponanim")
+			// and walkaway, because a bank only has scene around it in a window bigger than 512x334
+			|| mode.equals("walkaway");
 		// 383 is straight down and 128 is nearly level. The interface modes want the steep default,
 		// which keeps the scene out of the way; a boss wants to be looked AT, so the zulrah mode sits
 		// low enough to see the snake stand up out of the water and the clouds lie on the floor.
@@ -596,6 +600,10 @@ public class ResizableShots extends Client {
 		}
 		if (mode.equals("milestones")) {
 			milestones(prefix);
+			return;
+		}
+		if (mode.equals("walkaway")) {
+			walkAway(prefix);
 			return;
 		}
 		if (mode.equals("broadcastlook")) {
@@ -3052,6 +3060,116 @@ public class ResizableShots extends Client {
 				}
 			}
 		}
+	}
+
+	/**
+	 * Clicking the scene beside an open bank, shop or trade screen (Old School behaviour): the
+	 * hover beside it offers "Walk here", one left click there walks and the SERVER closes the
+	 * window (the client sends only the walk; MOVE_GAMECLICK's clearPendingAction is what closes
+	 * it), and the same checks inside the window still reach the window.
+	 *
+	 * The shop and both trade screens are opened with ::openmain, which is a real server modal of
+	 * the real interface - its [if_close] script runs on the walk - with no stock or partner in it.
+	 * Where the scene starts is decided by what the window DRAWS, which is the same either way.
+	 */
+	static void walkAway(String prefix) throws Exception {
+		command("::setvar tutorial 1000");
+		waitFrames(20);
+		String[][] windows = {
+			{ "bank", "::bank" },
+			{ "shop", "::openmain shop_template" },
+			{ "trade", "::openmain trademain" },
+			{ "tradeconfirm", "::openmain tradeconfirm" },
+		};
+		int mainX = ((Number) layoutField("mainX")).intValue() + ((Number) layoutField("vpScreenX")).intValue();
+		int mainY = ((Number) layoutField("mainY")).intValue() + ((Number) layoutField("vpScreenY")).intValue();
+		boolean ok = true;
+		for (int i = 0; i < windows.length; i++) {
+			String name = windows[i][0];
+			for (int attempt = 0; attempt < 3 && geti("viewportInterfaceId") == -1; attempt++) {
+				command(windows[i][1]);
+				try {
+					waitFor("the " + name, 6000, () -> geti("viewportInterfaceId") != -1);
+				} catch (RuntimeException e) {
+					if (attempt == 2) {
+						throw e;
+					}
+				}
+			}
+			int id = geti("viewportInterfaceId");
+			waitFrames(20);
+
+			// INSIDE: a spot well within every one of these windows. The hover offers the window's
+			// own rows (or only Cancel), never "Walk here", and a left click there leaves the window
+			// open and the player where he was.
+			int ix = mainX + 120;
+			int iy = mainY + 130;
+			hover(ix, iy);
+			waitFrames(6);
+			List<String> inside = menu();
+			int[] before = tile();
+			click(ix, iy, false);
+			waitFrames(25);
+			boolean stillOpen = geti("viewportInterfaceId") == id;
+			boolean insideOk = !inside.get(0).equals("Walk here") && stillOpen && Arrays.equals(before, tile());
+			say((insideOk ? "ok   " : "FAIL ") + name + " (" + id + "): inside it the menu is " + inside
+				+ "; a click there leaves it open: " + stillOpen + ", player " + Arrays.toString(before)
+				+ " -> " + Arrays.toString(tile()));
+			ok &= insideOk;
+
+			// BESIDE: thirty pixels below the 512x334 box, half way across it - open road at the
+			// spot this runs at, where the control walk below proved a click walks.
+			int bx = mainX + 256;
+			int by = mainY + 334 + 30;
+			hover(bx, by);
+			waitFrames(6);
+			List<String> beside = menu();
+			shot(prefix + "_" + name + "_hover");
+			before = tile();
+			click(bx, by, false);
+			int sent = frames;
+			try {
+				waitFor(name + " to close", 8000, () -> geti("viewportInterfaceId") == -1);
+			} catch (RuntimeException e) {
+				// reported below
+			}
+			int closedAfter = frames - sent;
+			waitFrames(60);
+			int[] after = tile();
+			boolean closed = geti("viewportInterfaceId") == -1;
+			boolean besideOk = beside.get(0).equals("Walk here") && closed && !Arrays.equals(before, after);
+			say((besideOk ? "ok   " : "FAIL ") + name + ": beside it the menu is " + beside
+				+ "; one click closed it: " + closed + " (" + closedAfter + " frames) and walked "
+				+ Arrays.toString(before) + " -> " + Arrays.toString(after));
+			shot(prefix + "_" + name + "_after");
+			ok &= besideOk;
+			if (geti("viewportInterfaceId") != -1) {
+				call("closeInterfaces");
+				waitFrames(10);
+			}
+			// back where it started, so every window is judged from the same spot
+			command("::tele " + System.getProperty("shots.tele", "0,50,50,22,22"));
+			waitFrames(40);
+		}
+		// THE CONTROL, last, from the same spot: the same click with nothing open walks. Without
+		// it a spot that cannot be walked to would read as the window keeping the click.
+		int[] start = tile();
+		click(mainX + 256, mainY + 334 + 30, false);
+		waitFrames(80);
+		boolean control = !Arrays.equals(start, tile());
+		say((control ? "ok   " : "FAIL ") + "control: with nothing open the same click walks " + Arrays.toString(start)
+			+ " -> " + Arrays.toString(tile()));
+		ok &= control;
+		say(ok ? "walkaway: every check passed" : "walkaway: FAILURES above");
+		log.close();
+		System.exit(ok ? 0 : 1);
+	}
+
+	/** The local player's tile as the client has it: {x, z}. */
+	static int[] tile() throws Exception {
+		Object self = Client.class.getField("localPlayer").get(null);
+		Class<?> c = Class.forName("jagex2.dash3d.ClientEntity");
+		return new int[] { c.getField("field1157").getInt(self) >> 7, c.getField("field1158").getInt(self) >> 7 };
 	}
 
 	static Object layoutField(String name) throws Exception {

@@ -13,6 +13,9 @@ and that engine's login key's modulus in a file (the client's built-in one is th
 
 It builds nothing: it runs build/libs/rs2client-dev.jar (gradlew.bat build first), or --jar. Each run
 logs in as a fresh throwaway account on the local server. What it does:
+  - with --walkaway, only this: the bank, a shop and both trade screens opened in turn in each
+    resizable layout, checking that a click inside the window stays with it, that the scene beside it
+    offers "Walk here", and that one click there closes the window and walks (Old School behaviour)
   - clicks at a held frame rate (--clicks runs only this): 16 clicks on a row of the F9 panel at each
     of four frame rates, counting how many took effect, and at the slowest of them that a click acts
     once - six clicks bank six items, eight clicks on the scene run eight menu options. A panel row
@@ -106,6 +109,8 @@ def main():
     ap.add_argument('--jar', help='client jar to drive (default build/libs/rs2client-dev.jar)')
     ap.add_argument('--clicks', action='store_true', help='only the click-rate check')
     ap.add_argument('--logout', action='store_true', help='only the logout timing')
+    ap.add_argument('--walkaway', action='store_true',
+                    help='only clicking the scene beside an open bank, shop and trade screen')
     ap.add_argument('--port', type=int, default=43694)
     ap.add_argument('--webport', type=int, default=8694)
     a = ap.parse_args()
@@ -146,6 +151,18 @@ def main():
         # how every `super.frame != null` branch gets taken. NOT RUN HERE: the harness cannot get a
         # login through it yet - the keys go to the frame rather than to the canvas it types into -
         # so it is left as a switch to drive by hand rather than a check that fails every night.
+        print()
+        print('ALL PASS' if ok else 'FAILURES above')
+        return 0 if ok else 1
+    if a.walkaway:
+        # The bank, a shop and both trade screens, each opened and then walked away from with one
+        # click on the scene beside it - in both resizable layouts, where there is scene beside it.
+        for layout in ('resizable', 'modern'):
+            print('walking away from a window, %s 1280x800' % layout)
+            ok &= java(['walkaway', '1280', '800',
+                        'wa%s%s' % (layout[0], tag), 'walkaway_%s' % layout], JAR, classes, out, rsan,
+                       a.port, a.webport, ['shots.noflames=true', 'shots.pitch=300']
+                       + (['shots.modern=true'] if layout == 'modern' else []))
         print()
         print('ALL PASS' if ok else 'FAILURES above')
         return 0 if ok else 1
