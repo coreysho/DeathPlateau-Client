@@ -28779,29 +28779,14 @@
      "from": 30,
      "headings": [
       {
-       "at": 0,
-       "text": "B: the cart, which starts moving before you have sat down."
-      },
-      {
-       "at": 2,
-       "text": "Room 4: the archive."
+       "at": 1,
+       "text": "B, rooms 1 to 3: the cart and its junctions."
       }
      ],
      "marks": [],
      "steps": [
       {
-       "kind": "loc",
-       "text": "Ride Train cart.",
-       "target": "forget_train_cart",
-       "id": 8924,
-       "label": "Train cart",
-       "at": [
-        1864,
-        4957
-       ]
-      },
-      {
-       "text": "Go to the first crate.",
+       "text": "Go to the cart delivers you to the Red Axe base.",
        "kind": "walk",
        "at": [
         1906,
@@ -28853,154 +28838,31 @@
      "from": 40,
      "headings": [
       {
-       "at": 0,
-       "text": "Rooms 2 and 6: the chambers."
+       "at": 1,
+       "text": "Rooms 5 and 6: the last three parts and the memory wipe, which forgetcart.ts plays."
       }
      ],
      "marks": [],
      "steps": [
       {
-       "kind": "loc",
-       "text": "Enter Cave entrance.",
-       "why": "Into the first chamber, and the first panel.",
-       "target": "forget_story_exit_next",
-       "id": 8884,
-       "label": "Cave entrance",
+       "text": "Go back to the rails, and the controls.",
+       "kind": "walk",
        "at": [
-        1914,
-        4965
+        1864,
+        4956,
+        1
        ]
       },
       {
        "kind": "loc",
-       "text": "Enter Cave entrance.",
-       "why": "Panel 2.",
-       "target": "forget_story_exit_next",
-       "id": 8884,
-       "label": "Cave entrance",
+       "text": "Ride Train cart.",
+       "why": "The cart goes nowhere until the junctions are set.",
+       "target": "forget_train_cart",
+       "id": 8924,
+       "label": "Train cart",
        "at": [
-        1889,
-        4982
-       ]
-      },
-      {
-       "kind": "loc",
-       "text": "Enter Cave entrance.",
-       "why": "Panel 3.",
-       "target": "forget_story_exit_prev",
-       "id": 8883,
-       "label": "Cave entrance",
-       "at": [
-        1867,
-        4983
-       ]
-      },
-      {
-       "kind": "loc",
-       "text": "Enter Cave entrance.",
-       "why": "Panel 4.",
-       "target": "forget_story_exit_next",
-       "id": 8884,
-       "label": "Cave entrance",
-       "at": [
-        1889,
-        4982
-       ]
-      },
-      {
-       "kind": "loc",
-       "text": "Enter Cave entrance.",
-       "why": "Panel 5.",
-       "target": "forget_story_exit_prev",
-       "id": 8883,
-       "label": "Cave entrance",
-       "at": [
-        1867,
-        4983
-       ]
-      },
-      {
-       "kind": "loc",
-       "text": "Enter Cave entrance.",
-       "why": "Panel 6.",
-       "target": "forget_story_exit_next",
-       "id": 8884,
-       "label": "Cave entrance",
-       "at": [
-        1889,
-        4982
-       ]
-      },
-      {
-       "kind": "loc",
-       "text": "Enter Cave entrance.",
-       "why": "Panel 7.",
-       "target": "forget_story_exit_prev",
-       "id": 8883,
-       "label": "Cave entrance",
-       "at": [
-        1867,
-        4983
-       ]
-      },
-      {
-       "kind": "loc",
-       "text": "Enter Cave entrance.",
-       "why": "Panel 8.",
-       "target": "forget_story_exit_next",
-       "id": 8884,
-       "label": "Cave entrance",
-       "at": [
-        1889,
-        4982
-       ]
-      },
-      {
-       "kind": "loc",
-       "text": "Enter Cave entrance.",
-       "why": "Panel 9.",
-       "target": "forget_story_exit_prev",
-       "id": 8883,
-       "label": "Cave entrance",
-       "at": [
-        1867,
-        4983
-       ]
-      },
-      {
-       "kind": "loc",
-       "text": "Enter Cave entrance.",
-       "why": "Panel 10.",
-       "target": "forget_story_exit_next",
-       "id": 8884,
-       "label": "Cave entrance",
-       "at": [
-        1889,
-        4982
-       ]
-      },
-      {
-       "kind": "loc",
-       "text": "Enter Cave entrance.",
-       "why": "Panel 11.",
-       "target": "forget_story_exit_prev",
-       "id": 8883,
-       "label": "Cave entrance",
-       "at": [
-        1867,
-        4983
-       ]
-      },
-      {
-       "kind": "loc",
-       "text": "Enter Cave entrance.",
-       "why": "Panel 12.",
-       "target": "forget_story_exit_next",
-       "id": 8884,
-       "label": "Cave entrance",
-       "at": [
-        1889,
-        4982
+        1864,
+        4957
        ]
       }
      ],
@@ -30317,293 +30179,6 @@
        "target": "king_roald",
        "id": 648,
        "label": "King Roald"
-      }
-     ],
-     "items": [],
-     "worn": []
-    }
-   ]
-  },
-  {
-   "stageVarId": 571,
-   "stageIsVarbit": true,
-   "stageBits": {
-    "varp": 482,
-    "lsb": 0,
-    "msb": 6
-   },
-   "id": "giantdwarf",
-   "name": "THE GIANT DWARF",
-   "source": "oldschool.runescape.wiki/w/The_Giant_Dwarf",
-   "stageVar": "giantdwarf_quest",
-   "done": 60,
-   "start": [
-    2780,
-    10161,
-    0
-   ],
-   "stages": [
-    {
-     "from": 0,
-     "headings": [
-      {
-       "at": 0,
-       "text": "The cave entrance in the troll cave, through the rock to the dock, and the boatman there rows you to the city - the boat crashes and the quest starts."
-      }
-     ],
-     "marks": [],
-     "steps": [
-      {
-       "kind": "loc",
-       "text": "Go-through Cave entrance.",
-       "why": "Through the cave entrance.",
-       "target": "dwarf_cavewall_tunnel",
-       "id": 5973,
-       "label": "Cave entrance",
-       "at": [
-        2781,
-        10161
-       ]
-      },
-      {
-       "kind": "talk",
-       "text": "Talk to Dwarven Boatman.",
-       "why": "The boat and the arrest.",
-       "target": "dwarf_city_boatman_mines_prequest",
-       "id": 2205,
-       "label": "Dwarven Boatman",
-       "picks": [
-        "Take me to Keldagrim"
-       ]
-      }
-     ],
-     "items": [],
-     "worn": []
-    },
-    {
-     "from": 10,
-     "headings": [
-      {
-       "at": 1,
-       "text": "The trade floor referee, who explains why nobody will talk to you and what to do about it one conversation covers both halves of it - the refusal and the way round it - so the quest goes 5 to 15 in one go and never sits at 10."
-      }
-     ],
-     "marks": [],
-     "steps": [
-      {
-       "text": "Go up to the trade floor.",
-       "kind": "walk",
-       "at": [
-        2882,
-        10198,
-        1
-       ]
-      },
-      {
-       "kind": "talk",
-       "text": "Talk to Trade Referee.",
-       "why": "He names the way in.",
-       "target": "dwarf_city_trader_referee",
-       "id": 2127,
-       "label": "Trade Referee"
-      }
-     ],
-     "items": [],
-     "worn": []
-    },
-    {
-     "from": 15,
-     "headings": [
-      {
-       "at": 1,
-       "text": "Any one of the seven companies will take you on as a temporary director, because they all want the commission the Red Axe is holding."
-      },
-      {
-       "at": 3,
-       "text": "Blasidar the sculptor, who wants a model before he will argue about a head with anybody."
-      }
-     ],
-     "marks": [],
-     "steps": [
-      {
-       "text": "Go along the floor to Blue Opal.",
-       "kind": "walk",
-       "at": [
-        2865,
-        10202,
-        1
-       ]
-      },
-      {
-       "kind": "talk",
-       "text": "Talk to Blue Opal Director.",
-       "why": "Sponsorship.",
-       "target": "dwarf_city_director_blue_opal",
-       "id": 2101,
-       "label": "Blue Opal Director"
-      },
-      {
-       "text": "Go east to the sculptor.",
-       "kind": "walk",
-       "at": [
-        2907,
-        10205,
-        0
-       ]
-      },
-      {
-       "kind": "talk",
-       "text": "Talk to Blasidar the sculptor.",
-       "why": "The commission.",
-       "target": "dwarf_city_shop_sculpture",
-       "id": 2141,
-       "label": "Blasidar the sculptor"
-      }
-     ],
-     "items": [],
-     "worn": []
-    },
-    {
-     "from": 20,
-     "headings": [
-      {
-       "at": 1,
-       "text": "The model takes three pieces, in any order."
-      },
-      {
-       "at": 5,
-       "text": "Blasidar takes the statue down and puts it back up with the right head and the same here: showing him the finished model and the statue coming down are one conversation, so 20 goes straight to 40."
-      }
-     ],
-     "marks": [
-      {
-       "at": 4,
-       "var": 576,
-       "varbit": true,
-       "is": 7
-      }
-     ],
-     "steps": [
-      {
-       "text": "Go over to the frame.",
-       "kind": "walk",
-       "at": [
-        2904,
-        10206,
-        0
-       ]
-      },
-      {
-       "kind": "talk",
-       "text": "Talk to Riki the sculptor's model.",
-       "why": "The boots.",
-       "target": "dwarf_city_shop_sculpture_model_multi",
-       "id": 2142,
-       "label": "Riki the sculptor's model",
-       "picks": [
-        "Add the boots"
-       ]
-      },
-      {
-       "kind": "talk",
-       "text": "Talk to Riki the sculptor's model.",
-       "why": "The torso.",
-       "target": "dwarf_city_shop_sculpture_model_multi",
-       "id": 2142,
-       "label": "Riki the sculptor's model",
-       "picks": [
-        "Add the torso"
-       ]
-      },
-      {
-       "kind": "talk",
-       "text": "Talk to Riki the sculptor's model.",
-       "why": "The axe.",
-       "target": "dwarf_city_shop_sculpture_model_multi",
-       "id": 2142,
-       "label": "Riki the sculptor's model",
-       "picks": [
-        "Add the axe"
-       ]
-      },
-      {
-       "text": "Go back to Blasidar.",
-       "kind": "walk",
-       "at": [
-        2907,
-        10205,
-        0
-       ]
-      },
-      {
-       "kind": "talk",
-       "text": "Talk to Blasidar the sculptor.",
-       "why": "Show him the model; he starts work.",
-       "target": "dwarf_city_shop_sculpture",
-       "id": 2141,
-       "label": "Blasidar the sculptor"
-      }
-     ],
-     "items": [],
-     "worn": []
-    },
-    {
-     "from": 40,
-     "headings": [
-      {
-       "at": 1,
-       "text": "The Red Axe director, who is the one who loses by it."
-      }
-     ],
-     "marks": [],
-     "steps": [
-      {
-       "text": "Go to the Red Axe office.",
-       "kind": "walk",
-       "at": [
-        2874,
-        10187,
-        1
-       ]
-      },
-      {
-       "kind": "talk",
-       "text": "Talk to Red Axe Director.",
-       "why": "He is expelled from the Consortium.",
-       "target": "dwarf_city_director_red_axe_multi",
-       "id": 2404,
-       "label": "Red Axe Director"
-      }
-     ],
-     "items": [],
-     "worn": []
-    },
-    {
-     "from": 50,
-     "headings": [
-      {
-       "at": 1,
-       "text": "The Black Guard commander signs it off."
-      }
-     ],
-     "marks": [],
-     "steps": [
-      {
-       "text": "Go west to the Black Guard.",
-       "kind": "walk",
-       "at": [
-        2827,
-        10213,
-        1
-       ]
-      },
-      {
-       "kind": "talk",
-       "text": "Talk to Supreme Commander.",
-       "why": "Report it.",
-       "target": "dwarf_city_black_guard_supreme_leader",
-       "id": 2128,
-       "label": "Supreme Commander"
       }
      ],
      "items": [],

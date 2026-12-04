@@ -15,7 +15,7 @@ package jagex2.client.plugin.builtin;
  * shortcuts    40
  * teleports    43
  * fairy rings  30
- * farming      27
+ * farming      30
  * rare trees   66
  * mining       105
  *
@@ -259,6 +259,8 @@ final class WorldMapPoints {
 	};
 
 	static final String[] FARMING = {
+		"2346,3161,0|0|Farming patches|Fruit tree patch",
+		"2435,3414,0|0|Farming patches|Tree patch",
 		"2475,3445,0|0|Farming patches|Fruit tree patch",
 		"2489,3179,0|0|Farming patches|Fruit tree patch",
 		"2575,3104,0|0|Farming patches|Hops patch",
@@ -286,6 +288,7 @@ final class WorldMapPoints {
 		"3315,3202,0|0|Farming patches|Cactus patch",
 		"3451,3472,0|0|Farming patches|Mushroom patch",
 		"3601,3525,0|0|Farming patches|Allotment x2, Flower patch, Herb patch",
+		"3789,2837,0|0|Farming patches|Allotment, Herb patch",
 	};
 
 	static final String[] RARE_TREES = {
