@@ -11,7 +11,7 @@ package jagex2.client.plugin.builtin;
  * Agility shortcut's, a spell's Magic, a tree's Woodcutting, a site's easiest ore; 0 for
  * none), and the lines of its tooltip, the first being what it is.
  *
- * quests       105
+ * quests       106
  * shortcuts    40
  * teleports    43
  * fairy rings  30
@@ -70,6 +70,7 @@ final class WorldMapPoints {
 		"2739,3577,0|0|Murder Mystery|Talk to Guard",
 		"2760,3658,0|0|Mountain Daughter|Rockslide",
 		"2764,3515,0|0|Holy Grail|Merlin's Crystal|Talk to King Arthur",
+		"2781,10161,0|0|The Giant Dwarf|Cave entrance",
 		"2791,3182,0|0|Tribal Totem|Talk to Kangai Mau",
 		"2824,10168,0|0|Between a Rock...|Talk to Dondakan the Dwarf",
 		"2877,3483,0|0|Fishing Contest|Talk to Austri",

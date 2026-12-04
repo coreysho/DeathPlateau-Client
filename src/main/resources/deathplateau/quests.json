@@ -227,12 +227,6 @@
        "bring": false
       },
       {
-       "name": "Demonic sigil mould",
-       "id": 6747,
-       "n": 1,
-       "bring": false
-      },
-      {
        "name": "Silver bar",
        "id": 2355,
        "n": 1,
@@ -7685,12 +7679,6 @@
        "id": 2875,
        "n": 3,
        "bring": false
-      },
-      {
-       "name": "Ogre bellows",
-       "id": 2871,
-       "n": 1,
-       "bring": false
       }
      ],
      "worn": []
@@ -9420,12 +9408,6 @@
       }
      ],
      "items": [
-      {
-       "name": "'perfect' gold ore",
-       "id": 446,
-       "n": 1,
-       "bring": false
-      },
       {
        "name": "'perfect' gold ore",
        "id": 446,
@@ -28973,12 +28955,6 @@
        "id": 5340,
        "n": 1,
        "bring": true
-      },
-      {
-       "name": "Watering can(8)",
-       "id": 5340,
-       "n": 1,
-       "bring": true
       }
      ],
      "worn": []
@@ -30179,6 +30155,1030 @@
        "target": "king_roald",
        "id": 648,
        "label": "King Roald"
+      }
+     ],
+     "items": [],
+     "worn": []
+    }
+   ]
+  },
+  {
+   "stageVarId": 571,
+   "stageIsVarbit": true,
+   "stageBits": {
+    "varp": 482,
+    "lsb": 0,
+    "msb": 6
+   },
+   "id": "giantdwarf",
+   "name": "THE GIANT DWARF",
+   "source": "oldschool.runescape.wiki/w/The_Giant_Dwarf",
+   "stageVar": "giantdwarf_quest",
+   "done": 80,
+   "start": [
+    2780,
+    10161,
+    0
+   ],
+   "stages": [
+    {
+     "from": 0,
+     "headings": [
+      {
+       "at": 0,
+       "text": "The cave entrance in the troll cave west of Keldagrim leads through the rock to a dock on an underground river."
+      },
+      {
+       "at": 1,
+       "text": "The boatman rows you to the city."
+      }
+     ],
+     "marks": [],
+     "steps": [
+      {
+       "kind": "loc",
+       "text": "Go-through Cave entrance.",
+       "why": "Through the tunnel in the rock.",
+       "target": "dwarf_cavewall_tunnel",
+       "id": 5973,
+       "label": "Cave entrance",
+       "at": [
+        2781,
+        10161
+       ]
+      },
+      {
+       "kind": "walk",
+       "text": "Go along the dock to the boatman.",
+       "at": [
+        2840,
+        10127
+       ]
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Dwarven Boatman.",
+       "why": "The boat, and the crash.",
+       "target": "dwarf_city_boatman_mines_prequest",
+       "id": 2205,
+       "label": "Dwarven Boatman",
+       "picks": [
+        "Take me to Keldagrim"
+       ]
+      }
+     ],
+     "items": [],
+     "worn": []
+    },
+    {
+     "from": 5,
+     "headings": [
+      {
+       "at": 1,
+       "text": "Commander Veldaban, in the Black Guard HQ upstairs, decides what to do with you."
+      }
+     ],
+     "marks": [],
+     "steps": [
+      {
+       "text": "Go across the city to the Black Guard HQ.",
+       "kind": "walk",
+       "at": [
+        2827,
+        10214,
+        0
+       ]
+      },
+      {
+       "kind": "loc",
+       "text": "Climb-up Stairs.",
+       "why": "His office is upstairs.",
+       "target": "dwarf_keldagrim_stairs_lower",
+       "id": 6085,
+       "label": "Stairs",
+       "at": [
+        2828,
+        10215
+       ]
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Supreme Commander.",
+       "why": "The sentence.",
+       "target": "dwarf_city_black_guard_supreme_leader",
+       "id": 2128,
+       "label": "Supreme Commander"
+      }
+     ],
+     "items": [],
+     "worn": []
+    },
+    {
+     "from": 10,
+     "headings": [
+      {
+       "at": 0,
+       "text": "Blasidar the sculptor, east across the bridge, wants clothes, boots and an axe fit for a king for his model the Black Guard put you out by the Laughing Miner, and the pub door is shut."
+      }
+     ],
+     "marks": [],
+     "steps": [
+      {
+       "kind": "loc",
+       "text": "Open Door.",
+       "why": "Out of the pub.",
+       "target": "dwarf_keldagrim_door_poor",
+       "id": 6108,
+       "label": "Door",
+       "at": [
+        2913,
+        10219
+       ]
+      },
+      {
+       "kind": "walk",
+       "text": "Go south to the sculptor's house.",
+       "at": [
+        2907,
+        10198
+       ]
+      },
+      {
+       "kind": "loc",
+       "text": "Open Door.",
+       "why": "In; he talks from behind his counter, not over it.",
+       "target": "dwarf_keldagrim_door_ornate",
+       "id": 6110,
+       "label": "Door",
+       "at": [
+        2906,
+        10200
+       ]
+      },
+      {
+       "kind": "walk",
+       "text": "Go to Blasidar.",
+       "at": [
+        2907,
+        10204
+       ]
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Blasidar the sculptor.",
+       "why": "The commission.",
+       "target": "dwarf_city_shop_sculpture",
+       "id": 2141,
+       "label": "Blasidar the sculptor"
+      }
+     ],
+     "items": [],
+     "worn": []
+    },
+    {
+     "from": 20,
+     "headings": [
+      {
+       "at": 0,
+       "text": "Vermundi the silk trader will make the clothes, but has never seen what a king wears."
+      },
+      {
+       "at": 4,
+       "text": "The library, where the Scholars Guide to Dwarven Costumes is on top of one of the bookcases with a ladder."
+      },
+      {
+       "at": 9,
+       "text": "Back to Vermundi with the book."
+      },
+      {
+       "at": 12,
+       "text": "Coal and logs in the machine, then light it."
+      },
+      {
+       "at": 14,
+       "text": "Vermundi makes the exquisite clothes for 200 coins."
+      },
+      {
+       "at": 15,
+       "text": "Saro the armourer made the best pair of boots he ever made for Dromund."
+      },
+      {
+       "at": 17,
+       "text": "Dromund, north of the bank, will not sell them."
+      },
+      {
+       "at": 21,
+       "text": "Take the left boot from the table by the door while Dromund is looking the other way."
+      },
+      {
+       "at": 23,
+       "text": "His cat guards the right boot, so take it through the window with Telekinetic Grab while he is not looking."
+      },
+      {
+       "at": 25,
+       "text": "Santiri at the weapons shop has the family battleaxe, in a dreadful state."
+      },
+      {
+       "at": 27,
+       "text": "Three cut sapphires go in the hilt."
+      },
+      {
+       "at": 28,
+       "text": "Santiri says only an Imcando dwarf can finish it."
+      },
+      {
+       "at": 29,
+       "text": "Thurgo repairs it with an iron bar, and charges nothing for a redberry pie."
+      },
+      {
+       "at": 31,
+       "text": "Dress Riki, the model, in the clothes, the boots and the axe."
+      },
+      {
+       "at": 32,
+       "text": "Blasidar says the head is for the Consortium to settle."
+      }
+     ],
+     "marks": [
+      {
+       "at": 4,
+       "var": 3184,
+       "varbit": true,
+       "is": 1
+      },
+      {
+       "at": 12,
+       "var": 3184,
+       "varbit": true,
+       "is": 2
+      },
+      {
+       "at": 14,
+       "var": 3184,
+       "varbit": true,
+       "is": 3
+      },
+      {
+       "at": 15,
+       "var": 3184,
+       "varbit": true,
+       "is": 4
+      },
+      {
+       "at": 17,
+       "var": 3185,
+       "varbit": true,
+       "is": 1
+      },
+      {
+       "at": 21,
+       "var": 3185,
+       "varbit": true,
+       "is": 2
+      },
+      {
+       "at": 29,
+       "var": 3186,
+       "varbit": true,
+       "is": 3
+      },
+      {
+       "at": 32,
+       "var": 576,
+       "varbit": true,
+       "is": 7
+      }
+     ],
+     "steps": [
+      {
+       "kind": "walk",
+       "text": "Go west to the palace.",
+       "at": [
+        2895,
+        10198
+       ]
+      },
+      {
+       "kind": "loc",
+       "text": "Open Door.",
+       "why": "Her stall is inside.",
+       "target": "dwarf_keldagrim_door_palace",
+       "id": 6114,
+       "label": "Door",
+       "at": [
+        2896,
+        10199
+       ]
+      },
+      {
+       "kind": "walk",
+       "text": "Go to the clothes stall.",
+       "at": [
+        2888,
+        10189
+       ]
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Vermundi.",
+       "why": "She needs a picture to copy.",
+       "target": "dwarf_city_shop_cloth_poor",
+       "id": 2162,
+       "label": "Vermundi"
+      },
+      {
+       "kind": "walk",
+       "text": "Go west to the library.",
+       "at": [
+        2861,
+        10220
+       ]
+      },
+      {
+       "kind": "walk",
+       "text": "Go to the door of the back room.",
+       "at": [
+        2855,
+        10223
+       ]
+      },
+      {
+       "kind": "loc",
+       "text": "Open Door.",
+       "why": "The bookcases with ladders are in the back room.",
+       "target": "dwarf_keldagrim_door",
+       "id": 6106,
+       "label": "Door",
+       "at": [
+        2856,
+        10224
+       ]
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Librarian.",
+       "why": "The librarian says which bookcases to search.",
+       "target": "dwarf_city_librarian",
+       "id": 2165,
+       "label": "Librarian"
+      },
+      {
+       "kind": "loc",
+       "text": "Search Bookcase.",
+       "why": "Search the bookcase until the book turns up.",
+       "target": "dwarf_keldagrim_bookcase_ladder",
+       "id": 6092,
+       "label": "Bookcase",
+       "at": [
+        2857,
+        10221
+       ],
+       "gives": [
+        5065
+       ]
+      },
+      {
+       "kind": "walk",
+       "text": "Go back to the palace.",
+       "at": [
+        2895,
+        10198
+       ]
+      },
+      {
+       "kind": "walk",
+       "text": "Go back to Vermundi.",
+       "at": [
+        2888,
+        10189
+       ]
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Vermundi.",
+       "why": "The book.",
+       "target": "dwarf_city_shop_cloth_poor",
+       "id": 2162,
+       "label": "Vermundi"
+      },
+      {
+       "kind": "loc",
+       "text": "Use Coal on Spinning Machine.",
+       "why": "Coal and logs in the firebox.",
+       "target": "dwarf_keldagrim_spinning_machine",
+       "id": 6080,
+       "label": "Spinning Machine",
+       "item": 453,
+       "at": [
+        2885,
+        10188
+       ]
+      },
+      {
+       "kind": "loc",
+       "text": "Use Tinderbox on Spinning Machine.",
+       "why": "Light it.",
+       "target": "dwarf_keldagrim_spinning_machine",
+       "id": 6080,
+       "label": "Spinning Machine",
+       "item": 590,
+       "at": [
+        2885,
+        10188
+       ]
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Vermundi.",
+       "why": "Pay for the clothes.",
+       "target": "dwarf_city_shop_cloth_poor",
+       "id": 2162,
+       "label": "Vermundi",
+       "picks": [
+        "Pay her 200 coins"
+       ],
+       "gives": [
+        5067
+       ]
+      },
+      {
+       "kind": "walk",
+       "text": "Go west to the armour shop.",
+       "at": [
+        2827,
+        10200
+       ]
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Saro.",
+       "why": "Who has the boots.",
+       "target": "dwarf_city_shop_armour",
+       "id": 2153,
+       "label": "Saro"
+      },
+      {
+       "kind": "walk",
+       "text": "Go north to Dromund's house.",
+       "at": [
+        2836,
+        10218
+       ]
+      },
+      {
+       "kind": "loc",
+       "text": "Open Door.",
+       "why": "In.",
+       "target": "dwarf_keldagrim_door_ornate",
+       "id": 6110,
+       "label": "Door",
+       "at": [
+        2837,
+        10219
+       ]
+      },
+      {
+       "kind": "walk",
+       "text": "Go to Dromund.",
+       "at": [
+        2836,
+        10224
+       ]
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Dromund.",
+       "why": "He refuses.",
+       "target": "dwarf_city_excentric_dwarf",
+       "id": 2169,
+       "label": "Dromund"
+      },
+      {
+       "kind": "walk",
+       "text": "Go beside the table by the door.",
+       "at": [
+        2837,
+        10221
+       ]
+      },
+      {
+       "kind": "obj",
+       "text": "Pick up Left boot.",
+       "why": "While he looks away.",
+       "target": "dwarf_perfect_left_boot",
+       "id": 5062,
+       "label": "Left boot"
+      },
+      {
+       "kind": "walk",
+       "text": "Go round the house to the window.",
+       "at": [
+        2836,
+        10229
+       ]
+      },
+      {
+       "kind": "obj",
+       "text": "Cast Telekinetic Grab on Right boot.",
+       "why": "Telekinetic Grab through the window.",
+       "target": "dwarf_perfect_right_boot",
+       "id": 5063,
+       "label": "Right boot",
+       "at": [
+        2836,
+        10226
+       ],
+       "gives": [
+        5064
+       ]
+      },
+      {
+       "kind": "walk",
+       "text": "Go to the weapons shop.",
+       "at": [
+        2831,
+        10226
+       ]
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Santiri.",
+       "why": "The damaged battleaxe.",
+       "target": "dwarf_city_shop_weapons",
+       "id": 2152,
+       "label": "Santiri",
+       "gives": [
+        5056
+       ]
+      },
+      {
+       "kind": "obj",
+       "text": "Use Sapphire on Dwarven battleaxe.",
+       "why": "Set the sapphires in the hilt.",
+       "target": "dwarf_battleaxe_old",
+       "id": 5056,
+       "label": "Dwarven battleaxe",
+       "item": 1607,
+       "gives": [
+        5058
+       ]
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Santiri.",
+       "why": "Who can finish it.",
+       "target": "dwarf_city_shop_weapons",
+       "id": 2152,
+       "label": "Santiri"
+      },
+      {
+       "text": "Go out of Keldagrim to Mudskipper Point.",
+       "kind": "walk",
+       "at": [
+        3000,
+        3143,
+        0
+       ]
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Thurgo.",
+       "why": "The bar and the pie, and the repair (a player with 99 Smithing is offered his cape first).",
+       "target": "thurgo",
+       "id": 604,
+       "label": "Thurgo",
+       "picks": [
+        "Something else",
+        "Yes, send me back"
+       ],
+       "gives": [
+        5059
+       ]
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Riki the sculptor's model.",
+       "why": "All three go on him at once.",
+       "target": "dwarf_city_shop_sculpture_model_multi",
+       "id": 2142,
+       "label": "Riki the sculptor's model"
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Blasidar the sculptor.",
+       "why": "Riki is dressed.",
+       "target": "dwarf_city_shop_sculpture",
+       "id": 2141,
+       "label": "Blasidar the sculptor"
+      }
+     ],
+     "items": [
+      {
+       "name": "Book on costumes",
+       "id": 5065,
+       "n": 1,
+       "bring": false
+      },
+      {
+       "name": "Coal",
+       "id": 453,
+       "n": 1,
+       "bring": true
+      },
+      {
+       "name": "Logs",
+       "id": 1511,
+       "n": 1,
+       "bring": true
+      },
+      {
+       "name": "Tinderbox",
+       "id": 590,
+       "n": 1,
+       "bring": true
+      },
+      {
+       "name": "Coins",
+       "id": 995,
+       "n": 200,
+       "bring": true
+      },
+      {
+       "name": "Exquisite clothes",
+       "id": 5067,
+       "n": 1,
+       "bring": false
+      },
+      {
+       "name": "Law rune",
+       "id": 563,
+       "n": 1,
+       "bring": true
+      },
+      {
+       "name": "Air rune",
+       "id": 556,
+       "n": 1,
+       "bring": true
+      },
+      {
+       "name": "Exquisite boots",
+       "id": 5064,
+       "n": 1,
+       "bring": false
+      },
+      {
+       "name": "Dwarven battleaxe",
+       "id": 5056,
+       "n": 1,
+       "bring": false
+      },
+      {
+       "name": "Sapphire",
+       "id": 1607,
+       "n": 3,
+       "bring": true
+      },
+      {
+       "name": "Dwarven battleaxe",
+       "id": 5058,
+       "n": 1,
+       "bring": false
+      },
+      {
+       "name": "Iron bar",
+       "id": 2351,
+       "n": 1,
+       "bring": true
+      },
+      {
+       "name": "Redberry pie",
+       "id": 2325,
+       "n": 1,
+       "bring": true
+      },
+      {
+       "name": "Dwarven battleaxe",
+       "id": 5059,
+       "n": 1,
+       "bring": false
+      }
+     ],
+     "worn": []
+    },
+    {
+     "from": 30,
+     "headings": [
+      {
+       "at": 0,
+       "text": "The Consortium trusts only those it has seen work."
+      }
+     ],
+     "marks": [],
+     "steps": [
+      {
+       "kind": "loc",
+       "text": "Open Door.",
+       "why": "Out of Blasidar's house, if the door has shut.",
+       "target": "dwarf_keldagrim_door_ornate",
+       "id": 6110,
+       "label": "Door",
+       "at": [
+        2906,
+        10200
+       ]
+      },
+      {
+       "kind": "walk",
+       "text": "Go west to the Consortium, in the palace.",
+       "at": [
+        2861,
+        10199
+       ]
+      },
+      {
+       "kind": "loc",
+       "text": "Open Door.",
+       "why": "In.",
+       "target": "dwarf_keldagrim_door_palace",
+       "id": 6114,
+       "label": "Door",
+       "at": [
+        2862,
+        10199
+       ]
+      },
+      {
+       "kind": "walk",
+       "text": "Go to the wide stairs.",
+       "at": [
+        2862,
+        10187
+       ]
+      },
+      {
+       "kind": "loc",
+       "text": "Climb-up Stairs.",
+       "why": "Up to the trading floor.",
+       "target": "dwarf_keldagrim_wide_stairs_lower",
+       "id": 6087,
+       "label": "Stairs",
+       "at": [
+        2863,
+        10188
+       ]
+      },
+      {
+       "kind": "walk",
+       "text": "Go to the Green Gemstone secretary.",
+       "at": [
+        2890,
+        10211
+       ]
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Green Gemstone Secretary.",
+       "why": "Join a company.",
+       "target": "dwarf_city_secretary_green_gemstone",
+       "id": 2095,
+       "label": "Green Gemstone Secretary"
+      }
+     ],
+     "items": [],
+     "worn": []
+    },
+    {
+     "from": 40,
+     "headings": [
+      {
+       "at": 0,
+       "text": "Each delivery on time is worth points, a late or refused one costs some."
+      },
+      {
+       "at": 11,
+       "text": "The director gives you errands of his own, for bars."
+      }
+     ],
+     "marks": [
+      {
+       "at": 11,
+       "var": 3187,
+       "varbit": true,
+       "is": 80
+      }
+     ],
+     "steps": [
+      {
+       "kind": "note",
+       "text": "Bring the ores the secretary asks for, unnoted, before the time runs out."
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Green Gemstone Secretary.",
+       "why": "The first delivery.",
+       "target": "dwarf_city_secretary_green_gemstone",
+       "id": 2095,
+       "label": "Green Gemstone Secretary"
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Green Gemstone Secretary.",
+       "why": "The next errand.",
+       "target": "dwarf_city_secretary_green_gemstone",
+       "id": 2095,
+       "label": "Green Gemstone Secretary"
+      },
+      {
+       "kind": "note",
+       "text": "Bring the next delivery."
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Green Gemstone Secretary.",
+       "why": "The second delivery.",
+       "target": "dwarf_city_secretary_green_gemstone",
+       "id": 2095,
+       "label": "Green Gemstone Secretary"
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Green Gemstone Secretary.",
+       "why": "The next errand.",
+       "target": "dwarf_city_secretary_green_gemstone",
+       "id": 2095,
+       "label": "Green Gemstone Secretary"
+      },
+      {
+       "kind": "note",
+       "text": "Bring the next delivery."
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Green Gemstone Secretary.",
+       "why": "The third delivery.",
+       "target": "dwarf_city_secretary_green_gemstone",
+       "id": 2095,
+       "label": "Green Gemstone Secretary"
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Green Gemstone Secretary.",
+       "why": "The next errand.",
+       "target": "dwarf_city_secretary_green_gemstone",
+       "id": 2095,
+       "label": "Green Gemstone Secretary"
+      },
+      {
+       "kind": "note",
+       "text": "Bring the next delivery."
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Green Gemstone Secretary.",
+       "why": "The fourth delivery.",
+       "target": "dwarf_city_secretary_green_gemstone",
+       "id": 2095,
+       "label": "Green Gemstone Secretary"
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Green Gemstone Director.",
+       "why": "The director.",
+       "target": "dwarf_city_director_green_gemstone",
+       "id": 2103,
+       "label": "Green Gemstone Director"
+      }
+     ],
+     "items": [
+      {
+       "name": "Clay",
+       "id": 434,
+       "n": 3,
+       "bring": false
+      }
+     ],
+     "worn": []
+    },
+    {
+     "from": 50,
+     "headings": [
+      {
+       "at": 5,
+       "text": "At 100 points, join the company and tell the director Blasidar sent you."
+      }
+     ],
+     "marks": [],
+     "steps": [
+      {
+       "kind": "note",
+       "text": "Bring the bars the director asks for, unnoted, before the time runs out."
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Green Gemstone Director.",
+       "why": "The first errand.",
+       "target": "dwarf_city_director_green_gemstone",
+       "id": 2103,
+       "label": "Green Gemstone Director"
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Green Gemstone Director.",
+       "why": "The next errand.",
+       "target": "dwarf_city_director_green_gemstone",
+       "id": 2103,
+       "label": "Green Gemstone Director"
+      },
+      {
+       "kind": "note",
+       "text": "Bring the next delivery."
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Green Gemstone Director.",
+       "why": "The second errand.",
+       "target": "dwarf_city_director_green_gemstone",
+       "id": 2103,
+       "label": "Green Gemstone Director"
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Green Gemstone Director.",
+       "why": "Join the company.",
+       "target": "dwarf_city_director_green_gemstone",
+       "id": 2103,
+       "label": "Green Gemstone Director"
+      }
+     ],
+     "items": [
+      {
+       "name": "Bronze bar",
+       "id": 2349,
+       "n": 2,
+       "bring": false
+      }
+     ],
+     "worn": []
+    },
+    {
+     "from": 60,
+     "headings": [],
+     "marks": [],
+     "steps": [
+      {
+       "kind": "talk",
+       "text": "Talk to Green Gemstone Director.",
+       "why": "Vouch for the company.",
+       "target": "dwarf_city_director_green_gemstone",
+       "id": 2103,
+       "label": "Green Gemstone Director"
+      }
+     ],
+     "items": [],
+     "worn": []
+    },
+    {
+     "from": 70,
+     "headings": [
+      {
+       "at": 1,
+       "text": "Commander Veldaban, in the Black Guard HQ, shows you into the Consortium meeting."
+      }
+     ],
+     "marks": [],
+     "steps": [
+      {
+       "text": "Go west across the city to the Black Guard HQ.",
+       "kind": "walk",
+       "at": [
+        2827,
+        10214,
+        0
+       ]
+      },
+      {
+       "kind": "loc",
+       "text": "Climb-up Stairs.",
+       "why": "His office is upstairs.",
+       "target": "dwarf_keldagrim_stairs_lower",
+       "id": 6085,
+       "label": "Stairs",
+       "at": [
+        2828,
+        10215
+       ]
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Supreme Commander.",
+       "why": "The meeting.",
+       "target": "dwarf_city_black_guard_supreme_leader",
+       "id": 2128,
+       "label": "Supreme Commander",
+       "picks": [
+        "Watch the meeting"
+       ]
       }
      ],
      "items": [],
@@ -38075,12 +39075,6 @@
        "bring": false
       },
       {
-       "name": "Cake",
-       "id": 1891,
-       "n": 1,
-       "bring": false
-      },
-      {
        "name": "Cake of guidance",
        "id": 11218,
        "n": 1,
@@ -40087,18 +41081,6 @@
        "bring": true
       },
       {
-       "name": "Monkey greegree",
-       "id": 4026,
-       "n": 1,
-       "bring": true
-      },
-      {
-       "name": "Rope",
-       "id": 954,
-       "n": 1,
-       "bring": true
-      },
-      {
        "name": "Red banana",
        "id": 7572,
        "n": 1,
@@ -40891,7 +41873,7 @@
       {
        "name": "Pile of salt",
        "id": 4689,
-       "n": 1,
+       "n": 2,
        "bring": false
       },
       {
@@ -40904,12 +41886,6 @@
        "name": "Full bucket",
        "id": 4693,
        "n": 1,
-       "bring": false
-      },
-      {
-       "name": "Pile of salt",
-       "id": 4689,
-       "n": 2,
        "bring": false
       },
       {
@@ -45669,12 +46645,6 @@
        "bring": false
       },
       {
-       "name": "Gold bowl",
-       "id": 721,
-       "n": 1,
-       "bring": false
-      },
-      {
        "name": "Blessed gold bowl",
        "id": 722,
        "n": 1,
@@ -46234,12 +47204,6 @@
       {
        "name": "Mind rune",
        "id": 558,
-       "n": 1,
-       "bring": true
-      },
-      {
-       "name": "Earth rune",
-       "id": 557,
        "n": 1,
        "bring": true
       },
@@ -51936,12 +52900,6 @@
       }
      ],
      "items": [
-      {
-       "name": "Rope",
-       "id": 954,
-       "n": 1,
-       "bring": true
-      },
       {
        "name": "Rope",
        "id": 954,
@@ -59366,7 +60324,7 @@
       {
        "name": "Plank",
        "id": 960,
-       "n": 3,
+       "n": 5,
        "bring": true
       },
       {
@@ -59379,12 +60337,6 @@
        "name": "Hammer",
        "id": 2347,
        "n": 1,
-       "bring": true
-      },
-      {
-       "name": "Plank",
-       "id": 960,
-       "n": 3,
        "bring": true
       },
       {
@@ -59412,12 +60364,6 @@
        "bring": true
       },
       {
-       "name": "Plank",
-       "id": 960,
-       "n": 5,
-       "bring": true
-      },
-      {
        "name": "Swamp paste",
        "id": 1941,
        "n": 1,
@@ -59439,12 +60385,6 @@
        "name": "Coal",
        "id": 453,
        "n": 5,
-       "bring": true
-      },
-      {
-       "name": "Tinderbox",
-       "id": 590,
-       "n": 1,
        "bring": true
       }
      ],
@@ -62991,12 +63931,6 @@
       }
      ],
      "items": [
-      {
-       "name": "Rune essence",
-       "id": 1436,
-       "n": 25,
-       "bring": true
-      },
       {
        "name": "Rune essence",
        "id": 1436,
@@ -70120,18 +71054,6 @@
        "id": 1737,
        "n": 1,
        "bring": false
-      },
-      {
-       "name": "Ball of wool",
-       "id": 1759,
-       "n": 1,
-       "bring": true
-      },
-      {
-       "name": "Ball of wool",
-       "id": 1759,
-       "n": 19,
-       "bring": true
       },
       {
        "name": "Ball of wool",
