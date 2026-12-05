@@ -1223,6 +1223,27 @@ final class GpuScene {
 	/** One Model.method381: turned by yaw about its origin, moved to x, y, z, faces as the client lit them. */
 	static final int[] ZERO3 = { 0, 0, 0 };
 
+	/**
+	 * THE MOST A FACE'S ALPHA CAN BE AND IT STILL HIDE WHAT IS BEHIND IT. Pix3D blends a see-through
+	 * face as (behind * alpha >> 8) + (colour * (256 - alpha) >> 8), each 8-bit channel on its own, and
+	 * at alpha 1 the first part is 255 >> 8 at most: 0. Nothing behind the face ever shows, so the game
+	 * draws it opaque (a step darker). Jagex use alpha 1 on whole models - the Giant Mole's stalactites,
+	 * 425 faces each, and the same model in Old School's Wilderness Slayer Cave, and the Soul Bane and
+	 * tanglefoot walls - and each of those faces went down the see-through path: copied out of every
+	 * chunk, sorted farthest first and sent to the graphics card again every frame. The Wilderness
+	 * Slayer Cave held 37,825 such triangles at the default draw distance and 109,658 at 52: the render
+	 * thread spent 15 ms a frame sorting them and took 18.5 ms a frame there, against 3 once they were
+	 * drawn solid (a real window, Intel UHD; the owner, 4 Dec 2026: "the new slayer dungeons are laggy
+	 * with the gpu plugin on").
+	 */
+	static final int OPAQUE_ALPHA = 1;
+
+	/** A face's opacity on the GPU, from its Model alpha: 1 (solid) for any alpha that hides what is behind. */
+	static float opacity(int alpha) {
+		alpha &= 0xFF;
+		return alpha <= OPAQUE_ALPHA ? 1f : (256 - alpha) / 256f;
+	}
+
 	/** Whether a model is a plant: most of its plain faces green (HSL hue 8-28, saturated), by its unlit colours. */
 	static boolean isPlant(Model model) {
 		int[] colours = model.faceColourUnlit;
@@ -1292,7 +1313,7 @@ final class GpuScene {
 			}
 			// The face's own colour before lighting; a textured face's array slot is its texture.
 			t.unlit = unlitColours != null && (info & 2) == 0 && unlitColours[f] >= 0 ? unlitColours[f] : -1f;
-			float opacity = model.field1208 == null ? 1f : (256 - (model.field1208[f] & 0xFF)) / 256f;
+			float opacity = model.field1208 == null ? 1f : opacity(model.field1208[f]);
 			t.nudge = NUDGE[layer] + PRIORITY_STEP * (model.field1207 == null ? 0 : model.field1207[f]);
 			Mesh to = opacity < 1f ? t.alpha : t.solid;
 			int type = info & 3;

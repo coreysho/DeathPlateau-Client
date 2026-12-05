@@ -2,6 +2,8 @@
 """GPU scene ground (DeathPlateau-Bugs#142): the ground the GPU plugin builds stands where the
 software renderer draws it - the Lumbridge bridge's walkway above the river, not under it. And when
 the game thread's half of a frame throws, the player is told why drawing stopped (DeathPlateau-Bugs#137).
+And a face of alpha 1, which the game draws opaque, is drawn solid - not sorted and sent again every
+frame, which is what made the Wilderness Slayer Cave lag with the GPU plugin on.
 
 See GpuSceneTest.java for the why. GpuScene is compiled from the source (so a change to it is what
 is tested) against the client jar for LWJGL; nothing here opens a window or touches OpenGL.

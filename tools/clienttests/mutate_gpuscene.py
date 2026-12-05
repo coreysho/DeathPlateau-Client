@@ -92,6 +92,18 @@ MUTS = [
     (SCENE, 'every posed model in the fingerprint by identity, so a turning cannon builds its chunk every tick',
      'return source == null ? 0 : source instanceof Model ? System.identityHashCode(source) : 1;',
      'return source == null ? 0 : System.identityHashCode(source);'),
+    # ALPHA 1 IS OPAQUE: the Wilderness Slayer Cave's 425-face stalactites, sorted and re-sent every frame.
+    (SCENE, 'alpha 1 see-through again, so every stalactite face is sorted and sent again each frame',
+     'static final int OPAQUE_ALPHA = 1;', 'static final int OPAQUE_ALPHA = 0;'),
+    (SCENE, 'alpha 2 drawn solid, though the game lets what is behind it show',
+     'static final int OPAQUE_ALPHA = 1;', 'static final int OPAQUE_ALPHA = 2;'),
+    (SCENE, 'every face with an alpha drawn solid',
+     'return alpha <= OPAQUE_ALPHA ? 1f : (256 - alpha) / 256f;', 'return 1f;'),
+    (SCENE, 'an opaque face kept at the opacity its alpha says, so it still goes the see-through way',
+     'return alpha <= OPAQUE_ALPHA ? 1f : (256 - alpha) / 256f;', 'return (256 - alpha) / 256f;'),
+    (SCENE, "a model's faces given their opacity without asking which alphas are opaque",
+     'float opacity = model.field1208 == null ? 1f : opacity(model.field1208[f]);',
+     'float opacity = model.field1208 == null ? 1f : (256 - (model.field1208[f] & 0xFF)) / 256f;'),
 ]
 
 
