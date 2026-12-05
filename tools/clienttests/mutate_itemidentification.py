@@ -72,7 +72,7 @@ MUTS = [
 
     # ---- THE API UNDER IT.
     (CLIENT, "the client's item loop never calls the overlays",
-     '\t\t\t\t\t\t\t\t\t\tif (this.plugins != null && this.plugins.hasItemOverlays()) {\n',
+     '\t\t\t\t\t\t\t\t\t\tif (!lifted && this.plugins != null && this.plugins.hasItemOverlays()) {\n',
      '\t\t\t\t\t\t\t\t\t\tif (false) {\n'),
     (MANAGER, 'an overlay drawn on every grid, whatever it asked for',
      '\t\t\t\t\tif ((overlay.shownOn() & item.where) == 0) {',
