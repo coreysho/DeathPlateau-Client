@@ -105,6 +105,81 @@ public class Component {
 	// through the same packets as everything else.
 	public String invSearch;
 
+	// The OSRS bank (phase 3): the nine tab counts, tab 1 first, while the server speaks the phase 2
+	// bank (varp 2567), and null otherwise - so a component the client has not set this on, which is
+	// every component against a server without it, builds its cell map exactly as it always did.
+	// While it is set the All view is drawn in Old School's order, the main tab FIRST, and the
+	// server's IF_SETINVBREAKS are ignored there: storage is [tab 1]..[tab 9][main], and eight breaks
+	// have no room for nine tabs and the main block. Cells still map to REAL slots.
+	public int[] invTabCounts;
+
+	// Whether the window on show is the All view, judged from the window rather than from %banktab:
+	// a tab button writes %banktab on the client the moment it is clicked, a tick before the server
+	// sends that tab's window, and judging by the varp redrew the old window in the old order for
+	// that tick. The All view's window is [0, every occupied slot), so it starts at 0 and covers at
+	// least every numbered tab. A tab's window passes this only when every other tab is empty, and
+	// then the main-first map is that tab's items in order, which is what the window shows anyway.
+	public boolean invAllView() {
+		if (this.invTabCounts == null || this.invWindowCount < 0 || this.invWindowFirst != 0) {
+			return false;
+		}
+		int tabbed = 0;
+		for (int i = 0; i < this.invTabCounts.length; i++) {
+			tabbed += Math.max(0, this.invTabCounts[i]);
+		}
+		return this.invWindowCount >= tabbed;
+	}
+
+	// The All view, main tab first: the main tab's slots [c1 + .. + c9, end of window), then tab 1,
+	// tab 2 .. tab 9, each block on a fresh row with a rule above it, empty blocks skipped. The blank
+	// cells padding a block out to its row aim drops at that block's last item, as the 377 map does.
+	private void rebuildAllViewMap(int cells) {
+		int[] map = new int[cells];
+		boolean[] rule = new boolean[cells];
+		int[] drop = new int[cells];
+		for (int i = 0; i < cells; i++) {
+			map[i] = -1;
+			drop[i] = -1;
+		}
+		int[] c = this.invTabCounts;
+		int[] start = new int[c.length + 1];
+		for (int k = 0; k < c.length; k++) {
+			start[k + 1] = start[k] + Math.max(0, c[k]);
+		}
+		int end = this.invWindowFirst + this.invWindowCount;
+		int cell = 0;
+		int prevLast = -1;
+		for (int block = 0; block <= c.length && cell < cells; block++) {
+			// invAllView() holds the window to at least every numbered tab, so no block runs past it
+			int from = block == 0 ? start[c.length] : start[block - 1];
+			int to = block == 0 ? end : start[block];
+			if (from >= to) {
+				continue;
+			}
+			if (prevLast >= 0) {
+				if (cell % this.width != 0) {
+					int pad = cell + this.width - cell % this.width;
+					while (cell < pad && cell < cells) {
+						drop[cell] = prevLast;
+						cell++;
+					}
+				}
+				if (cell < cells) {
+					rule[cell] = true;
+				}
+			}
+			for (int slot = from; slot < to && cell < cells; slot++) {
+				map[cell] = slot;
+				drop[cell] = slot;
+				cell++;
+			}
+			prevLast = to - 1;
+		}
+		this.invCellSlot = map;
+		this.invCellBreak = rule;
+		this.invCellDrop = drop;
+	}
+
 	public void rebuildCellMap() {
 		if (this.type != 2 && this.type != 7) {
 			return;
@@ -135,6 +210,10 @@ public class Component {
 			this.invCellSlot = map;
 			this.invCellBreak = rule;
 			this.invCellDrop = drop;
+			return;
+		}
+		if (this.invAllView()) {
+			this.rebuildAllViewMap(cells);
 			return;
 		}
 		boolean windowed = this.invWindowCount >= 0;

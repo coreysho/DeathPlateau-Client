@@ -2225,6 +2225,19 @@ public class Client extends GameShell implements PixMap.Target {
 	// is indistinguishable from one dropped on empty chrome and is silently thrown away.
 	public int bankTabHovered = -1;
 
+	// The OSRS bank (phase 3): true while the cursor is over the incinerator (clientcode 222). Set
+	// beside bankTabHovered and read on drag release, like it. Only ever set while bankOsrsOn().
+	public boolean bankIncinHovered = false;
+
+	// The OSRS bank's menu rows. 740..748 are entries 0..8 of the full Withdraw/Deposit menu
+	// (if_setinvop ops 6..14), sent as INV_BUTTOND mode 240 + n. 750/751 are a tab button's
+	// Collapse tab and Release placeholders, paramA the tab (0 = All). BELOW 1000 ON PURPOSE:
+	// sortMenu() sinks every action above 1000 under the rest, as it does Examine, so a full menu
+	// numbered above it came out with Examine as its left click. Clear of every action in use.
+	public static final int BANK_FULLOP_ACTION = 740;
+	public static final int BANK_TAB_COLLAPSE_ACTION = 750;
+	public static final int BANK_TAB_RELEASE_ACTION = 751;
+
 	// Which bank tab a drag STARTED on, or -1. The existing drag machinery only ever begins on an
 	// inventory slot (objDragArea), so dragging a tab button needed its own fields rather than a
 	// reuse - a tab is not an inv slot and has no slot number to carry.
@@ -4786,6 +4799,13 @@ public class Client extends GameShell implements PixMap.Target {
 				super.hasFocus = true;
 				// A fresh login: nothing sent yet. Not on a reconnect (15), which is the same session.
 				java.util.Arrays.fill(this.varpSent, false);
+				// The OSRS bank's switch is off until THIS server sends it, so the bank grid drops
+				// any main-first All view a previous session left on it. The client keeps varps
+				// across a logout, and the switch is a temp varp the server re-sends on every bank
+				// open: zeroed here, its first arrival is a change, and a change is what rebuilds.
+				this.varps[BankOsrs.VARP_SWITCH] = 0;
+				this.varCache[BankOsrs.VARP_SWITCH] = 0;
+				this.bankOsrsVarpChanged();
 				this.field571 = true;
 				this.ingame = true;
 				DevLog.log("SESSION", "logged in as \"" + arg0 + "\"");
@@ -5349,12 +5369,8 @@ public class Client extends GameShell implements PixMap.Target {
 				this.bankTabDragFrom = -1;
 				boolean moved = super.mouseX > this.bankTabGrabX + 5 || super.mouseX < this.bankTabGrabX - 5 ||
 					super.mouseY > this.bankTabGrabY + 5 || super.mouseY < this.bankTabGrabY - 5;
-				if (moved && tabTo >= 1 && tabTo != tabFrom && this.bankGridCom != -1) {
-					this.out.p1isaac(123);
-					this.out.p2_alt3(0);
-					this.out.p1_alt1(150 + (tabFrom - 1) * 8 + tabTo - 1);
-					this.out.p2_alt2(this.bankGridCom);
-					this.out.p2_alt1(0);
+				if (moved) {
+					this.sendBankTabOntoTab(tabFrom, tabTo);
 				}
 			}
 			if (this.objDragArea != 0) {
@@ -5381,74 +5397,11 @@ public class Client extends GameShell implements PixMap.Target {
 					if (this.objGrabThreshold && this.objDragCycles >= this.pluginDragCycles) {
 						this.hoveredSlotInterfaceId = -1;
 						this.bankTabHovered = -1;
+						this.bankIncinHovered = false;
 						this.hoveredSlotPad = false;
 						this.handleInput();
 
-						// Bank tabs: dropped on a tab button rather than on another slot. The packet below
-						// carries ONE component and both slots are validated against that same inv server
-						// side, so a tab button can never be the target - the tab rides the mode byte, which
-						// the server used to decode and discard. Sending slot == targetSlot keeps the packet
-						// valid; the script reads last_dragmode and ignores the target.
-						if (this.bankTabHovered >= 0 && this.objDragInterfaceId != -1 && Component.get(this.objDragInterfaceId).clientCode == 206) {
-							this.out.p1isaac(123);
-							this.out.p2_alt3(this.objDragSlot);
-							this.out.p1_alt1(100 + this.bankTabHovered);
-							this.out.p2_alt2(this.objDragInterfaceId);
-							this.out.p2_alt1(this.objDragSlot);
-							this.bankTabHovered = -1;
-						} else if (this.objDragInterfaceId == this.hoveredSlotInterfaceId && this.objDragSlot != this.hoveredSlot) {
-							Component com = Component.get(this.objDragInterfaceId);
-
-							int mode = 0;
-							if (this.bankArrangeMode == 1 && com.clientCode == 206) {
-								mode = 1;
-							}
-							if (com.invSlotObjId[this.hoveredSlot] <= 0) {
-								mode = 0;
-							}
-							boolean append = com.clientCode == 206 && this.hoveredSlotPad;
-							if (append) {
-								// Dropped on the blank space after a tab's items: append to that tab.
-								// The target slot is that tab's LAST item, which is all the server
-								// needs to work out which tab was meant.
-								mode = 220;
-							}
-
-							if (append) {
-								// Deliberately no optimistic update. The server moves a whole run and
-								// resends the inv; guessing here is what made a drag across a break
-								// flicker a different item into the next tab until the bank was
-								// closed and reopened.
-							} else if (com.swappable) {
-								int src = this.objDragSlot;
-								int dst = this.hoveredSlot;
-								com.invSlotObjId[dst] = com.invSlotObjId[src];
-								com.invSlotObjCount[dst] = com.invSlotObjCount[src];
-								com.invSlotObjId[src] = -1;
-								com.invSlotObjCount[src] = 0;
-							} else if (mode == 1) {
-								int src = this.objDragSlot;
-								int dst = this.hoveredSlot;
-								while (src != dst) {
-									if (src > dst) {
-										com.swapObj(src - 1, src);
-										src--;
-									} else if (src < dst) {
-										com.swapObj(src + 1, src);
-										src++;
-									}
-								}
-							} else {
-								com.swapObj(this.hoveredSlot, this.objDragSlot);
-							}
-
-							// INV_BUTTOND
-							this.out.p1isaac(123);
-							this.out.p2_alt3(this.hoveredSlot);
-							this.out.p1_alt1(mode);
-							this.out.p2_alt2(this.objDragInterfaceId);
-							this.out.p2_alt1(this.objDragSlot);
-						}
+						this.releaseObjDrag();
 					} else if ((this.oneMouseButton == 1 || this.isAddFriendOption(this.menuSize - 1)) && this.menuSize > 2) {
 						this.showContextMenu();
 					} else if (this.menuSize > 0) {
@@ -6139,6 +6092,141 @@ public class Client extends GameShell implements PixMap.Target {
 		}
 	}
 
+	// An item drag let go of after the drag threshold, with the hover state (bankTabHovered,
+	// bankIncinHovered, hoveredSlot) just rebuilt at the release point. Lifted out of updateGame
+	// unchanged so the OSRS bank's test can drop on every target; the order of the branches is
+	// the order they are tried in.
+	public void releaseObjDrag() {
+		// The OSRS bank: dropped on the incinerator. Same packet, mode 222, the item's own slot
+		// twice. The server only LOADS it - nothing burns until its Confirm - and resends what it
+		// shows, so there is no optimistic update here either. bankIncinHovered is only ever set
+		// while the switch is on.
+		if (this.bankIncinHovered && this.objDragInterfaceId != -1 && Component.get(this.objDragInterfaceId).clientCode == BankOsrs.GRID_CODE) {
+			this.out.p1isaac(123);
+			this.out.p2_alt3(this.objDragSlot);
+			this.out.p1_alt1(BankOsrs.MODE_INCINERATE);
+			this.out.p2_alt2(this.objDragInterfaceId);
+			this.out.p2_alt1(this.objDragSlot);
+			this.bankIncinHovered = false;
+		// Bank tabs: dropped on a tab button rather than on another slot. The packet below
+		// carries ONE component and both slots are validated against that same inv server
+		// side, so a tab button can never be the target - the tab rides the mode byte, which
+		// the server used to decode and discard. Sending slot == targetSlot keeps the packet
+		// valid; the script reads last_dragmode and ignores the target.
+		} else if (this.bankTabHovered >= 0 && this.objDragInterfaceId != -1 && Component.get(this.objDragInterfaceId).clientCode == 206) {
+			this.out.p1isaac(123);
+			this.out.p2_alt3(this.objDragSlot);
+			this.out.p1_alt1(100 + this.bankTabHovered);
+			this.out.p2_alt2(this.objDragInterfaceId);
+			this.out.p2_alt1(this.objDragSlot);
+			this.bankTabHovered = -1;
+		} else if (this.objDragInterfaceId == this.hoveredSlotInterfaceId && this.objDragSlot != this.hoveredSlot) {
+			Component com = Component.get(this.objDragInterfaceId);
+
+			int mode = 0;
+			if (this.bankArrangeMode == 1 && com.clientCode == 206) {
+				mode = 1;
+			}
+			if (com.invSlotObjId[this.hoveredSlot] <= 0) {
+				mode = 0;
+			}
+			boolean append = com.clientCode == 206 && this.hoveredSlotPad;
+			if (append) {
+				// Dropped on the blank space after a tab's items: append to that tab.
+				// The target slot is that tab's LAST item, which is all the server
+				// needs to work out which tab was meant.
+				mode = 220;
+			}
+
+			if (append) {
+				// Deliberately no optimistic update. The server moves a whole run and
+				// resends the inv; guessing here is what made a drag across a break
+				// flicker a different item into the next tab until the bank was
+				// closed and reopened.
+			} else if (com.swappable) {
+				int src = this.objDragSlot;
+				int dst = this.hoveredSlot;
+				com.invSlotObjId[dst] = com.invSlotObjId[src];
+				com.invSlotObjCount[dst] = com.invSlotObjCount[src];
+				com.invSlotObjId[src] = -1;
+				com.invSlotObjCount[src] = 0;
+			} else if (mode == 1) {
+				int src = this.objDragSlot;
+				int dst = this.hoveredSlot;
+				while (src != dst) {
+					if (src > dst) {
+						com.swapObj(src - 1, src);
+						src--;
+					} else if (src < dst) {
+						com.swapObj(src + 1, src);
+						src++;
+					}
+				}
+			} else {
+				com.swapObj(this.hoveredSlot, this.objDragSlot);
+			}
+
+			// INV_BUTTOND
+			this.out.p1isaac(123);
+			this.out.p2_alt3(this.hoveredSlot);
+			this.out.p1_alt1(mode);
+			this.out.p2_alt2(this.objDragInterfaceId);
+			this.out.p2_alt1(this.objDragSlot);
+		}
+	}
+
+	// The 377 menu's one ordering rule: every action above 1000 (Examine and its kind) sinks below
+	// the rest, keeping its place among its own. Lifted out of handleInput unchanged, so a test can
+	// see a menu in the order it is drawn.
+	public void sortMenu() {
+		boolean var2 = false;
+		while (!var2) {
+			var2 = true;
+			for (int var3 = 0; var3 < this.menuSize - 1; var3++) {
+				if (this.menuAction[var3] < 1000 && this.menuAction[var3 + 1] > 1000) {
+					String var4 = this.menuOption[var3];
+					this.menuOption[var3] = this.menuOption[var3 + 1];
+					this.menuOption[var3 + 1] = var4;
+					int var5 = this.menuAction[var3];
+					this.menuAction[var3] = this.menuAction[var3 + 1];
+					this.menuAction[var3 + 1] = var5;
+					int var6 = this.menuParamB[var3];
+					this.menuParamB[var3] = this.menuParamB[var3 + 1];
+					this.menuParamB[var3 + 1] = var6;
+					int var7 = this.menuParamC[var3];
+					this.menuParamC[var3] = this.menuParamC[var3 + 1];
+					this.menuParamC[var3 + 1] = var7;
+					int var8 = this.menuParamA[var3];
+					this.menuParamA[var3] = this.menuParamA[var3 + 1];
+					this.menuParamA[var3 + 1] = var8;
+					var2 = false;
+				}
+			}
+		}
+	}
+
+	// Whether a menu row is an inventory item's own row, so a press on it may be the start of a drag.
+	// The full bank menu's rows (the OSRS bank) are item rows too; a bank tab's rows are not.
+	public static boolean isInvRowAction(int action) {
+		return action == 9 || action == 225 || action == 444 || action == 564 || action == 894 || action == 961 || action == 399 || action == 324 || action == 227 || action == 891 || action == 52 || action == 1094
+			|| action >= BANK_FULLOP_ACTION && action <= BANK_FULLOP_ACTION + BankOsrs.FULLOP_LAST - BankOsrs.FULLOP_FIRST;
+	}
+
+	// A bank tab dragged onto another and let go: INV_BUTTOND on the bank grid, slot 0 twice, the
+	// two tabs in the mode byte. Tab 9 (the OSRS bank) has codes of its own, 223 + to and 231 +
+	// from; it can only be hovered while the switch is on, so a 377 server only ever sees 150..213.
+	// Nothing is sent for a tab dropped on itself or on anything that is not a numbered tab.
+	public void sendBankTabOntoTab(int tabFrom, int tabTo) {
+		int tabMode = BankOsrs.tabOntoTab(tabFrom, tabTo);
+		if (tabMode >= 0 && this.bankGridCom != -1) {
+			this.out.p1isaac(123);
+			this.out.p2_alt3(0);
+			this.out.p1_alt1(tabMode);
+			this.out.p2_alt2(this.bankGridCom);
+			this.out.p2_alt1(0);
+		}
+	}
+
 	// Bank search: open the box if it is closed, close it (and drop the filter) if it is open.
 	public void toggleBankSearch() {
 		if (this.chatbackInputOpen == 4) {
@@ -6167,7 +6255,100 @@ public class Client extends GameShell implements PixMap.Target {
 			return;
 		}
 		grid.invSearch = this.bankSearchText.length() == 0 ? null : this.bankSearchText.toLowerCase();
+		this.syncBankTabCounts(grid);
 		grid.rebuildCellMap();
+		Component searchParent = Component.get(grid.layer);
+		if (grid.invSearch != null && searchParent != null && searchParent.type == 0) {
+			searchParent.field713 = 0;
+		}
+		this.refitBankGrid(grid);
+	}
+
+	// The OSRS bank: whether the server speaks the phase 2 bank (varp 2567, sent this login). Every
+	// behaviour of phase 3 is behind this, so against a server without it the client is unchanged.
+	public boolean bankOsrsOn() {
+		return BankOsrs.on(this.varps, this.varpSent);
+	}
+
+	// The OSRS bank: hand the bank grid the nine tab counts while the switch is on, so its All view
+	// draws main tab first, and take them away when it is off. Called before every rebuild of the
+	// grid's cell map, so a stale set can never outlive the switch.
+	public void syncBankTabCounts(Component grid) {
+		if (grid == null) {
+			return;
+		}
+		grid.invTabCounts = this.bankOsrsOn() ? BankOsrs.tabCounts(this.varps) : null;
+	}
+
+	// The OSRS bank: a tab count or the switch changed, so rebuild the All view's map and re-fit.
+	public void bankOsrsVarpChanged() {
+		if (this.bankGridCom == -1) {
+			return;
+		}
+		Component grid = Component.get(this.bankGridCom);
+		if (grid == null) {
+			return;
+		}
+		if (!this.bankOsrsOn() && grid.invTabCounts == null) {
+			return; // off, and never on: nothing to undo, and nothing a 377 client would have redrawn
+		}
+		this.syncBankTabCounts(grid);
+		grid.rebuildCellMap();
+		this.refitBankGrid(grid);
+	}
+
+	// The OSRS bank: a tab button's right-click Collapse tab and Release placeholders, Old School's,
+	// added BELOW the button's own "View" row - the menu is stored bottom to top, so they go in
+	// first. Tabs 1..9 get both while they hold anything; All (207) gets Release placeholders, which
+	// releases every tab's. They ride INV_BUTTOND on the bank grid with slot 0, which the engine
+	// only accepts while slot 0 holds an item - the list is gapless, so that is "the bank is not
+	// empty" - so with an empty bank there is nothing to offer and no row is added.
+	public void addBankTabOptions(Component com) {
+		if (!this.bankOsrsOn() || this.bankGridCom == -1
+				|| com.clientCode < BankOsrs.TAB_CODE_ALL || com.clientCode > BankOsrs.TAB_CODE_LAST) {
+			return;
+		}
+		Component grid = Component.get(this.bankGridCom);
+		if (grid == null || grid.invSlotObjId == null || grid.invSlotObjId.length == 0 || grid.invSlotObjId[0] <= 0) {
+			return;
+		}
+		int tab = com.clientCode - BankOsrs.TAB_CODE_ALL;
+		if (tab >= 1 && BankOsrs.tabCount(this.varps, tab) <= 0) {
+			return;
+		}
+		this.menuOption[this.menuSize] = "Release placeholders";
+		this.menuAction[this.menuSize] = BANK_TAB_RELEASE_ACTION;
+		this.menuParamA[this.menuSize] = tab;
+		this.menuParamB[this.menuSize] = 0;
+		this.menuParamC[this.menuSize] = com.id;
+		this.menuSize++;
+		if (tab >= 1) {
+			this.menuOption[this.menuSize] = "Collapse tab";
+			this.menuAction[this.menuSize] = BANK_TAB_COLLAPSE_ACTION;
+			this.menuParamA[this.menuSize] = tab;
+			this.menuParamB[this.menuSize] = 0;
+			this.menuParamC[this.menuSize] = com.id;
+			this.menuSize++;
+		}
+	}
+
+	// The OSRS bank: whether an inv component's right-click menu is the full Old School one, from
+	// if_setinvop ops 6..14, rather than the 377 five. Only while the switch is on, and only once
+	// the server has sent at least one of those ops.
+	public boolean bankFullMenu(Component com) {
+		if (!this.bankOsrsOn() || com.iop == null || com.iop.length < BankOsrs.FULLOP_LAST) {
+			return false;
+		}
+		for (int op = BankOsrs.FULLOP_FIRST; op <= BankOsrs.FULLOP_LAST; op++) {
+			if (com.iop[op - 1] != null) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// The scroll layer around the bank grid, re-fitted to the cells the map shows.
+	public void refitBankGrid(Component grid) {
 		Component parent = Component.get(grid.layer);
 		if (parent != null && parent.type == 0) {
 			int rows;
@@ -6186,9 +6367,6 @@ public class Client extends GameShell implements PixMap.Target {
 			if (parent.scroll < parent.height) {
 				parent.scroll = parent.height;
 			}
-			if (grid.invSearch != null) {
-				parent.field713 = 0;
-			}
 			if (parent.field713 > parent.scroll - parent.height) {
 				parent.field713 = parent.scroll - parent.height;
 			}
@@ -6203,6 +6381,7 @@ public class Client extends GameShell implements PixMap.Target {
 			return;
 		}
 		this.bankTabHovered = -1;
+		this.bankIncinHovered = false;
 		// Bank search: whatever closed the box - the bank closing, an amount prompt replacing it,
 		// a packet resetting the chatback - the filter goes with it.
 		if (this.bankSearchText.length() > 0 && (this.chatbackInputOpen != 4 || this.viewportInterfaceId == -1)) {
@@ -6300,30 +6479,7 @@ public class Client extends GameShell implements PixMap.Target {
 			this.redrawChatback = true;
 			this.field580 = this.field611;
 		}
-		boolean var2 = false;
-		while (!var2) {
-			var2 = true;
-			for (int var3 = 0; var3 < this.menuSize - 1; var3++) {
-				if (this.menuAction[var3] < 1000 && this.menuAction[var3 + 1] > 1000) {
-					String var4 = this.menuOption[var3];
-					this.menuOption[var3] = this.menuOption[var3 + 1];
-					this.menuOption[var3 + 1] = var4;
-					int var5 = this.menuAction[var3];
-					this.menuAction[var3] = this.menuAction[var3 + 1];
-					this.menuAction[var3 + 1] = var5;
-					int var6 = this.menuParamB[var3];
-					this.menuParamB[var3] = this.menuParamB[var3 + 1];
-					this.menuParamB[var3 + 1] = var6;
-					int var7 = this.menuParamC[var3];
-					this.menuParamC[var3] = this.menuParamC[var3 + 1];
-					this.menuParamC[var3 + 1] = var7;
-					int var8 = this.menuParamA[var3];
-					this.menuParamA[var3] = this.menuParamA[var3 + 1];
-					this.menuParamA[var3 + 1] = var8;
-					var2 = false;
-				}
-			}
-		}
+		this.sortMenu();
 		// Plugins get the menu last of all, so one can override a swap the player configured.
 		// Whoever runs last wins, and a plugin the player installed deliberately is the more
 		// specific instruction of the two.
@@ -6829,7 +6985,7 @@ public class Client extends GameShell implements PixMap.Target {
 			}
 			if (var2 == 1 && this.menuSize > 0) {
 				int var13 = this.menuAction[this.menuSize - 1];
-				if (var13 == 9 || var13 == 225 || var13 == 444 || var13 == 564 || var13 == 894 || var13 == 961 || var13 == 399 || var13 == 324 || var13 == 227 || var13 == 891 || var13 == 52 || var13 == 1094) {
+				if (isInvRowAction(var13)) {
 					int var14 = this.menuParamB[this.menuSize - 1];
 					int var15 = this.menuParamC[this.menuSize - 1];
 					Component var16 = Component.get(var15);
@@ -12411,10 +12567,17 @@ public class Client extends GameShell implements PixMap.Target {
 				// IF_SETINVOP - replace one of an inv component's five right-click option strings.
 				// The bank uses it to put the selected default quantity on the left click. Not an
 				// official 377 opcode; 8 was free.
+				//
+				// The OSRS bank also sends ops 6..14, the full Old School menu. They are STORED
+				// whatever varp 2567 says, because on every open they arrive before it does; storing
+				// them draws nothing - the menu reads ops 6..14 only while the switch is on.
 				int opCom = this.in.g2();
 				int opIndex = this.in.g1();
 				String opText = this.in.gjstr();
 				Component opTarget = Component.get(opCom);
+				if (opTarget != null && opTarget.iop != null && opIndex > opTarget.iop.length && opIndex <= BankOsrs.FULLOP_LAST) {
+					opTarget.iop = java.util.Arrays.copyOf(opTarget.iop, BankOsrs.FULLOP_LAST);
+				}
 				if (opTarget != null && opTarget.iop != null && opIndex >= 1 && opIndex <= opTarget.iop.length) {
 					opTarget.iop[opIndex - 1] = opText.length() == 0 ? null : opText;
 				}
@@ -12433,6 +12596,9 @@ public class Client extends GameShell implements PixMap.Target {
 				Component brkTarget = Component.get(brkCom);
 				if (brkTarget != null) {
 					brkTarget.invBreaks = brk;
+					if (brkCom == this.bankGridCom) {
+						this.syncBankTabCounts(brkTarget); // the OSRS bank: its All view ignores these
+					}
 					brkTarget.rebuildCellMap();
 					Component brkParent = Component.get(brkTarget.layer);
 					if (brkParent != null && brkParent.type == 0 && brkTarget.invCellSlot != null) {
@@ -12469,6 +12635,7 @@ public class Client extends GameShell implements PixMap.Target {
 					this.bankGridCom = winCom;
 					winTarget.invWindowFirst = winFirst;
 					winTarget.invWindowCount = winCount >= 0 && winCount < winTarget.width * winTarget.height ? winCount : -1;
+					this.syncBankTabCounts(winTarget);
 					winTarget.rebuildCellMap();
 					Component winParent = Component.get(winTarget.layer);
 					if (winParent != null && winParent.type == 0) {
@@ -12481,6 +12648,10 @@ public class Client extends GameShell implements PixMap.Target {
 						if (winParent.field713 > winParent.scroll - winParent.height) {
 							winParent.field713 = winParent.scroll - winParent.height;
 						}
+					}
+					if (winTarget.invAllView()) {
+						// the main-first All view has a row break per block: fit to the cells it uses
+						this.refitBankGrid(winTarget);
 					}
 				}
 				this.ptype = -1;
@@ -13828,6 +13999,35 @@ public class Client extends GameShell implements PixMap.Target {
 			this.out.p2(this.objSelectedSlot);
 			this.out.p2_alt3(this.sceneBaseTileX + var3);
 		}
+		if (var5 >= BANK_FULLOP_ACTION && var5 <= BANK_FULLOP_ACTION + BankOsrs.FULLOP_LAST - BankOsrs.FULLOP_FIRST) {
+			// The OSRS bank: entry n of the full Withdraw / Deposit menu (if_setinvop op 6 + n). Sent
+			// as INV_BUTTOND mode 240 + n with the clicked slot twice, not as INV_BUTTON1..5: those
+			// opcodes are the five-option menu's, and the content tells the two apart by the packet.
+			this.out.p1isaac(123);
+			this.out.p2_alt3(var3);
+			this.out.p1_alt1(BankOsrs.MODE_FULLOP + var5 - BANK_FULLOP_ACTION);
+			this.out.p2_alt2(var4);
+			this.out.p2_alt1(var3);
+			this.selectedCycle = 0;
+			this.selectedInterface = var4;
+			this.selectedItem = var3;
+			this.selectedArea = 2;
+			if (Component.get(var4).layer == this.viewportInterfaceId) {
+				this.selectedArea = 1;
+			}
+			if (Component.get(var4).layer == this.chatInterfaceId) {
+				this.selectedArea = 3;
+			}
+		}
+		if ((var5 == BANK_TAB_COLLAPSE_ACTION || var5 == BANK_TAB_RELEASE_ACTION) && this.bankGridCom != -1) {
+			// The OSRS bank: a tab button's Collapse tab (110 + tab) or Release placeholders (120 +
+			// tab, 120 = every tab), on the bank grid with slot 0.
+			this.out.p1isaac(123);
+			this.out.p2_alt3(0);
+			this.out.p1_alt1((var5 == BANK_TAB_COLLAPSE_ACTION ? BankOsrs.MODE_COLLAPSE : BankOsrs.MODE_RELEASE) + var6);
+			this.out.p2_alt2(this.bankGridCom);
+			this.out.p2_alt1(0);
+		}
 		if (var5 == 9) {
 			// INV_BUTTON1
 			this.out.p1isaac(3);
@@ -14492,7 +14692,7 @@ public class Client extends GameShell implements PixMap.Target {
 		if (var5 == 518) {
 			// IF_BUTTON
 			Component var66 = Component.get(var4);
-			if (var66 != null && var66.clientCode >= 207 && var66.clientCode <= 215 && this.bankSearchText.length() > 0) {
+			if (var66 != null && var66.clientCode >= BankOsrs.TAB_CODE_ALL && var66.clientCode <= BankOsrs.lastTabCode(this.bankOsrsOn()) && this.bankSearchText.length() > 0) {
 				// A bank tab was picked while a search was running. The search shows every tab at
 				// once and its cell map overrides the window the server is about to send, so the
 				// tab would appear to do nothing - close the search and let the tab win.
@@ -15759,8 +15959,12 @@ public class Client extends GameShell implements PixMap.Target {
 			}
 			// Bank tabs: remember the tab under the cursor. 207..215 are the nine tab buttons;
 			// 206 is the bank grid itself, which the client already special-cases below.
-			if (var13.clientCode >= 207 && var13.clientCode <= 215 && arg5 >= var14 && arg7 >= var15 && arg5 < var13.width + var14 && arg7 < var13.height + var15) {
+			// The OSRS bank adds tab 9 (216) and the incinerator (222), both only with its switch on.
+			if (var13.clientCode >= 207 && var13.clientCode <= BankOsrs.lastTabCode(this.bankOsrsOn()) && arg5 >= var14 && arg7 >= var15 && arg5 < var13.width + var14 && arg7 < var13.height + var15) {
 				this.bankTabHovered = var13.clientCode - 207;
+			}
+			if (var13.clientCode == BankOsrs.INCINERATOR_CODE && this.bankOsrsOn() && arg5 >= var14 && arg7 >= var15 && arg5 < var13.width + var14 && arg7 < var13.height + var15) {
+				this.bankIncinHovered = true;
 			}
 			if (var13.type == 8 && arg5 >= var14 && arg7 >= var15 && arg5 < var13.width + var14 && arg7 < var13.height + var15) {
 				this.field611 = var13.id;
@@ -15829,6 +16033,7 @@ public class Client extends GameShell implements PixMap.Target {
 					this.menuSize++;
 				}
 				if (var13.buttonType == 5 && arg5 >= var14 && arg7 >= var15 && arg5 < var13.width + var14 && arg7 < var13.height + var15) {
+					this.addBankTabOptions(var13); // the OSRS bank: under the tab's View, so in first
 					this.menuOption[this.menuSize] = var13.option;
 					this.menuAction[this.menuSize] = 518;
 					this.menuParamC[this.menuSize] = var13.id;
@@ -15976,12 +16181,28 @@ public class Client extends GameShell implements PixMap.Target {
 											// content would ever think to look at. The contract is that the bank
 											// grid's options are the Withdraw ones, and banktab_sim.py checks that
 											// from the content side - a client-only check could never go red there.
-											this.menuOption[this.menuSize] = "Release @lre@" + var23.field811;
+											// The OSRS bank: a bank filler's one option is Clear, as Old School calls it.
+											boolean filler = var23.field845 == BankOsrs.FILLER_OBJ && this.bankOsrsOn();
+											this.menuOption[this.menuSize] = (filler ? "Clear" : "Release") + " @lre@" + var23.field811;
 											this.menuAction[this.menuSize] = 9;
 											this.menuParamA[this.menuSize] = var23.field845;
 											this.menuParamB[this.menuSize] = realSlot;
 											this.menuParamC[this.menuSize] = var13.id;
 											this.menuSize++;
+										} else if (var13.iop != null && this.bankFullMenu(var13)) {
+											// The OSRS bank: the full Withdraw or Deposit menu, ops 6..14 in order with
+											// op 6 the left click (the menu is stored bottom to top, so 14 goes in
+											// first). Each row sends INV_BUTTOND mode 240 + n; see useMenuOption.
+											for (int op = BankOsrs.FULLOP_LAST; op >= BankOsrs.FULLOP_FIRST; op--) {
+												if (var13.iop[op - 1] != null) {
+													this.menuOption[this.menuSize] = var13.iop[op - 1] + " @lre@" + var23.field811;
+													this.menuAction[this.menuSize] = BANK_FULLOP_ACTION + op - BankOsrs.FULLOP_FIRST;
+													this.menuParamA[this.menuSize] = var23.field845;
+													this.menuParamB[this.menuSize] = realSlot;
+													this.menuParamC[this.menuSize] = var13.id;
+													this.menuSize++;
+												}
+											}
 										} else if (var13.iop != null) {
 											for (int var26 = 4; var26 >= 0; var26--) {
 												if (var13.iop[var26] != null) {
@@ -16132,6 +16353,12 @@ public class Client extends GameShell implements PixMap.Target {
 
 	@ObfuscatedName("client.f(II)V")
 	public void updateVarp(int arg1) {
+		// The OSRS bank: the switch or a tab count changed, so the All view's map may have too.
+		// Ahead of the clientcode test below, which these varps (clientcode 0) would return at.
+		if (arg1 == BankOsrs.VARP_SWITCH || arg1 == BankOsrs.VARP_TAB_C9
+				|| arg1 >= BankOsrs.VARP_TAB_C1 && arg1 < BankOsrs.VARP_TAB_C1 + 8) {
+			this.bankOsrsVarpChanged();
+		}
 		int var3 = VarpType.field1507[arg1].field1515;
 		if (var3 == 0) {
 			return;
