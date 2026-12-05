@@ -90,8 +90,8 @@ final class BossRespawns {
 	static final int[] PET = {
 		8361, // bosspet_kril_item, scripts/bosses/godwars/scripts/gwd_drops.rs2:84
 		8358, // bosspet_graardor_item, scripts/bosses/godwars/scripts/gwd_drops.rs2:14
-		8359, // bosspet_zilyana_item, scripts/bosses/godwars/scripts/gwd_drops.rs2:155
-		8360, // bosspet_kree_item, scripts/bosses/godwars/scripts/gwd_drops.rs2:231
+		8359, // bosspet_zilyana_item, scripts/bosses/godwars/scripts/gwd_drops.rs2:157
+		8360, // bosspet_kree_item, scripts/bosses/godwars/scripts/gwd_drops.rs2:233
 		7957, // bosspet_kalphite_queen_item, scripts/drop_tables/scripts/kalphite_queen.rs2:1
 		-1, // no pet
 		7959, // bosspet_dagannoth_rex_item, scripts/drop_tables/scripts/dagannoth_rex.rs2:17
