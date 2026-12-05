@@ -88,6 +88,8 @@ MUTS = [
      '\t\treturn this.menuArea == 2 ? y - CHAT_Y : y;', '\t\treturn y;'),
     ('an overlay offered the wheel before the open menu',
      '\t\t\tthis.handleMenuScroll();\n'
+     '\t\t\t// The round minimap next: a turn over it zooms it, and never the camera behind.\n'
+     '\t\t\tthis.handleMinimapScroll();\n'
      '\t\t\t// An overlay that claimed this spot for the wheel takes the turn, before the camera\n'
      '\t\t\t// gets a look.\n'
      '\t\t\tif (super.mouseScrollDelta != 0 && this.plugins != null\n'
@@ -100,7 +102,8 @@ MUTS = [
      '\t\t\t\t\tsuper.mouseY - this.layout.vpY, super.mouseScrollDelta)) {\n'
      '\t\t\t\tsuper.mouseScrollDelta = 0;\n'
      '\t\t\t}\n'
-     '\t\t\tthis.handleMenuScroll();'),
+     '\t\t\tthis.handleMenuScroll();\n'
+     '\t\t\tthis.handleMinimapScroll();'),
     # ---- A PLUGIN'S PER-ROW COLOUR. The client half of menu restyling: an override is stored by
     # index, drawn in place of the white, beaten by the hover, and wiped by the next rebuild.
     ('''a plugin's colour override read but never used, so the whole feature does nothing''',

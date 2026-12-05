@@ -2772,9 +2772,10 @@ public final class PluginContext {
 	 *
 	 * Fine scene coordinates, 128 to a tile, as {@link #project} takes: a tile's middle is
 	 * tile * 128 + 64. The arithmetic is the client's own drawOnMinimap, so a dot here sits exactly
-	 * where the game would put its own dot for the same place - with the map's turn and zoom - and
-	 * the same 80-unit reach; a point is also refused unless the round map's hole surrounds it by
-	 * two pixels, so a small dot never lands on the frame around the map.
+	 * where the game would put its own dot for the same place - with the map's turn and zoom, the
+	 * player's minimap zoom included - and the same 80-pixel reach; a point is also refused unless
+	 * the round map's hole surrounds it by two pixels, so a small dot never lands on the frame
+	 * around the map.
 	 */
 	public int[] projectMinimap(int sceneX, int sceneZ) {
 		ClientPlayer me = Client.localPlayer;
@@ -2783,12 +2784,14 @@ public final class PluginContext {
 		}
 		int dx = sceneX / 32 - me.field1157 / 32;
 		int dz = sceneZ / 32 - me.field1158 / 32;
-		if (dx * dx + dz * dz > 6400) {
+		// At the minimap's zoom, as drawOnMinimap: the reach is 80 pixels of the screen.
+		int scale = this.client.minimapScale();
+		if (jagex2.client.MinimapZoom.screenDistanceSquared(dx, dz, scale) > 6400) {
 			return null;
 		}
 		int angle = this.client.orbitCameraYaw + this.client.macroMinimapAngle & 0x7FF;
-		int sin = jagex2.dash3d.Model.sinTable[angle] * 256 / (this.client.macroMinimapZoom + 256);
-		int cos = jagex2.dash3d.Model.cosTable[angle] * 256 / (this.client.macroMinimapZoom + 256);
+		int sin = jagex2.dash3d.Model.sinTable[angle] * 256 / scale;
+		int cos = jagex2.dash3d.Model.cosTable[angle] * 256 / scale;
 		int x = (dz * sin + dx * cos >> 16) + MINIMAP_CENTRE_X;
 		int y = MINIMAP_CENTRE_Y - (dz * cos - dx * sin >> 16);
 		return onMinimap(this.client.imageMapback, x, y) ? new int[] { x, y } : null;
