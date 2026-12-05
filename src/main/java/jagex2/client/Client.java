@@ -6270,6 +6270,83 @@ public class Client extends GameShell implements PixMap.Target {
 		return BankOsrs.on(this.varps, this.varpSent);
 	}
 
+	// The OSRS bank, taller in resizable mode (BankResize): the stretch in force while the bank is
+	// being drawn or its layout read (stretchMain), so drawInterfaceLayer can repeat the frame's
+	// tiles down the gap and a read from inside a draw does not stretch it twice. Null at every
+	// other moment, and always null in fixed mode or with the switch off.
+	BankResize bankTall;
+
+	// The OSRS bank, taller in resizable mode: how to stretch the open main interface, or null when
+	// it is not stretched - fixed mode, the switch off, an open area too short, or not the bank.
+	BankResize bankTallPlan() {
+		if (!this.layout.resizable || this.viewportInterfaceId == -1 || !this.bankOsrsOn()) {
+			return null;
+		}
+		return BankResize.plan(Component.get(this.viewportInterfaceId), BankResize.extra(this.layout.openH));
+	}
+
+	// Viewport-local top of the open main interface: the layout's, or the taller bank's, centred.
+	int mainInterfaceY(BankResize tall) {
+		return tall == null ? this.layout.mainY : BankResize.rootY(this.layout.openH, tall.extra);
+	}
+
+	// Stretch the open main interface, if it is the bank in resizable mode, for one draw or one read
+	// of its layout. Returns what to hand unstretchMain: null when there is nothing to stretch, or
+	// when it is stretched already (a plugin asking from inside the bank's own draw). Every caller
+	// pairs the two in a try/finally, so the definitions are never left stretched.
+	private BankResize stretchMain() {
+		if (this.bankTall != null) {
+			return null;
+		}
+		BankResize tall = this.bankTallPlan();
+		if (tall != null) {
+			tall.apply();
+			this.bankTall = tall;
+		}
+		return tall;
+	}
+
+	private void unstretchMain(BankResize tall) {
+		if (tall != null) {
+			this.bankTall = null;
+			tall.restore();
+		}
+	}
+
+	// Draw the open main interface where it goes, taller if it is the bank in resizable mode.
+	void drawMainInterface() {
+		Component root = Component.get(this.viewportInterfaceId);
+		BankResize tall = this.stretchMain();
+		try {
+			this.drawInterface(this.mainInterfaceY(this.bankTall), this.layout.mainX, root, 0);
+		} finally {
+			this.unstretchMain(tall);
+		}
+	}
+
+	// Build the menu over the open main interface for a mouse point in the viewport, against the
+	// same geometry drawMainInterface draws.
+	void handleMainInterfaceInput(int x, int y) {
+		Component root = Component.get(this.viewportInterfaceId);
+		BankResize tall = this.stretchMain();
+		try {
+			this.handleInterfaceInput(this.layout.vpY + this.mainInterfaceY(this.bankTall), root, 0, 0, this.layout.vpX + this.layout.mainX, x, y);
+		} finally {
+			this.unstretchMain(tall);
+		}
+	}
+
+	// A plugin reading where things are in the open main interface (PluginContext's locate) reads
+	// what is drawn: the taller bank, stretched around the read exactly as around a draw.
+	public <T> T inMainInterfaceLayout(java.util.function.Supplier<T> read) {
+		BankResize tall = this.stretchMain();
+		try {
+			return read.get();
+		} finally {
+			this.unstretchMain(tall);
+		}
+	}
+
 	// The OSRS bank: hand the bank grid the nine tab counts while the switch is on, so its All view
 	// draws main tab first, and take them away when it is off. Called before every rebuild of the
 	// grid's cell map, so a stale set can never outlive the switch.
@@ -6433,7 +6510,7 @@ public class Client extends GameShell implements PixMap.Target {
 			if (this.viewportInterfaceId == -1 || this.sceneShowsAroundMainInterface(super.mouseX, super.mouseY)) {
 				this.handleViewportOptions();
 			} else {
-				this.handleInterfaceInput(this.layout.vpY + this.layout.mainY, Component.get(this.viewportInterfaceId), 0, 0, this.layout.vpX + this.layout.mainX, super.mouseX, super.mouseY);
+				this.handleMainInterfaceInput(super.mouseX, super.mouseY);
 			}
 		}
 		if (this.viewportHoveredInterfaceIndex != this.lastHoveredInterfaceId) {
@@ -6705,9 +6782,14 @@ public class Client extends GameShell implements PixMap.Target {
 		box[2] = Integer.MIN_VALUE;
 		box[3] = Integer.MIN_VALUE;
 		int left = this.layout.vpX + this.layout.mainX;
-		int top = this.layout.vpY + this.layout.mainY;
-		if (!this.addDrawnBounds(root, left, top, 0, left, top, left + root.width, top + root.height, box)) {
-			return false; // the character design screen
+		BankResize tall = this.stretchMain();
+		try {
+			int top = this.layout.vpY + this.mainInterfaceY(this.bankTall);
+			if (!this.addDrawnBounds(root, left, top, 0, left, top, left + root.width, top + root.height, box)) {
+				return false; // the character design screen
+			}
+		} finally {
+			this.unstretchMain(tall);
 		}
 		if (box[0] >= box[2] || box[1] >= box[3]) {
 			return false; // draws nothing we can measure: leave it modal
@@ -10304,7 +10386,7 @@ public class Client extends GameShell implements PixMap.Target {
 		}
 		if (this.viewportInterfaceId != -1) {
 			this.updateInterfaceAnimation(this.sceneDelta, this.viewportInterfaceId);
-			this.drawInterface(this.layout.mainY, this.layout.mainX, Component.get(this.viewportInterfaceId), 0);
+			this.drawMainInterface();
 		}
 		this.updateWorldLocation();
 		if (!this.menuVisible) {
@@ -15022,19 +15104,51 @@ public class Client extends GameShell implements PixMap.Target {
 
 	public int[] mainInterfaceOrigin() {
 		return this.viewportInterfaceId == -1 ? null
-			: new int[] { this.layout.mainX, this.layout.mainY };
+			: new int[] { this.layout.mainX, this.mainInterfaceY(this.bankTall != null ? this.bankTall : this.bankTallPlan()) };
 	}
 
 	public void drawInterface(int arg0, int arg1, Component arg2, int arg3) {
 		// the outermost call draws the tooltip a component queued (queueTooltip), after everything else
+		if (this.tooltipDepth == 0) {
+			this.liftedSprite = null;
+		}
 		this.tooltipDepth++;
 		try {
 			this.drawInterfaceLayer(arg0, arg1, arg2, arg3);
 		} finally {
 			this.tooltipDepth--;
 			if (this.tooltipDepth == 0) {
+				this.drawLiftedObj();
 				this.drawQueuedTooltip();
 			}
+		}
+	}
+
+	// The OSRS bank: the item being dragged out of the bank grid, kept by the grid's draw for the
+	// outermost drawInterface to put on top of everything, unclipped by the grid's layer. Null when
+	// there is none - always, with the switch off.
+	Pix32 liftedSprite;
+	int liftedX;
+	int liftedY;
+	int liftedCom;
+	int liftedSlot;
+	int liftedObj;
+	int liftedCount;
+	boolean liftedShowCount;
+
+	private void drawLiftedObj() {
+		Pix32 sprite = this.liftedSprite;
+		if (sprite == null) {
+			return;
+		}
+		this.liftedSprite = null;
+		sprite.transPlotSprite(this.liftedX, this.liftedY, 128);
+		if (this.liftedShowCount) {
+			this.fontPlain11.drawString(this.liftedX + 1, 0, this.liftedY + 10, formatObjCount(this.liftedCount));
+			this.fontPlain11.drawString(this.liftedX, objCountColour(this.liftedCount), this.liftedY + 9, formatObjCount(this.liftedCount));
+		}
+		if (this.plugins != null && this.plugins.hasItemOverlays()) {
+			this.plugins.renderItemSlot(this.liftedCom, this.liftedSlot, this.liftedObj, this.liftedCount, this.liftedX, this.liftedY, sprite);
 		}
 	}
 
@@ -15115,8 +15229,14 @@ public class Client extends GameShell implements PixMap.Target {
 									// suppress the number underneath, which would otherwise read "0".
 									boolean placeholder = var14.invSlotObjCount[invSlot] == 0;
 									Pix32 var26 = ObjType.method230(var25, placeholder ? 1 : var14.invSlotObjCount[invSlot], var24);
+									// The OSRS bank: an item being dragged out of the bank grid is drawn on top of
+									// the whole interface, after it (drawLiftedObj), as Old School draws it - drawn
+									// here it was clipped to the grid's layer and vanished over the tab row, which
+									// is where it is being carried to. Switch on only.
+									boolean lifted = false;
 									if (var26 != null) {
 										if (this.objDragArea != 0 && this.objDragSlot == invSlot && this.objDragInterfaceId == var14.id) {
+											lifted = var14.clientCode == BankOsrs.GRID_CODE && this.bankOsrsOn();
 											var22 = super.mouseX - this.objGrabX;
 											var23 = super.mouseY - this.objGrabY;
 											if (var22 < 5 && var22 > -5) {
@@ -15129,7 +15249,18 @@ public class Client extends GameShell implements PixMap.Target {
 												var22 = 0;
 												var23 = 0;
 											}
-											var26.transPlotSprite(var20 + var22, var21 + var23, 128);
+											if (lifted) {
+												this.liftedSprite = var26;
+												this.liftedX = var20 + var22;
+												this.liftedY = var21 + var23;
+												this.liftedCom = var14.id;
+												this.liftedSlot = invSlot;
+												this.liftedObj = var24;
+												this.liftedCount = var14.invSlotObjCount[invSlot];
+												this.liftedShowCount = !placeholder && (var26.owi == 33 || var14.invSlotObjCount[invSlot] != 1);
+											} else {
+												var26.transPlotSprite(var20 + var22, var21 + var23, 128);
+											}
 											// Bank tabs: the bank grid auto-scrolls while an item is being dragged, but SLOWLY.
 											// At the normal rate, carrying an item up to the tab row from the bottom of a 51-row
 											// bank dragged the whole list to the top with it before the cursor got there, and the
@@ -15168,13 +15299,13 @@ public class Client extends GameShell implements PixMap.Target {
 										} else {
 											var26.plotSprite(var21, var20);
 										}
-										if (!placeholder && (var26.owi == 33 || var14.invSlotObjCount[invSlot] != 1)) {
+										if (!lifted && !placeholder && (var26.owi == 33 || var14.invSlotObjCount[invSlot] != 1)) {
 											int var29 = var14.invSlotObjCount[invSlot];
 											this.fontPlain11.drawString(var20 + 1 + var22, 0, var21 + 10 + var23, formatObjCount(var29));
 											this.fontPlain11.drawString(var20 + var22, objCountColour(var29), var21 + 9 + var23, formatObjCount(var29));
 										}
 										// Item identification, charges and tags: drawn on the item, in its clip, as it is drawn
-										if (this.plugins != null && this.plugins.hasItemOverlays()) {
+										if (!lifted && this.plugins != null && this.plugins.hasItemOverlays()) {
 											this.plugins.renderItemSlot(var14.id, invSlot, var24, var14.invSlotObjCount[invSlot], var20 + var22, var21 + var23, var26);
 										}
 									}
@@ -15330,6 +15461,13 @@ public class Client extends GameShell implements PixMap.Target {
 					}
 					if (var45 != null) {
 						var45.plotSprite(var16, var15);
+						// The taller bank: a frame or backing tile across the stretch is drawn again
+						// down the gap (BankResize.nextRepeat). Only the bank's root, only while drawn.
+						if (this.bankTall != null && arg2 == this.bankTall.root) {
+							for (int dy = this.bankTall.nextRepeat(var11, 0); dy > 0; dy = this.bankTall.nextRepeat(var11, dy)) {
+								var45.plotSprite(var16 + dy, var15);
+							}
+						}
 					}
 					if (spellHighlight) {
 						Pix2D.drawRectTrans(var15, var14.width, 0xFFFFFF, var14.height, var16, 150);
