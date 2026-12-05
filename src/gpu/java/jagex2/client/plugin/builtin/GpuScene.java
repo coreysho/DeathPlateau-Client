@@ -94,6 +94,28 @@ final class GpuScene {
 	 */
 	static final float PRIORITY_STEP = 0.25f;
 	/**
+	 * A face priority step for a PLAYER's or NPC's model, in world units (DeathPlateau-Bugs#190). A worn
+	 * cape is built the way the game paints it, not the way a depth test sees it: the skill capes'
+	 * picture on the back sits a long way behind the cape's outer layer (the Fishing cape's about 28
+	 * units, because the picture is flat and the cape slopes) and shows only because Model paints
+	 * priority 6 over priority 0 whatever the depth. At 0.25 a step the cape's back won and the picture
+	 * was gone with the GPU or HD plugin on. Within one actor's model the priority is the paint order,
+	 * so here it is given the room to be: 5 units a step, 45 for priority 9. Still under a wall's thickness,
+	 * and only ever towards the camera, so a person is not shown through a wall they stand beside.
+	 * Priorities 10 and 11 are the depth-sorted buckets (Model flushes them by depth among 0, 3 and 5):
+	 * they take a middle step, ACTOR_SORTED_PRIORITY's.
+	 */
+	static final float ACTOR_PRIORITY_STEP = 5f;
+	static final int ACTOR_SORTED_PRIORITY = 3;
+
+	/** The nudge a face's priority gives it: see PRIORITY_STEP and ACTOR_PRIORITY_STEP. */
+	static float priorityNudge(int priority, boolean actor) {
+		if (!actor) {
+			return PRIORITY_STEP * priority;
+		}
+		return ACTOR_PRIORITY_STEP * (priority >= 10 ? ACTOR_SORTED_PRIORITY : priority);
+	}
+	/**
 	 * How far a tile one step further from the camera's tile is pushed back in the depth test: the
 	 * game paints the nearer tile over it (see the vertex shader). More than the 4 units between the
 	 * Port Sarim ships' porthole glass and the hull trim in front of it, and still a sixteenth of a
@@ -949,7 +971,7 @@ final class GpuScene {
 				f.tileX = e.field82;
 				f.tileZ = e.field84;
 				f.level = e.field76;
-				model(f, LAYER_WALL, e.field80, e.field81, e.field78, e.field77, e.field79);
+				model(f, LAYER_WALL, e.field80, e.field81, e.field78, e.field77, e.field79, e.field80 instanceof jagex2.dash3d.ClientEntity);
 			}
 		}
 		for (int j = 0; j < this.farChunks.length; j++) {
@@ -1266,6 +1288,11 @@ final class GpuScene {
 	}
 
 	static void model(Target t, int layer, ModelSource source, int yaw, int x, int y, int z) {
+		model(t, layer, source, yaw, x, y, z, false);
+	}
+
+	/** actor: the model is a player's or an NPC's, whose face priorities are its paint order (ACTOR_PRIORITY_STEP). */
+	static void model(Target t, int layer, ModelSource source, int yaw, int x, int y, int z, boolean actor) {
 		if (source == null) {
 			return;
 		}
@@ -1314,7 +1341,7 @@ final class GpuScene {
 			// The face's own colour before lighting; a textured face's array slot is its texture.
 			t.unlit = unlitColours != null && (info & 2) == 0 && unlitColours[f] >= 0 ? unlitColours[f] : -1f;
 			float opacity = model.field1208 == null ? 1f : opacity(model.field1208[f]);
-			t.nudge = NUDGE[layer] + PRIORITY_STEP * (model.field1207 == null ? 0 : model.field1207[f]);
+			t.nudge = NUDGE[layer] + priorityNudge(model.field1207 == null ? 0 : model.field1207[f], actor);
 			Mesh to = opacity < 1f ? t.alpha : t.solid;
 			int type = info & 3;
 			int[] a = v[model.field1200[f]], b = v[model.field1201[f]], c = v[model.field1202[f]];

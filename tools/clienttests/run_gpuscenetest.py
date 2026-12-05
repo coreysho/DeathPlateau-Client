@@ -40,6 +40,13 @@ def main():
     ok = 'Throwable why = p.failed != null ? p.failed : GpuHost.lastFailure();' in plugin
     print(('ok    ' if ok else 'FAIL  ') + 'GpuPlugin says why drawing stopped, whichever thread it stopped on')
     bad += 0 if ok else 1
+    # The frame's players and NPCs go to the scene as actors, so their face priorities get an actor's step
+    # (DeathPlateau-Bugs#190: a skill cape's picture on the back).
+    with open(os.path.join(GPU_SRC, 'jagex2/client/plugin/builtin/GpuScene.java'), encoding='utf-8') as f:
+        scene = f.read()
+    ok = 'e.field80, e.field81, e.field78, e.field77, e.field79, e.field80 instanceof jagex2.dash3d.ClientEntity);' in scene
+    print(('ok    ' if ok else 'FAIL  ') + "the frame's players and NPCs are drawn as actors")
+    bad += 0 if ok else 1
     work = tempfile.mkdtemp(prefix='gpuscene')
     try:
         # The client's own classes from the source too, ahead of the jar's on the class path.
