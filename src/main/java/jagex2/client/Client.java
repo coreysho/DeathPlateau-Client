@@ -2418,6 +2418,82 @@ public class Client extends GameShell implements PixMap.Target {
 	@ObfuscatedName("client.ri")
 	public int macroMinimapZoom;
 
+	/** When the wheel last moved the minimap's zoom, so it is saved once it stops (0: nothing to save). */
+	private long minimapZoomSaveAt;
+
+	/**
+	 * The minimap's zoom in pixels a tile, as RuneLite's getMinimapZoom has it: the level the
+	 * wheel has chosen, or the game's own 4 while the F9 switch is off (MinimapZoom).
+	 */
+	public double minimapZoom() {
+		return QolSettings.on(QolSettings.MINIMAP_ZOOM) ? QolSettings.minimapZoom() : MinimapZoom.DEFAULT;
+	}
+
+	/**
+	 * The scale everything on the minimap is drawn and clicked at: drawRotatedMasked's, where 256
+	 * is 377's own. It was "macroMinimapZoom + 256" at every place the map, a dot, the flag, the
+	 * hint arrow, the click and PluginContext.projectMinimap used it, and at 4 pixels a tile it
+	 * still is - the zoom is one more factor on the same number, so all of them move together.
+	 */
+	public int minimapScale() {
+		return MinimapZoom.scale(this.minimapZoom(), this.macroMinimapZoom);
+	}
+
+	/**
+	 * Whether fixed-frame point (x, y) is on the round map itself: the hole in mapback that the map
+	 * is drawn through, as the startup measured it into minimapMaskLineOffsets/Lengths. Not the
+	 * compass (the mask leaves its corner out), not the frame round the hole, and not the status
+	 * orbs, whose special attack orb sits over the bottom-left of the hole and takes its own
+	 * clicks. (The world map button needs no test of its own: it sits on the frame, clear of the
+	 * hole - MapOrb.overlapsMap.)
+	 *
+	 * The same point in every layout: a resizable layout turns a point over the minimap panel back
+	 * into the fixed-frame point it was drawn from (Layout.mapX/mapY) before anything sees it.
+	 */
+	public boolean overMinimap(int x, int y) {
+		int lx = x - MAP_X - 25;
+		int ly = y - 4 - 5;
+		if (ly < 0 || ly >= 151 || lx < this.minimapMaskLineOffsets[ly]
+				|| lx >= this.minimapMaskLineOffsets[ly] + this.minimapMaskLineLengths[ly]) {
+			return false;
+		}
+		return !this.statusOrbsDrawn || StatusOrbs.orbAt(x, y) == -1;
+	}
+
+	/**
+	 * Minimap zoom: a turn of the wheel over the round map zooms the map and nothing else.
+	 *
+	 * Taken after an open menu (which owns the wheel wherever it is) and before the overlays and
+	 * the camera, and CONSUMED over the map whether or not the zoom is switched on. That is new:
+	 * nothing used to take a turn over the minimap, so it sat in mouseScrollDelta until the mouse
+	 * next crossed the viewport and then zoomed the camera all at once.
+	 *
+	 * Saved a second after the last turn rather than on every notch - a spin of the wheel is a
+	 * dozen of them, and each save writes the whole settings file.
+	 */
+	private void handleMinimapScroll() {
+		if (this.minimapZoomSaveAt != 0 && System.currentTimeMillis() - this.minimapZoomSaveAt >= 1000L) {
+			this.minimapZoomSaveAt = 0;
+			QolSettings.save();
+		}
+		if (super.mouseScrollDelta == 0 || this.fullscreenInterfaceId0 != -1 || !this.overMinimap(super.mouseX, super.mouseY)) {
+			return;
+		}
+		if (QolSettings.on(QolSettings.MINIMAP_ZOOM) && this.minimapType == 0) {
+			this.setMinimapZoom(MinimapZoom.wheel(QolSettings.minimapZoom(), super.mouseScrollDelta));
+		}
+		super.mouseScrollDelta = 0;
+	}
+
+	/** The zoom set to `level`, to be saved once it has settled. */
+	private void setMinimapZoom(double level) {
+		double was = QolSettings.minimapZoom();
+		QolSettings.setMinimapZoom(level);
+		if (QolSettings.minimapZoom() != was) {
+			this.minimapZoomSaveAt = System.currentTimeMillis();
+		}
+	}
+
 	@ObfuscatedName("client.ti")
 	public static int oplogic3;
 
@@ -3717,24 +3793,7 @@ public class Client extends GameShell implements PixMap.Target {
 				this.compassMaskLineLengths[y] = right - left;
 			}
 
-			for (int y = 5; y < 156; y++) {
-				int left = 999;
-				int right = 0;
-
-				for (int x = 25; x < 172; x++) {
-					if (this.imageMapback.pixels[this.imageMapback.wi * y + x] == 0 && (x > 34 || y > 34)) {
-						if (left == 999) {
-							left = x;
-						}
-					} else if (left != 999) {
-						right = x;
-						break;
-					}
-				}
-
-				this.minimapMaskLineOffsets[y - 5] = left - 25;
-				this.minimapMaskLineLengths[y - 5] = right - left;
-			}
+			this.measureMinimapMask();
 
 			Pix3D.init3D(503, 765);
 			this.areaFullscreenOffset = Pix3D.lineOffset;
@@ -6917,6 +6976,13 @@ public class Client extends GameShell implements PixMap.Target {
 			return;
 		}
 
+		// Minimap zoom: a right-click on the round map puts the zoom back to 4, as RuneLite's does.
+		// The click is left where it is: the Cancel-only menu opens as it always did.
+		if (super.mouseClickButton == 2 && QolSettings.on(QolSettings.MINIMAP_ZOOM)
+				&& this.overMinimap(super.mouseClickX, super.mouseClickY)) {
+			this.setMinimapZoom(MinimapZoom.DEFAULT);
+		}
+
 		if (this.minimapType != 0 || super.mouseClickButton != 1) {
 			return;
 		}
@@ -6928,14 +6994,17 @@ public class Client extends GameShell implements PixMap.Target {
 		var2 -= 73;
 		var3 -= 75;
 		int var4 = this.orbitCameraYaw + this.macroMinimapAngle & 0x7FF;
-		int var5 = Pix3D.sinTable[var4];
-		int var6 = Pix3D.cosTable[var4];
-		int var7 = (this.macroMinimapZoom + 256) * var5 >> 8;
-		int var8 = (this.macroMinimapZoom + 256) * var6 >> 8;
-		int var9 = var2 * var8 + var3 * var7 >> 11;
-		int var10 = var3 * var8 - var2 * var7 >> 11;
-		int var11 = localPlayer.field1157 + var9 >> 7;
-		int var12 = localPlayer.field1158 - var10 >> 7;
+		// THE TILE DRAWN UNDER THE CURSOR, at whatever zoom: the texel drawMinimap's
+		// drawRotatedMaskedClipped put at this pixel (MinimapZoom.texelAt is its arithmetic for
+		// one pixel), and the tile createMinimap drew that texel for - column 48 + 4x, row
+		// 460 - 4z. 377 turned the pixel into a world position with Pix3D's sine table instead,
+		// which is not the one the map is drawn with, and rounded the other way at the edge of a
+		// texel: with the camera square to north, the top row of pixels of every tile walked to
+		// the tile north of it - a row in four at the game's own zoom.
+		int[] texel = MinimapZoom.texelAt(var2, var3, localPlayer.field1157 / 32 + 48, 464 - localPlayer.field1158 / 32,
+			var4, this.minimapScale());
+		int var11 = texel[0] - 48 >> 2;
+		int var12 = 463 - texel[1] >> 2;
 		boolean var13 = this.tryMove(true, false, var12, localPlayer.routeTileZ[0], 0, 0, 1, 0, var11, 0, 0, localPlayer.routeTileX[0]);
 		if (var13) {
 			this.out.p1(var2);
@@ -7450,6 +7519,8 @@ public class Client extends GameShell implements PixMap.Target {
 			// plugin's page in the sidebar now, which is a Swing scroll pane and never sees the
 			// game's wheel at all.)
 			this.handleMenuScroll();
+			// The round minimap next: a turn over it zooms it, and never the camera behind.
+			this.handleMinimapScroll();
 			// An overlay that claimed this spot for the wheel takes the turn, before the camera
 			// gets a look.
 			if (super.mouseScrollDelta != 0 && this.plugins != null
@@ -16850,6 +16921,33 @@ public class Client extends GameShell implements PixMap.Target {
 		Pix3D.lineOffset = this.areaViewportOffset;
 	}
 
+	/**
+	 * The round map's hole in mapback, a row at a time, into minimapMaskLineOffsets/Lengths: what
+	 * drawMinimap draws the map through and overMinimap tests the wheel and the right-click
+	 * against. Measured from the frame's own pixels (0 is the hole), leaving the compass's corner
+	 * out. Was inline in the startup; a method so the tests measure it exactly as the client does.
+	 */
+	public void measureMinimapMask() {
+		for (int y = 5; y < 156; y++) {
+			int left = 999;
+			int right = 0;
+
+			for (int x = 25; x < 172; x++) {
+				if (this.imageMapback.pixels[this.imageMapback.wi * y + x] == 0 && (x > 34 || y > 34)) {
+					if (left == 999) {
+						left = x;
+					}
+				} else if (left != 999) {
+					right = x;
+					break;
+				}
+			}
+
+			this.minimapMaskLineOffsets[y - 5] = left - 25;
+			this.minimapMaskLineLengths[y - 5] = right - left;
+		}
+	}
+
 	@ObfuscatedName("client.v(I)V")
 	public void drawMinimap() {
 		this.renderStatusOrbs();
@@ -16876,7 +16974,8 @@ public class Client extends GameShell implements PixMap.Target {
 		int var6 = this.orbitCameraYaw + this.macroMinimapAngle & 0x7FF;
 		int var7 = localPlayer.field1157 / 32 + 48;
 		int var9 = 464 - localPlayer.field1158 / 32;
-		this.imageMinimap.drawRotatedMasked(5, 151, var7, 146, this.minimapMaskLineLengths, 25, var6, this.macroMinimapZoom + 256, this.minimapMaskLineOffsets, var9);
+		// Clipped: zoomed out, the round map can reach past the edge of the scene's picture.
+		this.imageMinimap.drawRotatedMaskedClipped(5, 151, var7, 146, this.minimapMaskLineLengths, 25, var6, this.minimapScale(), this.minimapMaskLineOffsets, var9);
 		this.imageCompass.drawRotatedMasked(0, 33, 25, 33, this.compassMaskLineLengths, 0, this.orbitCameraYaw, 256, this.compassMaskLineOffsets, 25);
 		for (int var10 = 0; var10 < this.activeMapFunctionCount; var10++) {
 			int var40 = this.activeMapFunctionX[var10] * 4 + 2 - localPlayer.field1157 / 32;
@@ -16977,16 +17076,19 @@ public class Client extends GameShell implements PixMap.Target {
 
 	@ObfuscatedName("client.a(ILEPQDEJTO;II)V")
 	public void drawMinimapArrow(int arg0, Pix32 arg1, int arg3) {
-		int var5 = arg0 * arg0 + arg3 * arg3;
-		if (var5 <= 4225 || var5 >= 90000) {
+		// Zoom: the target is on the map (the marker itself, not an arrow) within 65 pixels OF THE
+		// SCREEN, whatever the zoom; 300 texels is only ever "too far to bother", left in texels.
+		int scale = this.minimapScale();
+		int var5 = MinimapZoom.screenDistanceSquared(arg0, arg3, scale);
+		if (var5 <= 4225 || arg0 * arg0 + arg3 * arg3 >= 90000) {
 			this.drawOnMinimap(arg0, arg1, arg3);
 			return;
 		}
 		int var6 = this.orbitCameraYaw + this.macroMinimapAngle & 0x7FF;
 		int var7 = Model.sinTable[var6];
 		int var8 = Model.cosTable[var6];
-		int var9 = var7 * 256 / (this.macroMinimapZoom + 256);
-		int var10 = var8 * 256 / (this.macroMinimapZoom + 256);
+		int var9 = var7 * 256 / scale;
+		int var10 = var8 * 256 / scale;
 		int var11 = arg0 * var9 + arg3 * var10 >> 16;
 		int var12 = arg0 * var10 - arg3 * var9 >> 16;
 		double var13 = Math.atan2((double) var11, (double) var12);
@@ -17001,14 +17103,17 @@ public class Client extends GameShell implements PixMap.Target {
 			return;
 		}
 		int var5 = this.orbitCameraYaw + this.macroMinimapAngle & 0x7FF;
-		int var6 = arg0 * arg0 + arg3 * arg3;
+		// Zoom: the reach is 80 pixels OF THE SCREEN (and 50 before the frame's edge masks it) -
+		// the round hole is the same size at every zoom, while arg0/arg3 are texels of the map.
+		int scale = this.minimapScale();
+		int var6 = MinimapZoom.screenDistanceSquared(arg0, arg3, scale);
 		if (var6 > 6400) {
 			return;
 		}
 		int var7 = Model.sinTable[var5];
 		int var8 = Model.cosTable[var5];
-		int var9 = var7 * 256 / (this.macroMinimapZoom + 256);
-		int var10 = var8 * 256 / (this.macroMinimapZoom + 256);
+		int var9 = var7 * 256 / scale;
+		int var10 = var8 * 256 / scale;
 		int var11 = arg0 * var9 + arg3 * var10 >> 16;
 		int var12 = arg0 * var10 - arg3 * var9 >> 16;
 		if (var6 > 2500) {

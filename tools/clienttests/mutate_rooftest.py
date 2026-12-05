@@ -54,10 +54,10 @@ MUTS = [
     # entry goes stale on each of those, which is how four of these mutations ended up silently
     # skipping for a fortnight. Hide roofs is last and the comment above DEFAULTS says why.
     (SETTINGS, 'Hide roofs defaulting ON, which changes the world for everyone who updates',
-     '\n\t\tfalse, true, true, true\n\t};', '\n\t\ttrue, true, true, true\n\t};'),
+     '\n\t\tfalse, true, true, true, true\n\t};', '\n\t\ttrue, true, true, true, true\n\t};'),
     (SETTINGS, 'a label added without a key, so the three parallel arrays disagree',
-     '"Status orbs on the minimap",\n\t\t"Login screen music"\n\t};',
-     '"Status orbs on the minimap",\n\t\t"Login screen music", "Something else"\n\t};'),
+     '"Scroll wheel zooms minimap", "Login screen music"\n\t};',
+     '"Scroll wheel zooms minimap", "Login screen music", "Something else"\n\t};'),
     # The panel outgrowing its viewport. NOT by adding settings: COUNT comes from three parallel
     # arrays that have to be edited together, and a single-edit version of that breaks the parity
     # check instead and gets attributed to it. Taller rows is the same arithmetic in one edit.

@@ -68,13 +68,20 @@ public final class QolSettings {
 	 * has room for twenty rows and they are one thing to look at.
 	 */
 	public static final int STATUS_ORBS = 14;
-	public static final int LOGIN_MUSIC = 15;
+	/**
+	 * The wheel over the round map zooms it, and a right-click on it puts it back (MinimapZoom).
+	 * RuneLite's Minimap plugin "Zoom" option, which is ON there, so ON here. Off, the map is
+	 * drawn at the game's own four pixels a tile whatever level was saved below.
+	 */
+	public static final int MINIMAP_ZOOM = 15;
+	public static final int LOGIN_MUSIC = 16;
 
 	/** Stable keys written to disk. NEVER rename one of these - it silently resets that setting. */
 	private static final String[] KEYS = {
 		"chat_history", "compass_north", "shift_drop", "space_continue", "dialogue_keys",
 		"bankpin_keys", "tab_reply", "esc_close", "mmb_camera", "wheel_zoom", "wheel_chat",
-		"wheel_interface", "roofs_off", "desktop_notify", "status_orbs", "login_music"
+		"wheel_interface", "roofs_off", "desktop_notify", "status_orbs", "minimap_zoom",
+		"login_music"
 	};
 
 	private static final String[] LABELS = {
@@ -83,7 +90,7 @@ public final class QolSettings {
 		"Tab replies to last PM", "Escape closes interfaces", "Middle-mouse camera drag",
 		"Scroll wheel zooms camera", "Scroll wheel scrolls chat", "Scroll wheel scrolls interfaces",
 		"Hide roofs", "Plugin notifications on the desktop", "Status orbs on the minimap",
-		"Login screen music"
+		"Scroll wheel zooms minimap", "Login screen music"
 	};
 
 	// Every default is ON, with ONE exception. For the twelve that predate this class that was the
@@ -110,7 +117,7 @@ public final class QolSettings {
 	// as another entry.
 	private static final boolean[] DEFAULTS = {
 		true, true, true, true, true, true, true, true, true, true, true, true,
-		false, true, true, true
+		false, true, true, true, true
 	};
 
 	public static final int COUNT = KEYS.length;
@@ -130,6 +137,15 @@ public final class QolSettings {
 	private static final boolean[] enabled = new boolean[COUNT];
 	private static boolean loaded;
 
+	/**
+	 * The minimap's zoom level, in pixels a tile (MinimapZoom), kept between sessions as RuneLite
+	 * keeps its "zoomLevel". A number, so not one of the switches above: it is written as one more
+	 * line of this file rather than a file of its own, so that it follows the settings profile the
+	 * switches follow and a profile switch reloads it with them.
+	 */
+	private static final String MINIMAP_ZOOM_KEY = "minimap_zoom_level";
+	private static double minimapZoom = MinimapZoom.DEFAULT;
+
 	private QolSettings() {
 	}
 
@@ -141,6 +157,25 @@ public final class QolSettings {
 			return false;
 		}
 		return enabled[setting];
+	}
+
+	/** The saved minimap zoom level, pixels a tile. MinimapZoom.DEFAULT until one is chosen. */
+	public static double minimapZoom() {
+		if (!loaded) {
+			load();
+		}
+		return minimapZoom;
+	}
+
+	/**
+	 * Sets the minimap zoom level, held to MinimapZoom's range. Does NOT write the file: the wheel
+	 * moves it a notch at a time, and the client saves once it has stopped (Client.handleMinimapScroll).
+	 */
+	public static void setMinimapZoom(double level) {
+		if (!loaded) {
+			load();
+		}
+		minimapZoom = MinimapZoom.clamp(level);
 	}
 
 	public static String label(int setting) {
@@ -203,6 +238,7 @@ public final class QolSettings {
 		// Set before the read, not after: if anything below throws, defaults are already in place and
 		// load() will not be re-entered on every subsequent on() call.
 		System.arraycopy(DEFAULTS, 0, enabled, 0, COUNT);
+		minimapZoom = MinimapZoom.DEFAULT;
 		loaded = true;
 
 		BufferedReader reader = null;
@@ -220,6 +256,14 @@ public final class QolSettings {
 				}
 				String key = line.substring(0, split).trim();
 				String value = line.substring(split + 1).trim();
+				if (key.equals(MINIMAP_ZOOM_KEY)) {
+					try {
+						minimapZoom = MinimapZoom.clamp(Double.parseDouble(value));
+					} catch (NumberFormatException ignored) {
+						// Hand-broken: the default it already holds.
+					}
+					continue;
+				}
 				for (int i = 0; i < COUNT; i++) {
 					if (KEYS[i].equals(key)) {
 						enabled[i] = value.equals("1");
@@ -248,6 +292,7 @@ public final class QolSettings {
 			for (int i = 0; i < COUNT; i++) {
 				writer.println(KEYS[i] + "=" + (enabled[i] ? "1" : "0"));
 			}
+			writer.println(MINIMAP_ZOOM_KEY + "=" + minimapZoom);
 			writer.close();
 			writer = null;
 			// Built whole in memory, then put in place whole (lostcity.AtomicFile): written in

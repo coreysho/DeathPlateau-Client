@@ -1034,7 +1034,9 @@ answered, so hiding one only hides the question), dead npcs and the npcs attacki
 
 **The minimap** (`Overlay.LAYER_MINIMAP`, `ctx.projectMinimap`) is new with these: a dot drawn where
 the game would put its own for the same place, turned and zoomed with the map, and never on the
-frame round it. Player indicators colours a marked person's dot over the game's white one; Ground
+frame round it. "Zoomed" includes the player's own minimap zoom (the wheel over the map, from the
+F9 settings): `projectMinimap` reads it, so a plugin that draws through it needs nothing of its
+own to follow the zoom, and its reach is the round map's 80 pixels at every zoom. Player indicators colours a marked person's dot over the game's white one; Ground
 markers puts a dot on each marked tile.
 
 ### Status bars, in detail

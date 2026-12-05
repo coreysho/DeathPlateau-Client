@@ -166,6 +166,7 @@ jobs:
           - npcrespawn
           - worldmaplayers
           - orbs
+          - minimapzoom
           - statusbars
           - opponent
     steps:

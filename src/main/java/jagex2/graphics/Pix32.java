@@ -408,8 +408,59 @@ public class Pix32 extends Pix2D {
 		}
 	}
 
+	/**
+	 * drawRotatedMasked for the minimap, which can be zoomed out past its own picture.
+	 *
+	 * The same arguments and the same arithmetic, with one difference: a pixel whose texel falls
+	 * outside this sprite is drawn black, as the picture's own margin round the scene is, rather
+	 * than read out of bounds. At 377's own scale the round map never reaches the edge of the
+	 * 512x512 picture, so the original never had to ask; zoomed out to two pixels a tile it reaches
+	 * 150 texels from the player, past the edge whenever the player is near one side of the scene.
+	 * Read unchecked, a texel left of column 0 is the end of the row above - a strip of the far side
+	 * of the map drawn beside you - and one above row 0 throws, which the original's catch turns
+	 * into the rest of the map simply not being drawn that frame.
+	 */
+	public void drawRotatedMaskedClipped(int arg0, int arg2, int arg3, int arg4, int[] arg5, int arg6, int arg7, int arg8, int[] arg9, int arg10) {
+		int var13 = -arg4 / 2;
+		int var14 = -arg2 / 2;
+		int var15 = (int) (Math.sin((double) arg7 / 326.11D) * 65536.0D);
+		int var16 = (int) (Math.cos((double) arg7 / 326.11D) * 65536.0D);
+		int var17 = arg8 * var15 >> 8;
+		int var18 = arg8 * var16 >> 8;
+		int var19 = (arg3 << 16) + var13 * var18 + var14 * var17;
+		int var20 = (arg10 << 16) + (var14 * var18 - var13 * var17);
+		int var21 = Pix2D.width2d * arg0 + arg6;
+		int[] dst = Pix2D.data;
+		for (int var22 = 0; var22 < arg2; var22++) {
+			int var23 = arg9[var22];
+			int var24 = var21 + var23;
+			int var25 = var18 * var23 + var19;
+			int var26 = var20 - var17 * var23;
+			for (int var27 = -arg5[var22]; var27 < 0; var27++) {
+				int tx = var25 >> 16;
+				int ty = var26 >> 16;
+				int colour = tx >= 0 && ty >= 0 && tx < this.wi && ty < this.hi ? this.pixels[tx + ty * this.wi] : 0;
+				if (var24 >= 0 && var24 < dst.length) {
+					dst[var24] = colour;
+				}
+				var24++;
+				var25 += var18;
+				var26 -= var17;
+			}
+			var19 += var17;
+			var20 += var18;
+			var21 += Pix2D.width2d;
+		}
+	}
+
 	@ObfuscatedName("EPQDEJTO.a(IIIIIIIDI)V")
 	public void drawRotated(int arg0, int arg1, int arg2, int arg3, int arg4, int arg6, double arg7, int arg8) {
+		// The anchor (arg1, arg3) is a point of the sprite's WHOLE frame, owi x ohi - the minimap's
+		// hint arrow, its only caller, turns mapedge about (15, 15) of its 31x31 - but the packed
+		// cache trims the transparent border off, leaving mapedge 15x16 at (8, 7). Read as if the
+		// trimmed pixels were the frame, the arrow was the wrong part of the sprite and read off
+		// its end, which threw on the first row and drew nothing at all: no edge arrow, at any
+		// zoom. So the frame is put back (xof, yof), and a point outside the pixels is see-through.
 		try {
 			int var11 = -arg6 / 2;
 			int var12 = -arg4 / 2;
@@ -425,8 +476,10 @@ public class Pix32 extends Pix2D {
 				int var22 = var17;
 				int var23 = var18;
 				for (int var24 = -arg6; var24 < 0; var24++) {
-					int var25 = this.pixels[(var22 >> 16) + (var23 >> 16) * this.wi];
-					if (var25 == 0) {
+					int sx = (var22 >> 16) - this.xof;
+					int sy = (var23 >> 16) - this.yof;
+					int var25 = sx >= 0 && sy >= 0 && sx < this.wi && sy < this.hi ? this.pixels[sx + sy * this.wi] : 0;
+					if (var25 == 0 || var21 < 0 || var21 >= Pix2D.data.length) {
 						var21++;
 					} else {
 						Pix2D.data[var21++] = var25;
