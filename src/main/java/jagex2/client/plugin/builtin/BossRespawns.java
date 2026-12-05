@@ -77,12 +77,12 @@ final class BossRespawns {
 		100, // scripts/bosses/godwars/configs/zilyana.npc:37
 		100, // scripts/bosses/godwars/configs/kreearra.npc:35
 		100, // scripts/areas/area_kalphite/configs/kalphite.npc:229 (no respawnrate: the engine default)
-		42, // scripts/_unpack/377/all.npc:72150
+		42, // scripts/_unpack/377/all.npc:72155
 		100, // scripts/areas/area_waterbirth/configs/dagannoth_kings.npc:23 (no respawnrate: the engine default)
 		100, // scripts/areas/area_waterbirth/configs/dagannoth_kings.npc:135 (no respawnrate: the engine default)
 		100, // scripts/areas/area_waterbirth/configs/dagannoth_kings.npc:81 (no respawnrate: the engine default)
 		150, // scripts/npc/configs/dragons.npc:65
-		50, // scripts/_unpack/377/all.npc:76195
+		50, // scripts/_unpack/377/all.npc:76200
 		14, // scripts/areas/area_kraken_cove/configs/kraken.npc:82
 	};
 
@@ -90,8 +90,8 @@ final class BossRespawns {
 	static final int[] PET = {
 		8361, // bosspet_kril_item, scripts/bosses/godwars/scripts/gwd_drops.rs2:84
 		8358, // bosspet_graardor_item, scripts/bosses/godwars/scripts/gwd_drops.rs2:14
-		8359, // bosspet_zilyana_item, scripts/bosses/godwars/scripts/gwd_drops.rs2:155
-		8360, // bosspet_kree_item, scripts/bosses/godwars/scripts/gwd_drops.rs2:231
+		8359, // bosspet_zilyana_item, scripts/bosses/godwars/scripts/gwd_drops.rs2:157
+		8360, // bosspet_kree_item, scripts/bosses/godwars/scripts/gwd_drops.rs2:233
 		7957, // bosspet_kalphite_queen_item, scripts/drop_tables/scripts/kalphite_queen.rs2:1
 		-1, // no pet
 		7959, // bosspet_dagannoth_rex_item, scripts/drop_tables/scripts/dagannoth_rex.rs2:17
