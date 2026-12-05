@@ -575,10 +575,13 @@ public final class PluginContext {
 	 * Null when nothing is open, when that component is not in what is open, or when it is not
 	 * a grid. A plugin calls this per frame and must cope with the window closing under it.
 	 */
-	public int[] getInvCellBounds(int comId, int cell) {
-		int[] origin = this.client.mainInterfaceOrigin();
-		Component open = origin == null ? null : component(this.client.viewportInterfaceId);
-		return open == null ? null : this.cellBounds(open, origin[1], origin[0], comId, cell);
+	public int[] getInvCellBounds(final int comId, final int cell) {
+		// read against what is drawn: the OSRS bank, taller in resizable mode, is stretched around it
+		return this.client.inMainInterfaceLayout(() -> {
+			int[] origin = this.client.mainInterfaceOrigin();
+			Component open = origin == null ? null : component(this.client.viewportInterfaceId);
+			return open == null ? null : this.cellBounds(open, origin[1], origin[0], comId, cell);
+		});
 	}
 
 	/**
@@ -1772,14 +1775,17 @@ public final class PluginContext {
 	}
 
 	/** Where a component lands in the open main window, or null when it is not in it. */
-	private int[] locateInMainWindow(int comId) {
-		int[] origin = this.client.mainInterfaceOrigin();
-		Component open = origin == null ? null : component(this.client.viewportInterfaceId);
-		if (open == null) {
-			return null;
-		}
-		int[] at = new int[2];
-		return locate(origin[1], origin[0], open, 0, comId, at) ? at : null;
+	private int[] locateInMainWindow(final int comId) {
+		// read against what is drawn: the OSRS bank, taller in resizable mode, is stretched around it
+		return this.client.inMainInterfaceLayout(() -> {
+			int[] origin = this.client.mainInterfaceOrigin();
+			Component open = origin == null ? null : component(this.client.viewportInterfaceId);
+			if (open == null) {
+				return null;
+			}
+			int[] at = new int[2];
+			return locate(origin[1], origin[0], open, 0, comId, at) ? at : null;
+		});
 	}
 
 	// ------------------------------------------------------------------ Item prices and Chat notifications (API 15)
