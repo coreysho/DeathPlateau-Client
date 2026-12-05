@@ -100,6 +100,22 @@ public class GpuSceneTest {
 			+ nudges[3] + ")", nudges[3] >= 16f && nudges[3] <= 32f, "");
 		check("and priority 11 stays under the gap between ground and wall decorations (" + 11 * step + " < "
 			+ (nudges[3] - nudges[2]) + ")", 11 * step < nudges[3] - nudges[2], "");
+		// A PLAYER'S OR NPC'S face priority is its paint order, and gets the room to be (DeathPlateau-Bugs#190): the
+		// skill capes' picture on the back sits about 28 units behind the cape's outer layer, and shows only because the
+		// game paints priority 6 over priority 0. At the world's 0.25 a step the picture was gone with the GPU plugin on.
+		Method nudgeOf = gs.getDeclaredMethod("priorityNudge", int.class, boolean.class);
+		nudgeOf.setAccessible(true);
+		float cape = (Float) nudgeOf.invoke(null, 6, true) - (Float) nudgeOf.invoke(null, 0, true);
+		check("on an actor, priority 6 beats priority 0 by more than the 28 units the Fishing cape's picture is behind (" + cape + ")",
+			cape > 28f, "");
+		check("on an actor, priority 9 stays under half a tile, so nobody shows through a wall they stand beside ("
+			+ (Float) nudgeOf.invoke(null, 9, true) + ")", (Float) nudgeOf.invoke(null, 9, true) < 64f, "");
+		float sorted = (Float) nudgeOf.invoke(null, 10, true);
+		check("an actor's depth-sorted buckets 10 and 11 sit in the middle, not above everything (" + sorted + ")",
+			sorted == (Float) nudgeOf.invoke(null, 11, true) && sorted > (Float) nudgeOf.invoke(null, 0, true)
+				&& sorted < (Float) nudgeOf.invoke(null, 9, true), "");
+		check("scenery keeps the world's small step (" + nudgeOf.invoke(null, 6, false) + ")",
+			(Float) nudgeOf.invoke(null, 6, false) == 6 * step, "");
 		// and a model's face priority reaches its faces: two flat faces, priority 0 and priority 2
 		World3D rugScene = new World3D(new int[4][105][105], 104, 4, 104);
 		jagex2.dash3d.Model rug = new jagex2.dash3d.Model(0);
