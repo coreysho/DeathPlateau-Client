@@ -170,6 +170,7 @@ jobs:
           - statusbars
           - opponent
           - bankpinkeys
+          - osrsbank
     steps:
     - uses: actions/checkout@v7
       with:
