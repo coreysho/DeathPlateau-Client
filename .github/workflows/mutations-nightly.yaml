@@ -169,6 +169,7 @@ jobs:
           - minimapzoom
           - statusbars
           - opponent
+          - bankpinkeys
     steps:
     - uses: actions/checkout@v7
       with:

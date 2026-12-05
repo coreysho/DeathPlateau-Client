@@ -690,12 +690,27 @@ public class Client extends GameShell implements PixMap.Target {
 	@ObfuscatedName("client.xi")
 	public boolean pressedContinueOption = false;
 
-	// QoL (Corey, 2026-09-02): last time a bank PIN keypad digit key press was actually sent.
-	// The keypad reshuffles after every digit but stays open (no interface-reopen packet), so
-	// unlike pressedContinueOption (reset when a new interface opens) this needs a small time
-	// debounce instead - otherwise OS key-repeat from a briefly-held digit key would spam the
-	// same shuffled button several times before the server's reshuffle reply arrives back.
-	public long lastBankPinKeyTime = 0L;
+	// QoL: digits typed on the bank PIN keypad, sent one at a time - each waits until the server
+	// has answered the last press and reshuffled the keypad. See BankPinKeys for why.
+	final BankPinKeys bankPinKeys = new BankPinKeys();
+
+	// The keypad as BankPinKeys sees it: the labels and boxes the server writes, and IF_BUTTON.
+	private final BankPinKeys.Keypad bankPinKeypad = new BankPinKeys.Keypad() {
+		public String text(int componentId) {
+			if (Component.types == null || componentId >= Component.types.length
+				|| Component.types[componentId] == null && Component.data[componentId] == null) {
+				return null; // not in this cache: nothing to read, and get() would throw
+			}
+			Component com = Component.get(componentId);
+			return com == null ? null : com.text;
+		}
+
+		public void press(int buttonId) {
+			// IF_BUTTON
+			Client.this.out.p1isaac(79);
+			Client.this.out.p2(buttonId);
+		}
+	};
 
 	// QoL (Corey, 2026-09-03): XP drop counter - a floating "+X" indicator with the skill's icon
 	// near the top of the viewport whenever a skill's xp increases, matching real OSRS's XP drops
@@ -4858,6 +4873,7 @@ public class Client extends GameShell implements PixMap.Target {
 				this.chatInterfaceId = -1;
 				this.unloadCom(this.viewportInterfaceId);
 				this.viewportInterfaceId = -1;
+				this.bankPinKeys.clear();
 				this.unloadCom(this.fullscreenInterfaceId0);
 				this.fullscreenInterfaceId0 = -1;
 				this.unloadCom(this.fullscreenInterfaceId1);
@@ -5509,6 +5525,7 @@ public class Client extends GameShell implements PixMap.Target {
 				this.cameraModifierCycle[i]++;
 			}
 
+			this.cycleBankPinKeys();
 			this.handleInputKey();
 
 			super.idleCycles++;
@@ -7246,16 +7263,19 @@ public class Client extends GameShell implements PixMap.Target {
 		return -1;
 	}
 
-	// QoL (Corey, 2026-09-02): bank PIN keypad number-key entry. bankpin_main (interface id 7424,
-	// content/scripts/interfaces/bankpin_main.if) shows ten buttons (a_button..j_button) whose
-	// digit values are reshuffled after every press (bank_pin.rs2's bankpin_shuffle proc) and
-	// displayed via ten matching text labels (a_text..j_text). Typing a digit looks up which
-	// label currently shows it and clicks that button - so this reads live component state
-	// instead of trying to replicate the server's shuffle math client-side. Ids read directly
-	// from interface.pack, same convention as the dialogue-option ids above.
-	private static final int BANKPIN_MAIN_INTERFACE_ID = 7424;
-	private static final int[] BANKPIN_DIGIT_TEXT_IDS = {14883, 14884, 14885, 14886, 14887, 14888, 14889, 14890, 14891, 14892}; // a_text..j_text
-	private static final int[] BANKPIN_DIGIT_BUTTON_IDS = {14873, 14874, 14875, 14876, 14877, 14878, 14879, 14880, 14881, 14882}; // a_button..j_button
+	// QoL (Corey, 2026-09-02): bank PIN keypad number-key entry. bankpin_main shows ten buttons
+	// whose digits the server reshuffles after every press; typing a digit clicks the button whose
+	// label shows it. BankPinKeys holds the ids and the logic.
+	private static final int BANKPIN_MAIN_INTERFACE_ID = BankPinKeys.INTERFACE_ID;
+
+	/**
+	 * Every game cycle, before the keys: sends the next typed bank PIN digit once the server has
+	 * answered the last, and forgets them all when the keypad is not open or the setting is off.
+	 */
+	void cycleBankPinKeys() {
+		this.bankPinKeys.cycle(this.viewportInterfaceId == BANKPIN_MAIN_INTERFACE_ID && QolSettings.on(QolSettings.BANKPIN_KEYS),
+			System.currentTimeMillis(), this.bankPinKeypad);
+	}
 
 	// DEV: best-effort description of a useMenuOption() target, built from resolveMenuTarget
 	// below so that the dev log and the plugins' click event can never disagree about what was
@@ -7968,31 +7988,13 @@ public class Client extends GameShell implements PixMap.Target {
 						}
 					} else if (this.viewportInterfaceId == BANKPIN_MAIN_INTERFACE_ID && key >= 48 && key <= 57 && QolSettings.on(QolSettings.BANKPIN_KEYS)) {
 						// QoL: typing a digit clicks whichever shuffled bank PIN keypad button
-						// currently displays it. Time-debounced rather than using
-						// pressedContinueOption, since this interface stays open across all 4
-						// digit presses (just reshuffling each time) instead of closing/reopening.
-						// Corrected 2026-09-02: same wrong-opcode bug as the dialogue-option hotkey
-						// above - a_button..j_button are buttonType 1, so this needs IF_BUTTON (79),
-						// not RESUME_PAUSEBUTTON (226). This is why the earlier version logged the
-						// hotkey firing (the digit/button lookup itself was correct) but nothing
-						// actually happened in game - the server has no paused resume target
-						// registered for these buttons at all, so it silently ignored the packet.
-						long now = System.currentTimeMillis();
-						if (now - this.lastBankPinKeyTime >= 200L) {
-							int digit = key - 48;
-							String digitText = String.valueOf(digit);
-							for (int i = 0; i < BANKPIN_DIGIT_TEXT_IDS.length; i++) {
-								Component digitCom = Component.get(BANKPIN_DIGIT_TEXT_IDS[i]);
-								if (digitCom != null && digitText.equals(digitCom.text)) {
-									DevLog.log("HOTKEY", "Number key entered bank PIN digit " + digit);
-									// IF_BUTTON
-									this.out.p1isaac(79);
-									this.out.p2(BANKPIN_DIGIT_BUTTON_IDS[i]);
-									this.lastBankPinKeyTime = now;
-									break;
-								}
-							}
-						}
+						// currently displays it - IF_BUTTON (79), as a_button..j_button are
+						// buttonType 1 (RESUME_PAUSEBUTTON is ignored for them). The digit is queued
+						// and sent once the server has answered the press before it, so a fast
+						// typist's keys are neither dropped nor mapped through a stale layout.
+						// The digit itself is never logged: it is part of a PIN.
+						DevLog.log("HOTKEY", "Number key typed on the bank PIN keypad");
+						this.bankPinKeys.typed(key - 48, System.currentTimeMillis(), this.bankPinKeypad);
 					} else if (this.chatInterfaceId == -1 && this.fullscreenInterfaceId0 == -1) {
 						if (key >= 32 && (key <= 122 || (this.chatTyped.startsWith("::") && key <= 126)) && this.chatTyped.length() < 80) {
 							this.chatTyped = this.chatTyped + (char) key;
