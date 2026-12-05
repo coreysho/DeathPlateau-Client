@@ -153,6 +153,7 @@ public class GpuSceneTest {
 		memory(scene);
 		distance();
 		locAnim();
+		nearlyOpaque();
 
 		System.out.println(ok + " ok, " + bad + " FAIL");
 		System.exit(bad == 0 ? 0 : 1);
@@ -448,6 +449,110 @@ public class GpuSceneTest {
 		check("each new animation is drawn as it is handed over (top at " + top + ", the new model's -480)", Math.round(top) == -480, "");
 		check("without building the chunk again every game tick (version " + get(chunk, "version") + ")",
 			(Integer) get(chunk, "version") == built + 1, "");
+	}
+
+	/**
+	 * ALPHA 1 IS OPAQUE (the owner, 4 Dec 2026: "the new slayer dungeons are laggy with the gpu plugin
+	 * on"). The Wilderness Slayer Cave's stalactites - Old School's loc 31570, the same model as the
+	 * Giant Mole's - are 425 faces each, every one of them alpha 1. The GPU scene sent any face with an
+	 * alpha down the see-through path, which is copied out of every chunk, sorted farthest first and
+	 * sent to the graphics card again EVERY FRAME: 37,825 triangles at the default draw distance, and
+	 * the render thread went from 6 ms a frame to 18. But the game's own blend takes (behind * alpha) >> 8
+	 * of what is behind, and at alpha 1 that is 0 for every 8-bit channel there is: the face is opaque.
+	 * So the GPU draws it solid - and only it: alpha 2 lets something through and stays see-through.
+	 */
+	static void nearlyOpaque() throws Exception {
+		Class<?> gs = Class.forName("jagex2.client.plugin.builtin.GpuScene");
+		// THE PREMISE, asked of the game's own rasteriser rather than written out again here: one span
+		// of every grey, over every grey behind it, then over black - any pixel that differs showed through.
+		int at = showsThrough(1), past = showsThrough(2);
+		check("the game's own blend at alpha 1 shows nothing of what is behind it (" + at + " pixels differ)", at == 0, "");
+		check("and at alpha 2 it does (" + past + " pixels differ), so only alpha 1 and under are opaque", past > 0, "");
+
+		// ONE MODEL, FOUR FACES: alpha 0 (none), 1 (the stalactites'), 2, and 128.
+		int[] alphas = { 0, 1, 2, 128 };
+		jagex2.dash3d.Model m = new jagex2.dash3d.Model(0);
+		m.field1195 = alphas.length * 3;
+		m.field1196 = new int[m.field1195];
+		m.field1197 = new int[m.field1195];
+		m.field1198 = new int[m.field1195];
+		m.field1199 = alphas.length;
+		m.field1200 = new int[alphas.length];
+		m.field1201 = new int[alphas.length];
+		m.field1202 = new int[alphas.length];
+		m.faceColour = new int[alphas.length];
+		m.field1208 = new int[alphas.length];
+		for (int f = 0; f < alphas.length; f++) {
+			int x = -60 + f * 30;
+			m.field1196[f * 3] = x;
+			m.field1196[f * 3 + 1] = x + 20;
+			m.field1196[f * 3 + 2] = x;
+			m.field1197[f * 3] = 0;
+			m.field1197[f * 3 + 1] = 0;
+			m.field1197[f * 3 + 2] = -80;
+			m.field1200[f] = f * 3;
+			m.field1201[f] = f * 3 + 1;
+			m.field1202[f] = f * 3 + 2;
+			m.faceColour[f] = 9145;
+			m.field1208[f] = alphas[f];
+		}
+		m.field1212 = new int[0];
+		m.field1213 = new int[0];
+		m.field1214 = new int[0];
+		m.calculateNormals(64, 768, -50, -10, -50, true);
+		World3D scene = new World3D(new int[4][105][105], 104, 4, 104);
+		scene.method287(0, 51, 52, 1, 1, 51 * 128 + 64, 52 * 128 + 64, 0, m, 0, false, 0x77, (byte) 0);
+		Object built = get(makeAndBuild(scene, 6, 6), "built");
+		int stride = (Integer) staticGet(gs, "FLOATS");
+		java.util.List<Float> solid = opacities(get(built, "solid"), stride), seeThrough = opacities(get(built, "alpha"), stride);
+		boolean solidOpaque = solid.size() == 6;
+		for (float o : solid) {
+			solidOpaque &= o == 1f;
+		}
+		check("faces of alpha 0 and 1 are built solid, at full opacity (" + solid.size() / 3 + " solid faces, opacities "
+			+ new java.util.TreeSet<Float>(solid) + ")", solidOpaque, "");
+		check("faces of alpha 2 and 128 stay see-through, at the game's own opacity (" + seeThrough.size() / 3 + " faces, opacities "
+			+ new java.util.TreeSet<Float>(seeThrough) + ")", seeThrough.size() == 6 && seeThrough.contains(254f / 256f)
+				&& seeThrough.contains(128f / 256f), "");
+	}
+
+	/** How many pixels of Pix3D's flat span at this alpha change with what was behind them. */
+	static int showsThrough(int alpha) {
+		int was = jagex2.graphics.Pix3D.field1593;
+		boolean clip = jagex2.graphics.Pix3D.hclip;
+		jagex2.graphics.Pix3D.hclip = false;
+		jagex2.graphics.Pix3D.field1593 = alpha;
+		int differ = 0;
+		try {
+			for (int c = 0; c < 256; c++) {
+				int colour = c * 0x010101;
+				// a pixel to spare past the span: the rasteriser reads one ahead of the one it writes
+				int[] over = new int[257], black = new int[257];
+				for (int i = 0; i < 257; i++) {
+					over[i] = (i & 0xFF) * 0x010101;
+				}
+				jagex2.graphics.Pix3D.flatRaster(over, 0, colour, 0, 0, 256);
+				jagex2.graphics.Pix3D.flatRaster(black, 0, colour, 0, 0, 256);
+				for (int i = 0; i < 256; i++) {
+					differ += over[i] != black[i] ? 1 : 0;
+				}
+			}
+		} finally {
+			jagex2.graphics.Pix3D.field1593 = was;
+			jagex2.graphics.Pix3D.hclip = clip;
+		}
+		return differ;
+	}
+
+	/** Every vertex's opacity (float 4) in a chunk's mesh. */
+	static java.util.List<Float> opacities(Object mesh, int stride) throws Exception {
+		float[] v = (float[]) get(mesh, "v");
+		int n = (Integer) get(mesh, "n");
+		java.util.List<Float> out = new java.util.ArrayList<Float>();
+		for (int i = 0; i + stride <= n; i += stride) {
+			out.add(v[i + 4]);
+		}
+		return out;
 	}
 
 	/** A model posed by the client, as a ClientLocAnim is: not a plain Model. */
