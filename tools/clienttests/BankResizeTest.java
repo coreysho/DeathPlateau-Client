@@ -402,7 +402,9 @@ public class BankResizeTest {
 			p.childY = new int[list.size()];
 			for (int i = 0; i < list.size(); i++) {
 				Component c = com.get(list.get(i).name);
-				c.layer = p.id;
+				// as the 377 decoder fills it: the interface the component was packed in, not its
+				// parent - so the grid's layer is the root, never com_92
+				c.layer = com.get("root").id;
 				p.children[i] = c.id;
 				p.childX[i] = num(list.get(i), "x", 0);
 				p.childY[i] = num(list.get(i), "y", 0);
@@ -504,6 +506,9 @@ public class BankResizeTest {
 		}
 	}
 
+	/** com_92's scroll height in the cache (bank_main.if), which only the re-fit changes. */
+	static final int CACHE_SCROLL = 6660;
+
 	/** The definitions as they were after the last stock(): what every draw and menu must leave. */
 	static String base;
 
@@ -512,15 +517,26 @@ public class BankResizeTest {
 		return snapshot().equals(base);
 	}
 
-	/** Fill the first n slots, one of each, and re-fit the layer as IF_SETINVWINDOW's re-fit does. */
+	/**
+	 * Fill the first n slots, one of each, and re-fit through the client's own refitBankGrid, as a
+	 * window of n cells, from the cache's scroll height. With the switch off it re-fits what the
+	 * 377 client always did (the root), so com_92 keeps the cache's height.
+	 */
 	static void stock(int n) {
 		for (int i = 0; i < grid.invSlotObjId.length; i++) {
 			grid.invSlotObjId[i] = i < n ? 101 + i % 1500 : 0;
 			grid.invSlotObjCount[i] = i < n ? 1 : 0;
 		}
-		int rows = (n + grid.width - 1) / grid.width;
-		items.scroll = Math.max(rows * (grid.marginY + 32), 212);
+		items.scroll = CACHE_SCROLL;
 		items.field713 = 0;
+		Component root = com.get("root");
+		root.scroll = 0;
+		int[] window = new int[grid.width * grid.height];
+		for (int i = 0; i < window.length; i++) {
+			window[i] = i < n ? i : -1;
+		}
+		grid.invCellSlot = window;
+		client.refitBankGrid(grid);
 		grid.invCellSlot = null;
 		grid.invCellDrop = null;
 		grid.invCellBreak = null;
@@ -699,6 +715,7 @@ public class BankResizeTest {
 		hover(l.mainX + 12 + 7 + 16, l.mainY + 290 + 20);
 		check(same && client.hoveredSlotInterfaceId != grid.id, "switch off, resizable: the six rows of slots are where the 377 bank has them, and no seventh");
 		check(putBack(), "...and nothing was changed");
+		check(items.scroll == CACHE_SCROLL, "switch off: the re-fit leaves com_92 at the cache's height, as the 377 client did (" + items.scroll + ")");
 		setSwitch(true);
 
 		// Closing the bank: another interface in its place sees none of it
@@ -769,6 +786,8 @@ public class BankResizeTest {
 		// row, so the fixed bank scrolls by that gap (4px) and still does: unchanged. The taller
 		// view does not scroll for it, and with fewer rows not at all.
 		stock(rows * 8);
+		check(items.scroll == Math.max(rows * 36, 212) && com.get("root").scroll == 0,
+			tag + ": the re-fit sizes com_92 to the rows, not the root (" + items.scroll + ", root " + com.get("root").scroll + ")");
 		client.mouseScrollDelta = 10000;
 		hover(ox + below[0] + 30, oy + below[1] + 30);
 		client.mouseScrollDelta = 0;

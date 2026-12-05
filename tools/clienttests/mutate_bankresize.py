@@ -84,6 +84,10 @@ MUTS = [
     (CLIENT, 'a plugin reads the bank short',
      '\t\tBankResize tall = this.stretchMain();\n\t\ttry {\n\t\t\treturn read.get();',
      '\t\tBankResize tall = null;\n\t\ttry {\n\t\t\treturn read.get();'),
+    (CLIENT, 'the bank re-fits the root, as its 377 layer id says, so it scrolls past its rows',
+     '\t\tComponent parent = parentOf(top, grid.id, 0);\n\t\treturn parent != null ? parent : top;', '\t\treturn top;'),
+    (CLIENT, 'the scroll layer fix reaches the 377 bank too, with the switch off',
+     'if (top == null || !this.bankOsrsOn()) {', 'if (top == null) {'),
     (CLIENT, 'the frame tiles are not repeated down the gap',
      'if (this.bankTall != null && arg2 == this.bankTall.root) {', 'if (false) {'),
 

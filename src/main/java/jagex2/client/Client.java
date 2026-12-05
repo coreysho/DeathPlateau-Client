@@ -6257,7 +6257,7 @@ public class Client extends GameShell implements PixMap.Target {
 		grid.invSearch = this.bankSearchText.length() == 0 ? null : this.bankSearchText.toLowerCase();
 		this.syncBankTabCounts(grid);
 		grid.rebuildCellMap();
-		Component searchParent = Component.get(grid.layer);
+		Component searchParent = this.bankScrollLayer(grid);
 		if (grid.invSearch != null && searchParent != null && searchParent.type == 0) {
 			searchParent.field713 = 0;
 		}
@@ -6424,9 +6424,41 @@ public class Client extends GameShell implements PixMap.Target {
 		return false;
 	}
 
+	// The layer the bank grid scrolls in. Component.layer is the INTERFACE a component was packed
+	// in (the 377 format records the root, not the parent), and in the OSRS bank that is the 512 x
+	// 334 root: the grid sits in com_92, which kept the cache's scroll height of 6660, so the bank
+	// scrolled thousands of pixels past its last row and a search never went back to the top.
+	// With the switch on the grid's own parent is found; with it off nothing changes.
+	public Component bankScrollLayer(Component grid) {
+		Component top = Component.get(grid.layer);
+		if (top == null || !this.bankOsrsOn()) {
+			return top;
+		}
+		Component parent = parentOf(top, grid.id, 0);
+		return parent != null ? parent : top;
+	}
+
+	private static Component parentOf(Component layer, int id, int depth) {
+		if (layer == null || layer.type != 0 || layer.children == null || depth > 8) {
+			return null;
+		}
+		for (int child : layer.children) {
+			if (child == id) {
+				return layer;
+			}
+		}
+		for (int child : layer.children) {
+			Component found = parentOf(Component.get(child), id, depth + 1);
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
+	}
+
 	// The scroll layer around the bank grid, re-fitted to the cells the map shows.
 	public void refitBankGrid(Component grid) {
-		Component parent = Component.get(grid.layer);
+		Component parent = this.bankScrollLayer(grid);
 		if (parent != null && parent.type == 0) {
 			int rows;
 			if (grid.invCellSlot != null) {
@@ -12682,7 +12714,7 @@ public class Client extends GameShell implements PixMap.Target {
 						this.syncBankTabCounts(brkTarget); // the OSRS bank: its All view ignores these
 					}
 					brkTarget.rebuildCellMap();
-					Component brkParent = Component.get(brkTarget.layer);
+					Component brkParent = this.bankScrollLayer(brkTarget);
 					if (brkParent != null && brkParent.type == 0 && brkTarget.invCellSlot != null) {
 						// the breaks push items further down, so the scroll extent has to grow with them
 						int last = -1;
@@ -12719,7 +12751,7 @@ public class Client extends GameShell implements PixMap.Target {
 					winTarget.invWindowCount = winCount >= 0 && winCount < winTarget.width * winTarget.height ? winCount : -1;
 					this.syncBankTabCounts(winTarget);
 					winTarget.rebuildCellMap();
-					Component winParent = Component.get(winTarget.layer);
+					Component winParent = this.bankScrollLayer(winTarget);
 					if (winParent != null && winParent.type == 0) {
 						int shown = winTarget.invWindowCount < 0 ? winTarget.width * winTarget.height : winTarget.invWindowCount;
 						int rows = (shown + winTarget.width - 1) / winTarget.width;
