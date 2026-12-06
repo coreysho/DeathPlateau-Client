@@ -2250,6 +2250,15 @@ public class Client extends GameShell implements PixMap.Target {
 	// without this having arrived first.
 	public int bankGridCom = -1;
 
+	// THE BANK REOPENS WHERE IT WAS LEFT. Closing the bank unloads its interface, and the scroll
+	// layer around the grid comes back from the cache at the top. Its scroll is kept here as the bank
+	// is unloaded, with the tab it was on (varp 1154), and handed back on the first IF_SETINVWINDOW
+	// after it opens again - but only on the same tab: a tab that emptied reopens on All, at the top.
+	// The server reopens on the tab it was left on and sends no scroll of its own; an older server
+	// sends IF_SETSCROLLPOS 0 after the window, which simply wins.
+	public int bankKeptScroll = -1;
+	public int bankKeptTab = -1;
+
 	// Bank search: the text typed into the search box, "" when no search is running. The box is
 	// chatbackInputOpen == 4, and unlike the amount and name prompts it stays open while the
 	// player clicks items, so a search can be withdrawn from. Purely client side - the server is
@@ -12767,6 +12776,7 @@ public class Client extends GameShell implements PixMap.Target {
 						// the main-first All view has a row break per block: fit to the cells it uses
 						this.refitBankGrid(winTarget);
 					}
+					this.restoreBankScroll(winTarget);
 				}
 				this.ptype = -1;
 				return true;
@@ -18352,7 +18362,43 @@ public class Client extends GameShell implements PixMap.Target {
 
 	@ObfuscatedName("client.a(ZI)V")
 	public void unloadCom(int arg1) {
+		this.keepBankScroll(arg1);
 		Component.unloadCom(arg1);
+	}
+
+	// Only a LOADED scroll layer is read: get() would decode a fresh one at 0 and a second unload of
+	// the same interface would overwrite the kept scroll with it.
+	private void keepBankScroll(int layer) {
+		if (layer == -1 || this.bankGridCom == -1 || Component.types[layer] == null) {
+			return;
+		}
+		Component grid = Component.types[this.bankGridCom];
+		if (grid == null || grid.layer != layer) {
+			return;
+		}
+		Component parent = this.bankScrollLayer(grid);
+		if (parent == null || parent.type != 0) {
+			return;
+		}
+		this.bankKeptScroll = parent.field713;
+		this.bankKeptTab = this.varps[BankOsrs.VARP_TAB];
+	}
+
+	// Once, on the first window after a reopen. Not clamped here: IF_SETINVBREAKS can still grow the
+	// extent after this, and both it and the draw clamp to the real one.
+	private void restoreBankScroll(Component grid) {
+		if (this.bankKeptScroll < 0) {
+			return;
+		}
+		int kept = this.bankKeptScroll;
+		this.bankKeptScroll = -1;
+		if (this.bankKeptTab != this.varps[BankOsrs.VARP_TAB]) {
+			return;
+		}
+		Component parent = this.bankScrollLayer(grid);
+		if (parent != null && parent.type == 0) {
+			parent.field713 = kept;
+		}
 	}
 
 	/**
