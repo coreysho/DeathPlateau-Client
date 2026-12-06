@@ -8,6 +8,7 @@ import jagex2.client.Client;
 import jagex2.client.DevLog;
 import jagex2.client.GameShell;
 import jagex2.client.Stats;
+import jagex2.client.plugin.builtin.FairyRingCodes;
 import jagex2.config.Component;
 import jagex2.config.LocType;
 import jagex2.config.NpcType;
@@ -1750,16 +1751,25 @@ public final class PluginContext {
 	}
 
 	/**
-	 * Presses a button of the open main window: the IF_BUTTON packet the client sends when the
-	 * player clicks it (Client menu action 352), and nothing else. True when it was sent.
+	 * Turns a fairy ring dial one letter: presses one of the dial window's six arrows, as the
+	 * IF_BUTTON packet the client sends when the player clicks it (Client menu action 352), and
+	 * nothing else. True when it was sent.
 	 *
-	 * ONLY AN ORDINARY BUTTON (buttonType 1) with no client code behind it, in the window that
-	 * is open, while logged in. Those are the cases where a click is exactly one packet; a
-	 * client-coded button runs client logic first (handleInterfaceAction) and a pause, select or
-	 * toggle button is a different packet altogether, so none of those can be pressed from here.
-	 * The server still decides what the press does, exactly as it does for a mouse click.
+	 * ONLY THE FAIRY RING DIAL'S ARROWS (DeathPlateau-Bugs#201). This used to press any ordinary
+	 * button of the open window, which is a click with no mouse behind it - a ready-made bot hook
+	 * for any plugin from the hub, on a bank, a make-X window or a quest's. Turning the dial is
+	 * the one thing that needed it, and nothing is gained by it: Old School's own travel log turns
+	 * the dials for you, and pulling the lever stays the player's. So every other id is refused,
+	 * the lever ({@link FairyRingCodes#ENTER}) included.
+	 *
+	 * And as before, only an ordinary button (buttonType 1) with no client code behind it, in the
+	 * window that is open, while logged in - the cases where a click is exactly one packet. The
+	 * server still decides what the press does, exactly as it does for a mouse click.
 	 */
 	public boolean clickComponent(int comId) {
+		if (!isDialArrow(comId)) {
+			return false;
+		}
 		if (!this.isLoggedIn() || this.locateInMainWindow(comId) == null) {
 			return false;
 		}
@@ -1772,6 +1782,16 @@ public final class PluginContext {
 		this.client.out.p1isaac(79);
 		this.client.out.p2(comId);
 		return true;
+	}
+
+	/** Whether a component is one of the fairy ring dial's arrows, the only buttons clickComponent presses. */
+	static boolean isDialArrow(int comId) {
+		for (int d = 0; d < FairyRingCodes.LEFT.length; d++) {
+			if (comId == FairyRingCodes.LEFT[d] || comId == FairyRingCodes.RIGHT[d]) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Where a component lands in the open main window, or null when it is not in it. */

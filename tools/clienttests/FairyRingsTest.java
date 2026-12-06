@@ -345,21 +345,37 @@ public class FairyRingsTest {
 			check(false, "cannot build a PluginContext: " + error);
 			return;
 		}
-		int win = 100;
-		int letter = 101;
-		int arrow = 102;
-		int coded = 103;
-		int elsewhere = 104;
-		jagex2.config.Component.types = new jagex2.config.Component[200];
-		jagex2.config.Component.data = new byte[200][];
+		// The real dial's ids: clickComponent presses its arrows and nothing else (DeathPlateau-Bugs#201).
+		int win = FairyRingCodes.WINDOW;
+		int letter = FairyRingCodes.LETTER[0];
+		int arrow = FairyRingCodes.LEFT[0];
+		int right = FairyRingCodes.RIGHT[2];
+		int coded = FairyRingCodes.LEFT[1];
+		int lever = FairyRingCodes.ENTER;
+		int other = 100; // an ordinary button of the same window that is not an arrow
+		int notButton = FairyRingCodes.RIGHT[0]; // an arrow's id, in the window, that is not a button
+		int bankWin = 200;
+		int bankButton = 201; // an ordinary button of some other window, open
+		int elsewhere = FairyRingCodes.RIGHT[1]; // an arrow, but not placed in the open window
+		jagex2.config.Component.types = new jagex2.config.Component[FairyRingCodes.ENTER + 1];
+		jagex2.config.Component.data = new byte[FairyRingCodes.ENTER + 1][];
 		jagex2.config.Component root = com(win, 0, 0);
-		root.children = new int[] { letter, arrow, coded };
-		root.childX = new int[] { 132, 89, 10 };
-		root.childY = new int[] { 97, 196, 10 };
+		root.children = new int[] { letter, arrow, right, coded, lever, other, notButton };
+		root.childX = new int[] { 132, 89, 300, 10, 200, 20, 150 };
+		root.childY = new int[] { 97, 196, 196, 10, 250, 20, 196 };
 		com(letter, 4, 0).text = "D";
 		com(arrow, 5, 1);
+		com(right, 5, 1);
 		com(coded, 5, 1).clientCode = 7;
+		com(lever, 5, 1);
+		com(other, 5, 1);
+		com(notButton, 5, 0);
 		com(elsewhere, 5, 1);
+		jagex2.config.Component bank = com(bankWin, 0, 0);
+		bank.children = new int[] { bankButton };
+		bank.childX = new int[] { 50 };
+		bank.childY = new int[] { 50 };
+		com(bankButton, 5, 1);
 		jagex2.config.Component.types[letter].width = 9;
 		jagex2.config.Component.types[letter].height = 17;
 
@@ -381,10 +397,18 @@ public class FairyRingsTest {
 		check(out.pos == 3 && (out.data[0] & 0xFF) == ((79 + twin.nextInt()) & 0xFF)
 			&& ((out.data[1] & 0xFF) << 8 | (out.data[2] & 0xFF)) == arrow,
 			"as IF_BUTTON (79) and its id - the packet a mouse click sends");
+		check(ctx.clickComponent(right) && out.pos == 6, "and so is a right arrow, on the third dial");
+		twin.nextInt();
 		check(!ctx.clickComponent(letter), "a component that is not a button is not");
+		check(!ctx.clickComponent(notButton), "even with an arrow's id");
 		check(!ctx.clickComponent(coded), "nor a button the client handles itself");
 		check(!ctx.clickComponent(elsewhere), "nor one in a window that is not open");
-		check(out.pos == 3, "and none of those wrote a byte");
+		check(!ctx.clickComponent(lever), "nor the lever: travelling is the player's own click");
+		check(!ctx.clickComponent(other), "nor any other ordinary button of the dial window");
+		check(out.pos == 6, "and none of those wrote a byte");
+		client.viewportInterfaceId = bankWin;
+		check(!ctx.clickComponent(bankButton), "nor an ordinary button of some other open window - the bot hook that was");
+		check(out.pos == 6, "which wrote nothing either");
 		client.viewportInterfaceId = -1;
 		check(!ctx.clickComponent(arrow), "once the window closes, its arrow cannot be pressed either");
 		jagex2.client.Client.localPlayer = null;
