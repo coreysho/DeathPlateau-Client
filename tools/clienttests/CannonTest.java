@@ -66,18 +66,22 @@ public class CannonTest {
 
 		System.out.println();
 		System.out.println("3. the panel");
-		check(CannonPlugin.lines(CannonPlugin.HUD_NONE, 0, 0, true, true).isEmpty(), "no cannon, no panel");
-		List<String> working = CannonPlugin.lines(CannonPlugin.HUD_WORKING, 1500, 23, true, true);
+		check(CannonPlugin.lines(CannonPlugin.HUD_NONE, 0, 0, 30, true, true).isEmpty(), "no cannon, no panel");
+		List<String> working = CannonPlugin.lines(CannonPlugin.HUD_WORKING, 1500, 23, 30, true, true);
 		check(working.size() == 2 && working.get(0).equals("Breaks in 15:00") && working.get(1).equals("Cannonballs: 23/30"),
 			"working: " + working);
-		List<String> broken = CannonPlugin.lines(CannonPlugin.HUD_BROKEN, 600, 30, true, true);
+		List<String> broken = CannonPlugin.lines(CannonPlugin.HUD_BROKEN, 600, 30, 30, true, true);
 		check(broken.size() == 3 && broken.get(1).equals("Decays in 6:00"), "broken: " + broken);
-		check(CannonPlugin.lines(CannonPlugin.HUD_BUILDING, 600, 0, true, false).isEmpty(),
+		check(CannonPlugin.lines(CannonPlugin.HUD_BUILDING, 600, 0, 30, true, false).isEmpty(),
 			"a part-built cannon is hidden when asked");
-		List<String> building = CannonPlugin.lines(CannonPlugin.HUD_BUILDING, 600, 9, true, true);
+		List<String> building = CannonPlugin.lines(CannonPlugin.HUD_BUILDING, 600, 9, 30, true, true);
 		check(building.size() == 2 && !building.get(building.size() - 1).startsWith("Cannonballs"),
 			"a part-built cannon has no cannonballs line: " + building);
-		check(CannonPlugin.lines(CannonPlugin.HUD_WORKING, 1500, 23, false, true).size() == 1, "ammo can be hidden");
+		check(CannonPlugin.lines(CannonPlugin.HUD_WORKING, 1500, 23, 30, false, true).size() == 1, "ammo can be hidden");
+		check(CannonPlugin.lines(CannonPlugin.HUD_WORKING, 1500, 41, 60, true, true).get(1).equals("Cannonballs: 41/60"),
+			"Bigger Barrels III shows out of 60");
+		check(CannonPlugin.lines(CannonPlugin.HUD_WORKING, 1500, 12, 0, true, true).get(1).equals("Cannonballs: 12/30"),
+			"a server that sends no capacity still reads out of 30");
 		check(CannonPlugin.colour(CannonPlugin.HUD_WORKING, 501) == CannonPlugin.COLOUR_OK
 			&& CannonPlugin.colour(CannonPlugin.HUD_WORKING, 500) == CannonPlugin.COLOUR_SOON
 			&& CannonPlugin.colour(CannonPlugin.HUD_BROKEN, 900) == CannonPlugin.COLOUR_BROKEN,
@@ -93,6 +97,7 @@ public class CannonTest {
 			check(varps.contains("\n" + CannonPlugin.AMMO_VARP + "=rockthrower\n"), "rockthrower is varp " + CannonPlugin.AMMO_VARP);
 			check(varps.contains("\n" + CannonPlugin.HUD_VARP + "=cannon_hud\n"), "cannon_hud is varp " + CannonPlugin.HUD_VARP);
 			check(varps.contains("\n" + CannonPlugin.TICKS_VARP + "=cannon_hud_ticks\n"), "cannon_hud_ticks is varp " + CannonPlugin.TICKS_VARP);
+			check(varps.contains("\n" + CannonPlugin.CAPACITY_VARP + "=cannon_capacity\n"), "cannon_capacity is varp " + CannonPlugin.CAPACITY_VARP);
 			Path constants = content.resolve("scripts/quests/quest_mcannon/configs/cannon.constant");
 			String k = new String(Files.readAllBytes(constants), StandardCharsets.UTF_8).replace("\r", "");
 			check(k.contains("^cannon_hud_none = " + CannonPlugin.HUD_NONE + "\n")
@@ -103,7 +108,7 @@ public class CannonTest {
 			check(k.contains("^cannon_warn_ticks = " + CannonPlugin.WARN_TICKS + "\n"), "the yellow starts where the server warns");
 			String varpCfg = new String(Files.readAllBytes(content.resolve("scripts/quests/quest_mcannon/configs/quest_mcannon.varp")),
 				StandardCharsets.UTF_8).replace("\r", "");
-			for (String name : new String[] { "rockthrower", "cannon_hud", "cannon_hud_ticks" }) {
+			for (String name : new String[] { "rockthrower", "cannon_hud", "cannon_hud_ticks", "cannon_capacity" }) {
 				int at = varpCfg.indexOf("[" + name + "]\n");
 				int end = at < 0 ? -1 : varpCfg.indexOf("\n[", at + 1);
 				String block = at < 0 ? "" : varpCfg.substring(at, end < 0 ? varpCfg.length() : end);

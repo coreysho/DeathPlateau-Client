@@ -47,6 +47,8 @@ public final class CannonPlugin extends Plugin {
 	static final int AMMO_VARP = 3;
 	static final int HUD_VARP = 2121;
 	static final int TICKS_VARP = 2122;
+	/** What the cannon holds (~cannon_capacity): 30, or 40/50/60 with the Bigger Barrels Slayer unlocks. */
+	static final int CAPACITY_VARP = 2600;
 
 	/** %cannon_hud's values, the content's ^cannon_hud_* constants. */
 	static final int HUD_NONE = 0;
@@ -54,7 +56,7 @@ public final class CannonPlugin extends Plugin {
 	static final int HUD_WORKING = 2;
 	static final int HUD_BROKEN = 3;
 
-	/** What the cannon holds at most (cannon_setup.rs2's 30). */
+	/** What a cannon holds without the Slayer unlocks, and what is shown if the server never sends a capacity. */
 	static final int AMMO_MAX = 30;
 
 	/** Five minutes in ticks - the server's own warning, ^cannon_warn_ticks. */
@@ -139,7 +141,7 @@ public final class CannonPlugin extends Plugin {
 			return;
 		}
 		List<String> lines = lines(this.clock.hud, this.clock.remaining(), this.ctx.getVarp(AMMO_VARP),
-			this.showAmmo, this.showBuilding);
+			this.ctx.getVarp(CAPACITY_VARP), this.showAmmo, this.showBuilding);
 		if (lines.isEmpty()) {
 			return;
 		}
@@ -149,7 +151,7 @@ public final class CannonPlugin extends Plugin {
 	}
 
 	/** The panel's lines, or none when there is nothing to show. */
-	static List<String> lines(int hud, int ticksLeft, int ammo, boolean showAmmo, boolean showBuilding) {
+	static List<String> lines(int hud, int ticksLeft, int ammo, int capacity, boolean showAmmo, boolean showBuilding) {
 		List<String> lines = new ArrayList<String>();
 		if (hud == HUD_WORKING) {
 			lines.add("Breaks in " + time(ticksLeft));
@@ -163,7 +165,7 @@ public final class CannonPlugin extends Plugin {
 			return lines;
 		}
 		if (showAmmo && hud != HUD_BUILDING) {
-			lines.add("Cannonballs: " + Math.max(0, ammo) + "/" + AMMO_MAX);
+			lines.add("Cannonballs: " + Math.max(0, ammo) + "/" + (capacity > 0 ? capacity : AMMO_MAX));
 		}
 		return lines;
 	}
