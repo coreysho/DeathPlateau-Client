@@ -109,6 +109,17 @@ MUTS = [
     (CONTEXT, 'the press sent as a continue rather than IF_BUTTON',
      '\t\tthis.client.out.p1isaac(79);\n\t\tthis.client.out.p2(comId);\n\t\treturn true;',
      '\t\tthis.client.out.p1isaac(226);\n\t\tthis.client.out.p2(comId);\n\t\treturn true;'),
+    # ---- ONLY THE DIAL (DeathPlateau-Bugs#201): clickComponent was a click with no mouse behind
+    # it for any button of any open window - a bot hook. Now it turns the dial and nothing else.
+    (CONTEXT, 'any ordinary button pressable again, the bot hook that was',
+     '\t\tif (!isDialArrow(comId)) {\n\t\t\treturn false;\n\t\t}\n',
+     ''),
+    (CONTEXT, 'the lever pressable, so a plugin could send the player travelling',
+     '\t\t\tif (comId == FairyRingCodes.LEFT[d] || comId == FairyRingCodes.RIGHT[d]) {',
+     '\t\t\tif (comId == FairyRingCodes.LEFT[d] || comId == FairyRingCodes.RIGHT[d] || comId == FairyRingCodes.ENTER) {'),
+    (CONTEXT, 'the right arrows refused, so the dial only turns one way',
+     '\t\t\tif (comId == FairyRingCodes.LEFT[d] || comId == FairyRingCodes.RIGHT[d]) {',
+     '\t\t\tif (comId == FairyRingCodes.LEFT[d]) {'),
     (CONTEXT, 'text read off a component that is not in the open window',
      '\t\tif (this.locateInMainWindow(comId) == null) {\n\t\t\treturn null;\n\t\t}\n\t\tComponent com = component(comId);\n\t\treturn com == null ? null : com.text;',
      '\t\tComponent com = component(comId);\n\t\treturn com == null ? null : com.text;'),

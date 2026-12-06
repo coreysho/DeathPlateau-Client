@@ -167,7 +167,8 @@ package jagex2.client.plugin;
  *         health bar last showed them (-1 until a hitsplat says, and always -1 for a player).</li>
  *     <li>Fairy rings: {@code ctx.getComponentText}, {@code ctx.getComponentBounds} and
  *         {@code ctx.clickComponent} for the open main window - what a component says, where it
- *         is, and one press of an ordinary button, sent as the IF_BUTTON a mouse click sends;
+ *         is, and one press of an ordinary button, sent as the IF_BUTTON a mouse click sends (since
+ *         DeathPlateau-Bugs#201 only the fairy ring dial's arrows: any other button is refused);
  *         and {@code ConfigList.searchAsYouType}, a page search that runs on every keystroke.</li>
  *     <li>Item prices: {@code ctx.getHoveredItem} - the item under the cursor in any inventory
  *         grid, from the client's own menu hit test, with the layer it is drawn in;
