@@ -599,6 +599,10 @@ public class ResizableShots extends Client {
 			doll(prefix);
 			return;
 		}
+		if (mode.equals("kits")) {
+			kits(prefix);
+			return;
+		}
 		if (mode.equals("milestones")) {
 			milestones(prefix);
 			return;
@@ -2651,6 +2655,385 @@ public class ResizableShots extends Client {
 		say("done");
 		log.close();
 		System.exit(0);
+	}
+
+	// ------------------------------------------------------------------------------ kits
+	/**
+	 * KITS MODE: the Old School hairstyles, beards and clothes, seen where a player meets them.
+	 *
+	 * 1. The character design screen, driven with its own arrows: a man's hair and beard stepped
+	 *    BACKWARDS from the default, which wraps to the end of the list - the newest kits - then a
+	 *    woman's, beard included (a 377 woman has none, so hers starts at "no beard"), then back to
+	 *    the man, legs stepped onto an Old School kit past 254, and Accept - which then has to send
+	 *    the design as opcode 5, two bytes a kit.
+	 * 2. That man in the world, face on and side on (shots.yaws), cropped and enlarged.
+	 * 3. The Falador hairdresser's "newer styles": his dialogue (the player's own face in the
+	 *    chatbox), the style browser, and two steps through it.
+	 *
+	 * Run with -Dshots.tele inside the hairdresser's (0,46,52,3,51). login.rs2 only hands out the design
+	 * screen to a %tutorial 0 player standing ON Tutorial Island, and run() has teleported away, so
+	 * the player is put back there, at the start, and logged in again.
+	 */
+	static void kits(String prefix) throws Exception {
+		// -Dshots.kitsfrom=hairdresser or thessalia: start there, on an account that has done the rest
+		// (run() has already put it at the hairdresser's)
+		String from = System.getProperty("shots.kitsfrom", "");
+		if (from.equals("hairdresser")) {
+			kitsHairdresser(prefix);
+		}
+		if (from.equals("hairdresser") || from.equals("thessalia")) {
+			kitsThessalia(prefix);
+			finish();
+		}
+		if (geti("viewportInterfaceId") == -1) {
+			say("no design screen: back to the start of Tutorial Island and logging in again");
+			command("::setvar tutorial 0");
+			command("::tele 0,48,48,22,34");
+			waitFrames(60);
+			relog();
+		}
+		for (int i = 0; i < 300 && designCom(326) == null; i++) {
+			waitFrames(5);
+		}
+		if (designCom(326) == null) {
+			say("FAIL no design screen: main interface " + geti("viewportInterfaceId") + ", last error " + comError);
+			finish();
+		}
+		waitFrames(20);
+		kitsSay("male default");
+		shot(prefix + "_design_male");
+		designClick(300, 3);
+		kitsSay("male hair -3");
+		shot(prefix + "_design_male_hair");
+		designClick(302, 2);
+		kitsSay("male hair -3, beard -2");
+		shot(prefix + "_design_male_beard");
+
+		designClick(325, 1);
+		kitsSay("female default");
+		shot(prefix + "_design_female");
+		designClick(300, 4);
+		kitsSay("female hair -4");
+		shot(prefix + "_design_female_hair");
+		designClick(300, 1);
+		designClick(302, 1);
+		kitsSay("female hair -5, beard -1 (the last woman's jaw)");
+		shot(prefix + "_design_female_beard");
+		designClick(303, 1);
+		kitsSay("female beard +1 (back to none)");
+
+		designClick(324, 1);
+		designClick(300, 5);
+		designClick(302, 1);
+		// and legs past kit 254, so the design has to go as opcode 5, two bytes a kit
+		designClick(310, 1);
+		kitsSay("male hair -5, beard -1, legs -1, accepting");
+		shot(prefix + "_design_accept");
+		designClick(326, 1);
+		waitFor("the design screen to close", 15000, () -> geti("viewportInterfaceId") == -1);
+		waitFrames(40);
+		kitsSay("in the world");
+
+		// Out of the tutorial for good and logged in again, so the tutorial's own chatbox is gone and
+		// the hairdresser talks to him as he would to anyone.
+		command("::setvar tutorial 1000");
+		command("::give coins 20000");
+		command("::tele " + System.getProperty("shots.tele", "0,46,52,3,51"));
+		waitFrames(60);
+		relog();
+		for (String yaw : System.getProperty("shots.yaws", "0,512").split(",")) {
+			pinYaw = Integer.parseInt(yaw.trim()) & 0x7FF;
+			waitFrames(15);
+			String tag = prefix + "_world_y" + yaw.trim();
+			shot(tag);
+			zoomShot(tag + "_zoom", 4 + 512 / 2, 4 + 334 / 2 - 22, 76, 96, 5);
+		}
+		pinYaw = 0;
+		waitFrames(10);
+		kitsSay("logged in again");
+		kitsHairdresser(prefix);
+		kitsThessalia(prefix);
+		finish();
+	}
+
+	/** The hairdresser's "newer styles": his dialogue, the style browser, two steps, and buying. */
+	static void kitsHairdresser(String prefix) throws Exception {
+		// he wanders his shop, and the coarse sweep can pass either side of him
+		if (menuSweep("Talk-to Hairdresser") == null && fineSweep("Talk-to Hairdresser") == null) {
+			say("FAIL no Talk-to Hairdresser in view");
+			shot(prefix + "_hairdresser_missing");
+			finish();
+		}
+		dialogue(prefix + "_talk_npc");          // Good afternoon sir...
+		pick(3, prefix + "_talk_ask");           // Do you have any newer styles? (his own face)
+		cont(prefix + "_talk_mirror");           // I certainly do! ...
+		pick(1, prefix + "_talk_hair");          // A new hairstyle, please.
+		key(KeyEvent.VK_SPACE, ' ');
+		waitFor("the style browser", 15000, () -> geti("viewportInterfaceId") != -1);
+		waitFrames(40);
+		kitsSay("browser open");
+		shot(prefix + "_browse_open");
+		browseClick("Next style");
+		kitsSay("browser next");
+		shot(prefix + "_browse_next");
+		browseClick("Next style");
+		browseClick("Next colour");
+		kitsSay("browser next, colour next");
+		shot(prefix + "_browse_next2");
+		browseClick("Confirm");
+		waitFor("the browser to close", 15000, () -> geti("viewportInterfaceId") == -1);
+		waitFrames(10);
+		dialogue(prefix + "_browse_bought");
+		kitsSay("bought");
+		key(KeyEvent.VK_SPACE, ' ');
+		waitFrames(20);
+	}
+
+	/**
+	 * Thessalia's tops: the sleeves row, and the window closed without buying, which has to put the
+	 * old top and sleeves back.
+	 */
+	static void kitsThessalia(String prefix) throws Exception {
+		command("::tele " + System.getProperty("shots.thessalia", "0,50,53,4,25"));
+		waitFrames(100);
+		waitFor("the scene", 30000, () -> geti("sceneState") == 2);
+		waitFrames(60);
+		if (menuSweep("Talk-to Thessalia") == null && fineSweep("Talk-to Thessalia") == null) {
+			say("FAIL no Talk-to Thessalia in view");
+			shot(prefix + "_thessalia_missing");
+			finish();
+		}
+		choose(1);                                // What have you got?
+		choose(1);                                // Tell me more about this makeover.
+		choose(3);                                // Do you have any newer styles?
+		choose(1);                                // I'd like a new top please.
+		int[] before = appearance();
+		waitFor("a dialogue", 15000, () -> geti("chatInterfaceId") != -1 && !((Boolean) get("pressedContinueOption")).booleanValue());
+		waitFrames(10);
+		key(KeyEvent.VK_SPACE, ' ');
+		waitFor("the style browser", 15000, () -> geti("viewportInterfaceId") != -1);
+		waitFrames(40);
+		kitsSay("top browser open");
+		shot(prefix + "_top_open");
+		browseClick("Next style");
+		browseClick("Next sleeves");
+		kitsSay("top next, sleeves next");
+		shot(prefix + "_top_next");
+		// the window's X: the one component with buttontype=close (3)
+		int[] at = findCom(c -> c.getClass().getField("buttonType").getInt(c) == 3);
+		click(at[0], at[1], false);
+		waitFor("the browser to close", 15000, () -> geti("viewportInterfaceId") == -1);
+		waitFrames(60);
+		kitsSay("top browser closed");
+		int[] after = appearance();
+		say((java.util.Arrays.equals(before, after) ? "  ok   " : "  FAIL ")
+			+ "closing without buying puts the old top back");
+		shot(prefix + "_top_closed");
+	}
+
+	/**
+	 * menuSweep on a finer grid, outward from the player in the fixed viewport: its 44x34 steps can
+	 * pass either side of a slim npc standing a few tiles off.
+	 */
+	static int[] fineSweep(String verb) throws Exception {
+		int cx = 4 + 256, cy = 4 + 167;
+		for (int ring = 1; ring <= 10; ring++) {
+			for (int dy = -ring; dy <= ring; dy++) {
+				for (int dx = -ring; dx <= ring; dx++) {
+					if (Math.abs(dx) != ring && Math.abs(dy) != ring) {
+						continue;
+					}
+					int x = cx + dx * 22, y = cy + dy * 15;
+					if (x < 8 || y < 8 || x > 512 || y > 334) {
+						continue;
+					}
+					click(x, y, true);
+					waitFrames(2);
+					Integer row = menuRowOf(verb);
+					if (row != null) {
+						synchronized (LOCK) {
+							call("useMenuOption", row);
+						}
+						waitFrames(10);
+						say("found '" + verb + "' at " + x + "," + y + " on the fine sweep");
+						return new int[] { x, y };
+					}
+					key(KeyEvent.VK_ESCAPE, (char) 27);
+					waitFrames(1);
+				}
+			}
+		}
+		say("no '" + verb + "' on the fine sweep either");
+		return null;
+	}
+
+	static int[] appearance() {
+		try {
+			Object me = Client.class.getField("localPlayer").get(null);
+			return ((int[]) me.getClass().getField("field1674").get(me)).clone();
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	/**
+	 * Space through whatever is being said until a choice is up, then take option n of it, and
+	 * photograph nothing: the hairdresser's run has the pictures, this only gets to the window.
+	 */
+	static void choose(int n) throws Exception {
+		for (int i = 0; i < 12; i++) {
+			waitFor("a dialogue", 15000, () -> geti("chatInterfaceId") != -1 && !((Boolean) get("pressedContinueOption")).booleanValue());
+			waitFrames(10);
+			int options = ((Integer) call("dialogueOptionCount", Integer.valueOf(geti("chatInterfaceId")))).intValue();
+			if (options != -1) {
+				key(KeyEvent.VK_1 + n - 1, (char) ('0' + n));
+				waitFrames(15);
+				return;
+			}
+			key(KeyEvent.VK_SPACE, ' ');
+			waitFrames(15);
+		}
+		say("FAIL no choice came up");
+	}
+
+	static void finish() {
+		say("done");
+		log.close();
+		System.exit(0);
+	}
+
+	static void relog() throws Exception {
+		call("logout");
+		waitFor("the title screen", 60000, () -> !app.ingame && geti("titleScreenState") == 0);
+		waitFrames(20);
+		logIn(dollUser, winResizable, winW, winH);
+		waitFor("the scene", 60000, () -> geti("sceneState") == 2);
+		waitFrames(60);
+	}
+
+	/** The design kits and colours, and the local player's appearance as the server last sent it. */
+	static void kitsSay(String what) {
+		StringBuilder s = new StringBuilder("  ").append(what).append(": designKits");
+		for (int k : (int[]) get("designKits")) {
+			s.append(' ').append(k);
+		}
+		s.append(" gender ").append(Boolean.TRUE.equals(get("designGender")) ? "male" : "female");
+		try {
+			Object me = Client.class.getField("localPlayer").get(null);
+			if (me != null) {
+				s.append(" | appearance");
+				for (int a : (int[]) me.getClass().getField("field1674").get(me)) {
+					s.append(' ').append(a >= 0xC000 ? "k" + (a - 0xC000) : a >= 512 ? "o" + (a - 512) : a >= 256 ? "k" + (a - 256) : String.valueOf(a));
+				}
+			}
+		} catch (Exception e) {
+			s.append(" (" + e + ")");
+		}
+		say(s.toString());
+	}
+
+	/** Window centre of the open main interface's component with this client code, or null. */
+	static int[] designCom(int code) {
+		try {
+			return findCom(c -> c.getClass().getField("clientCode").getInt(c) == code);
+		} catch (Exception e) {
+			comError = String.valueOf(e);
+			return null;
+		}
+	}
+
+	static String comError = "none";
+
+	interface ComTest {
+		boolean ok(Object c) throws Exception;
+	}
+
+	static int[] findCom(ComTest test) throws Exception {
+		int main = geti("viewportInterfaceId");
+		if (main == -1) {
+			return null;
+		}
+		Class<?> comp = Class.forName("jagex2.config.Component");
+		Method get = comp.getMethod("get", int.class);
+		int[] at = findCom(comp, get, get.invoke(null, Integer.valueOf(main)), 0, 0, 0, test);
+		if (at == null) {
+			return null;
+		}
+		// the fixed layout's window IS the 765x503 frame, viewport at 4,4; the classic layout has no
+		// panel for the viewport, so windowOf is asked only when the window is bigger than that
+		return winResizable ? windowOf(4 + at[0], 4 + at[1]) : new int[] { 4 + at[0], 4 + at[1] };
+	}
+
+	static int[] findCom(Class<?> comp, Method get, Object c, int x, int y, int depth, ComTest test) throws Exception {
+		if (c == null || depth > 5) {
+			return null;
+		}
+		if (depth > 0 && test.ok(c)) {
+			return new int[] { x + comp.getField("width").getInt(c) / 2, y + comp.getField("height").getInt(c) / 2 };
+		}
+		int[] kids = (int[]) comp.getField("children").get(c);
+		int[] kx = (int[]) comp.getField("childX").get(c);
+		int[] ky = (int[]) comp.getField("childY").get(c);
+		for (int i = 0; kids != null && i < kids.length; i++) {
+			int[] at = findCom(comp, get, get.invoke(null, Integer.valueOf(kids[i])), x + kx[i], y + ky[i], depth + 1, test);
+			if (at != null) {
+				return at;
+			}
+		}
+		return null;
+	}
+
+	static void designClick(int code, int times) throws Exception {
+		int[] at = designCom(code);
+		if (at == null) {
+			say("FAIL no design button " + code);
+			return;
+		}
+		for (int i = 0; i < times; i++) {
+			click(at[0], at[1], false);
+			waitFrames(8);
+		}
+		waitFrames(15);
+	}
+
+	/**
+	 * A button of the style browser, by its option text in kit_browse.if ("Next style", "Confirm"):
+	 * a component carries no name in the client. Waits for the server to answer.
+	 */
+	static void browseClick(String option) throws Exception {
+		int[] at = findCom(c -> option.equals(c.getClass().getField("option").get(c)));
+		if (at == null) {
+			say("FAIL no style browser button '" + option + "'");
+			return;
+		}
+		click(at[0], at[1], false);
+		// the server puts it on, sends the appearance, and a tick later the face again
+		waitFrames(80);
+	}
+
+	/** A chat dialogue is up: photograph it. */
+	static void dialogue(String name) throws Exception {
+		waitFor("a dialogue", 15000, () -> geti("chatInterfaceId") != -1 && !((Boolean) get("pressedContinueOption")).booleanValue());
+		waitFrames(30);
+		shot(name);
+	}
+
+	/** Space past the dialogue that is up, and photograph the next. */
+	static void cont(String name) throws Exception {
+		key(KeyEvent.VK_SPACE, ' ');
+		waitFrames(10);
+		dialogue(name);
+	}
+
+	/** Number key n on the options that are up (after spacing past what is in front of them). */
+	static void pick(int n, String name) throws Exception {
+		key(KeyEvent.VK_SPACE, ' ');
+		waitFrames(10);
+		waitFor("the options", 15000, () -> geti("chatInterfaceId") != -1 && !((Boolean) get("pressedContinueOption")).booleanValue());
+		waitFrames(10);
+		key(KeyEvent.VK_1 + n - 1, (char) ('0' + n));
+		waitFrames(10);
+		dialogue(name);
 	}
 
 	// ------------------------------------------------------------------------------ swaps (F10)

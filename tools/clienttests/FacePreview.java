@@ -176,7 +176,8 @@ public class FacePreview {
 			if (part < 0 || part >= 12 || look[part] != 0) {
 				continue;
 			}
-			look[part] = 256 + i;
+			// kits past 255 (the Old School ones) go in their own window: 256 + i would be an obj
+			look[part] = i < 256 ? 256 + i : ClientPlayer.KIT_WINDOW + i;
 		}
 		return look;
 	}
