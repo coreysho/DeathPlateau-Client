@@ -969,6 +969,7 @@ public class Client extends GameShell implements PixMap.Target {
 		String[] kinds = new String[this.menuSize];
 		String[] targets = new String[this.menuSize];
 		String[] verbs = new String[this.menuSize];
+		int[] npcIndexes = new int[this.menuSize];
 		int n = 0;
 		boolean hasWalk = false;
 		for (int i = 1; i < this.menuSize; i++) {          // index 0 is always Cancel
@@ -985,10 +986,13 @@ public class Client extends GameShell implements PixMap.Target {
 			if (verb.length() == 0 || target.length() == 0) {
 				continue;
 			}
+			// WHICH NPC, not only what it is called (API 22): two goblins under the cursor are two
+			// targets, so Npc indicators can tag the one clicked rather than every goblin.
+			int npcIndex = this.menuRowNpcIndex(i);
 			boolean seen = false;
 			for (int j = 0; j < n; j++) {
 				if (verbs[j].equalsIgnoreCase(verb) && targets[j].equalsIgnoreCase(target)
-					&& kinds[j].equals(MenuSwaps.parseKind(option, at))) {
+					&& kinds[j].equals(MenuSwaps.parseKind(option, at)) && npcIndexes[j] == npcIndex) {
 					seen = true;
 					break;
 				}
@@ -997,6 +1001,7 @@ public class Client extends GameShell implements PixMap.Target {
 				kinds[n] = MenuSwaps.parseKind(option, at);
 				targets[n] = target;
 				verbs[n] = verb;
+				npcIndexes[n] = npcIndex;
 				n++;
 			}
 		}
@@ -1020,7 +1025,7 @@ public class Client extends GameShell implements PixMap.Target {
 			java.util.List<SettingsMenuOpening.Target> seen =
 				new java.util.ArrayList<SettingsMenuOpening.Target>();
 			for (int i = 0; i < n; i++) {
-				seen.add(new SettingsMenuOpening.Target(kinds[i], targets[i], verbs[i]));
+				seen.add(new SettingsMenuOpening.Target(kinds[i], targets[i], verbs[i], npcIndexes[i]));
 			}
 			// Room left, keeping a slot free so a full menu cannot run off the end of the arrays.
 			int room = this.menuOption.length - size - 1;
@@ -1041,6 +1046,30 @@ public class Client extends GameShell implements PixMap.Target {
 		this.menuSize = size;
 		this.menuSwapMode = true;
 		return true;
+	}
+
+	/**
+	 * The npc a row of the menu as it stands acts on, as its index in npcs[] - its FACE_ENTITY
+	 * number - or -1 for a row about anything else, or about an npc that is no longer there.
+	 *
+	 * Read through resolveMenuTarget, the switch the click itself goes through, so the settings
+	 * menu and the click cannot disagree about which rows are npc rows: for every one of them
+	 * paramA is the index. The 2000 is the "this npc outlevels you" offset, taken off as the
+	 * click path does.
+	 */
+	private int menuRowNpcIndex(int row) {
+		int action = this.menuAction[row];
+		if (action >= 2000) {
+			action -= 2000;
+		}
+		int index = this.menuParamA[row];
+		jagex2.client.plugin.event.MenuOptionClicked.Target target =
+			this.resolveMenuTarget(action, index, this.menuParamB[row], this.menuParamC[row]);
+		if (!target.is(jagex2.client.plugin.event.MenuOptionClicked.Target.NPC) || index < 0
+			|| index >= this.npcs.length || this.npcs[index] == null) {
+			return -1;
+		}
+		return index;
 	}
 
 	/** Acts on a row of the settings menu. Nothing here ever performs a game action. */
@@ -13629,7 +13658,7 @@ public class Client extends GameShell implements PixMap.Target {
 					int corner = (Math.max(1, gone.field1148) - 1) * 64;
 					this.plugins.onNpcDespawned((int) gone.field1370.field1431, gone.field1370.field1455,
 						gone.field1144 > 0 && gone.field1143 <= 0, (gone.field1157 - corner) >> 7,
-						(gone.field1158 - corner) >> 7);
+						(gone.field1158 - corner) >> 7, var6);
 				}
 				this.npcs[var6].field1370 = null;
 				this.npcs[var6] = null;

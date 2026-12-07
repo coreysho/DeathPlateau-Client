@@ -1806,10 +1806,16 @@ public final class PluginManager {
 
 	/** An npc left the client's list (Client.getNpcPos), with whether its health bar read 0. */
 	public void onNpcDespawned(int npcId, String name, boolean dead, int sceneTileX, int sceneTileZ) {
+		this.onNpcDespawned(npcId, name, dead, sceneTileX, sceneTileZ, -1);
+	}
+
+	/** The same, saying which npc went: its index in npcs[], its FACE_ENTITY number (API 22). */
+	public void onNpcDespawned(int npcId, String name, boolean dead, int sceneTileX, int sceneTileZ, int npcIndex) {
 		if (this.idle()) {
 			return;
 		}
-		this.bus.post(new jagex2.client.plugin.event.NpcDespawned(npcId, name, dead, sceneTileX, sceneTileZ));
+		this.bus.post(new jagex2.client.plugin.event.NpcDespawned(npcId, name, dead, sceneTileX, sceneTileZ,
+			npcIndex));
 	}
 
 	// ---- Item identification, Item charges and Inventory tags (API 16): drawing on the items in an

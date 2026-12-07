@@ -3,8 +3,9 @@
 // ActorTest owns this plugin's PURE rules - matching, term colours, the exact-term arithmetic the
 // Tag row is built on, the clamps - because they need no client at all and that suite deliberately
 // has none. What is here is everything that does: the marks on screen, the colour on a menu row,
-// the Tag row on the settings menu, and the notice when a marked npc appears. All of it through
-// the real PluginManager, exactly as Client.java drives it.
+// the Tag and Tag-All rows on the settings menu, and the notice when a marked npc appears. All of
+// it through the real PluginManager, exactly as Client.java drives it - and section 6 through the
+// client's own buildSwapMenu, which is where a settings menu target learns which npc it is.
 package jagex2.client.plugin.builtin;
 
 import java.util.ArrayList;
@@ -85,6 +86,8 @@ public class NpcIndicatorsTest {
 		tagTests();
 		System.out.println("5. a marked npc appearing");
 		appearTests();
+		System.out.println("6. tagging one npc, not every npc of its name");
+		singleTagTests();
 
 		System.out.println();
 		System.out.println(fails == 0 ? (passes + " CHECKS, ALL PASS")
@@ -95,7 +98,7 @@ public class NpcIndicatorsTest {
 	// ---------------------------------------------------------------- 1
 
 	static void settingTests() {
-		check(PluginApi.LEVEL >= 6, "colouring menu rows is API level 6");
+		check(PluginApi.LEVEL >= 22, "colouring menu rows is API level 6, and a Tag row naming one npc is 22");
 
 		// READ BEFORE ANYTHING WRITES THEM.
 		check(text("names").length() == 0,
@@ -391,18 +394,20 @@ public class NpcIndicatorsTest {
 	// ---------------------------------------------------------------- 4
 
 	/**
-	 * The Tag row, which is how a player will actually add an npc.
+	 * The Tag-All row, which is how a player will actually add a name to the list.
 	 *
 	 * Driven through the real SettingsMenuOpening, so what is checked is the row the client would
-	 * put in front of them and what running it does to the setting the config box holds.
+	 * put in front of them and what running it does to the setting the config box holds. These
+	 * targets carry no npc index (-1, a target the client could not tie to one npc), so Tag-All
+	 * is the only row; Tag, which needs the index, is section 6.
 	 */
 	static void tagTests() {
 		restore();
 
 		List<SettingsMenuOpening.Row> event = settingsMenu(target("yel", "Goblin"));
-		check(event.size() == 1, "an npc under the cursor gets one row");
-		check(event.get(0).label.equals("Tag @yel@Goblin"),
-			"...which offers to tag it (" + event.get(0).label + ")");
+		check(event.size() == 1, "an npc with no index under the cursor gets one row, Tag-All");
+		check(event.get(0).label.equals("Tag-All @yel@Goblin"),
+			"...which offers to tag every Goblin, in RuneLite's words (" + event.get(0).label + ")");
 
 		event.get(0).action.run();
 		check(NpcIndicatorsPlugin.hasTerm(text("names"), "Goblin"),
@@ -428,8 +433,8 @@ public class NpcIndicatorsTest {
 
 		// The same npc now offers to untag.
 		event = settingsMenu(target("yel", "Goblin"));
-		check(event.get(0).label.equals("Untag @yel@Goblin"),
-			"a tagged npc offers to untag (" + event.get(0).label + ")");
+		check(event.get(0).label.equals("Un-tag-All @yel@Goblin"),
+			"a tagged name offers to un-tag it (" + event.get(0).label + ")");
 		event.get(0).action.run();
 		check(!NpcIndicatorsPlugin.hasTerm(text("names"), "Goblin"), "and running that removes it");
 		check(text("names").length() == 0, "leaving an empty list rather than a stray comma");
@@ -446,8 +451,8 @@ public class NpcIndicatorsTest {
 		// leaves both.
 		set("names", "Goblin");
 		event = settingsMenu(target("yel", "Goblin Guard"));
-		check(event.get(0).label.equals("Tag @yel@Goblin Guard"),
-			"an npc merely MATCHED by a term still offers to tag, because it is not that term");
+		check(event.get(0).label.equals("Tag-All @yel@Goblin Guard"),
+			"an npc merely MATCHED by a term still offers Tag-All, because it is not that term");
 		event.get(0).action.run();
 		check(text("names").equals("Goblin, Goblin Guard"), "...and tagging it keeps both");
 		settingsMenu(target("yel", "Goblin")).get(0).action.run();
@@ -468,7 +473,7 @@ public class NpcIndicatorsTest {
 			new SettingsMenuOpening.Target("yel", "Goblin", "Attack"),
 			new SettingsMenuOpening.Target("yel", "Goblin", "Examine"));
 		check(twice.size() == 1,
-			"an npc offering two options still gets one Tag row (" + twice.size() + ")");
+			"an npc offering two options still gets one Tag-All row (" + twice.size() + ")");
 		List<SettingsMenuOpening.Row> two = settingsMenu(target("yel", "Goblin"), target("yel", "Cow"));
 		check(two.size() == 2, "and two different npcs get one each");
 
@@ -583,6 +588,8 @@ public class NpcIndicatorsTest {
 
 		font = new RecordingFont();
 		manager = new PluginManager(client, font, font, font);
+		// The client asks this manager on a shift-right-click (buildSwapMenu, section 6).
+		client.plugins = manager;
 		manager.reload();
 
 		List<PluginManager.Entry> entries = manager.getPlugins();
@@ -808,6 +815,349 @@ public class NpcIndicatorsTest {
 			list.add(targets[i]);
 		}
 		return manager.onSettingsMenuOpening(list, true, 32);
+	}
+
+	// ---------------------------------------------------------------- 6
+
+	/** Npc config ids for section 6: the two goblins share one, as every goblin in a field does. */
+	static final int GOBLIN = 4001;
+	static final int COW = 4002;
+
+	/**
+	 * Tag, for one npc: through the client's own buildSwapMenu, so the npc index a target carries
+	 * is read off the menu rows the way the game builds them, and chosen through applySwapChoice,
+	 * the click.
+	 *
+	 * Two goblins with ONE npc id and one name, on two tiles - the case the owner asked about. The
+	 * combat level is on, and they differ in it, so a tag in the frame says which goblin it is.
+	 */
+	static void singleTagTests() {
+		restore();
+		set("level", "true");
+		npcAt(0, "Goblin", GOBLIN, 2, MID_X, MID_Z);
+		npcAt(1, "Goblin", GOBLIN, 5, MID_X + 2, MID_Z);
+		tick();
+
+		// ---- THE ROWS. RuneLite's words and order: Tag above Tag-All.
+		check(shiftClickOver(0), "shift-right-click on one goblin opens the settings menu");
+		check(client.menuSize == 3, "...with two rows above Cancel (" + client.menuSize + ")");
+		check("Tag-All @yel@Goblin".equals(client.menuOption[1]),
+			"Tag-All, by RuneLite's word for it (" + client.menuOption[1] + ")");
+		check("Tag @yel@Goblin".equals(client.menuOption[2]),
+			"...and Tag above it, RuneLite's order (" + client.menuOption[2] + ")");
+
+		// Both goblins under the cursor: a Tag each, and one Tag-All for the name they share.
+		check(shiftClickOver(0, 1), "with both goblins under the cursor too");
+		check(client.menuSize == 4 && count("Tag @yel@Goblin") == 2 && count("Tag-All @yel@Goblin") == 1,
+			"...each goblin gets its own Tag and the name gets one Tag-All (" + menuText() + ")");
+
+		// ---- TAG MARKS THAT ONE.
+		shiftClickOver(0);
+		choose(row("Tag @yel@Goblin"));
+		check(plugin().isTagged(0) && !plugin().isTagged(1), "Tag marks the goblin clicked and not the other");
+		check(text("names").length() == 0, "...and writes nothing to the list, which is for names");
+		List<Drawn> one = frame();
+		check(one.size() == 1 && one.get(0).text.equals("Goblin (level-2)"),
+			"one goblin of two is drawn, and it is the one tagged (" + one + ")");
+		check(one.size() == 1 && one.get(0).colour == GREEN, "...in the marker colour");
+		check(countPixels(GREEN) > 0, "...with its tile outlined, exactly as a listed one is");
+
+		// The tagged one now offers Un-tag; the other still offers Tag.
+		shiftClickOver(0, 1);
+		check(count("Un-tag @yel@Goblin") == 1 && count("Tag @yel@Goblin") == 1,
+			"the tagged goblin offers Un-tag and the other Tag (" + menuText() + ")");
+
+		// ---- TAG-ALL MARKS BOTH, AND WRITES THE SETTING.
+		shiftClickOver(1);
+		choose(row("Tag-All @yel@Goblin"));
+		check(text("names").equals("Goblin"), "Tag-All writes the name to the list (" + text("names") + ")");
+		check(frame().size() == 2, "...and both goblins are drawn (" + frame().size() + ")");
+		check(frame().size() == 2 && !frame().get(0).text.equals(frame().get(1).text),
+			"...once each: the one tagged both ways is not drawn twice (" + frame() + ")");
+
+		// AN NPC HIGHLIGHTED ONLY BY NAME shows Tag for itself and Un-tag-All for the name.
+		shiftClickOver(1);
+		check(row("Tag @yel@Goblin") > 0 && row("Un-tag-All @yel@Goblin") > 0,
+			"a goblin marked only by its name offers Tag and Un-tag-All (" + menuText() + ")");
+
+		// ---- UN-TAG-ALL LEAVES THE SINGLE TAG.
+		shiftClickOver(0);
+		choose(row("Un-tag-All @yel@Goblin"));
+		check(text("names").length() == 0, "Un-tag-All takes the name off the list");
+		check(plugin().isTagged(0), "...and leaves the goblin tagged on its own");
+		List<Drawn> left = frame();
+		check(left.size() == 1 && left.get(0).text.equals("Goblin (level-2)"),
+			"...which is still drawn, alone (" + left + ")");
+
+		// ---- AND UN-TAG LEAVES THE NAME.
+		shiftClickOver(0);
+		choose(row("Tag-All @yel@Goblin"));
+		shiftClickOver(0);
+		choose(row("Un-tag @yel@Goblin"));
+		check(!plugin().isTagged(0), "Un-tag takes the single tag off");
+		check(text("names").equals("Goblin"), "...and leaves the name on the list");
+		check(frame().size() == 2, "...so both goblins are still drawn, by their name");
+		set("names", "");
+		check(frame().isEmpty(), "and with the name gone too, nothing is");
+
+		// ---- A TAG IN ITS TERM'S COLOUR when its name is listed with one, as RuneLite's
+		// per-npc colour wins over its global one.
+		tagOne(0);
+		set("names", "Goblin=FF00FF");
+		check(frame().size() == 2 && frame().get(0).colour == 0xFF00FF && frame().get(1).colour == 0xFF00FF,
+			"a tagged goblin whose name is listed with a colour is drawn in that colour");
+		set("names", "");
+
+		// ---- THE MENU COLOUR follows the single tag: that npc's rows, not every Goblin's.
+		set("menuColour", "true");
+		menuRows(new String[] { "Attack @yel@Goblin", "Attack @yel@Goblin" }, new int[] { 0, 1 });
+		manager.onMenuBuilt(client.menuSize);
+		check(colourAt(1) == GREEN && colourAt(2) == 0,
+			"with Colour their right-click options on, the tagged goblin's row is coloured and the "
+				+ "other goblin's is not (" + Integer.toHexString(colourAt(1)) + ", "
+				+ Integer.toHexString(colourAt(2)) + ")");
+		set("menuColour", "false");
+
+		// ---- THE NPC LEAVES: its tag goes with it, and a NEW npc given its index is not marked.
+		// The same npc id and the same name, so nothing but the despawn can tell them apart - which
+		// is exactly why the client says which index went.
+		check(plugin().isTagged(0), "(the goblin is tagged)");
+		despawn(0);
+		check(!plugin().isTagged(0), "a tagged npc leaving the client's list takes its tag with it");
+		npcAt(0, "Goblin", GOBLIN, 2, MID_X, MID_Z);
+		check(frame().isEmpty(),
+			"...and a new goblin given the same index straight away is NOT marked (" + frame() + ")");
+
+		// An index taken over in place by a different npc, which no despawn reports: not drawn even
+		// before the tick that drops the tag, and dropped by it.
+		tagOne(0);
+		npcAt(0, "Cow", COW, 2, MID_X, MID_Z);
+		check(frame().isEmpty(), "an index now holding a different npc is not drawn, even before a tick");
+		tick();
+		check(!plugin().isTagged(0), "...and the next tick drops the tag");
+		npcAt(0, "Goblin", GOBLIN, 2, MID_X, MID_Z);
+		check(frame().isEmpty(), "...so the goblin that comes back is not marked either");
+
+		// A slot emptied without the despawn (as a region change can): gone at the next tick.
+		tagOne(0);
+		client.npcs[0] = null;
+		removeId(0);
+		tick();
+		check(!plugin().isTagged(0), "an index left empty drops its tag at the next tick");
+		npcAt(0, "Goblin", GOBLIN, 2, MID_X, MID_Z);
+
+		// A MENU LEFT OPEN while its npc was replaced does not tag the stranger.
+		shiftClickOver(0);
+		int stale = row("Tag @yel@Goblin");
+		npcAt(0, "Cow", COW, 2, MID_X, MID_Z);
+		choose(stale);
+		check(!plugin().isTagged(0),
+			"a Tag row chosen after its goblin was replaced by a cow tags nothing");
+		npcAt(0, "Goblin", GOBLIN, 2, MID_X, MID_Z);
+
+		// AND A MENU OPENED OVER A REPLACED NPC, before any tick, does not offer to Un-tag it: a
+		// different goblin (another npc id, the same name) now holds the tagged index.
+		tagOne(0);
+		npcAt(0, "Goblin", GOBLIN + 100, 2, MID_X, MID_Z);
+		shiftClickOver(0);
+		check(row("Tag @yel@Goblin") > 0 && row("Un-tag @yel@Goblin") < 0,
+			"a different npc in a tagged index is offered Tag, not Un-tag, even before a tick ("
+				+ menuText() + ")");
+		check(!plugin().isTagged(0), "...and opening the menu dropped the stale tag");
+		npcAt(0, "Goblin", GOBLIN, 2, MID_X, MID_Z);
+
+		// ---- THE CAP still holds: single tags count toward "Most npcs marked at once".
+		tagOne(0);
+		tagOne(1);
+		set("maxDrawn", "1");
+		check(frame().size() == 1, "two single tags under a cap of one draw one (" + frame().size() + ")");
+		set("maxDrawn", Integer.toString(NpcIndicatorsPlugin.DEFAULT_MAX_DRAWN));
+		check(frame().size() == 2, "...and both without it");
+
+		// ---- TURNING THE PLUGIN OFF forgets them: turned back on, nothing is marked.
+		manager.setEnabled(entry, false);
+		manager.setEnabled(entry, true);
+		check(plugin().taggedCount() == 0 && frame().isEmpty(),
+			"turning the plugin off and on again forgets every single tag (" + plugin().taggedCount() + ")");
+
+		// ---- THE CLIENT SAYS WHICH NPC WENT. This suite reports a despawn through the manager, so
+		// the client's own call is read from its source, as BossTimersTest reads the rest of it.
+		String clientSource = read("src/main/java/jagex2/client/Client.java");
+		check(clientSource.indexOf("(gone.field1158 - corner) >> 7, var6);") >= 0,
+			"the npc update passes the index of the npc that left to the plugins");
+
+		// ---- LOGOUT CLEARS THEM, and they are not saved: a reload brings none back.
+		tagOne(0);
+		tagOne(1);
+		check(plugin().taggedCount() == 2, "(two goblins tagged)");
+		client.ingame = false;
+		tick();
+		client.ingame = true;
+		tick();
+		check(plugin().taggedCount() == 0, "a logout clears every single tag");
+		check(frame().isEmpty(), "...so logging back in, nothing is marked");
+		tagOne(0);
+		manager.reload();
+		refindEntry();
+		check(plugin().taggedCount() == 0, "and a single tag is not saved: a restart has none");
+		check(text("names").length() == 0, "...and was never written to the list");
+
+		// ---- WHICH ROWS ARE ABOUT AN NPC. A target is given an index only for a row the client
+		// resolves to an npc that is there; every other row is -1.
+		menuRows(new String[] { "Attack @yel@Goblin" }, new int[] { 1 });
+		check(rowNpcIndex(1) == 1, "an npc row's target is that npc's index (" + rowNpcIndex(1) + ")");
+		client.menuAction[1] = 2000 + NPC_OP1;
+		check(rowNpcIndex(1) == 1, "...the same when the npc outlevels you and the row is raised by 2000");
+		menuRows(new String[] { "Attack @yel@Goblin" }, new int[] { 9 });
+		check(rowNpcIndex(1) == -1, "an npc row for an index with no npc in it is -1");
+		menu(new String[] { "Take @lre@Bones", "Chop down @cya@Tree", "Walk here" },
+			new int[] { 234, 35, Client.WALK_HERE_ACTION });
+		client.menuParamA[1] = 0;
+		client.menuParamA[2] = 0;
+		client.menuParamA[3] = 0;
+		check(rowNpcIndex(1) == -1 && rowNpcIndex(2) == -1 && rowNpcIndex(3) == -1,
+			"a ground item, scenery and Walk here are -1, even with paramA naming a live npc's slot");
+		check(new SettingsMenuOpening.Target("lre", "Bones", "Take").npcIndex == -1,
+			"and a target built the old way, without an index, is -1");
+		check(context().getMenuNpcIndex(2) == -1, "ctx.getMenuNpcIndex agrees for scenery");
+		menuRows(new String[] { "Attack @yel@Goblin" }, new int[] { 1 });
+		check(context().getMenuNpcIndex(1) == 1, "...and for an npc row");
+
+		set("level", "false");
+		clearNpcs();
+	}
+
+	/** npc option 1 (Client.resolveMenuTarget's 318). Any npc action carries the index in paramA. */
+	static final int NPC_OP1 = 318;
+
+	/** The plugin itself, for the single-tag checks. Entry.plugin is package-private, hence reflection. */
+	static NpcIndicatorsPlugin plugin() {
+		try {
+			java.lang.reflect.Field field = PluginManager.Entry.class.getDeclaredField("plugin");
+			field.setAccessible(true);
+			return (NpcIndicatorsPlugin) field.get(entry);
+		} catch (Throwable error) {
+			throw new IllegalStateException("cannot reach the plugin: " + error);
+		}
+	}
+
+	/** An npc in this exact slot - its index - with this config id, as the npc update does. */
+	static void npcAt(int index, String name, int id, int level, int tileX, int tileZ) {
+		NpcType type = new NpcType();
+		type.field1455 = name;
+		type.field1442 = level;
+		type.field1431 = id;
+		ClientNpc npc = new ClientNpc();
+		npc.field1370 = type;
+		npc.field1148 = 1;
+		npc.field1157 = tileX * 128 + 64;
+		npc.field1158 = tileZ * 128 + 64;
+		client.npcs[index] = npc;
+		for (int i = 0; i < client.npcCount; i++) {
+			if (client.npcIds[i] == index) {
+				return;
+			}
+		}
+		client.npcIds[client.npcCount++] = index;
+	}
+
+	/** Takes an index out of npcIds[], as the npc update does when an npc leaves. */
+	static void removeId(int index) {
+		int n = 0;
+		for (int i = 0; i < client.npcCount; i++) {
+			if (client.npcIds[i] != index) {
+				client.npcIds[n++] = client.npcIds[i];
+			}
+		}
+		client.npcCount = n;
+	}
+
+	/** The npc at this index leaving the list, as Client.getNpcPos reports it and then empties it. */
+	static void despawn(int index) {
+		ClientNpc gone = client.npcs[index];
+		manager.onNpcDespawned((int) gone.field1370.field1431, gone.field1370.field1455, false,
+			gone.field1157 >> 7, gone.field1158 >> 7, index);
+		client.npcs[index] = null;
+		removeId(index);
+	}
+
+	/** The real menu over these npcs - an Attack and an Examine row each - then shift-right-click. */
+	static boolean shiftClickOver(int... indexes) {
+		String[] options = new String[indexes.length * 2 + 1];
+		int[] npcs = new int[options.length];
+		options[0] = "Walk here";
+		npcs[0] = -1;
+		for (int i = 0; i < indexes.length; i++) {
+			options[1 + i * 2] = "Examine @yel@Goblin";
+			options[2 + i * 2] = "Attack @yel@Goblin@gr2@ (level-2)";
+			npcs[1 + i * 2] = indexes[i];
+			npcs[2 + i * 2] = indexes[i];
+		}
+		menuRows(options, npcs);
+		client.menuAction[1] = Client.WALK_HERE_ACTION;
+		for (int i = 0; i < indexes.length; i++) {
+			client.menuAction[1 + 1 + i * 2] = 1668;          // Examine
+		}
+		return (Boolean) call("buildSwapMenu", new Class<?>[0]);
+	}
+
+	/** Menu rows about npcs: each an npc op 1 row whose paramA is that npc's index. */
+	static void menuRows(String[] options, int[] indexes) {
+		int[] actions = new int[options.length];
+		java.util.Arrays.fill(actions, NPC_OP1);
+		menu(options, actions);
+		for (int i = 0; i < indexes.length; i++) {
+			client.menuParamA[1 + i] = indexes[i];
+			client.menuParamB[1 + i] = 0;
+			client.menuParamC[1 + i] = 0;
+		}
+	}
+
+	/** Tags this goblin through its own Tag row, the way a player does. */
+	static void tagOne(int index) {
+		shiftClickOver(index);
+		choose(row("Tag @yel@Goblin"));
+	}
+
+	/** Chooses a row of the settings menu, as the client does on a click. */
+	static void choose(int row) {
+		call("applySwapChoice", new Class<?>[] { int.class }, Integer.valueOf(row));
+	}
+
+	/** The row of the menu as it stands whose text is exactly this, or -1. */
+	static int row(String text) {
+		for (int i = 0; i < client.menuSize; i++) {
+			if (text.equals(client.menuOption[i])) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	/** How many rows of the menu as it stands read exactly this. */
+	static int count(String text) {
+		int n = 0;
+		for (int i = 0; i < client.menuSize; i++) {
+			if (text.equals(client.menuOption[i])) {
+				n++;
+			}
+		}
+		return n;
+	}
+
+	/** The npc index the client gives a settings menu target built from this row. */
+	static int rowNpcIndex(int row) {
+		return ((Integer) call("menuRowNpcIndex", new Class<?>[] { int.class }, Integer.valueOf(row))).intValue();
+	}
+
+	static Object call(String name, Class<?>[] types, Object... args) {
+		try {
+			java.lang.reflect.Method method = Client.class.getDeclaredMethod(name, types);
+			method.setAccessible(true);
+			return method.invoke(client, args);
+		} catch (Throwable error) {
+			throw new IllegalStateException("cannot call Client." + name + ": " + error);
+		}
 	}
 
 	static int chatLines() {

@@ -2925,6 +2925,18 @@ public final class PluginContext {
 	}
 
 	/**
+	 * WHICH npc a menu row is about, where {@link #getMenuNpcId} says what: its index in the
+	 * client's npc list, its FACE_ENTITY number - the one {@link #getActor} takes - or -1 for a row
+	 * about anything else. API level 22, for Npc indicators colouring the rows of one npc it was
+	 * asked to mark rather than of every npc with its name. The same number a settings menu
+	 * target carries as {@code npcIndex}.
+	 */
+	public int getMenuNpcIndex(int index) {
+		ClientNpc npc = this.menuNpc(index);
+		return npc == null ? -1 : this.client.menuParamA[index];
+	}
+
+	/**
 	 * Whom the npc a menu row is about is facing: {@link #FACING_YOU}, {@link
 	 * #FACING_ANOTHER_PLAYER}, {@link #FACING_AN_NPC} or {@link #FACING_NOBODY} - the last also for a
 	 * row that is not about an npc at all.

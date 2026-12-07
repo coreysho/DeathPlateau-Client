@@ -290,6 +290,7 @@ public class MyToolPlugin extends Plugin {
 | 19 | Animation Smoothing: `ctx.setInterpolatePlayerAnimations`, `setInterpolateNpcAnimations`, `setInterpolateObjectAnimations` and `setInterpolateWidgetAnimations`, each with an `is`: whether players, npcs, animated scenery and interface models are posed between the frames of their animations. Settings the model code reads; a plugin that turns one on turns it off when it stops. |
 | 20 | The Markers round: `ctx.getMenuTarget` (what a menu row is about, read in a `SettingsMenuOpening` handler - which is now also offered over bare ground), `ctx.getLocHull` (a loc's model outline as drawn), `Overlay.LAYER_MINIMAP` with `ctx.projectMinimap`, and `EntityHider` with `Plugin.setEntityHider` (players, npcs, pets and projectiles neither drawn, by either renderer, nor clickable; on this screen only). The same round also added `ctx.getRunEnergy` (Item stats), `ctx.getNpcsFacingYou`, `ctx.getMenuNpcId` and `ctx.getMenuNpcFacing` (Random events), and `ctx.setWorldMapLayer` / `ctx.clearWorldMapLayer` with `WorldMapPoint` (World map). |
 | 21 | The status round: `ctx.getStatusOrb` with the `ORB_*` constants (where an orb's ball is, null with the orbs off) and `ctx.getSpecialAttackEnergy` (varp 300, 0 to 1000); `ctx.getSidebarInvBounds` and `ctx.getOwnHitsplats` (Status bars); and an npc or a player named by its FACE_ENTITY number (an npc's index, a player's slot plus 32768) so a plugin can follow one from tick to tick - `ctx.getLocalEntity`, `ctx.getInteracting` (whom an actor faces, which for you is what you are interacting with), `ctx.getActor` (with a player's last health bar), `ctx.getEntitiesFacingYou` and `ctx.isInCombat` (its health bar is up) - and `OverlayGraphics.covers`, for a hover test that still works after the player drags the overlay. |
+| 22 | Npc indicators' single-npc tag - *which* npc, where the API so far said *what*: `SettingsMenuOpening.Target.npcIndex` (the npc a settings menu target is about, by the same FACE_ENTITY number level 21 uses, or -1; two npcs of the same name under the cursor are now two targets, so a plugin wanting one row per name skips the repeats), `NpcDespawned.npcIndex` (which npc left, so a plugin keeping its number forgets it as the slot frees), and `ctx.getMenuNpcIndex` (the same number for a row of the ordinary menu). |
 
 Note what did **not** move the level: Alt-drag arrived between 1 and 2 and a plugin calls nothing
 for it - overlays became movable underneath them. A level only goes up when there is something new
@@ -644,16 +645,34 @@ Fourteen settings, plus the two ways of filling the list.
 | Notify | When one you named appears |
 | Respawn | When a killed npc comes back, on the tile it comes back to - for marked npcs or every npc |
 
-**Two ways to add one, and they are the same store.** Typing the list is the escape hatch;
-shift-right-click is the path. A `Tag` row appears on the settings menu over any npc, and choosing
-it writes the same comma-separated setting the config box holds — through the plugin's own
-`PluginConfig`, so a tag survives a restart rather than living in a field. A second store keyed
-differently would be two things to keep in step.
+**Shift-right-click any npc for RuneLite's two rows, `Tag` above `Tag-All`.**
+
+- **Tag** marks *that* npc and no other — one goblin out of six. It lasts while the npc is in
+  view: it goes when the npc leaves (walks off, dies, or you walk away), when you log out or
+  change worlds, and when the plugin is turned off. The goblin that respawns is a new one and is
+  not marked. It is not saved. Choosing it again on a tagged npc reads `Un-tag`.
+- **Tag-All** marks every npc with that name, and reads `Un-tag-All` once the name is on the list.
+  It writes the same comma-separated setting the config box holds — through the plugin's own
+  `PluginConfig`, so it survives a restart rather than living in a field. Typing the list is the
+  escape hatch; this is the path, and a second store keyed differently would be two things to
+  keep in step.
+
+The two are independent: a goblin marked by its name offers `Tag` for itself and `Un-tag-All`
+for the name, and taking either away leaves the other. A single-tagged npc is drawn exactly as a
+listed one — tiles, name, menu colour — in its name's own colour if the name is listed with one,
+and in the marker colour otherwise.
+
+**Why single tags are by index and not saved.** The npc's index (its FACE_ENTITY number) is the
+only thing that tells one goblin from another — `Actor`'s npc id is the config every goblin
+shares — and indices are handed out again: when an npc leaves, the next to arrive may be given
+its number. So a tag is dropped as the npc leaves the client's list (`NpcDespawned.npcIndex`) and
+checked once a tick and on use; an empty slot or a different npc id there and it is gone, so a
+stale tag can never mark a stranger. RuneLite keeps a tag across a respawn; here a tag is one npc.
 
 **Matching is substring; tagging is exact.** `goblin` finds a Goblin and a Goblin Guard, because
 the alternative reads as "nothing happened" the first time someone guesses a name slightly wrong.
-But `Untag Goblin` must not take `Goblin Guard` with it, and a Goblin Guard merely *matched* by
-`Goblin` must still offer to **Tag** rather than to Untag — or the menu would offer to remove
+But `Un-tag-All Goblin` must not take `Goblin Guard` with it, and a Goblin Guard merely *matched* by
+`Goblin` must still offer **Tag-All** rather than Un-tag-All — or the menu would offer to remove
 something it never added. Those are two different questions about the same list and the plugin
 answers them with two different methods on purpose.
 
@@ -1334,7 +1353,7 @@ are small enough that a jar of their own would be more ceremony than code:
 | Idle notifier | no | Says when you stop gaining experience, optionally in one skill only, once or repeating. |
 | Mouse highlight | no | What a left click would do, next to the cursor - its colour, size, outline and box, and it stands aside for a menu. |
 | Tile indicators | no | Outlines and optionally fills the cursor's tile, your own, and the one the server has you on, at a thickness you choose. |
-| Npc indicators | no | Marks the npcs you name - tiles, name tags, a colour per name, their menu options - and shift-right-click to tag one. A countdown on the tile a killed npc respawns on, for marked npcs or every npc. |
+| Npc indicators | no | Marks the npcs you name - tiles, name tags, a colour per name, their menu options. Shift-right-click an npc: **Tag** marks just that one until it leaves, **Tag-All** marks every npc with its name. A countdown on the tile a killed npc respawns on, for marked npcs or every npc. |
 | Timers | no | Countdown boxes for potions, spells, freezes and cooldowns running on you. |
 | Boss timers | no | A countdown box to a boss's return, after you see it die. |
 | Screenshot | no | RuneLite's: saves a picture on level ups, quests, caskets and Barrows chests, pets, boss kills, valuable drops, deaths, PvP kills, duels won, collection log entries and a hotkey, into `screenshots/<name>/<folder>/`. |

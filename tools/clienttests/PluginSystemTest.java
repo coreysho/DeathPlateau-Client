@@ -560,6 +560,28 @@ public class PluginSystemTest {
 				+ messages(client) + ")");
 		plugin.announce = true;
 
+		// TWO GUARDS, ONE ROW. Since API 22 two npcs of the same name under the cursor are two
+		// targets, told apart by npcIndex - and a swap is about the name, so the second Guard's
+		// "Left-click Attack" would be the first one's again.
+		jagex2.client.MenuSwaps.clear();
+		java.util.List<jagex2.client.plugin.event.SettingsMenuOpening.Target> guards =
+			new ArrayList<jagex2.client.plugin.event.SettingsMenuOpening.Target>();
+		guards.add(new jagex2.client.plugin.event.SettingsMenuOpening.Target("yel", "Guard", "Attack", 3));
+		guards.add(new jagex2.client.plugin.event.SettingsMenuOpening.Target("yel", "Guard", "Attack", 7));
+		guards.add(new jagex2.client.plugin.event.SettingsMenuOpening.Target("yel", "Guard", "Pickpocket", 7));
+		opening = new jagex2.client.plugin.event.SettingsMenuOpening(guards, false, 32);
+		plugin.onSettingsMenuOpening(opening);
+		int attackRows = 0;
+		int pickpocketRows = 0;
+		for (int i = 0; i < opening.getRows().size(); i++) {
+			String label = opening.getRows().get(i).label;
+			attackRows += label.equals("Left-click Attack @yel@Guard") ? 1 : 0;
+			pickpocketRows += label.equals("Left-click Pickpocket @yel@Guard") ? 1 : 0;
+		}
+		check(attackRows == 1,
+			"two Guards under the cursor offer one Left-click Attack row, not one each (" + attackRows + ")");
+		check(pickpocketRows == 1, "...and the second Guard's other option still gets its own");
+
 		jagex2.client.MenuSwaps.clear();
 		base.shutDown();
 	}

@@ -27,11 +27,25 @@ public final class NpcDespawned {
 	/** Its south-west tile when it went, scene-local, the same tile as Actor.sceneTileZ. */
 	public final int sceneTileZ;
 
+	/**
+	 * Which npc went: its index in the client's npc list, its FACE_ENTITY number, the one
+	 * {@code ctx.getActor} takes - or -1 when the client did not say. API level 22.
+	 *
+	 * The index is free from this moment, and the next npc to arrive may be given it. A plugin
+	 * that kept this number for the npc that went forgets it here (Npc indicators' "Tag").
+	 */
+	public final int npcIndex;
+
 	public NpcDespawned(int npcId, String name, boolean dead, int sceneTileX, int sceneTileZ) {
+		this(npcId, name, dead, sceneTileX, sceneTileZ, -1);
+	}
+
+	public NpcDespawned(int npcId, String name, boolean dead, int sceneTileX, int sceneTileZ, int npcIndex) {
 		this.npcId = npcId;
 		this.name = name == null ? "" : name;
 		this.dead = dead;
 		this.sceneTileX = sceneTileX;
 		this.sceneTileZ = sceneTileZ;
+		this.npcIndex = npcIndex;
 	}
 }

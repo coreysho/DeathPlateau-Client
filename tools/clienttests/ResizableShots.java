@@ -2,7 +2,8 @@
 // a BufferedImage and the mouse and keys are handed to the client's own listeners, so everything from
 // the AWT event to the pixels on screen is the client's code. See run_resizableshots.py and, for the
 // "doll" mode (474's Equipment Stats window, weapon by weapon), run_dollshots.py, and the
-// "swaps" mode (the F10 left-click swaps panel with a list too long to fit), run_swapshots.py.
+// "swaps" mode (the F10 left-click swaps panel with a list too long to fit), run_swapshots.py, and the
+// "npctag" mode (Npc indicators' Tag and Tag-All on a real npc), run_npctagshots.py.
 //
 // The same class runs against an older client jar too (everything version-specific is reflection),
 // which is how the fixed screen is compared with the client from before resizable mode existed.
@@ -743,6 +744,10 @@ public class ResizableShots extends Client {
 			swaps(prefix);
 			return;
 		}
+		if (mode.equals("npctag")) {
+			npcTag(prefix);
+			return;
+		}
 		if (mode.equals("worldmap")) {
 			worldmap(prefix);
 			return;
@@ -928,6 +933,328 @@ public class ResizableShots extends Client {
 		say("done");
 		log.close();
 		System.exit(0);
+	}
+
+	// ------------------------------------------------------------------------------ npctag
+
+	/**
+	 * NPC INDICATORS' TAG AND TAG-ALL, on real npcs the server sent. Run where two npcs share a name
+	 * (-Dshots.tele, a cow field): the scene is swept with the mouse for two of them, each is
+	 * shift-right-clicked through the client's own showContextMenu, and the rows are chosen by a
+	 * click on where the menu drew them. What is checked is what the plugin holds afterwards - which
+	 * npc index is tagged, what the names setting says - and a frame after each step is the picture.
+	 *
+	 * Then the npc leaves: a teleport away empties the client's npc list, and a teleport back brings
+	 * the same cows in again - with the same indices, the server's own npc numbers - and none of them
+	 * may come back marked.
+	 */
+	static void npcTag(String prefix) throws Exception {
+		command("::setvar tutorial 1000");
+		waitFrames(20);
+		if (!enablePlugin("npc-indicators")) {
+			say("FAIL there is no Npc indicators plugin to turn on");
+			finish(1);
+		}
+		waitFrames(10);
+		Object plugin = pluginOf("npc-indicators");
+		int fails = 0;
+		// AN EMPTY LIST TO START FROM. The plugin's settings live in the home this runner keeps
+		// between runs, so the last run's Tag-All would otherwise still be listed.
+		Method save = plugin.getClass().getDeclaredMethod("saveNames", String.class);
+		save.setAccessible(true);
+		save.invoke(plugin, "");
+
+		// THE SWEEP. Every point of the viewport on a 12-pixel grid, hovered, and the npc rows of the
+		// menu the client builds under it read off with the index each acts on.
+		java.util.Map<Integer, int[]> alone = new java.util.HashMap<Integer, int[]>();
+		java.util.Map<Integer, String> names = new java.util.HashMap<Integer, String>();
+		int vx = ((Number) layoutField("vpScreenX")).intValue();
+		int vy = ((Number) layoutField("vpScreenY")).intValue();
+		int vw = ((Number) layoutField("vpW")).intValue();
+		int vh = ((Number) layoutField("vpH")).intValue();
+		int[] pair = null;
+		for (int y = vy + 12; y < vy + vh - 12 && pair == null; y += 12) {
+			for (int x = vx + 12; x < vx + vw - 12 && pair == null; x += 12) {
+				hover(x, y);
+				waitFrames(2);
+				java.util.Set<Integer> here = new java.util.HashSet<Integer>();
+				String name = null;
+				synchronized (LOCK) {
+					int size = geti("menuSize");
+					String[] opts = (String[]) get("menuOption");
+					for (int r = 1; r < size; r++) {
+						int index = ((Number) call("menuRowNpcIndex", Integer.valueOf(r))).intValue();
+						if (index >= 0) {
+							here.add(Integer.valueOf(index));
+							name = MenuSwaps.parseTarget(opts[r], MenuSwaps.tagAt(opts[r]));
+						}
+					}
+				}
+				if (here.size() != 1) {
+					continue;
+				}
+				Integer index = here.iterator().next();
+				if (!alone.containsKey(index)) {
+					alone.put(index, new int[] { x, y });
+					names.put(index, name);
+				}
+				for (Integer other : alone.keySet()) {
+					if (!other.equals(index) && name.equals(names.get(other))) {
+						pair = new int[] { other.intValue(), index.intValue() };
+					}
+				}
+			}
+		}
+		hover(-1, -1);
+		if (pair == null) {
+			say("FAIL no two npcs of one name were found alone under the cursor (" + names + ")");
+			finish(1);
+		}
+		final int a = pair[0];
+		final int b = pair[1];
+		String name = names.get(Integer.valueOf(a));
+		say("ok   two npcs called " + name + ", indices " + a + " and " + b);
+
+		// ---- TAG: shift-right-click the first, and choose Tag.
+		List<String> rows = shiftRightClick(alone, a);
+		say("     the settings menu reads " + rows);
+		int tagAt = rows.indexOf("Tag " + name);
+		int allAt = rows.indexOf("Tag-All " + name);
+		if (tagAt >= 0 && allAt > tagAt) {
+			say("ok   Tag and Tag-All are offered, Tag above Tag-All");
+		} else {
+			say("FAIL the menu does not offer Tag above Tag-All for " + name);
+			fails++;
+		}
+		shot(prefix + "_menu");
+		chooseRow("Tag " + name);
+		waitFrames(10);
+		if (tagged(plugin, a) && !tagged(plugin, b) && "".equals(namesSetting(plugin))) {
+			say("ok   Tag marked " + name + " " + a + " and not " + name + " " + b + ", and listed no name");
+		} else {
+			say("FAIL Tag: " + a + " tagged=" + tagged(plugin, a) + ", " + b + " tagged=" + tagged(plugin, b)
+				+ ", names='" + namesSetting(plugin) + "'");
+			fails++;
+		}
+		shot(prefix + "_tagged_one");
+
+		// ---- TAG-ALL on the other: every npc of the name, written to the setting.
+		rows = shiftRightClick(alone, b);
+		say("     over the other one the menu reads " + rows);
+		if (rows.indexOf("Tag " + name) >= 0 && rows.indexOf("Un-tag " + name) < 0) {
+			say("ok   the untagged one still offers Tag");
+		} else {
+			say("FAIL the untagged one does not offer Tag");
+			fails++;
+		}
+		chooseRow("Tag-All " + name);
+		waitFrames(10);
+		if (name.equalsIgnoreCase(namesSetting(plugin)) && tagged(plugin, a)) {
+			say("ok   Tag-All listed '" + namesSetting(plugin) + "', and the single tag is still there");
+		} else {
+			say("FAIL Tag-All left names='" + namesSetting(plugin) + "'");
+			fails++;
+		}
+		shot(prefix + "_tagged_all");
+
+		// ---- UN-TAG-ALL leaves the single tag.
+		rows = shiftRightClick(alone, a);
+		say("     over the tagged one the menu reads " + rows);
+		if (rows.indexOf("Un-tag " + name) >= 0 && rows.indexOf("Un-tag-All " + name) >= 0) {
+			say("ok   the tagged one offers Un-tag and Un-tag-All");
+		} else {
+			say("FAIL the tagged one does not offer Un-tag and Un-tag-All");
+			fails++;
+		}
+		chooseRow("Un-tag-All " + name);
+		waitFrames(10);
+		if ("".equals(namesSetting(plugin)) && tagged(plugin, a) && !tagged(plugin, b)) {
+			say("ok   Un-tag-All took the name off and left the one tag");
+		} else {
+			say("FAIL Un-tag-All: names='" + namesSetting(plugin) + "', " + a + " tagged=" + tagged(plugin, a));
+			fails++;
+		}
+		shot(prefix + "_after_untag_all");
+
+		// ---- IT LEAVES, AND COMES BACK UNMARKED.
+		String here = System.getProperty("shots.tele", "0,50,50,22,22");
+		command("::tele " + System.getProperty("shots.away", "0,50,50,22,22"));
+		waitFrames(100);
+		waitFor("the scene", 30000, () -> geti("sceneState") == 2);
+		waitFrames(30);
+		if (!tagged(plugin, a)) {
+			say("ok   walking away from it took the tag off");
+		} else {
+			say("FAIL the tag survived its npc leaving the client's list");
+			fails++;
+		}
+		command("::tele " + here);
+		waitFrames(100);
+		waitFor("the scene", 30000, () -> geti("sceneState") == 2);
+		waitFrames(30);
+		boolean back = false;
+		synchronized (LOCK) {
+			int count = geti("npcCount");
+			int[] ids = (int[]) get("npcIds");
+			for (int i = 0; i < count; i++) {
+				back |= ids[i] == a;
+			}
+		}
+		if (!tagged(plugin, a)) {
+			say("ok   back again" + (back ? ", with index " + a + " in the scene once more," : "")
+				+ " and nothing is marked");
+		} else {
+			say("FAIL coming back, index " + a + " is marked again");
+			fails++;
+		}
+		shot(prefix + "_back");
+		say(fails == 0 ? "ALL PASS" : fails + " FAILED");
+		finish(fails == 0 ? 0 : 1);
+	}
+
+	static void finish(int code) {
+		say("done");
+		log.close();
+		System.exit(code);
+	}
+
+	/**
+	 * Where this npc is ALONE under the cursor now, searched outwards from where it was last seen.
+	 * Npcs wander, and a cow found by the sweep a minute ago has usually moved on: aiming at the
+	 * old point right-clicks the grass.
+	 */
+	static int[] locate(java.util.Map<Integer, int[]> seen, int index) throws Exception {
+		int[] last = seen.get(Integer.valueOf(index));
+		int vx = ((Number) layoutField("vpScreenX")).intValue();
+		int vy = ((Number) layoutField("vpScreenY")).intValue();
+		int vw = ((Number) layoutField("vpW")).intValue();
+		int vh = ((Number) layoutField("vpH")).intValue();
+		for (int r = 0; r <= 240; r += 6) {
+			for (int dy = -r; dy <= r; dy += 6) {
+				for (int dx = -r; dx <= r; dx += 6) {
+					if (Math.max(Math.abs(dx), Math.abs(dy)) != r) {
+						continue;                       // the ring at this radius only
+					}
+					int x = last[0] + dx;
+					int y = last[1] + dy;
+					if (x < vx + 4 || y < vy + 4 || x > vx + vw - 4 || y > vy + vh - 4) {
+						continue;
+					}
+					hover(x, y);
+					waitFrames(2);
+					if (onlyNpcUnderCursor() == index) {
+						int[] at = new int[] { x, y };
+						seen.put(Integer.valueOf(index), at);
+						return at;
+					}
+				}
+			}
+		}
+		say("     (npc " + index + " was not found again near where it was; aiming at the old point)");
+		return last;
+	}
+
+	/** The one npc index the menu under the cursor is about, or -1 for none or several. */
+	static int onlyNpcUnderCursor() {
+		int found = -1;
+		synchronized (LOCK) {
+			int size = geti("menuSize");
+			for (int r = 1; r < size; r++) {
+				int index = ((Number) call("menuRowNpcIndex", Integer.valueOf(r))).intValue();
+				if (index >= 0) {
+					if (found >= 0 && found != index) {
+						return -1;
+					}
+					found = index;
+				}
+			}
+		}
+		return found;
+	}
+
+	/** Shift held, a right-click on this npc, and the rows of the menu that opened, top first. */
+	static List<String> shiftRightClick(java.util.Map<Integer, int[]> seen, int index) throws Exception {
+		clearOverlays();
+		int[] at = locate(seen, index);
+		int[] keys = (int[]) get("actionKey");
+		keys[6] = 1;                                     // GameShell.KEY_SHIFT
+		try {
+			click(at[0], at[1], true);
+			waitFrames(5);
+		} finally {
+			keys[6] = 0;
+		}
+		return menu();
+	}
+
+	/** A left click on the row of the open menu that reads exactly this (tags stripped). */
+	static void chooseRow(String text) throws Exception {
+		int row = -1;
+		int x;
+		int y;
+		synchronized (LOCK) {
+			String[] opts = (String[]) get("menuOption");
+			int size = geti("menuSize");
+			for (int i = 0; i < size; i++) {
+				if (opts[i].replaceAll("@...@", "").equals(text)) {
+					row = i;
+				}
+			}
+			if (row < 0) {
+				say("FAIL no row '" + text + "' in " + menu());
+				return;
+			}
+			// Client.menuRowIndex's inverse: visual position p of row index r.
+			int p = size - 1 - row - geti("menuScroll");
+			int baseline = ((Number) call("menuRowY", Integer.valueOf(p))).intValue();
+			x = geti("menuX") + ((Number) layoutField("vpX")).intValue() + 20;
+			y = baseline - 5 + ((Number) layoutField("vpY")).intValue();
+		}
+		// AGAIN UNTIL THE MENU SHUTS. On a loaded machine a press can be lost between frames (the
+		// first run of this mode photographed the menu still open with the Tag row lit under the
+		// pointer); a choice that landed closes the menu, so its staying open is the sign to retry.
+		for (int attempt = 0; attempt < 5; attempt++) {
+			click(x, y, false);
+			waitFrames(5);
+			if (!((Boolean) get("menuVisible")).booleanValue()) {
+				return;
+			}
+			say("     (the click on '" + text + "' did not land; again)");
+		}
+		say("FAIL the menu would not take a click on '" + text + "'");
+	}
+
+	/** A built-in plugin's instance, out of the manager the client is running. */
+	static Object pluginOf(String key) throws Exception {
+		Object manager = clientField("plugins");
+		java.util.List<?> entries =
+			(java.util.List<?>) manager.getClass().getMethod("getPlugins").invoke(manager);
+		for (Object entry : entries) {
+			if (key.equals(entry.getClass().getField("key").get(entry))) {
+				Field f = entry.getClass().getDeclaredField("plugin");
+				f.setAccessible(true);
+				return f.get(entry);
+			}
+		}
+		return null;
+	}
+
+	static boolean tagged(Object plugin, int index) {
+		try {
+			Method m = plugin.getClass().getDeclaredMethod("isTagged", int.class);
+			m.setAccessible(true);
+			return ((Boolean) m.invoke(plugin, Integer.valueOf(index))).booleanValue();
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	static String namesSetting(Object plugin) {
+		try {
+			return String.valueOf(plugin.getClass().getField("names").get(plugin)).trim();
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
 	}
 
 	/** Turns a plugin on through the manager the client is already running. */

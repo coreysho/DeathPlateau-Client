@@ -310,6 +310,19 @@ package jagex2.client.plugin;
  *         {@code ctx.isInCombat}; and {@code OverlayGraphics.covers}, a hover test that still works
  *         after the overlay is dragged.</li>
  *     </ul></dd>
+ * <dt>22</dt><dd>Npc indicators' single-npc tag - WHICH npc, where the API so far said what:
+ *     <ul>
+ *     <li>{@code SettingsMenuOpening.Target.npcIndex}: the npc a settings menu target is about, by
+ *         the same FACE_ENTITY number level 21 named actors with, or -1 for a target that is not
+ *         an npc. Two npcs of the same name under the cursor are now two targets rather than one,
+ *         told apart by it; a plugin wanting one row per name skips the repeats, as the built-in
+ *         ones do.</li>
+ *     <li>{@code NpcDespawned.npcIndex}: which npc left the list, so a plugin keeping that number
+ *         forgets it the moment it is free to be given to another.</li>
+ *     <li>{@code ctx.getMenuNpcIndex}: the same number for a row of the ordinary menu, beside
+ *         level 20's {@code getMenuNpcId}.</li>
+ *     </ul>
+ *     Reads, as everything here is: a number names an npc and does nothing to it.</dd>
  * </dl>
  */
 public final class PluginApi {
@@ -318,7 +331,7 @@ public final class PluginApi {
 	 * The highest API level this client provides. Compared against
 	 * {@link PluginDescriptor#apiLevel()} before a plugin is constructed.
 	 */
-	public static final int LEVEL = 21;
+	public static final int LEVEL = 22;
 
 	private PluginApi() {
 	}

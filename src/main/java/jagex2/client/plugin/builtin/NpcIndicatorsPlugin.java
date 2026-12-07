@@ -1,6 +1,10 @@
 package jagex2.client.plugin.builtin;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 
 import jagex2.client.plugin.Actor;
 import jagex2.client.plugin.ConfigItem;
@@ -10,6 +14,7 @@ import jagex2.client.plugin.Plugin;
 import jagex2.client.plugin.PluginConfig;
 import jagex2.client.plugin.PluginDescriptor;
 import jagex2.client.plugin.Subscribe;
+import jagex2.client.plugin.event.GameStateChanged;
 import jagex2.client.plugin.event.GameTick;
 import jagex2.client.plugin.event.MenuBuilt;
 import jagex2.client.plugin.event.NpcDespawned;
@@ -29,11 +34,17 @@ import jagex2.client.MenuSwaps;
  * name slightly wrong, and a highlight that silently does nothing is worse than one that catches
  * a little too much.
  *
- * ADDING AND REMOVING IS ALSO SHIFT-RIGHT-CLICK, which is how a player will actually do it: a
- * "Tag" row on the settings menu over any npc. Typing a list is the escape hatch, not the path.
- * The row writes the same comma-separated setting the box holds, so the two are one thing seen
- * two ways rather than two stores to keep in step - and tagging is an EXACT term while matching
- * is a substring, so untagging "Goblin" cannot take "Goblin Guard" with it.
+ * ADDING AND REMOVING IS ALSO SHIFT-RIGHT-CLICK, which is how a player will actually do it, with
+ * RuneLite's two rows on the settings menu over any npc:
+ *
+ *   "Tag"     marks THAT npc and no other - one goblin of six. Kept by the npc's index, in memory
+ *             only, and dropped the moment that npc leaves (see the single tags section).
+ *   "Tag-All" marks every npc of that name. It writes the same comma-separated setting the box
+ *             holds, so the two are one thing seen two ways rather than two stores to keep in
+ *             step - and it is an EXACT term while matching is a substring, so "Un-tag-All
+ *             Goblin" cannot take "Goblin Guard" with it.
+ *
+ * Typing a list is the escape hatch, not the path.
  *
  * A TERM MAY CARRY ITS OWN COLOUR, written "Goblin=FF0000". Three monsters marked in the same
  * green tell you which three are interesting and nothing else, which is the same argument the
@@ -49,11 +60,20 @@ import jagex2.client.MenuSwaps;
  */
 @PluginDescriptor(
 	name = "Npc indicators",
-	description = "Marks the npcs you name, by tile and by name tag",
+	description = "Marks the npcs you name or tag, by tile and by name tag",
 	key = "npc-indicators",
-	apiLevel = 6
+	apiLevel = 22
 )
 public final class NpcIndicatorsPlugin extends Plugin {
+
+	/**
+	 * The settings menu's words, RuneLite's own (npchighlight/NpcIndicatorsPlugin): one npc, and
+	 * every npc of the name. Constants, so the rows and the test agree.
+	 */
+	static final String TAG = "Tag";
+	static final String UNTAG = "Un-tag";
+	static final String TAG_ALL = "Tag-All";
+	static final String UNTAG_ALL = "Un-tag-All";
 
 	/** The two values {@link #tagPosition} takes. Constants, so the choices and the test agree. */
 	static final String ABOVE = "Above";
@@ -198,6 +218,7 @@ public final class NpcIndicatorsPlugin extends Plugin {
 		if (this.respawns != null) {
 			this.respawns.clear();
 		}
+		this.tagged.clear();
 	}
 
 	private void draw(OverlayGraphics g) {
@@ -211,29 +232,64 @@ public final class NpcIndicatorsPlugin extends Plugin {
 		int width = borderFor(this.borderWidth);
 		boolean everyTile = everyTile(this.tileStyle);
 		int drawn = 0;
+		// THE ONES TAGGED ONE AT A TIME FIRST. A player picked each by hand, so the cap - which
+		// keeps the nearest of a crowd a short term matched - should not be what hides one. In
+		// its term's colour when its name is listed as well, the plugin's otherwise, and marked
+		// exactly as a listed one is.
+		List<Actor> singles = new ArrayList<Actor>();
+		for (Map.Entry<Integer, Integer> tag : this.tagged.entrySet()) {
+			Actor npc = this.taggedActor(tag.getKey().intValue(), tag.getValue().intValue());
+			if (npc == null || drawn >= cap) {
+				continue;
+			}
+			int own = termColour(npc.name, this.names, fallback);
+			singles.add(npc);
+			drawn++;
+			this.mark(g, npc, own == 0 ? fallback : own, everyTile, width);
+		}
 		for (int i = 0; i < npcs.size() && drawn < cap; i++) {
 			Actor npc = npcs.get(i);
-			if (!matches(npc.name, this.names)) {
+			if (!matches(npc.name, this.names) || drawnAlready(singles, npc)) {
 				continue;
 			}
 			int colour = termColour(npc.name, this.names, fallback);
 			drawn++;
-			if (this.tile) {
-				// Every tile it occupies by default, not just the one it is anchored to: a 3x3
-				// boss outlined on its south-west tile looks like a mis-aimed marker rather than
-				// a boss. The anchor alone is offered for anyone who wants the quieter mark.
-				int span = everyTile ? npc.size : 1;
-				for (int dx = 0; dx < span; dx++) {
-					for (int dz = 0; dz < span; dz++) {
-						TileIndicatorsPlugin.outlineTile(this.ctx, g,
-							npc.sceneTileX + dx, npc.sceneTileZ + dz, colour, width);
-					}
+			this.mark(g, npc, colour, everyTile, width);
+		}
+	}
+
+	/** One npc's marks: its tiles and its name tag, whichever the player has on. */
+	private void mark(OverlayGraphics g, Actor npc, int colour, boolean everyTile, int width) {
+		if (this.tile) {
+			// Every tile it occupies by default, not just the one it is anchored to: a 3x3
+			// boss outlined on its south-west tile looks like a mis-aimed marker rather than
+			// a boss. The anchor alone is offered for anyone who wants the quieter mark.
+			int span = everyTile ? npc.size : 1;
+			for (int dx = 0; dx < span; dx++) {
+				for (int dz = 0; dz < span; dz++) {
+					TileIndicatorsPlugin.outlineTile(this.ctx, g,
+						npc.sceneTileX + dx, npc.sceneTileZ + dz, colour, width);
 				}
 			}
-			if (this.tag) {
-				this.drawTag(g, npc, colour);
+		}
+		if (this.tag) {
+			this.drawTag(g, npc, colour);
+		}
+	}
+
+	/**
+	 * Whether this npc from getNpcs was already marked as a single tag this frame. Actor carries
+	 * no index, so it is the same npc when it is the same config at the same fine position - and
+	 * two that share both would be drawn on top of each other in the same colour anyway.
+	 */
+	static boolean drawnAlready(List<Actor> singles, Actor npc) {
+		for (int i = 0; i < singles.size(); i++) {
+			Actor single = singles.get(i);
+			if (single.npcId == npc.npcId && single.sceneX == npc.sceneX && single.sceneZ == npc.sceneZ) {
+				return true;
 			}
 		}
+		return false;
 	}
 
 	private void drawTag(OverlayGraphics g, Actor npc, int colour) {
@@ -273,10 +329,19 @@ public final class NpcIndicatorsPlugin extends Plugin {
 		int fallback = PluginConfig.parseColour(this.colour);
 		for (int i = 1; i < event.size; i++) {
 			String name = menuNpcName(this.ctx.getMenuOption(i));
-			if (name.length() == 0 || !matches(name, this.names)) {
+			if (name.length() == 0) {
 				continue;
 			}
-			this.ctx.setMenuColour(i, termColour(name, this.names, fallback));
+			int colour = termColour(name, this.names, fallback);
+			// A single tag colours the rows of THAT npc: the row's index, not its name. Asked only
+			// when something is tagged, because this runs every frame the cursor is over anything.
+			if (colour == 0 && !this.tagged.isEmpty() && this.isTagged(this.ctx.getMenuNpcIndex(i))) {
+				colour = fallback;
+			}
+			if (colour == 0) {
+				continue;
+			}
+			this.ctx.setMenuColour(i, colour);
 		}
 	}
 
@@ -298,33 +363,68 @@ public final class NpcIndicatorsPlugin extends Plugin {
 	// ------------------------------------------------------------------ tagging, on shift-right
 
 	/**
-	 * A "Tag" row on the settings menu over any npc, which is how a player will actually add one.
+	 * RuneLite's two rows on the settings menu over any npc, which is how a player will actually
+	 * add one: "Tag" for the npc under the cursor, "Tag-All" for every npc of its name.
 	 *
-	 * Writes the same comma-separated setting the config box holds - see saveNames - so the menu
-	 * and the box are one thing seen two ways. Untagging matches the term EXACTLY: a substring
-	 * rule would let "Untag Goblin" quietly take "Goblin Guard" with it.
+	 * IN RUNELITE'S ORDER, Tag above Tag-All. Rows go in bottom-upwards, so Tag-All is added
+	 * first. Tag-All once per name and Tag once per npc: two goblins under the cursor offer a
+	 * Tag each and one Tag-All, since tagging all of them twice is the same thing.
+	 *
+	 * Tag-All writes the same comma-separated setting the config box holds - see saveNames - so
+	 * the menu and the box are one thing seen two ways. It matches the term EXACTLY: a substring
+	 * rule would let "Un-tag-All Goblin" quietly take "Goblin Guard" with it.
+	 *
+	 * The two are independent, as in RuneLite: an npc marked by its name offers "Tag" for itself
+	 * and "Un-tag-All" for the name, and taking either away leaves the other.
 	 */
 	@Subscribe
 	public void onSettingsMenuOpening(SettingsMenuOpening event) {
+		// Stale tags out first, so a row never offers to Un-tag an npc that has been replaced.
+		this.pruneTags();
 		for (int i = 0; i < event.getTargets().size(); i++) {
 			final SettingsMenuOpening.Target target = event.getTargets().get(i);
 			// "yel" is the client's kind tag for an npc. Not the word "npc": Target.kind carries
 			// the tag the menu row was written with.
-			if (!"yel".equals(target.kind) || this.seenBefore(event, i)) {
+			if (!"yel".equals(target.kind)) {
 				continue;
 			}
 			final String name = target.name;
-			boolean tagged = hasTerm(this.names, name);
-			event.addRow((tagged ? "Untag @yel@" : "Tag @yel@") + name, new Runnable() {
+			if (!this.seenBefore(event, i)) {
+				boolean all = hasTerm(this.names, name);
+				event.addRow((all ? UNTAG_ALL : TAG_ALL) + " @yel@" + name, new Runnable() {
 
-				public void run() {
-					NpcIndicatorsPlugin.this.toggleTag(name);
-				}
-			});
+					public void run() {
+						NpcIndicatorsPlugin.this.toggleTag(name);
+					}
+				});
+			}
+			// -1 is a target the client could not tie to one npc: it gets Tag-All and no Tag.
+			final int index = target.npcIndex;
+			if (index >= 0 && !this.seenNpcBefore(event, i)) {
+				boolean one = this.isTagged(index);
+				event.addRow((one ? UNTAG : TAG) + " @yel@" + name, new Runnable() {
+
+					public void run() {
+						NpcIndicatorsPlugin.this.toggleOne(index, name);
+					}
+				});
+			}
 		}
 	}
 
-	/** Whether an earlier target in the list is the same npc, so it already has its row. */
+	/** Whether an earlier target in the list is this same npc - its index - so it has its Tag row. */
+	private boolean seenNpcBefore(SettingsMenuOpening event, int index) {
+		SettingsMenuOpening.Target target = event.getTargets().get(index);
+		for (int j = 0; j < index; j++) {
+			SettingsMenuOpening.Target other = event.getTargets().get(j);
+			if ("yel".equals(other.kind) && other.npcIndex == target.npcIndex) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Whether an earlier target in the list has the same name, so it already has its Tag-All row. */
 	private boolean seenBefore(SettingsMenuOpening event, int index) {
 		SettingsMenuOpening.Target target = event.getTargets().get(index);
 		for (int j = 0; j < index; j++) {
@@ -365,6 +465,96 @@ public final class NpcIndicatorsPlugin extends Plugin {
 				return;
 			}
 		}
+	}
+
+	// ------------------------------------------------------------------ single tags
+
+	/**
+	 * The npcs tagged one at a time: index -> the npc id it had when tagged.
+	 *
+	 * BY INDEX, which is the only thing that tells one goblin from another: Actor's npc id is the
+	 * config every goblin shares. The index is the npc's FACE_ENTITY number (getActor takes it).
+	 *
+	 * IN MEMORY, NOT SAVED. An index means nothing after a logout or on another world - the
+	 * server hands them out afresh - so these go on any change of game state, and when the plugin
+	 * stops. RuneLite keeps its npcTags the same way.
+	 *
+	 * AND NEVER STALE. An index is reused: when the npc leaves the client's list, the next npc to
+	 * arrive may be given it. So a tag goes the moment its npc leaves (onNpcDespawned, which the
+	 * client posts as it empties the slot) and is checked once a tick and on every use - the slot
+	 * empty, or holding a different npc id, and it is gone. A stale tag would mark a stranger.
+	 * RuneLite deliberately keeps a tag across a respawn; here the owner asked for one npc, so the
+	 * npc that comes back is a new one and is not marked.
+	 *
+	 * THE ID, NOT THE NAME, is what is compared: a multinpc's shown name can change with a varbit
+	 * while it stays the same npc, and the name follows from the id anyway.
+	 */
+	private final Map<Integer, Integer> tagged = new HashMap<Integer, Integer>();
+
+	/** Whether this index is tagged on its own. Package-visible for the test. */
+	boolean isTagged(int index) {
+		return index >= 0 && this.tagged.containsKey(Integer.valueOf(index));
+	}
+
+	/** How many npcs are tagged on their own. Package-visible for the test. */
+	int taggedCount() {
+		return this.tagged.size();
+	}
+
+	/**
+	 * Tags the npc at this index, or untags it if it already is. Package-visible for the test.
+	 *
+	 * THE MENU CAN STAY OPEN FOR TICKS, and the npc it was opened over may have left and its
+	 * index been given away by the time the row is chosen - so the npc there now must still carry
+	 * the name the row was showing, or nothing is tagged. Untagging needs no such check: it can
+	 * only ever take a mark away.
+	 */
+	void toggleOne(int index, String name) {
+		if (this.tagged.remove(Integer.valueOf(index)) != null) {
+			return;
+		}
+		Actor npc = this.ctx.getActor(index);
+		if (npc == null || !npc.isNpc() || !npc.name.equalsIgnoreCase(name)) {
+			return;
+		}
+		this.tagged.put(Integer.valueOf(index), Integer.valueOf(npc.npcId));
+	}
+
+	/** The npc a tag names, or null when its slot is empty or now holds a different npc. */
+	private Actor taggedActor(int index, int npcId) {
+		Actor npc = this.ctx.getActor(index);
+		return npc == null || npc.npcId != npcId ? null : npc;
+	}
+
+	/** Drops every tag whose npc has gone or been replaced. Package-visible for the test. */
+	void pruneTags() {
+		if (this.tagged.isEmpty()) {
+			return;
+		}
+		// A logout is onGameStateChanged's: it clears the lot, so nothing here asks.
+		Iterator<Map.Entry<Integer, Integer>> it = this.tagged.entrySet().iterator();
+		while (it.hasNext()) {
+			Map.Entry<Integer, Integer> tag = it.next();
+			if (this.taggedActor(tag.getKey().intValue(), tag.getValue().intValue()) == null) {
+				it.remove();
+			}
+		}
+	}
+
+	/**
+	 * Once a tick, the check that catches what no despawn says: an npc whose id changed in
+	 * place. A handler of its own, like onRespawnTick, because onGameTick returns early whenever
+	 * "notify when a marked npc appears" is off.
+	 */
+	@Subscribe
+	public void onTagTick(GameTick event) {
+		this.pruneTags();
+	}
+
+	/** A logout, a login, a world change: every index is the old world's, so none is kept. */
+	@Subscribe
+	public void onGameStateChanged(GameStateChanged event) {
+		this.tagged.clear();
 	}
 
 	// ------------------------------------------------------------------ appearing
@@ -661,6 +851,11 @@ public final class NpcIndicatorsPlugin extends Plugin {
 	 */
 	@Subscribe
 	public void onNpcDespawned(NpcDespawned event) {
+		// A SINGLE TAG GOES WITH ITS NPC: the index is free from this moment and the next npc to
+		// arrive may be given it.
+		if (event.npcIndex >= 0) {
+			this.tagged.remove(Integer.valueOf(event.npcIndex));
+		}
 		if (!timesRespawn(event.name, this.names, this.respawnTimer, this.respawnFor)) {
 			return;
 		}
