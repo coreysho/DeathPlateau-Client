@@ -965,8 +965,12 @@ public class ResizableShots extends Client {
 	 * listeners, and the withdraw and the drop are judged by what the server and the plugin did.
 	 */
 	static void bankTags(String prefix) throws Exception {
+		// Out of the tutorial for good, off its island and logged in again: the tutorial's own
+		// chatbox is up until then, and the bank takes no deposits under it.
 		command("::setvar tutorial 1000");
-		waitFrames(20);
+		command("::tele 0,50,50,22,22");
+		waitFrames(40);
+		relog();
 		if (!enablePlugin("bank-tags")) {
 			say("FAIL there is no Bank tags plugin to turn on");
 			finish(1);
@@ -982,14 +986,33 @@ public class ResizableShots extends Client {
 		waitFrames(20);
 		openBank();
 		waitFrames(30);
+		depositPack(); // whatever leaving the tutorial handed out
+		command("::wipebank confirm"); // which closes the bank
+		waitFrames(20);
+		openBank();
+		waitFrames(30);
 		String[] stock = { "rune_scimitar", "rune_dagger", "rune_full_helm", "rune_platebody", "rune_platelegs",
 			"rune_kiteshield", "lobster", "swordfish", "shark", "cake", "bronze_pickaxe", "bronze_axe", "tinderbox",
 			"hammer", "knife", "chisel", "needle", "shears" };
 		for (String name : stock) {
-			command("::give " + name);
-			waitFrames(4);
+			// each waited for, and sent again if the world dropped it on a slow tick
+			final int before = packUsed();
+			for (int attempt = 0; attempt < 3 && packUsed() == before; attempt++) {
+				command("::give " + name);
+				try {
+					waitFor("the " + name, 4000, () -> packUsed() > before);
+				} catch (RuntimeException e) {
+					say("  no " + name + " yet (" + packUsed() + " in the pack)");
+				}
+			}
 		}
-		waitFor("the pack", 10000, () -> packUsed() == stock.length);
+		try {
+			waitFor("the pack", 10000, () -> packUsed() == stock.length);
+		} catch (RuntimeException e) {
+			say("  the pack holds " + packUsed() + ", not " + stock.length);
+			shot("banktags_nopack");
+			throw e;
+		}
 		depositPack();
 		Object grid = bankGrid();
 		int[] ids = (int[]) grid.getClass().getField("invSlotObjId").get(grid);
@@ -1063,8 +1086,7 @@ public class ResizableShots extends Client {
 		say((menuOk ? "ok   " : "FAIL ") + "a tag tab's right-click: " + rows);
 		fails += menuOk ? 0 : 1;
 		shot(prefix + "_menu");
-		key(KeyEvent.VK_ESCAPE, (char) 27);
-		set("menuVisible", false);
+		set("menuVisible", false); // not Escape, which closes the bank
 		waitFrames(5);
 
 		// ---- A LAYOUT, with a gap and an item the bank does not hold
@@ -1088,11 +1110,15 @@ public class ResizableShots extends Client {
 		finish(fails == 0 ? 0 : 1);
 	}
 
-	/** A point of the open main interface's root, in window coordinates. */
+	/**
+	 * A point of the open main interface's root, in window coordinates: the root is drawn at
+	 * mainInterfaceOrigin in the viewport, and the viewport is on screen at vpScreenX/Y (4,4 fixed,
+	 * 0,0 resizable - where vpY is a far-off sentinel, not a screen position).
+	 */
 	static int[] rootPoint(int x, int y) throws Exception {
 		int[] origin = (int[]) call("mainInterfaceOrigin");
-		return new int[] { origin[0] + ((Number) layoutField("vpX")).intValue() + x,
-			origin[1] + ((Number) layoutField("vpY")).intValue() + y };
+		return new int[] { origin[0] + ((Number) layoutField("vpScreenX")).intValue() + x,
+			origin[1] + ((Number) layoutField("vpScreenY")).intValue() + y };
 	}
 
 	/**
