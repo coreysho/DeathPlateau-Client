@@ -173,6 +173,13 @@ public class AnimationPoses {
 			if (idk == null || !idk.method579()) {
 				continue;
 			}
+			// 256 + i is the old encoding, which stops at kit 255; the Old School kits past it
+			// (0xc000 + kit, ClientPlayer.kitOf) would read as an obj there, and the old client this
+			// is compared with cannot draw them. A woman's jaw had no kit at all before them, so hers
+			// stays empty, as it did.
+			if (i > 255) {
+				continue;
+			}
 			int part = idk.field1700;
 			// The first kit of each part whose models this cache really has: a pack can list a kit
 			// whose model it never packed, and a body with a hole in it is not a body to pose.
