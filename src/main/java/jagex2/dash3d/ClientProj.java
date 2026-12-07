@@ -144,6 +144,38 @@ public class ClientProj extends ModelSource {
 		return var4;
 	}
 
+	// How far the model reaches sideways, for the scene to span. -1 until the model has loaded.
+	private int span = -1;
+
+	/**
+	 * The padding the scene should give this projectile. 0 - its one centre tile - for anything the
+	 * size of an arrow or a spell, so the walls beside it keep their order (see Client's note on the
+	 * blowpipe and the door). A model several tiles across is different: drawn with its centre tile it
+	 * is painted over by the ground and scenery of every nearer tile it overhangs, so a sleigh ten
+	 * tiles long sinks into a hillside it is flying well above. Those get their full reach.
+	 */
+	public int span() {
+		if (this.span >= 0) {
+			return this.span;
+		}
+		Model model = this.field974.method439();
+		if (model == null) {
+			return 0;
+		}
+		int max = 0;
+		for (int i = 0; i < model.field1195; i++) {
+			int x = model.field1196[i];
+			int z = model.field1198[i];
+			int r = x * x + z * z;
+			if (r > max) {
+				max = r;
+			}
+		}
+		int reach = (int) Math.sqrt((double) max) * this.field974.field1304 / 128;
+		this.span = reach > 192 ? reach : 0;
+		return this.span;
+	}
+
 	public ClientProj(int arg0, int arg1, int arg2, int arg3, int arg4, int arg5, int arg6, int arg7, int arg9, int arg10, int arg11) {
 		this.field974 = SpotAnimType.field1297[arg4];
 		this.field975 = arg0;
