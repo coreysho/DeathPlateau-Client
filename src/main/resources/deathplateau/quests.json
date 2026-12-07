@@ -31777,7 +31777,7 @@
        "text": "The curator, his pocket, and display case thirty."
       },
       {
-       "at": 13,
+       "at": 8,
        "text": "The statuette in the alcove, then the four statues."
       }
      ],
@@ -31853,52 +31853,7 @@
       {
        "kind": "talk",
        "text": "Grab-feather Desert Phoenix.",
-       "why": "Thieving 25, grab 1.",
-       "target": "golem_phoenix",
-       "id": 1911,
-       "label": "Desert Phoenix",
-       "op": 3
-      },
-      {
-       "kind": "talk",
-       "text": "Grab-feather Desert Phoenix.",
-       "why": "Thieving 25, grab 2.",
-       "target": "golem_phoenix",
-       "id": 1911,
-       "label": "Desert Phoenix",
-       "op": 3
-      },
-      {
-       "kind": "talk",
-       "text": "Grab-feather Desert Phoenix.",
-       "why": "Thieving 25, grab 3.",
-       "target": "golem_phoenix",
-       "id": 1911,
-       "label": "Desert Phoenix",
-       "op": 3
-      },
-      {
-       "kind": "talk",
-       "text": "Grab-feather Desert Phoenix.",
-       "why": "Thieving 25, grab 4.",
-       "target": "golem_phoenix",
-       "id": 1911,
-       "label": "Desert Phoenix",
-       "op": 3
-      },
-      {
-       "kind": "talk",
-       "text": "Grab-feather Desert Phoenix.",
-       "why": "Thieving 25, grab 5.",
-       "target": "golem_phoenix",
-       "id": 1911,
-       "label": "Desert Phoenix",
-       "op": 3
-      },
-      {
-       "kind": "talk",
-       "text": "Grab-feather Desert Phoenix.",
-       "why": "Thieving 25, grab 6.",
+       "why": "Thieving 25, grab.",
        "target": "golem_phoenix",
        "id": 1911,
        "label": "Desert Phoenix",
