@@ -955,6 +955,17 @@ public class NpcIndicatorsTest {
 			"a Tag row chosen after its goblin was replaced by a cow tags nothing");
 		npcAt(0, "Goblin", GOBLIN, 2, MID_X, MID_Z);
 
+		// AND A MENU OPENED OVER A REPLACED NPC, before any tick, does not offer to Un-tag it: a
+		// different goblin (another npc id, the same name) now holds the tagged index.
+		tagOne(0);
+		npcAt(0, "Goblin", GOBLIN + 100, 2, MID_X, MID_Z);
+		shiftClickOver(0);
+		check(row("Tag @yel@Goblin") > 0 && row("Un-tag @yel@Goblin") < 0,
+			"a different npc in a tagged index is offered Tag, not Un-tag, even before a tick ("
+				+ menuText() + ")");
+		check(!plugin().isTagged(0), "...and opening the menu dropped the stale tag");
+		npcAt(0, "Goblin", GOBLIN, 2, MID_X, MID_Z);
+
 		// ---- THE CAP still holds: single tags count toward "Most npcs marked at once".
 		tagOne(0);
 		tagOne(1);
