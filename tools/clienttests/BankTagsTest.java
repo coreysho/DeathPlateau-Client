@@ -243,6 +243,17 @@ public class BankTagsTest {
 		g.invSearch = "zzz";
 		g.rebuildCellMap();
 		check(g.invCellSlot[0] == 3 && g.invCellSlot[1] == -1, "...where its SHOW finds an item the name does not");
+		// with level 23's widening as well (the Bank plugin's value search): it is asked only about
+		// what a say left, so tag:x stays exactly tag:x, and a plain search shows the union
+		g.invSearchMatch = (search, obj, total) -> obj == 1002;
+		g.invSearch = "tag:x";
+		g.rebuildCellMap();
+		check(g.invCellSlot[0] == 3 && g.invCellSlot[1] == -1, "level 23's widening cannot add to tag:x - a HIDE is final");
+		g.invSearch = "zzz";
+		g.rebuildCellMap();
+		check(g.invCellSlot[0] == 1 && g.invCellSlot[1] == 3 && g.invCellSlot[2] == -1,
+			"...and a plain search shows what either finds (" + g.invCellSlot[0] + ", " + g.invCellSlot[1] + ")");
+		g.invSearchMatch = null;
 		g.invSearchMatcher = null;
 		g.rebuildCellMap();
 		check(g.invCellSlot[0] == -1, "with nobody asked, a search is by name alone");
@@ -507,7 +518,7 @@ public class BankTagsTest {
 		stock(BANK);
 		tick();
 		int[] plainMap = grid().invCellSlot == null ? null : grid().invCellSlot.clone();
-		check(!client.bankOpen() && !BankTagsClientProbe.columnShown(client), "switch off: no Old School bank, so no tag column");
+		check(!client.bankTagsOpen() && !BankTagsClientProbe.columnShown(client), "switch off: no Old School bank, so no tag column");
 		hover(cellX(0), cellY(0));
 		check(texts().indexOf("Edit-tags") < 0, "...no Edit-tags row (" + texts() + ")");
 		int offPixels = columnPixels(window());
@@ -530,7 +541,7 @@ public class BankTagsTest {
 		setSwitch(true);
 		client.bankOsrsVarpChanged();
 		tick();
-		check(client.bankOpen() && BankTagsClientProbe.columnShown(client), "switch on, bank open: the tag column is up");
+		check(client.bankTagsOpen() && BankTagsClientProbe.columnShown(client), "switch on, bank open: the tag column is up");
 		int[] g = BankTagsClientProbe.geometry(client);
 		check(g != null && Arrays.equals(g, new int[] { 17, 37, 78, 99, 4, 263 }),
 			"the column fits the fixed bank's margin: new tab at the tab row, up arrow at the items, four tabs, down arrow ("
@@ -544,7 +555,7 @@ public class BankTagsTest {
 			"a taller (resizable) bank fits more tabs: the count is the room, not a constant");
 		check(columnPixels(window()) > 0, "something is drawn in the margin now");
 		client.viewportInterfaceId = 4000;
-		check(!client.bankOpen() && !BankTagsClientProbe.columnShown(client), "another window open: not the bank, no column");
+		check(!client.bankTagsOpen() && !BankTagsClientProbe.columnShown(client), "another window open: not the bank, no column");
 		client.viewportInterfaceId = ROOT;
 
 		// ---- Edit-tags

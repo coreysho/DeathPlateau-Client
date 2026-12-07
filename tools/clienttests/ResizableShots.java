@@ -1102,9 +1102,18 @@ public class ResizableShots extends Client {
 	static void depositPack() throws Exception {
 		for (int left = packUsed(); left > 0; left = packUsed()) {
 			int[] at = invSlotAt();
+			hover(at[0], at[1]);
+			waitFrames(3);
+			List<String> rows = menu();
 			click(at[0], at[1], false);
 			final int was = left;
-			waitFor("a deposit", 6000, () -> packUsed() < was);
+			try {
+				waitFor("a deposit", 6000, () -> packUsed() < was);
+			} catch (RuntimeException e) {
+				say("  no deposit: a left click at " + at[0] + "," + at[1] + " under " + rows);
+				shot("banktags_nodeposit");
+				throw e;
+			}
 		}
 	}
 

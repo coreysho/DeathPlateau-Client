@@ -52,8 +52,8 @@ MUTS = [
      '\t\t\t\tif (says == SEARCH_HIDE) {\n\t\t\t\t\tcontinue;',
      '\t\t\t\tif (false) {\n\t\t\t\t\tcontinue;'),
     (COMPONENT, "a plugin's SHOW ignored, so a tag never finds an item by itself",
-     "\t\t\t\tif (says != SEARCH_SHOW && (obj == null",
-     "\t\t\t\tif ((obj == null"),
+     "\t\t\t\tif (says != SEARCH_SHOW && !named && (totals == null",
+     "\t\t\t\tif (!named && (totals == null"),
 
     # ---- THE CLIENT. Off is off: no Old School bank, no view and no column.
     (CLIENT, 'a view put on the grid with the switch off',
@@ -63,8 +63,8 @@ MUTS = [
      '\t\tgrid.invSearchMatcher = this.plugins != null && this.bankOsrsOn() ? this.bankSearchMatcher : null;',
      '\t\tgrid.invSearchMatcher = this.plugins != null ? this.bankSearchMatcher : null;'),
     (CLIENT, 'the bank open with the switch off',
-     '\t\tif (this.bankGridCom == -1 || this.viewportInterfaceId == -1 || !this.bankOsrsOn()) {\n\t\t\treturn false;\n\t\t}\n\t\tComponent grid = Component.get(this.bankGridCom);',
-     '\t\tif (this.bankGridCom == -1 || this.viewportInterfaceId == -1) {\n\t\t\treturn false;\n\t\t}\n\t\tComponent grid = Component.get(this.bankGridCom);'),
+     '\t\treturn this.bankOsrsOn() && this.bankOpen();',
+     '\t\treturn this.bankOpen();'),
     (CLIENT, 'the bank open whatever window is',
      '\t\treturn grid != null && grid.layer == this.viewportInterfaceId;',
      '\t\treturn grid != null;'),
@@ -118,7 +118,7 @@ MUTS = [
 
     # ---- THE PLUGIN.
     (PLUGIN, 'Edit-tags offered with the switch off',
-     '\t\tif (event.componentId != ItemSlot.BANK || this.account.length() == 0 || !this.ctx.isBankOpen()) {',
+     '\t\tif (event.componentId != ItemSlot.BANK || this.account.length() == 0 || !this.ctx.isOsrsBankOpen()) {',
      '\t\tif (event.componentId != ItemSlot.BANK || this.account.length() == 0) {'),
     (PLUGIN, 'tag:food read as a tag called "tag:food"',
      '\t\t\tString tag = search.substring(TAG_SEARCH.length()).trim();',
