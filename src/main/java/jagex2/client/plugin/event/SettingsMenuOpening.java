@@ -45,10 +45,30 @@ public final class SettingsMenuOpening {
 		/** The option, e.g. "Attack" or "Chop down". */
 		public final String verb;
 
+		/**
+		 * Which npc, for a row about one: its index in the client's npc list, which is its
+		 * FACE_ENTITY number - the one {@code ctx.getActor} and {@code ctx.getInteracting} take.
+		 * -1 for a row about anything else. API level 22.
+		 *
+		 * THE NAME SAYS WHAT, THIS SAYS WHICH. Two goblins under the cursor are two targets, told
+		 * apart only by this (Npc indicators' "Tag" marks one goblin and not every goblin). The
+		 * number is the one the client's own menu row acts on, read the way the click reads it.
+		 *
+		 * AN INDEX IS NOT A HANDLE, and it changes hands: when the npc leaves, the next one to
+		 * arrive may be given it. A plugin keeping one checks that the actor it names is still
+		 * the npc it meant - the same npc id and name - before acting on it.
+		 */
+		public final int npcIndex;
+
 		public Target(String kind, String name, String verb) {
+			this(kind, name, verb, -1);
+		}
+
+		public Target(String kind, String name, String verb, int npcIndex) {
 			this.kind = kind;
 			this.name = name;
 			this.verb = verb;
+			this.npcIndex = npcIndex;
 		}
 	}
 
@@ -75,7 +95,13 @@ public final class SettingsMenuOpening {
 		this.room = room;
 	}
 
-	/** Everything under the cursor, one entry per option the ordinary menu was offering. */
+	/**
+	 * Everything under the cursor, one entry per option the ordinary menu was offering.
+	 *
+	 * Two npcs of the same name each offering "Attack" are two entries since level 22, with
+	 * different {@link Target#npcIndex}es; before it they were folded into one. A plugin that
+	 * wants one row per NAME (or per name and verb) skips the ones it has already seen.
+	 */
 	public List<Target> getTargets() {
 		return Collections.unmodifiableList(this.targets);
 	}

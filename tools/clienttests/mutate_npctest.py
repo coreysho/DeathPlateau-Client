@@ -26,22 +26,25 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 PLUGIN = os.path.join(ROOT, 'src/main/java/jagex2/client/plugin/builtin/NpcIndicatorsPlugin.java')
 TILES = os.path.join(ROOT, 'src/main/java/jagex2/client/plugin/builtin/TileIndicatorsPlugin.java')
+MANAGER = os.path.join(ROOT, 'src/main/java/jagex2/client/plugin/PluginManager.java')
+CONTEXT = os.path.join(ROOT, 'src/main/java/jagex2/client/plugin/PluginContext.java')
+CLIENT = os.path.join(ROOT, 'src/main/java/jagex2/client/Client.java')
 RUNNER = os.path.join(HERE, 'run_npctest.py')
 
 MUTS = [
     # ---- THE MARKS, and each switch actually reaching them.
     (PLUGIN, 'the tile outlined whether the player asked for it or not',
-     '\t\t\tif (this.tile) {',
-     '\t\t\tif (true) {'),
+     '\t\tif (this.tile) {',
+     '\t\tif (true) {'),
     (PLUGIN, 'the tile never outlined, so the switch does nothing',
-     '\t\t\tif (this.tile) {',
-     '\t\t\tif (false) {'),
+     '\t\tif (this.tile) {',
+     '\t\tif (false) {'),
     (PLUGIN, 'the tag drawn whether the player asked for it or not',
-     '\t\t\tif (this.tag) {',
-     '\t\t\tif (true) {'),
+     '\t\tif (this.tag) {',
+     '\t\tif (true) {'),
     (PLUGIN, 'the tag never drawn',
-     '\t\t\tif (this.tag) {',
-     '\t\t\tif (false) {'),
+     '\t\tif (this.tag) {',
+     '\t\tif (false) {'),
     (PLUGIN, 'the early return gone, so an unmarked scene is still walked and drawn',
      'if (!this.ctx.isLoggedIn() || (!this.tile && !this.tag)) {',
      'if (!this.ctx.isLoggedIn()) {'),
@@ -63,11 +66,11 @@ MUTS = [
 
     # ---- THE TILES A BIG NPC STANDS ON.
     (PLUGIN, 'every tile outlined whatever the style says, so the drop-down does nothing',
-     '\t\t\t\tint span = everyTile ? npc.size : 1;',
-     '\t\t\t\tint span = npc.size;'),
+     '\t\t\tint span = everyTile ? npc.size : 1;',
+     '\t\t\tint span = npc.size;'),
     (PLUGIN, 'only the anchor tile ever outlined, so a 3x3 boss reads as a mis-aimed marker',
-     '\t\t\t\tint span = everyTile ? npc.size : 1;',
-     '\t\t\t\tint span = 1;'),
+     '\t\t\tint span = everyTile ? npc.size : 1;',
+     '\t\t\tint span = 1;'),
 
     # ---- THE BORDER, drawn as rings pulled toward the tile's centre.
     (PLUGIN, 'the border width ignored, so the setting does nothing',
@@ -126,31 +129,175 @@ MUTS = [
      '\t\tif (at < 0 || !"yel".equals(MenuSwaps.parseKind(option, at))) {',
      '\t\tif (at < 0 || !"cya".equals(MenuSwaps.parseKind(option, at))) {'),
     (PLUGIN, 'every npc row coloured rather than the marked ones',
-     '\t\t\tif (name.length() == 0 || !matches(name, this.names)) {',
-     '\t\t\tif (name.length() == 0) {'),
+     '\t\t\tif (colour == 0) {\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tthis.ctx.setMenuColour(i, colour);',
+     '\t\t\tthis.ctx.setMenuColour(i, colour == 0 ? fallback : colour);'),
+    (PLUGIN, "an unmarked row written with 0, erasing the colour another plugin gave it",
+     '\t\t\tif (colour == 0) {\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tthis.ctx.setMenuColour(i, colour);',
+     '\t\t\tthis.ctx.setMenuColour(i, colour);'),
     (PLUGIN, "a term's own colour ignored in the menu, so the marks and the menu disagree",
-     '\t\t\tthis.ctx.setMenuColour(i, termColour(name, this.names, fallback));',
-     '\t\t\tthis.ctx.setMenuColour(i, fallback);'),
+     '\t\t\tint colour = termColour(name, this.names, fallback);',
+     '\t\t\tint colour = matches(name, this.names) ? fallback : 0;'),
+    (PLUGIN, "a single-tagged npc's rows never coloured, so the menu disagrees with the marks",
+     '\t\t\tif (colour == 0 && !this.tagged.isEmpty() && this.isTagged(this.ctx.getMenuNpcIndex(i))) {',
+     '\t\t\tif (false) {'),
+    (PLUGIN, "one single tag colouring every npc row, the tagged goblin's and the other's alike",
+     '\t\t\tif (colour == 0 && !this.tagged.isEmpty() && this.isTagged(this.ctx.getMenuNpcIndex(i))) {',
+     '\t\t\tif (colour == 0 && !this.tagged.isEmpty()) {'),
     (PLUGIN, 'the menu walk starting at Cancel',
      '\t\tfor (int i = 1; i < event.size; i++) {\n\t\t\tString name = menuNpcName',
      '\t\tfor (int i = 0; i < event.size; i++) {\n\t\t\tString name = menuNpcName'),
 
-    # ---- THE TAG ROW.
-    (PLUGIN, 'the Tag row offered over everything, not only npcs',
-     '\t\t\tif (!"yel".equals(target.kind) || this.seenBefore(event, i)) {',
-     '\t\t\tif (this.seenBefore(event, i)) {'),
-    (PLUGIN, 'the Tag row offered over the wrong kind, so it never appears on an npc',
-     '\t\t\tif (!"yel".equals(target.kind) || this.seenBefore(event, i)) {',
-     '\t\t\tif (!"lre".equals(target.kind) || this.seenBefore(event, i)) {'),
-    (PLUGIN, 'a row per option rather than per npc, so Attack and Examine both add one',
-     '\t\t\tif (!"yel".equals(target.kind) || this.seenBefore(event, i)) {',
-     '\t\t\tif (!"yel".equals(target.kind)) {'),
-    (PLUGIN, 'the row always reading Tag, so there is no way to see one is already tagged',
-     '\t\t\tboolean tagged = hasTerm(this.names, name);',
-     '\t\t\tboolean tagged = false;'),
-    (PLUGIN, 'the row label the wrong way round',
-     '\t\t\tevent.addRow((tagged ? "Untag @yel@" : "Tag @yel@") + name, new Runnable() {',
-     '\t\t\tevent.addRow((tagged ? "Tag @yel@" : "Untag @yel@") + name, new Runnable() {'),
+    # ---- THE TAG-ALL ROW: every npc of the name, written to the setting.
+    (PLUGIN, 'the Tag rows offered over everything, not only npcs',
+     '\t\t\tif (!"yel".equals(target.kind)) {\n\t\t\t\tcontinue;\n\t\t\t}\n',
+     ''),
+    (PLUGIN, 'the Tag rows offered over the wrong kind, so they never appear on an npc',
+     '\t\t\tif (!"yel".equals(target.kind)) {',
+     '\t\t\tif (!"lre".equals(target.kind)) {'),
+    (PLUGIN, 'a Tag-All row per option rather than per name, so Attack and Examine both add one',
+     '\t\t\tif (!this.seenBefore(event, i)) {',
+     '\t\t\tif (true) {'),
+    (PLUGIN, 'the Tag-All row always reading Tag-All, so there is no way to see a name is listed',
+     '\t\t\t\tboolean all = hasTerm(this.names, name);',
+     '\t\t\t\tboolean all = false;'),
+    (PLUGIN, 'the Tag-All label the wrong way round',
+     '(all ? UNTAG_ALL : TAG_ALL)',
+     '(all ? TAG_ALL : UNTAG_ALL)'),
+    (PLUGIN, "RuneLite's words lost: Tag-All reading as the old Tag",
+     'static final String TAG_ALL = "Tag-All";',
+     'static final String TAG_ALL = "Tag";'),
+
+    # ---- THE TAG ROW: one npc, by its index, in memory.
+    (PLUGIN, 'a Tag row per option rather than per npc, so Attack and Examine both add one',
+     '\t\t\tif (index >= 0 && !this.seenNpcBefore(event, i)) {',
+     '\t\t\tif (index >= 0) {'),
+    (PLUGIN, 'a Tag row for a target with no npc behind it, which can tag nothing',
+     '\t\t\tif (index >= 0 && !this.seenNpcBefore(event, i)) {',
+     '\t\t\tif (!this.seenNpcBefore(event, i)) {'),
+    (PLUGIN, 'two goblins under the cursor sharing one Tag row, so the second cannot be tagged',
+     '\t\t\tif ("yel".equals(other.kind) && other.npcIndex == target.npcIndex) {',
+     '\t\t\tif ("yel".equals(other.kind) && other.name.equalsIgnoreCase(target.name)) {'),
+    (PLUGIN, 'the Tag row always reading Tag, so a tagged npc cannot be seen to be one',
+     '\t\t\t\tboolean one = this.isTagged(index);',
+     '\t\t\t\tboolean one = false;'),
+    (PLUGIN, 'the Tag label the wrong way round',
+     '(one ? UNTAG : TAG)',
+     '(one ? TAG : UNTAG)'),
+    (PLUGIN, "Tag above Tag-All the wrong way up, against RuneLite's order",
+     '''			if (!this.seenBefore(event, i)) {
+				boolean all = hasTerm(this.names, name);
+				event.addRow((all ? UNTAG_ALL : TAG_ALL) + " @yel@" + name, new Runnable() {
+
+					public void run() {
+						NpcIndicatorsPlugin.this.toggleTag(name);
+					}
+				});
+			}
+			// -1 is a target the client could not tie to one npc: it gets Tag-All and no Tag.
+			final int index = target.npcIndex;
+			if (index >= 0 && !this.seenNpcBefore(event, i)) {
+				boolean one = this.isTagged(index);
+				event.addRow((one ? UNTAG : TAG) + " @yel@" + name, new Runnable() {
+
+					public void run() {
+						NpcIndicatorsPlugin.this.toggleOne(index, name);
+					}
+				});
+			}
+''',
+     '''			final int index = target.npcIndex;
+			if (index >= 0 && !this.seenNpcBefore(event, i)) {
+				boolean one = this.isTagged(index);
+				event.addRow((one ? UNTAG : TAG) + " @yel@" + name, new Runnable() {
+
+					public void run() {
+						NpcIndicatorsPlugin.this.toggleOne(index, name);
+					}
+				});
+			}
+			if (!this.seenBefore(event, i)) {
+				boolean all = hasTerm(this.names, name);
+				event.addRow((all ? UNTAG_ALL : TAG_ALL) + " @yel@" + name, new Runnable() {
+
+					public void run() {
+						NpcIndicatorsPlugin.this.toggleTag(name);
+					}
+				});
+			}
+'''),
+    (PLUGIN, 'the Tag row tagging the name, so one goblin marks them all',
+     '\t\t\t\t\t\tNpcIndicatorsPlugin.this.toggleOne(index, name);',
+     '\t\t\t\t\t\tNpcIndicatorsPlugin.this.toggleTag(name);'),
+    (PLUGIN, 'Un-tag never taking the tag off',
+     '\t\tif (this.tagged.remove(Integer.valueOf(index)) != null) {\n\t\t\treturn;\n\t\t}',
+     '\t\tif (this.tagged.containsKey(Integer.valueOf(index))) {\n\t\t\treturn;\n\t\t}'),
+    (PLUGIN, 'a Tag row chosen after its npc was replaced tagging the stranger',
+     '\t\tif (npc == null || !npc.isNpc() || !npc.name.equalsIgnoreCase(name)) {',
+     '\t\tif (npc == null) {'),
+    (PLUGIN, 'the menu offering Un-tag for an npc that has been replaced, since stale tags stay',
+     '\t\t// Stale tags out first, so a row never offers to Un-tag an npc that has been replaced.\n\t\tthis.pruneTags();\n',
+     ''),
+
+    # ---- A SINGLE TAG IS NEVER STALE.
+    (PLUGIN, 'a tag kept when its npc leaves, so the next npc given the index is marked',
+     '\t\tif (event.npcIndex >= 0) {\n\t\t\tthis.tagged.remove(Integer.valueOf(event.npcIndex));\n\t\t}\n',
+     ''),
+    (PLUGIN, 'an index holding a different npc still drawn as the tagged one',
+     '\t\treturn npc == null || npc.npcId != npcId ? null : npc;',
+     '\t\treturn npc;'),
+    (PLUGIN, 'stale tags never dropped, only skipped',
+     '\t\t\tif (this.taggedActor(tag.getKey().intValue(), tag.getValue().intValue()) == null) {\n\t\t\t\tit.remove();',
+     '\t\t\tif (false) {\n\t\t\t\tit.remove();'),
+    (PLUGIN, 'no check a tick, so an emptied or replaced index keeps its tag',
+     '\tpublic void onTagTick(GameTick event) {\n\t\tthis.pruneTags();\n\t}',
+     '\tpublic void onTagTick(GameTick event) {\n\t}'),
+    (PLUGIN, 'a logout keeping the single tags, so the next world marks strangers',
+     '\tpublic void onGameStateChanged(GameStateChanged event) {\n\t\tthis.tagged.clear();\n\t}',
+     '\tpublic void onGameStateChanged(GameStateChanged event) {\n\t}'),
+    (PLUGIN, 'the tags kept while the plugin is off',
+     '\t\t\tthis.respawns.clear();\n\t\t}\n\t\tthis.tagged.clear();',
+     '\t\t\tthis.respawns.clear();\n\t\t}'),
+
+    # ---- A SINGLE TAG IS DRAWN AS A LISTED ONE IS.
+    (PLUGIN, 'single tags never drawn',
+     '\t\t\tthis.mark(g, npc, own == 0 ? fallback : own, everyTile, width);',
+     ''),
+    (PLUGIN, "a single tag ignoring its name's own colour",
+     '\t\t\tthis.mark(g, npc, own == 0 ? fallback : own, everyTile, width);',
+     '\t\t\tthis.mark(g, npc, fallback, everyTile, width);'),
+    (PLUGIN, 'an npc tagged both ways drawn twice',
+     '\t\t\tif (!matches(npc.name, this.names) || drawnAlready(singles, npc)) {',
+     '\t\t\tif (!matches(npc.name, this.names)) {'),
+    (PLUGIN, 'every npc sharing a single tag\'s id counted as drawn, so the other goblins vanish',
+     '\t\t\tif (single.npcId == npc.npcId && single.sceneX == npc.sceneX && single.sceneZ == npc.sceneZ) {',
+     '\t\t\tif (single.npcId == npc.npcId) {'),
+    (PLUGIN, 'single tags past the cap',
+     '\t\t\tif (npc == null || drawn >= cap) {',
+     '\t\t\tif (npc == null) {'),
+    (MANAGER, 'the despawn posted without its index, so no single tag ever goes with its npc',
+     '\t\tthis.bus.post(new jagex2.client.plugin.event.NpcDespawned(npcId, name, dead, sceneTileX, sceneTileZ,\n\t\t\tnpcIndex));',
+     '\t\tthis.bus.post(new jagex2.client.plugin.event.NpcDespawned(npcId, name, dead, sceneTileX, sceneTileZ,\n\t\t\t-1));'),
+    (CLIENT, 'the client reporting a despawn without saying which npc went',
+     '\t\t\t\t\t\t(gone.field1158 - corner) >> 7, var6);',
+     '\t\t\t\t\t\t(gone.field1158 - corner) >> 7);'),
+    (CLIENT, 'two goblins under the cursor folded into one target, so only one can be tagged',
+     ' && npcIndexes[j] == npcIndex) {',
+     ') {'),
+    (CLIENT, 'every settings menu target given no npc index, so Tag is never offered',
+     '\t\t\t\tseen.add(new SettingsMenuOpening.Target(kinds[i], targets[i], verbs[i], npcIndexes[i]));',
+     '\t\t\t\tseen.add(new SettingsMenuOpening.Target(kinds[i], targets[i], verbs[i]));'),
+    (CLIENT, 'a row about scenery or an item given the npc index its paramA happens to hold',
+     '\t\tif (!target.is(jagex2.client.plugin.event.MenuOptionClicked.Target.NPC) || index < 0\n\t\t\t|| index >= this.npcs.length || this.npcs[index] == null) {',
+     '\t\tif (index < 0\n\t\t\t|| index >= this.npcs.length || this.npcs[index] == null) {'),
+    (CLIENT, 'an npc row for an empty slot given that index anyway',
+     '\t\tif (!target.is(jagex2.client.plugin.event.MenuOptionClicked.Target.NPC) || index < 0\n\t\t\t|| index >= this.npcs.length || this.npcs[index] == null) {',
+     '\t\tif (!target.is(jagex2.client.plugin.event.MenuOptionClicked.Target.NPC) || index < 0\n\t\t\t|| index >= this.npcs.length) {'),
+    (CLIENT, 'the outlevels-you offset kept, so a stronger npc\'s row is not an npc row',
+     '\t\tint action = this.menuAction[row];\n\t\tif (action >= 2000) {\n\t\t\taction -= 2000;\n\t\t}\n\t\tint index = this.menuParamA[row];',
+     '\t\tint action = this.menuAction[row];\n\t\tint index = this.menuParamA[row];'),
+    (CONTEXT, 'ctx.getMenuNpcIndex answering the config id rather than the index',
+     '\t\treturn npc == null ? -1 : this.client.menuParamA[index];',
+     '\t\treturn npc == null ? -1 : (int) npc.field1370.field1431;'),
     (PLUGIN, 'tagging matched by substring, so Goblin Guard reads as already tagged',
      '\t\tString after = hasTerm(before, name) ? removeTerm(before, name) : addTerm(before, name);',
      '\t\tString after = matches(name, before) ? removeTerm(before, name) : addTerm(before, name);'),
@@ -211,7 +358,7 @@ MUTS = [
 
     # ---- THE DECLARED LEVEL.
     # NOT MUTATED HERE: this is ActorTest's claim, not this suite's. ActorTest checks
-    # NpcIndicatorsPlugin's source for "apiLevel = 6" and says why it is 6, and
+    # NpcIndicatorsPlugin's source for "apiLevel = 22" and says why it is 22, and
     # mutate_actortest.py mutates it there and catches it. Declaring the same mutation in two
     # suites means one of them reports a survivor for a thing the other pins, which reads as a
     # coverage gap and is not one.
@@ -223,7 +370,7 @@ def main():
     orig = {}
     # EVERY FILE ANY MUTATION TARGETS. A target missing from this tuple is not a skipped
     # mutation, it is a KeyError that kills the run partway through.
-    for path in (PLUGIN, TILES):
+    for path in (PLUGIN, TILES, MANAGER, CONTEXT, CLIENT):
         orig[path] = read_source(path)
     # Written into a copy, never into the working tree - see mutate_guard.workspace.
     _work, inside = workspace('npctest')

@@ -133,10 +133,18 @@ public final class MenuSwapperPlugin extends Plugin {
 		}
 	}
 
-	/** One row per option the ordinary menu offered, in the order it offered them. */
+	/**
+	 * One row per option the ordinary menu offered, in the order it offered them.
+	 *
+	 * Once per kind, name and verb: two goblins under the cursor are two targets since API 22
+	 * (they differ by npcIndex), and a swap is about the name, so the second would say the same.
+	 */
 	private void addSwapRows(SettingsMenuOpening event) {
 		for (int i = 0; i < event.getTargets().size(); i++) {
 			final SettingsMenuOpening.Target target = event.getTargets().get(i);
+			if (this.seenVerbBefore(event, i)) {
+				continue;
+			}
 			event.addRow("Left-click " + target.verb + " @" + target.kind + "@" + target.name,
 				new Runnable() {
 
@@ -163,6 +171,19 @@ public final class MenuSwapperPlugin extends Plugin {
 				}
 			});
 		}
+	}
+
+	/** Whether an earlier target in the list is the same kind, name and verb as this one. */
+	private boolean seenVerbBefore(SettingsMenuOpening event, int index) {
+		SettingsMenuOpening.Target target = event.getTargets().get(index);
+		for (int j = 0; j < index; j++) {
+			SettingsMenuOpening.Target other = event.getTargets().get(j);
+			if (other.kind.equals(target.kind) && other.name.equalsIgnoreCase(target.name)
+				&& other.verb.equalsIgnoreCase(target.verb)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Whether an earlier target in the list is the same kind and name as this one. */

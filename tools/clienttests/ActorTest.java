@@ -558,8 +558,9 @@ public class ActorTest {
 		check(plugin.indexOf("drawn < cap") >= 0
 				&& plugin.indexOf("int cap = maxDrawnFor(this.maxDrawn)") >= 0,
 			"Npc indicators caps how many it draws in a frame, at the number a player set");
-		check(plugin.indexOf("apiLevel = 6") >= 0,
-			"...and declares the level it needs, which is 6 now that it colours menu rows");
+		check(plugin.indexOf("apiLevel = 22") >= 0,
+			"...and declares the level it needs, which is 22 now that its Tag row marks one npc by "
+				+ "its index");
 		// One copy of the tile-corner walk, shared, not two.
 		check(plugin.indexOf("TileIndicatorsPlugin.outlineTile") >= 0,
 			"...and reuses the tile outline rather than keeping a second copy of it");

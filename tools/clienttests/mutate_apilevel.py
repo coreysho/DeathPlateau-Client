@@ -244,6 +244,16 @@ MUTS = [
 			this.ctx.addChatMessage(message);
 		}''',
      ''''''),
+    (SWAPPER, PLUGIN_RUNNER, '''two npcs of one name offering one swap row each, the same row twice''',
+     '''			if (this.seenVerbBefore(event, i)) {
+				continue;
+			}
+''',
+     ''''''),
+    (SWAPPER, PLUGIN_RUNNER, '''a swap row skipped for a repeated name alone, so the second option is lost''',
+     '''			if (other.kind.equals(target.kind) && other.name.equalsIgnoreCase(target.name)
+				&& other.verb.equalsIgnoreCase(target.verb)) {''',
+     '''			if (other.kind.equals(target.kind) && other.name.equalsIgnoreCase(target.name)) {'''),
 
 ]
 

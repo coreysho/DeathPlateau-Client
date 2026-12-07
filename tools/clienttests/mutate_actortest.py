@@ -136,8 +136,8 @@ MUTS = [
     # so every version of it fails to compile and measures javac instead of the tests. The
     # promise is kept by ActorTest's source check that the shared call is still there.
     (PLUGIN, 'the declared API level lowered, so an older client would load it and throw',
-     'apiLevel = 6',
-     'apiLevel = 4'),
+     'apiLevel = 22',
+     'apiLevel = 6'),
 
     # ---- THE READS. npcs[] is 16384 long and mostly stale; npcCount says how much of npcIds[]
     # is live this tick.
@@ -185,7 +185,7 @@ MUTS = [
     # The current level, which moves with every addition - mutate_guard reports this pattern as
     # stale the moment it does, which is how it gets noticed rather than quietly matching nothing.
     (API, 'the API level left behind, so a plugin built for this client is refused by it',
-     'public static final int LEVEL = 21;',
+     'public static final int LEVEL = 22;',
      'public static final int LEVEL = 4;'),
     (API, 'the level check made exact, so every older plugin stops loading',
      'return apiLevel <= LEVEL;',
