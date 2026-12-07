@@ -126,6 +126,10 @@ public class GameShell extends Applet implements Runnable, MouseListener, MouseM
 	// are above, and 8/9/10 are backspace/tab/enter. Alt reports CHAR_UNDEFINED as its key char, so
 	// like Shift and Escape it only gets a value at all because the code is mapped below.
 	public static final int KEY_ALT = 11;
+	// Ctrl's held-key slot, 5 as keyPressed below has always made it. Named for the Bank plugin's
+	// Ctrl+F (PluginContext.isCtrlHeld); Ctrl+a letter types nothing (its key char is a control
+	// code), so a shortcut on it is read from the held table rather than the key queue.
+	public static final int KEY_CTRL = 5;
 	public boolean middleMouseDown;
 	private int middleMouseLastX;
 	private int middleMouseLastY;

@@ -323,6 +323,19 @@ package jagex2.client.plugin;
  *         level 20's {@code getMenuNpcId}.</li>
  *     </ul>
  *     Reads, as everything here is: a number names an npc and does nothing to it.</dd>
+ * <dt>23</dt><dd>The Bank plugin (RuneLite's), and Shift at the bank for Left-click swaps:
+ *     <ul>
+ *     <li>{@code Plugin.matchesBankSearch}: an item the bank search's name test leaves out is shown
+ *         when a running plugin says so, given the box's text and how many of the obj the whole
+ *         bank holds - a value search, {@code >1m}. It can only add items, never hide one.</li>
+ *     <li>{@code ctx.isBankOpen} and {@code ctx.openBankSearch}: the bank's search box opened as its
+ *         Search button opens it, never over another text box.</li>
+ *     <li>{@code ctx.isCtrlHeld}: Ctrl and a letter puts nothing on the key queue, so a Ctrl
+ *         shortcut is a {@code remapKey} that asks this.</li>
+ *     <li>{@code ctx.forceRightClick}: from a {@code MenuBuilt} handler, a left click opens this
+ *         menu instead of doing its top row (RuneLite's {@code MenuShouldLeftClick}). Every row is
+ *         still there; only the click that chooses without looking is gone.</li>
+ *     </ul></dd>
  * </dl>
  */
 public final class PluginApi {
@@ -331,7 +344,7 @@ public final class PluginApi {
 	 * The highest API level this client provides. Compared against
 	 * {@link PluginDescriptor#apiLevel()} before a plugin is constructed.
 	 */
-	public static final int LEVEL = 22;
+	public static final int LEVEL = 23;
 
 	private PluginApi() {
 	}

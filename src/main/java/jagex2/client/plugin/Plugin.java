@@ -581,4 +581,20 @@ public abstract class Plugin {
 	final EntityHider getEntityHider() {
 		return this.entityHider;
 	}
+
+	// ---- Bank (API 23): the bank search box shows more than the names that match.
+
+	/**
+	 * Whether the bank search should show this item although its name does not contain what was
+	 * typed - the Bank plugin's {@code >1m}. {@code search} is the box's text, lower-cased;
+	 * {@code total} is how many of the obj the whole bank holds, every tab and stack together, 0
+	 * for a placeholder. Asked once per item while a search is up, every time the box changes or
+	 * the bank arrives, on the game thread - so it should be quick, and parse {@code search} once
+	 * rather than once per item. An item shows when its name matches OR any running plugin says
+	 * yes; nothing a plugin answers can hide one. A view of what the client already has: nothing is
+	 * sent.
+	 */
+	protected boolean matchesBankSearch(String search, int objId, long total) {
+		return false;
+	}
 }

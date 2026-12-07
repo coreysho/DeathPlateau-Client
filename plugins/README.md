@@ -291,6 +291,7 @@ public class MyToolPlugin extends Plugin {
 | 20 | The Markers round: `ctx.getMenuTarget` (what a menu row is about, read in a `SettingsMenuOpening` handler - which is now also offered over bare ground), `ctx.getLocHull` (a loc's model outline as drawn), `Overlay.LAYER_MINIMAP` with `ctx.projectMinimap`, and `EntityHider` with `Plugin.setEntityHider` (players, npcs, pets and projectiles neither drawn, by either renderer, nor clickable; on this screen only). The same round also added `ctx.getRunEnergy` (Item stats), `ctx.getNpcsFacingYou`, `ctx.getMenuNpcId` and `ctx.getMenuNpcFacing` (Random events), and `ctx.setWorldMapLayer` / `ctx.clearWorldMapLayer` with `WorldMapPoint` (World map). |
 | 21 | The status round: `ctx.getStatusOrb` with the `ORB_*` constants (where an orb's ball is, null with the orbs off) and `ctx.getSpecialAttackEnergy` (varp 300, 0 to 1000); `ctx.getSidebarInvBounds` and `ctx.getOwnHitsplats` (Status bars); and an npc or a player named by its FACE_ENTITY number (an npc's index, a player's slot plus 32768) so a plugin can follow one from tick to tick - `ctx.getLocalEntity`, `ctx.getInteracting` (whom an actor faces, which for you is what you are interacting with), `ctx.getActor` (with a player's last health bar), `ctx.getEntitiesFacingYou` and `ctx.isInCombat` (its health bar is up) - and `OverlayGraphics.covers`, for a hover test that still works after the player drags the overlay. |
 | 22 | Npc indicators' single-npc tag - *which* npc, where the API so far said *what*: `SettingsMenuOpening.Target.npcIndex` (the npc a settings menu target is about, by the same FACE_ENTITY number level 21 uses, or -1; two npcs of the same name under the cursor are now two targets, so a plugin wanting one row per name skips the repeats), `NpcDespawned.npcIndex` (which npc left, so a plugin keeping its number forgets it as the slot frees), and `ctx.getMenuNpcIndex` (the same number for a row of the ordinary menu). |
+| 23 | The Bank plugin, and Shift at the bank: `Plugin.matchesBankSearch` (an item the bank search's name test leaves out is shown when a running plugin says so, given the text and how many of the obj the whole bank holds - only ever more items, never fewer), `ctx.isBankOpen` and `ctx.openBankSearch` (the search box as its button opens it, never over another text box), `ctx.isCtrlHeld` (Ctrl and a letter puts nothing on the key queue, so a Ctrl shortcut is a `remapKey` that asks it), and `ctx.forceRightClick` (from a `MenuBuilt` handler, a left click opens the menu instead of doing its top row). |
 
 Note what did **not** move the level: Alt-drag arrived between 1 and 2 and a plugin calls nothing
 for it - overlays became movable underneath them. A level only goes up when there is something new
@@ -1112,6 +1113,28 @@ gets the same box, with their exact hitpoints once you or anyone has hit them. L
 RuneLite: marking your opponent in the right-click menu (a menu row names an npc's kind, so every
 goblin's rows would be marked for the one you are fighting).
 
+### Bank, in detail
+
+**Value search** is RuneLite's syntax, typed into the bank's own search box: `>1m`, `<100k`, `=5`,
+`>=500`, `<=10k` or a range `100k-1m`; numbers take `k`, `m` and `b` and a decimal point (`1.5m`).
+A prefix says which number: `qty` the quantity, `ge` the value, `ha` or `alch` high alchemy, and
+none the larger of value and high alchemy, as RuneLite does. There is no Grand Exchange here, so
+`ge` is the store value Item prices shows as **Value**, coins and platinum tokens at face value.
+The **stack** is compared, the bank's whole holding of the item - `>1m` finds a million feathers -
+and RuneLite's `i` (or `per`) after the prefix compares one of it instead. A placeholder holds
+nothing and is worth nothing; a bank filler is never a value match. Anything else typed is the
+name search it always was, and an item whose name contains what you typed still shows.
+
+**Disable left-click**, three switches, all off: Deposit inventory, Deposit worn items, and the
+placeholder padlock (Always set placeholders, with Release all placeholders under it). Switched on,
+a left click on the button opens its menu, as a right click does, and the action is chosen from
+there. The Old School bank's buttons, so only while the content speaks it (varp 2567).
+
+**The search shortcut**, Ctrl+F unless changed: `Ctrl+`, `Alt+` and `Shift+` in front of a key, an
+F-key, or a key alone. Only while the bank is open, never while another text box has the keyboard -
+an amount, a name, the PIN keypad, the search itself - and a key that types a letter not while a
+chat line is half typed. The bank's value on its title is Item prices', where it already was.
+
 ## Restyling the right-click menu
 
 Level 6. From a `MenuBuilt` handler, a plugin can draw one row in another colour and move one row
@@ -1345,7 +1368,7 @@ are small enough that a jar of their own would be more ceremony than code:
 | --- | --- | --- |
 | Anti-drag | yes | How long a click is held before an item drags, with shift and a key to suspend it. |
 | Ground items | yes | Names and values over what is on the floor, with rules per item, value tiers you colour, notifications and beams. |
-| Left-click swaps | yes | Which option a left click performs, optionally colouring the row it promoted. |
+| Left-click swaps | yes | Which option a left click performs, optionally colouring the row it promoted. RuneLite's bank shift-clicks too: with Shift held, a bank item withdraws 1, 5, 10, X, All, All-but-1 or a Placeholder, and an inventory item at the bank deposits 1, 5, 10, X or All - each off until chosen. |
 | XP drops | yes | Experience gained, in the top-right corner, with the colour, the motion, grouping, experience per hour and a level-up notification. |
 | Barrows | yes | RuneLite's Barrows Brothers: brothers slain and the reward potential, which brother is in the tunnel, each grave named over its mound and sarcophagus, the prayer drain's countdown, the door puzzle's answer outlined and the chest's worth in chat. Took over Barrows doors, whose green on the opening door is a setting here. |
 | Boosts | no | Which stats are boosted or drained, by how much, in your colours, with a notice when one wears off. |
@@ -1392,6 +1415,7 @@ are small enough that a jar of their own would be more ceremony than code:
 | Regeneration Meter | no | RuneLite's: an arc round the hitpoints and special attack orbs, in RuneLite's colours and stroke, filling towards the next point and the next tenth, timed from the changes you have seen rather than guessed, with Rapid Heal and Rapid Restore counted. With the orbs off in F9 it is a row of info boxes instead. |
 | Status bars | no | RuneLite's: hitpoints and prayer as bars down either side of the inventory - or run energy, special attack or nothing on either side - with the number and the icon at the top, green while poisoned, and a lighter section for what the food or potion you point at would restore. |
 | Opponent information | no | RuneLite's: the name of what you are fighting and its health bar with its hitpoints (12/31), as a percentage or both, in the top-left corner, and whom it is fighting under the bar. A player you fight shows their hitpoints too. |
+| Bank | no | RuneLite's: search the bank by value (`>1m`, `<100k`, `=5`, `100k-1m`, after `qty`, `ge` or `ha`), Deposit inventory, Deposit worn items and the placeholder padlock kept off left-click (three switches, all off), and Ctrl+F to open the search. |
 
 The first five were client features and are on because turning them off would change what
 existing players see. The other six are additions and start off: an addition that turns itself

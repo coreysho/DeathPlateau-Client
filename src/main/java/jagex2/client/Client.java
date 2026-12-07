@@ -649,6 +649,14 @@ public class Client extends GameShell implements PixMap.Target {
 	 */
 	public int[] menuColour = new int[500];
 
+	/**
+	 * A left click on this frame's menu opens it instead of doing its top row (API 23, the Bank
+	 * plugin's "Disable left-click" settings - RuneLite's MenuShouldLeftClick.setForceRightClick).
+	 * Asked for from a MenuBuilt handler and cleared with the colours every time the menu is rebuilt,
+	 * so it is only ever about the menu it was asked on.
+	 */
+	public boolean menuForceRightClick;
+
 	@ObfuscatedName("client.yh")
 	// alloc(2) is 30000 bytes, not alloc(1)'s 5000. A variable-length server packet is read whole
 	// into this buffer - "this.stream.read(this.in.data, 0, this.psize)" - so the largest packet
@@ -6293,6 +6301,8 @@ public class Client extends GameShell implements PixMap.Target {
 			return;
 		}
 		grid.invSearch = this.bankSearchText.length() == 0 ? null : this.bankSearchText.toLowerCase();
+		// A running plugin may show more than the names that match (the Bank plugin's ">1m").
+		grid.invSearchMatch = this.plugins == null ? null : this.plugins.bankSearchMatch();
 		this.syncBankTabCounts(grid);
 		grid.rebuildCellMap();
 		Component searchParent = this.bankScrollLayer(grid);
@@ -6300,6 +6310,27 @@ public class Client extends GameShell implements PixMap.Target {
 			searchParent.field713 = 0;
 		}
 		this.refitBankGrid(grid);
+	}
+
+	// Whether the bank is the main interface on show: its grid (IF_SETINVWINDOW's component) belongs
+	// to the open main interface. The grid id is kept across closes, so the open interface decides.
+	public boolean bankOpen() {
+		if (this.bankGridCom == -1 || this.viewportInterfaceId == -1) {
+			return false;
+		}
+		Component grid = Component.types == null || this.bankGridCom >= Component.types.length ? null : Component.types[this.bankGridCom];
+		return grid != null && grid.layer == this.viewportInterfaceId;
+	}
+
+	// The Bank plugin's search shortcut (API 23): the bank's search box, opened as its Search button
+	// opens it. Not while any other text box has the keyboard - an amount, a name, the PIN keypad,
+	// the settings panels - and not when the box is up already (that would close it).
+	public boolean openBankSearch() {
+		if (!this.bankOpen() || this.isTypingElsewhere()) {
+			return false;
+		}
+		this.toggleBankSearch();
+		return this.chatbackInputOpen == 4;
 	}
 
 	// The OSRS bank: whether the server speaks the phase 2 bank (varp 2567, sent this login). Every
@@ -6551,6 +6582,7 @@ public class Client extends GameShell implements PixMap.Target {
 		for (int row = 0; row < this.menuColour.length; row++) {
 			this.menuColour[row] = 0;
 		}
+		this.menuForceRightClick = false;
 		// The settings panel swallows input while it is open - after the menu reset above, so the
 		// game is left with a clean "Cancel"-only menu rather than a stale one from last frame.
 		if (this.qolPanelOpen) {
@@ -7167,6 +7199,11 @@ public class Client extends GameShell implements PixMap.Target {
 				}
 			}
 			if (var2 == 1 && (this.oneMouseButton == 1 || this.isAddFriendOption(this.menuSize - 1)) && this.menuSize > 2) {
+				var2 = 2;
+			}
+			// A plugin asked for this menu to open rather than be left-clicked (Bank's Deposit
+			// buttons): the click opens it, even with one row and Cancel.
+			if (var2 == 1 && this.menuForceRightClick && this.menuSize > 1) {
 				var2 = 2;
 			}
 			// Chat history: a plugin's row on a chat line or button is never the left click.

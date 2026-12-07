@@ -24,6 +24,11 @@ import jagex2.client.plugin.event.SettingsMenuOpening;
  *   REVIEWING them  - a ConfigList on this plugin's page in the sidebar, in place of the F10
  *                     panel. The panel was 150 lines of drawing, hit-testing and scrolling.
  *
+ * And RuneLite's Menu Entry Swapper's two bank settings, "Bank withdraw shift-click" and "Bank
+ * deposit shift-click" (bankWithdrawShiftClick, bankDepositShiftClick): with Shift held, the
+ * amount chosen there is the left click on an item in the bank, or in the inventory beside it. In
+ * the Old School bank only (varp 2567), whose full menus have every amount on them.
+ *
  * The rules themselves still live in MenuSwaps, in the file they always did: a player's swaps
  * survive this change because nothing about how they are stored has moved.
  */
@@ -33,7 +38,7 @@ import jagex2.client.plugin.event.SettingsMenuOpening;
 	key = "menu-swapper",
 	enabledByDefault = true,
 	legacySetting = "menu_swapper",
-	apiLevel = 6
+	apiLevel = 23
 )
 public final class MenuSwapperPlugin extends Plugin {
 
@@ -55,6 +60,26 @@ public final class MenuSwapperPlugin extends Plugin {
 	@ConfigItem(keyName = "announce", name = "Say so in chat when a swap is set or removed",
 		description = "Off is quieter; the swaps list on this page still shows them")
 	public boolean announce = true;
+
+	/**
+	 * RuneLite's ShiftWithdrawMode, in its order: what Shift makes the left click on a bank item.
+	 * Each is a row of the content's full Withdraw menu (bankRow), Placeholder included.
+	 */
+	@ConfigItem(keyName = "bankWithdrawShiftClick", name = "Bank withdraw shift-click",
+		description = "With Shift held, left-clicking an item in the bank does this.",
+		choices = { "Off", "Withdraw-1", "Withdraw-5", "Withdraw-10", "Withdraw-X", "Withdraw-All",
+			"Withdraw-All-but-1", "Placeholder" })
+	public String bankWithdrawShiftClick = "Off";
+
+	/**
+	 * RuneLite's ShiftDepositMode, less what this bank does not have: the inventory beside the bank
+	 * offers only amounts (no Eat or Wield there), and the content's Deposit menu has no All-but-1.
+	 */
+
+	@ConfigItem(keyName = "bankDepositShiftClick", name = "Bank deposit shift-click",
+		description = "With Shift held, left-clicking an item in your inventory at the bank does this.",
+		choices = { "Off", "Deposit-1", "Deposit-5", "Deposit-10", "Deposit-X", "Deposit-All" })
+	public String bankDepositShiftClick = "Off";
 
 	protected void startUp() {
 		this.addConfigList("Swaps", new ConfigList() {
@@ -220,6 +245,11 @@ public final class MenuSwapperPlugin extends Plugin {
 	 */
 	@Subscribe
 	public void onMenuBuilt(MenuBuilt event) {
+		// Shift held at the bank: the amount set above, before any swap of the player's - holding
+		// Shift is the more specific ask of the two, as it is in RuneLite.
+		if (this.shiftBankSwap(event.size)) {
+			return;
+		}
 		if (event.size < 3 || MenuSwaps.count() == 0) {
 			return;                                  // Cancel plus one option: nothing to choose
 		}
@@ -303,6 +333,57 @@ public final class MenuSwapperPlugin extends Plugin {
 		if (this.announce) {
 			this.ctx.addChatMessage(message);
 		}
+	}
+
+	// ------------------------------------------------------------------ shift-click at the bank
+
+	/**
+	 * The menu row a setting picks: "Withdraw-All-but-1" is the row "Withdraw All-but-1", as the
+	 * content words it (bank_bar.rs2's ~bank_fullop_text), and "Off" is none.
+	 */
+	static String bankRow(String choice) {
+		if (choice == null || choice.equals("Off")) {
+			return null;
+		}
+		int dash = choice.indexOf('-');
+		return dash < 0 ? choice : choice.substring(0, dash) + " " + choice.substring(dash + 1);
+	}
+
+	/**
+	 * Promotes the chosen amount on the item under the cursor while Shift is held, and says whether
+	 * it did. Which setting is by the item's component: the bank grid withdraws, the inventory
+	 * beside it deposits. Nothing when the row is not on this item's menu (Placeholder with the
+	 * padlock on, which leaves one anyway), so the click is the ordinary one.
+	 */
+	boolean shiftBankSwap(int size) {
+		if (!this.ctx.isShiftHeld() || !this.ctx.isBankOpen() || !BankPlugin.osrsBank(this.ctx)) {
+			return false;
+		}
+		int top = this.ctx.getLeftClickIndex();
+		if (top < 1) {
+			return false;
+		}
+		int com = this.ctx.getMenuParamC(top);
+		String want = com == ItemPricesPlugin.BANK ? bankRow(this.bankWithdrawShiftClick)
+			: com == ItemPricesPlugin.BANK_SIDE ? bankRow(this.bankDepositShiftClick) : null;
+		if (want == null) {
+			return false;
+		}
+		for (int i = size - 1; i >= 1; i--) {
+			if (this.ctx.getMenuParamC(i) != com) {
+				continue;
+			}
+			String option = this.ctx.getMenuOption(i);
+			int at = option.indexOf(" @");
+			if ((at < 0 ? option : option.substring(0, at)).equalsIgnoreCase(want)) {
+				this.ctx.setLeftClick(i);
+				// coloured as any swap is when that is switched on; 0 is the row's own colour
+				this.ctx.setMenuColour(this.ctx.getLeftClickIndex(),
+					this.colourSwapped ? PluginConfig.parseColour(this.swapColour) : 0);
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Rule a beats rule b: an exact target first, then whichever was set earlier. */
