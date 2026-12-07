@@ -17106,12 +17106,25 @@ public class Client extends GameShell implements PixMap.Target {
 			this.validateCharacterDesign();
 		}
 		if (var3 == 326) {
-			// IF_PLAYERDESIGN, two bytes a kit (custom opcode 5, IDK_SAVEDESIGN2 in the engine): the
-			// Old School kits run past 255, which the one-byte 163 cannot carry. 0xffff is none.
-			this.out.p1isaac(5);
+			// IF_PLAYERDESIGN. The Old School kits run past 255, which the one-byte 163 cannot carry,
+			// so a design with one of them goes as custom opcode 5 (IDK_SAVEDESIGN2 in the engine), two
+			// bytes a kit with 0xffff for none. Every other design still goes as 163, which keeps this
+			// client working against an engine from before opcode 5: an engine without it has no kit
+			// past 255 to offer either, so nobody there can make a design that needs it.
+			boolean wide = false;
+			for (int var10 = 0; var10 < 7; var10++) {
+				if (this.designKits[var10] > 254) {
+					wide = true;
+				}
+			}
+			this.out.p1isaac(wide ? 5 : 163);
 			this.out.p1(this.designGender ? 0 : 1);
 			for (int var10 = 0; var10 < 7; var10++) {
-				this.out.p2(this.designKits[var10] & 0xFFFF);
+				if (wide) {
+					this.out.p2(this.designKits[var10] & 0xFFFF);
+				} else {
+					this.out.p1(this.designKits[var10]);
+				}
 			}
 			for (int var11 = 0; var11 < 5; var11++) {
 				this.out.p1(this.designColours[var11]);
