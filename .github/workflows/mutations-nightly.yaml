@@ -144,6 +144,7 @@ jobs:
           - hddata
           - hdscene
           - filestream
+          - uid
           - keyremapping
           - combatlevel
           - friendnotes
