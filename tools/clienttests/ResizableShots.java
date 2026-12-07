@@ -2819,7 +2819,8 @@ public class ResizableShots extends Client {
 		browseClick("Next sleeves");
 		kitsSay("top next, sleeves next");
 		shot(prefix + "_top_next");
-		int[] at = findCom(c -> "Close Window".equals(c.getClass().getField("text").get(c)));
+		// the window's X: the one component with buttontype=close (3)
+		int[] at = findCom(c -> c.getClass().getField("buttonType").getInt(c) == 3);
 		click(at[0], at[1], false);
 		waitFor("the browser to close", 15000, () -> geti("viewportInterfaceId") == -1);
 		waitFrames(60);
