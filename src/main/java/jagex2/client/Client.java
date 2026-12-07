@@ -17053,7 +17053,10 @@ public class Client extends GameShell implements PixMap.Target {
 			int var4 = (var3 - 300) / 2;
 			int var5 = var3 & 0x1;
 			int var6 = this.designKits[var4];
-			if (var6 != -1) {
+			if (var4 == 1 && !this.designGender) {
+				this.designKits[1] = this.nextWomanJaw(var6, var5 == 1);
+				this.updateDesignModel = true;
+			} else if (var6 != -1) {
 				while (true) {
 					if (var5 == 0) {
 						var6--;
@@ -17103,11 +17106,12 @@ public class Client extends GameShell implements PixMap.Target {
 			this.validateCharacterDesign();
 		}
 		if (var3 == 326) {
-			// IF_PLAYERDESIGN
-			this.out.p1isaac(163);
+			// IF_PLAYERDESIGN, two bytes a kit (custom opcode 5, IDK_SAVEDESIGN2 in the engine): the
+			// Old School kits run past 255, which the one-byte 163 cannot carry. 0xffff is none.
+			this.out.p1isaac(5);
 			this.out.p1(this.designGender ? 0 : 1);
 			for (int var10 = 0; var10 < 7; var10++) {
-				this.out.p1(this.designKits[var10]);
+				this.out.p2(this.designKits[var10] & 0xFFFF);
 			}
 			for (int var11 = 0; var11 < 5; var11++) {
 				this.out.p1(this.designColours[var11]);
@@ -17130,11 +17134,38 @@ public class Client extends GameShell implements PixMap.Target {
 		return false;
 	}
 
+	/**
+	 * The woman's jaw after cur, forwards or back, through "no beard" (-1) and every selectable woman_jaw
+	 * kit in id order. Old School gave women beards; a 377 woman's chin is part of her hairstyle, so no
+	 * beard is the absence of a jaw kit (which the engine already accepts) rather than a kit of its own.
+	 */
+	public int nextWomanJaw(int cur, boolean forward) {
+		int[] stops = new int[IdkType.field1698 + 1];
+		int count = 0;
+		stops[count++] = -1;
+		for (int i = 0; i < IdkType.field1698; i++) {
+			if (!IdkType.field1699[i].field1705 && IdkType.field1699[i].field1700 == 8) {
+				stops[count++] = i;
+			}
+		}
+		int at = 0;
+		for (int i = 0; i < count; i++) {
+			if (stops[i] == cur) {
+				at = i;
+			}
+		}
+		return stops[(at + (forward ? 1 : count - 1)) % count];
+	}
+
 	@ObfuscatedName("client.f(I)V")
 	public void validateCharacterDesign() {
 		this.updateDesignModel = true;
 		for (int var2 = 0; var2 < 7; var2++) {
 			this.designKits[var2] = -1;
+			if (var2 == 1 && !this.designGender) {
+				// a woman starts without a beard; see nextWomanJaw
+				continue;
+			}
 			for (int var3 = 0; var3 < IdkType.field1698; var3++) {
 				if (!IdkType.field1699[var3].field1705 && IdkType.field1699[var3].field1700 == var2 + (this.designGender ? 0 : 7)) {
 					this.designKits[var2] = var3;

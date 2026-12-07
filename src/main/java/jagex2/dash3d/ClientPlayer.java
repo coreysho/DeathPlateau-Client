@@ -24,6 +24,29 @@ public class ClientPlayer extends ClientEntity {
 	@ObfuscatedName("ZGNGQRPJ.zb")
 	public int[] field1674 = new int[12];
 
+	/**
+	 * Where a kit past 255 sits in an appearance value. 0x100-0x1ff holds kits 0-255 and 0x200 up is
+	 * a worn obj, so the Old School kits (ids up to 309) are sent as 0xc000 + kit, above every obj id
+	 * (they stop under 12000). The engine writes the same window: Player.getAppearanceInSlot.
+	 */
+	public static final int KIT_WINDOW = 0xC000;
+
+	/** The identity kit an appearance value names, or -1 for an obj or nothing. */
+	public static int kitOf(int part) {
+		if (part >= 256 && part < 512) {
+			return part - 256;
+		}
+		if (part >= KIT_WINDOW && part < 0xFF00) {
+			return part - KIT_WINDOW;
+		}
+		return -1;
+	}
+
+	/** The obj an appearance value names, or -1 for a kit or nothing. */
+	public static int objOf(int part) {
+		return part >= 512 && part < KIT_WINDOW ? part - 512 : -1;
+	}
+
 	@ObfuscatedName("ZGNGQRPJ.Db")
 	public int field1678 = -1;
 
@@ -110,10 +133,10 @@ public class ClientPlayer extends ClientEntity {
 			boolean var2 = false;
 			for (int var3 = 0; var3 < 12; var3++) {
 				int var12 = this.field1674[var3];
-				if (var12 >= 256 && var12 < 512 && !IdkType.field1699[var12 - 256].method579()) {
+				if (kitOf(var12) != -1 && !IdkType.field1699[kitOf(var12)].method579()) {
 					var2 = true;
 				}
-				if (var12 >= 512 && !ObjType.get(var12 - 512).method220(this.field1677)) {
+				if (objOf(var12) != -1 && !ObjType.get(objOf(var12)).method220(this.field1677)) {
 					var2 = true;
 				}
 			}
@@ -124,14 +147,14 @@ public class ClientPlayer extends ClientEntity {
 			int var5 = 0;
 			for (int var6 = 0; var6 < 12; var6++) {
 				int var9 = this.field1674[var6];
-				if (var9 >= 256 && var9 < 512) {
-					Model var10 = IdkType.field1699[var9 - 256].method580();
+				if (kitOf(var9) != -1) {
+					Model var10 = IdkType.field1699[kitOf(var9)].method580();
 					if (var10 != null) {
 						var4[var5++] = var10;
 					}
 				}
-				if (var9 >= 512) {
-					Model var11 = ObjType.get(var9 - 512).method228(this.field1677);
+				if (objOf(var9) != -1) {
+					Model var11 = ObjType.get(objOf(var9)).method228(this.field1677);
 					if (var11 != null) {
 						var4[var5++] = var11;
 					}
@@ -201,10 +224,10 @@ public class ClientPlayer extends ClientEntity {
 				if (var8 >= 0 && var13 == 5) {
 					var14 = var8;
 				}
-				if (var14 >= 256 && var14 < 512 && !IdkType.field1699[var14 - 256].method577()) {
+				if (kitOf(var14) != -1 && !IdkType.field1699[kitOf(var14)].method577()) {
 					var12 = true;
 				}
-				if (var14 >= 512 && !ObjType.get(var14 - 512).method225(this.field1677)) {
+				if (objOf(var14) != -1 && !ObjType.get(objOf(var14)).method225(this.field1677)) {
 					var12 = true;
 				}
 			}
@@ -228,14 +251,14 @@ public class ClientPlayer extends ClientEntity {
 				if (var8 >= 0 && var17 == 5) {
 					var19 = var8;
 				}
-				if (var19 >= 256 && var19 < 512) {
-					Model var20 = IdkType.field1699[var19 - 256].method578();
+				if (kitOf(var19) != -1) {
+					Model var20 = IdkType.field1699[kitOf(var19)].method578();
 					if (var20 != null) {
 						var15[var16++] = var20;
 					}
 				}
-				if (var19 >= 512) {
-					Model var21 = ObjType.get(var19 - 512).method222(this.field1677);
+				if (objOf(var19) != -1) {
+					Model var21 = ObjType.get(objOf(var19)).method222(this.field1677);
 					if (var21 != null) {
 						var15[var16++] = var21;
 					}
@@ -309,10 +332,10 @@ public class ClientPlayer extends ClientEntity {
 		}
 		for (int i = 0; i < 12; i++) {
 			int part = this.field1674[i];
-			if (part >= 256 && part < 512 && !IdkType.field1699[part - 256].method577()) {
+			if (kitOf(part) != -1 && !IdkType.field1699[kitOf(part)].method577()) {
 				return null;
 			}
-			if (part >= 512 && !ObjType.get(part - 512).method225(this.field1677)) {
+			if (objOf(part) != -1 && !ObjType.get(objOf(part)).method225(this.field1677)) {
 				return null;
 			}
 		}
@@ -320,14 +343,14 @@ public class ClientPlayer extends ClientEntity {
 		int count = 0;
 		for (int i = 0; i < 12; i++) {
 			int part = this.field1674[i];
-			if (part >= 256 && part < 512) {
-				Model m = IdkType.field1699[part - 256].method578();
+			if (kitOf(part) != -1) {
+				Model m = IdkType.field1699[kitOf(part)].method578();
 				if (m != null) {
 					parts[count++] = m;
 				}
 			}
-			if (part >= 512) {
-				Model m = ObjType.get(part - 512).method222(this.field1677);
+			if (objOf(part) != -1) {
+				Model m = ObjType.get(objOf(part)).method222(this.field1677);
 				if (m != null) {
 					parts[count++] = m;
 				}
@@ -445,8 +468,8 @@ public class ClientPlayer extends ClientEntity {
 					this.field1679 = NpcType.get(arg0.g2());
 					break;
 				}
-				if (this.field1674[var3] >= 512 && this.field1674[var3] - 512 < ObjType.field817) {
-					int var12 = ObjType.get(this.field1674[var3] - 512).field814;
+				if (objOf(this.field1674[var3]) != -1 && objOf(this.field1674[var3]) < ObjType.field817) {
+					int var12 = ObjType.get(objOf(this.field1674[var3])).field814;
 					if (var12 != 0) {
 						this.field1688 = var12;
 					}
@@ -551,8 +574,8 @@ public class ClientPlayer extends ClientEntity {
 	public void requestHeadParts() {
 		for (int i = 0; i < 12; i++) {
 			int part = this.field1674[i];
-			if (part >= 256 && part < 512) {
-				IdkType idk = IdkType.field1699[part - 256];
+			if (kitOf(part) != -1) {
+				IdkType idk = IdkType.field1699[kitOf(part)];
 				if (idk == null) {
 					continue;
 				}
@@ -561,8 +584,8 @@ public class ClientPlayer extends ClientEntity {
 						Model.tryGet(idk.field1704[m]);
 					}
 				}
-			} else if (part >= 512) {
-				ObjType obj = ObjType.get(part - 512);
+			} else if (objOf(part) != -1) {
+				ObjType obj = ObjType.get(objOf(part));
 				if (obj == null) {
 					continue;
 				}
