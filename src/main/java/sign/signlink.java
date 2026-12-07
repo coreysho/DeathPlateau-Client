@@ -5,7 +5,6 @@ import javax.sound.sampled.*;
 import java.applet.Applet;
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
-import java.io.DataOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -237,23 +236,119 @@ public class signlink implements Runnable {
 		return null;
 	}
 
+	// THE MACHINE ID, KEPT IN THREE PLACES (DeathPlateau-Bugs#202). The server links accounts by it:
+	// two logins with the same non-zero id came from the same install, and the staff watchdog reads
+	// value passed between such accounts. The 2004 client kept it in one 4-byte file in the cache
+	// folder - on most machines a folder in /tmp or at the root of C:, and the first thing anybody
+	// deletes - so one deleted file was a new machine. It is now also kept beside the launcher's files
+	// (~/.deathplateau/uid.dat) and in Java's own per-user preferences (the registry on Windows), and
+	// any one copy that survives puts the other two back. Wiping the cache, which players do to fix a
+	// broken one, no longer changes it.
+	//
+	// Which copy wins when they disagree: the preferences, then the home folder, then the cache - the
+	// order of how hard each is to find. An install that already has an id keeps it: the first run of
+	// this finds only the cache copy and spreads that one.
+	//
+	// The value is what it always was: a random 0 to 99,999,998, sent as that plus one, so 0 still
+	// means "could not read it" to the server. A copy outside that range is damaged, not an id.
+	private static final int UID_LIMIT = 99999999;
+	private static final String UID_PREFS_NODE = "deathplateau";
+	private static final String UID_PREFS_KEY = "uid";
+
 	public static int getuid(String arg0) {
-		try {
-			File var1 = new File(arg0 + "uid.dat");
-			if (!var1.exists() || var1.length() < 4L) {
-				DataOutputStream var2 = new DataOutputStream(new FileOutputStream(arg0 + "uid.dat"));
-				var2.writeInt((int) (Math.random() * 9.9999999E7D));
-				var2.close();
-			}
-		} catch (Exception var6) {
+		File cache = new File(arg0 + "uid.dat");
+		File home = uidHomeFile();
+		int value = uidPrefsRead();
+		if (value < 0) {
+			value = uidFileRead(home);
 		}
+		if (value < 0) {
+			value = uidFileRead(cache);
+		}
+		if (value < 0) {
+			value = (int) (Math.random() * 9.9999999E7D);
+		}
+		// put back whichever copies are missing or say something else
+		boolean kept = false;
+		if (uidPrefsRead() != value) {
+			uidPrefsWrite(value);
+		}
+		kept |= uidPrefsRead() == value;
+		if (home != null && uidFileRead(home) != value) {
+			uidFileWrite(home, value);
+		}
+		kept |= home != null && uidFileRead(home) == value;
+		if (uidFileRead(cache) != value) {
+			uidFileWrite(cache, value);
+		}
+		kept |= uidFileRead(cache) == value;
+		// an id nothing could keep is a new one every launch, which is exactly what "unknown" is for
+		return kept ? value + 1 : 0;
+	}
+
+	/** ~/.deathplateau/uid.dat, the launcher's folder, or null where there is no home folder to use. */
+	private static File uidHomeFile() {
 		try {
-			DataInputStream var3 = new DataInputStream(new FileInputStream(arg0 + "uid.dat"));
-			int var4 = var3.readInt();
-			var3.close();
-			return var4 + 1;
-		} catch (Exception var5) {
-			return 0;
+			String dir = System.getProperty("user.home");
+			if (dir == null || dir.length() == 0) {
+				return null;
+			}
+			return new File(new File(dir, ".deathplateau"), "uid.dat");
+		} catch (Throwable ignore) {
+			return null;
+		}
+	}
+
+	/** The id a file holds, or -1 when it is missing, short (readInt throws) or out of range. */
+	private static int uidFileRead(File file) {
+		if (file == null) {
+			return -1;
+		}
+		DataInputStream in = null;
+		try {
+			if (!file.isFile()) {
+				return -1;
+			}
+			in = new DataInputStream(new FileInputStream(file));
+			int value = in.readInt();
+			return value >= 0 && value < UID_LIMIT ? value : -1;
+		} catch (Throwable ignore) {
+			return -1;
+		} finally {
+			try {
+				if (in != null) {
+					in.close();
+				}
+			} catch (Throwable ignore) {
+			}
+		}
+	}
+
+	private static void uidFileWrite(File file, int value) {
+		try {
+			byte[] data = new byte[] { (byte) (value >>> 24), (byte) (value >>> 16), (byte) (value >>> 8), (byte) value };
+			// whole or not at all: a half-written id would be read back as a different machine
+			lostcity.AtomicFile.write(file, data, false);
+		} catch (Throwable ignore) {
+		}
+	}
+
+	/** The id in Java's per-user preferences, or -1. Absent in a browser, where this throws. */
+	private static int uidPrefsRead() {
+		try {
+			int value = java.util.prefs.Preferences.userRoot().node(UID_PREFS_NODE).getInt(UID_PREFS_KEY, -1);
+			return value >= 0 && value < UID_LIMIT ? value : -1;
+		} catch (Throwable ignore) {
+			return -1;
+		}
+	}
+
+	private static void uidPrefsWrite(int value) {
+		try {
+			java.util.prefs.Preferences node = java.util.prefs.Preferences.userRoot().node(UID_PREFS_NODE);
+			node.putInt(UID_PREFS_KEY, value);
+			node.flush();
+		} catch (Throwable ignore) {
 		}
 	}
 

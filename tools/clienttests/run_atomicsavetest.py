@@ -48,8 +48,6 @@ ALLOWED = {
         'the game cache index, as above',
     ('src/main/java/sign/signlink.java', 'FileOutputStream var7 = new FileOutputStream(var1 + savereq);'):
         'a cache file the server sent, fetched again if it is damaged',
-    ('src/main/java/sign/signlink.java', 'DataOutputStream var2 = new DataOutputStream(new FileOutputStream(arg0 + "uid.dat"));'):
-        'the 2004 client\'s machine id, made again if it is missing',
     ('src/main/java/jagex2/client/SettingsProfiles.java', 'lockFile = new RandomAccessFile(new File(dir, ".lock"), "rw");'):
         'a lock file, never written to',
     ('src/main/java/jagex2/client/SettingsProfiles.java', 'out = new FileOutputStream(tmp);'):
