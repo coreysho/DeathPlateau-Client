@@ -9912,9 +9912,15 @@ public class Client extends GameShell implements PixMap.Target {
 				// projectile at all (tools/clienttests/run_projectilespantest.py: 194k frames, no wall moved,
 				// against 30k that moved at 60). A projectile is small; the cost is at most a sliver of dart
 				// overdrawn by a wall on the next tile for a frame.
+				// Except a projectile that is not small: one several tiles across (Santa's sleigh and team)
+				// spans its full reach, or the hillside under the near half paints over it (ClientProj.span).
 				// Entity hider: still moved above, so one shown again mid-flight is where it should be.
 				if (!this.hidingEntities || !this.plugins.hidesProjectiles()) {
-					this.scene.method285(-1, var2, (int) var2.field976, (int) var2.field978, false, 0, this.currentLevel, 0, (int) var2.field977, var2.field983);
+					int span = var2.span();
+					// a span the scene cannot hold (off the map's edge, or a full square) falls back to one tile
+					if (!this.scene.method285(-1, var2, (int) var2.field976, (int) var2.field978, false, 0, this.currentLevel, span, (int) var2.field977, var2.field983) && span > 0) {
+						this.scene.method285(-1, var2, (int) var2.field976, (int) var2.field978, false, 0, this.currentLevel, 0, (int) var2.field977, var2.field983);
+					}
 				}
 			}
 			var2 = (ClientProj) this.projectiles.next();
