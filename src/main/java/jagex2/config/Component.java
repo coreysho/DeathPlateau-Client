@@ -105,6 +105,17 @@ public class Component {
 	// through the same packets as everything else.
 	public String invSearch;
 
+	// Bank search, widened by a plugin (API 23, the Bank plugin's ">1m"): a slot the name test above
+	// leaves out is shown anyway when this says so. Asked once per occupied slot with the obj id and
+	// how many of that obj the whole inv holds - a placeholder's 0 - so a plugin can compare a
+	// stack's total as RuneLite's value search does. Null: the name test alone, as always.
+	public InvSearchMatch invSearchMatch;
+
+	public interface InvSearchMatch {
+
+		boolean matches(String search, int objId, long total);
+	}
+
 	// The OSRS bank (phase 3): the nine tab counts, tab 1 first, while the server speaks the phase 2
 	// bank (varp 2567), and null otherwise - so a component the client has not set this on, which is
 	// every component against a server without it, builds its cell map exactly as it always did.
@@ -180,6 +191,21 @@ public class Component {
 		this.invCellDrop = drop;
 	}
 
+	// How many of each obj the whole inv holds, every slot of every tab: what a value search compares.
+	private java.util.Map<Integer, Long> invTotals() {
+		java.util.Map<Integer, Long> totals = new java.util.HashMap<Integer, Long>();
+		for (int slot = 0; slot < this.invSlotObjId.length; slot++) {
+			int id = this.invSlotObjId[slot];
+			if (id <= 0) {
+				continue;
+			}
+			long count = this.invSlotObjCount == null || slot >= this.invSlotObjCount.length ? 0 : Math.max(0, this.invSlotObjCount[slot]);
+			Long had = totals.get(id - 1);
+			totals.put(id - 1, had == null ? count : had + count);
+		}
+		return totals;
+	}
+
 	public void rebuildCellMap() {
 		if (this.type != 2 && this.type != 7) {
 			return;
@@ -194,13 +220,15 @@ public class Component {
 				drop[i] = -1;
 			}
 			int cell = 0;
+			java.util.Map<Integer, Long> totals = this.invSearchMatch == null ? null : this.invTotals();
 			for (int slot = 0; slot < this.invSlotObjId.length && cell < cells; slot++) {
 				int id = this.invSlotObjId[slot];
 				if (id <= 0) {
 					continue;
 				}
 				ObjType obj = ObjType.get(id - 1);
-				if (obj == null || obj.field811 == null || obj.field811.toLowerCase().indexOf(this.invSearch) == -1) {
+				boolean named = obj != null && obj.field811 != null && obj.field811.toLowerCase().indexOf(this.invSearch) != -1;
+				if (!named && (totals == null || !this.invSearchMatch.matches(this.invSearch, id - 1, totals.get(id - 1)))) {
 					continue;
 				}
 				map[cell] = slot;

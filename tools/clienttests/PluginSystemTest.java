@@ -466,8 +466,10 @@ public class PluginSystemTest {
 		check(!plugin.colourSwapped, "the swap colouring starts off");
 		check("00FFFF".equals(plugin.swapColour), "with a colour ready for when it is wanted");
 		check(plugin.announce, "and the chat lines on, as they always were");
-		check(config.getItems().size() == 3, "three settings ("
+		check(config.getItems().size() == 5, "five settings, the bank's two shift-clicks among them ("
 			+ config.getItems().size() + ")");
+		check("Off".equals(plugin.bankWithdrawShiftClick) && "Off".equals(plugin.bankDepositShiftClick),
+			"and the bank shift-clicks start off, so Shift at the bank does what it did");
 
 		jagex2.client.MenuSwaps.clear();
 		jagex2.client.MenuSwaps.add("yel", "Guard", "Attack");

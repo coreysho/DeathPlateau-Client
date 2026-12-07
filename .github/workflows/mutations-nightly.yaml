@@ -85,6 +85,7 @@ jobs:
           - actortest
           - agilitytest
           - apilevel
+          - bank
           - clue
           - configtest
           - displaysettings

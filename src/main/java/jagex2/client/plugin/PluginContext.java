@@ -1672,6 +1672,15 @@ public final class PluginContext {
 		return this.client.actionKey[GameShell.KEY_SHIFT] == 1;
 	}
 
+	/**
+	 * Whether Ctrl is held down right now (API 23). Ctrl and a letter puts nothing on the key queue
+	 * - the character is a control code - so a Ctrl shortcut is a {@link Plugin#remapKey} that asks
+	 * this, as the Bank plugin's Ctrl+F does. Safe on the input thread.
+	 */
+	public boolean isCtrlHeld() {
+		return this.client.actionKey[GameShell.KEY_CTRL] == 1;
+	}
+
 	// ------------------------------------------------------------------ world to screen
 
 	/** Last projection's x, or -1 when the point was off screen or behind the camera. */
@@ -3225,6 +3234,39 @@ public final class PluginContext {
 	 * entity the server has stopped sending, which is why getNpcs walks npcIds[] up to npcCount.
 	 * The same walk here, so a number that has left the scene answers null.
 	 */
+	// ------------------------------------------------------------------ level 23: Bank
+
+	/**
+	 * Whether the bank is the main interface on show. Safe on the input thread: it reads two
+	 * numbers.
+	 */
+	public boolean isBankOpen() {
+		return this.client.bankOpen();
+	}
+
+	/**
+	 * Opens the bank's search box, as its Search button does, and says whether it is open now.
+	 * Nothing when the bank is not open, when any text box already has the keyboard (the search
+	 * itself, an amount, a name, the PIN keypad - see {@link #isTextInputOpen}), so a shortcut never
+	 * takes a box from under someone typing. Nothing is sent: the search is the client's. Game
+	 * thread only.
+	 */
+	public boolean openBankSearch() {
+		return this.client.openBankSearch();
+	}
+
+	/**
+	 * A left click on this menu opens it instead of doing its top row, as a right click does -
+	 * RuneLite's {@code MenuShouldLeftClick.setForceRightClick}. Ask from a
+	 * {@link jagex2.client.plugin.event.MenuBuilt} handler: it lasts until the menu is rebuilt,
+	 * which is every frame, so it is asked again each time and goes the moment the cursor leaves
+	 * whatever it was about. Takes nothing away - every row is still on the menu - and a menu of
+	 * Cancel alone is never forced open.
+	 */
+	public void forceRightClick() {
+		this.client.menuForceRightClick = true;
+	}
+
 	private jagex2.dash3d.ClientEntity liveEntity(int entity) {
 		ClientPlayer me = Client.localPlayer;
 		if (entity < 0 || me == null) {

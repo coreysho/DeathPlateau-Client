@@ -149,7 +149,9 @@ public final class PluginManager {
 		// Status bars round: RuneLite's Status Bars.
 		"jagex2.client.plugin.builtin.StatusBarsPlugin",
 		// Opponent round: RuneLite's Opponent Information.
-		"jagex2.client.plugin.builtin.OpponentInfoPlugin"
+		"jagex2.client.plugin.builtin.OpponentInfoPlugin",
+		// Bank round: RuneLite's Bank - value search, left-click guards and the search shortcut.
+		"jagex2.client.plugin.builtin.BankPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */
@@ -2115,6 +2117,43 @@ public final class PluginManager {
 			}
 		}
 		return plain;
+	}
+
+	// ---- Bank (API 23): the bank search widened by a plugin (Plugin.matchesBankSearch).
+
+	/**
+	 * What the bank grid asks about an item its name search leaves out (Component.invSearchMatch),
+	 * or null with no plugin running. The answer reads the running set every time it is asked, so
+	 * a plugin switched on or off mid-search takes effect on the next rebuild without this being
+	 * handed out again. One that throws is logged and counted as no.
+	 */
+	public jagex2.config.Component.InvSearchMatch bankSearchMatch() {
+		if (this.idle()) {
+			return null;
+		}
+		return new jagex2.config.Component.InvSearchMatch() {
+
+			public boolean matches(String search, int objId, long total) {
+				return PluginManager.this.matchesBankSearch(search, objId, total);
+			}
+		};
+	}
+
+	boolean matchesBankSearch(String search, int objId, long total) {
+		for (int i = 0; i < this.entries.size(); i++) {
+			Entry entry = this.entries.get(i);
+			if (!entry.enabled) {
+				continue;
+			}
+			try {
+				if (entry.plugin.matchesBankSearch(search, objId, total)) {
+					return true;
+				}
+			} catch (Throwable error) {
+				DevLog.log("PLUGIN", entry.name + " threw matching a bank search", error);
+			}
+		}
+		return false;
 	}
 
 	// ---- Friend Notes (API 18): rows on a name in the friends or ignore list, and a plugin's question.
