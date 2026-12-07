@@ -2274,6 +2274,11 @@ public class Client extends GameShell implements PixMap.Target {
 	public static final int BANK_FULLOP_ACTION = 740;
 	public static final int BANK_TAB_COLLAPSE_ACTION = 750;
 	public static final int BANK_TAB_RELEASE_ACTION = 751;
+	// Bank tags (API 24): a tag tab's rows (paramA indexes BankTags.rows) and the tag column's arrows
+	// (paramA the step). Below 1000 for the same reason as the rows above, and clear of every action in
+	// use. Neither sends anything: the plugin that set the tabs is told, and that is all.
+	public static final int BANK_TAGTAB_ACTION = 752;
+	public static final int BANK_TAGSCROLL_ACTION = 753;
 
 	// Which bank tab a drag STARTED on, or -1. The existing drag machinery only ever begins on an
 	// inventory slot (objDragArea), so dragging a tab button needed its own fields rather than a
@@ -2286,6 +2291,18 @@ public class Client extends GameShell implements PixMap.Target {
 	// A tab-swap packet has to name a component the server will accept, and the bank cannot be open
 	// without this having arrived first.
 	public int bankGridCom = -1;
+
+	// Bank tags (API 24). The tag tab column down the bank's left side (BankTags); the grid CELL under
+	// the cursor, rebuilt with the menu (-1: none) - a layout's gap holds no slot, so hoveredSlot cannot
+	// say it; the cell a drag out of the grid started on; and the view last put on the grid, so the bank
+	// goes back to its top when a different one replaces it.
+	public final BankTags bankTags = new BankTags(this);
+	public int bankHoveredCell = -1;
+	public int objDragCell = -1;
+	private jagex2.client.plugin.BankView bankViewShown;
+
+	// Bank tags: the running plugins' say in a bank search ("tag:food"), asked by the grid per slot.
+	private final Component.SearchMatcher bankSearchMatcher = (obj, search) -> this.plugins == null ? -1 : this.plugins.bankSearchMatch(obj, search);
 
 	// THE BANK REOPENS WHERE IT WAS LEFT. Closing the bank unloads its interface, and the scroll
 	// layer around the grid comes back from the cache at the top. Its scroll is kept here as the bank
@@ -5419,6 +5436,9 @@ public class Client extends GameShell implements PixMap.Target {
 					this.sendBankTabOntoTab(tabFrom, tabTo);
 				}
 			}
+			if (this.bankTags.dragFrom >= 0 && super.mouseButton == 0) {
+				this.bankTags.release(super.mouseX, super.mouseY); // Bank tags: a tag tab let go on another
+			}
 			if (this.objDragArea != 0) {
 				this.objDragCycles++;
 
@@ -5450,7 +5470,7 @@ public class Client extends GameShell implements PixMap.Target {
 						this.releaseObjDrag();
 					} else if ((this.oneMouseButton == 1 || this.isAddFriendOption(this.menuSize - 1)) && this.menuSize > 2) {
 						this.showContextMenu();
-					} else if (this.menuSize > 0) {
+					} else if (this.menuSize > 0 && this.menuAction[this.menuSize - 1] != PLUGIN_ITEM_ACTION) {
 						this.useMenuOption(this.menuSize - 1);
 					}
 
@@ -6143,6 +6163,9 @@ public class Client extends GameShell implements PixMap.Target {
 	// unchanged so the OSRS bank's test can drop on every target; the order of the branches is
 	// the order they are tried in.
 	public void releaseObjDrag() {
+		if (this.bankTagsDrop()) {
+			return; // Bank tags: let go on a tag tab, or inside a plugin's view - nothing is sent
+		}
 		// The OSRS bank: dropped on the incinerator. Same packet, mode 222, the item's own slot
 		// twice. The server only LOADS it - nothing burns until its Confirm - and resends what it
 		// shows, so there is no optimistic update here either. bankIncinHovered is only ever set
@@ -6221,6 +6244,118 @@ public class Client extends GameShell implements PixMap.Target {
 		}
 	}
 
+	// Bank tags (API 24): an item carried out of the bank grid and let go. On a tag tab it is tagged
+	// (the plugin is told); inside a layout it is moved there and nowhere else (the plugin is told, and
+	// the bank is not touched); inside a view whose drags are locked it goes nowhere. True when it was
+	// one of those and the drop is spent. Anything else - the incinerator, a real tab, the plain bank,
+	// a filter view's drags - goes on to the code below exactly as before.
+	public boolean bankTagsDrop() {
+		if (this.objDragInterfaceId == -1 || this.objDragInterfaceId != this.bankGridCom || this.plugins == null) {
+			return false;
+		}
+		Component grid = Component.get(this.bankGridCom);
+		if (grid == null || grid.invSlotObjId == null) {
+			return false;
+		}
+		int obj = -1;
+		if (this.objDragSlot >= 0 && this.objDragSlot < grid.invSlotObjId.length) {
+			obj = grid.invSlotObjId[this.objDragSlot] - 1;
+		} else if (grid.invCellGhost != null && this.objDragCell >= 0 && this.objDragCell < grid.invCellGhost.length) {
+			obj = grid.invCellGhost[this.objDragCell];
+		}
+		if (this.bankTags.hovered >= 0) {
+			return this.bankTags.dropItem(obj, super.actionKey[GameShell.KEY_SHIFT] == 1) || this.objDragSlot < 0;
+		}
+		if (this.objDragSlot < 0) {
+			// a layout's faded item: it can only move within the layout
+			if (grid.invCellGhost != null && this.bankHoveredCell >= 0 && this.bankHoveredCell != this.objDragCell) {
+				this.plugins.onBankTagEvent(jagex2.client.plugin.event.BankTagEvent.layoutMoved(obj, this.objDragCell, this.bankHoveredCell, this.bankArrangeMode == 1));
+			}
+			return true;
+		}
+		if (this.bankIncinHovered || this.bankTabHovered >= 0 || !grid.showsView()) {
+			return false;
+		}
+		if (grid.invViewLayout != null) {
+			if (this.bankHoveredCell >= 0 && this.objDragCell >= 0 && this.bankHoveredCell != this.objDragCell) {
+				this.plugins.onBankTagEvent(jagex2.client.plugin.event.BankTagEvent.layoutMoved(obj, this.objDragCell, this.bankHoveredCell, this.bankArrangeMode == 1));
+			}
+			return true;
+		}
+		jagex2.client.plugin.BankView view = this.plugins.bankView();
+		return view != null && view.locksDrags();
+	}
+
+	// Bank tags: a press on a layout's faded item starts carrying it, unless the view locks drags.
+	private boolean startGhostDrag() {
+		Component grid = this.bankGridCom == -1 ? null : Component.get(this.bankGridCom);
+		int cell = this.bankHoveredCell;
+		if (grid == null || grid.invCellGhost == null || cell < 0 || cell >= grid.invCellGhost.length || grid.invCellGhost[cell] < 0) {
+			return false;
+		}
+		jagex2.client.plugin.BankView view = this.plugins == null ? null : this.plugins.bankView();
+		if (view != null && view.locksDrags()) {
+			return false;
+		}
+		this.objGrabThreshold = false;
+		this.objDragCycles = 0;
+		this.objDragInterfaceId = grid.id;
+		this.objDragSlot = -1;
+		this.objDragCell = cell;
+		this.objDragArea = grid.layer == this.viewportInterfaceId ? 1 : 2;
+		this.objGrabX = super.mouseClickX;
+		this.objGrabY = super.mouseClickY;
+		return true;
+	}
+
+	// Bank tags: whether this cell of a grid is the one being carried. In a layout two cells can show
+	// the same slot, so there it is the cell the drag started on; everywhere else it is the slot.
+	private boolean isDraggedCell(Component com, int cell, int slot) {
+		if (com.invCellGhost != null && com.id == this.bankGridCom && this.objDragCell >= 0) {
+			return cell == this.objDragCell;
+		}
+		return this.objDragSlot == slot;
+	}
+
+	// Bank tags: a layout's item the bank does not hold, drawn faded as a placeholder is - or lifted,
+	// when it is being carried.
+	private void drawGhostCell(Component com, int cell, int obj, int x, int y) {
+		boolean carried = this.objDragArea != 0 && this.objDragInterfaceId == com.id && this.objDragCell == cell && this.objDragSlot < 0;
+		if (!carried && (y <= Pix2D.top - 32 || y >= Pix2D.bottom || x <= Pix2D.left - 32 || x >= Pix2D.right)) {
+			return;
+		}
+		Pix32 icon = ObjType.method230(0, 1, obj);
+		if (icon == null) {
+			return;
+		}
+		if (!carried) {
+			icon.transPlotSprite(x, y, 70);
+			return;
+		}
+		int dx = super.mouseX - this.objGrabX;
+		int dy = super.mouseY - this.objGrabY;
+		if (dx < 5 && dx > -5 || this.objDragCycles < 5) {
+			dx = 0;
+		}
+		if (dy < 5 && dy > -5 || this.objDragCycles < 5) {
+			dy = 0;
+		}
+		this.liftedSprite = icon;
+		this.liftedX = x + dx;
+		this.liftedY = y + dy;
+		this.liftedCom = com.id;
+		this.liftedSlot = -1;
+		this.liftedObj = obj;
+		this.liftedCount = 0;
+		this.liftedShowCount = false;
+	}
+
+	// Bank tags: while a plugin's view is on the grid no real tab is the one on show, so none is drawn
+	// selected - the tag tab is.
+	private boolean bankTabLookSuppressed(Component com) {
+		return com.clientCode >= BankOsrs.TAB_CODE_ALL && com.clientCode <= BankOsrs.TAB_CODE_LAST && this.bankGridShowsView();
+	}
+
 	// The 377 menu's one ordering rule: every action above 1000 (Examine and its kind) sinks below
 	// the rest, keeping its place among its own. Lifted out of handleInput unchanged, so a test can
 	// see a menu in the order it is drawn.
@@ -6280,6 +6415,7 @@ public class Client extends GameShell implements PixMap.Target {
 			this.bankSearchText = "";
 			this.applyBankSearch();
 		} else {
+			this.closeBankView(); // Bank tags: a search is of the whole bank, as Old School's is
 			this.showSocialInput = false;
 			this.chatbackInputOpen = 4;
 			this.chatbackInput = "";
@@ -6300,13 +6436,14 @@ public class Client extends GameShell implements PixMap.Target {
 		if (grid == null) {
 			return;
 		}
+		boolean newView = this.applyBankView(grid);
 		grid.invSearch = this.bankSearchText.length() == 0 ? null : this.bankSearchText.toLowerCase();
 		// A running plugin may show more than the names that match (the Bank plugin's ">1m").
 		grid.invSearchMatch = this.plugins == null ? null : this.plugins.bankSearchMatch();
 		this.syncBankTabCounts(grid);
 		grid.rebuildCellMap();
 		Component searchParent = this.bankScrollLayer(grid);
-		if (grid.invSearch != null && searchParent != null && searchParent.type == 0) {
+		if ((grid.invSearch != null || newView) && searchParent != null && searchParent.type == 0) {
 			searchParent.field713 = 0;
 		}
 		this.refitBankGrid(grid);
@@ -6331,6 +6468,49 @@ public class Client extends GameShell implements PixMap.Target {
 		}
 		this.toggleBankSearch();
 		return this.chatbackInputOpen == 4;
+	}
+
+	// Bank tags (API 24): hand the grid the running plugins' view of it and their say in a search -
+	// only while the Old School bank's switch is on, so with it off every field stays null and the map
+	// is built exactly as before. True when the view is a different one from last time (another tag tab,
+	// or none): the bank then goes back to its top, and a tag tab picked with the search box open
+	// closes the box, because a search wins over a view and the tab would seem to do nothing.
+	private boolean applyBankView(Component grid) {
+		jagex2.client.plugin.BankView view = this.plugins != null && this.bankOsrsOn() ? this.plugins.bankView() : null;
+		grid.invSearchMatcher = this.plugins != null && this.bankOsrsOn() ? this.bankSearchMatcher : null;
+		grid.invViewFilter = view == null || view.isLayout() ? null : view.filterTest();
+		grid.invViewRules = view != null && view.rules();
+		grid.invViewLayout = view == null ? null : view.layoutCells();
+		jagex2.client.plugin.BankView was = this.bankViewShown;
+		this.bankViewShown = view;
+		boolean changed = (was == null) != (view == null)
+			|| was != null && !java.util.Objects.equals(was.name(), view.name());
+		if (changed && view != null && this.chatbackInputOpen == 4) {
+			this.chatbackInputOpen = 0;
+			this.bankSearchText = "";
+			this.redrawChatback = true;
+		}
+		return changed;
+	}
+
+	// Bank tags: whether the bank grid is showing a plugin's view rather than what the server sent.
+	public boolean bankGridShowsView() {
+		Component grid = this.bankGridCom == -1 ? null : Component.get(this.bankGridCom);
+		return grid != null && grid.showsView();
+	}
+
+	// Bank tags: the bank goes back to what the server sent - a real tab was picked, or the search box
+	// opened. The plugins are told (VIEW_CLOSED), and every view is dropped before they are.
+	public void closeBankView() {
+		if (this.plugins != null && (this.plugins.bankView() != null || this.bankGridShowsView())) {
+			this.plugins.onBankTagEvent(jagex2.client.plugin.event.BankTagEvent.viewClosed());
+		}
+	}
+
+	// Bank tags (API 24): whether the Old School bank is the open main interface - bankOpen, and the
+	// switch on. What the tag tab column needs to be drawn at all, and what a view needs.
+	public boolean bankTagsOpen() {
+		return this.bankOsrsOn() && this.bankOpen();
 	}
 
 	// The OSRS bank: whether the server speaks the phase 2 bank (varp 2567, sent this login). Every
@@ -6400,6 +6580,8 @@ public class Client extends GameShell implements PixMap.Target {
 		BankResize tall = this.stretchMain();
 		try {
 			this.handleInterfaceInput(this.layout.vpY + this.mainInterfaceY(this.bankTall), root, 0, 0, this.layout.vpX + this.layout.mainX, x, y);
+			// Bank tags: the tag tab column, in the bank's left margin, read inside the same stretch
+			this.bankTags.handleInput(this.layout.vpX + this.layout.mainX, this.layout.vpY + this.mainInterfaceY(this.bankTall), x, y);
 		} finally {
 			this.unstretchMain(tall);
 		}
@@ -6531,13 +6713,11 @@ public class Client extends GameShell implements PixMap.Target {
 		if (parent != null && parent.type == 0) {
 			int rows;
 			if (grid.invCellSlot != null) {
-				int last = -1;
-				for (int i = 0; i < grid.invCellSlot.length; i++) {
-					if (grid.invCellSlot[i] >= 0) {
-						last = i;
-					}
-				}
+				int last = grid.lastShownCell();
 				rows = last / grid.width + 1;
+				if (grid.invCellGhost != null) {
+					rows++; // Bank tags: a layout keeps a spare row under its last item to drag into
+				}
 			} else {
 				rows = grid.height;
 			}
@@ -6560,6 +6740,8 @@ public class Client extends GameShell implements PixMap.Target {
 		}
 		this.bankTabHovered = -1;
 		this.bankIncinHovered = false;
+		this.bankHoveredCell = -1; // Bank tags
+		this.bankTags.resetHover();
 		// Bank search: whatever closed the box - the bank closing, an amount prompt replacing it,
 		// a packet resetting the chatback - the filter goes with it.
 		if (this.bankSearchText.length() > 0 && (this.chatbackInputOpen != 4 || this.viewportInterfaceId == -1)) {
@@ -7167,6 +7349,18 @@ public class Client extends GameShell implements PixMap.Target {
 				this.bankTabGrabX = super.mouseClickX;
 				this.bankTabGrabY = super.mouseClickY;
 			}
+			// Bank tags: likewise a press on a tag tab, which may be dragged onto another to move it.
+			if (var2 == 1) {
+				this.bankTags.press(super.mouseClickX, super.mouseClickY);
+			}
+			// Bank tags: a layout's faded item has only the plugins' rows, and none of them is ever the
+			// left click; a press on one may be the start of dragging it to another cell.
+			if (var2 == 1 && this.menuSize > 0 && this.menuAction[this.menuSize - 1] == PLUGIN_ITEM_ACTION) {
+				if (this.startGhostDrag()) {
+					return;
+				}
+				var2 = 0;
+			}
 			if (var2 == 1 && this.menuSize > 0) {
 				int var13 = this.menuAction[this.menuSize - 1];
 				if (isInvRowAction(var13)) {
@@ -7185,6 +7379,7 @@ public class Client extends GameShell implements PixMap.Target {
 						this.objDragCycles = 0;
 						this.objDragInterfaceId = var15;
 						this.objDragSlot = var14;
+						this.objDragCell = var15 == this.bankGridCom ? this.bankHoveredCell : -1; // Bank tags
 						this.objDragArea = 2;
 						this.objGrabX = super.mouseClickX;
 						this.objGrabY = super.mouseClickY;
@@ -11861,7 +12056,7 @@ public class Client extends GameShell implements PixMap.Target {
 						var72.invSlotObjCount[var73] = var75;
 					}
 				}
-				if (var71 == this.bankGridCom && this.bankSearchText.length() > 0) {
+				if (var71 == this.bankGridCom && (this.bankSearchText.length() > 0 || this.bankGridShowsView())) {
 					this.applyBankSearch();
 				}
 				this.ptype = -1;
@@ -12245,7 +12440,7 @@ public class Client extends GameShell implements PixMap.Target {
 						var108.invSlotObjCount[var112] = 0;
 					}
 				}
-				if (var107 == this.bankGridCom && this.bankSearchText.length() > 0) {
+				if (var107 == this.bankGridCom && (this.bankSearchText.length() > 0 || this.bankGridShowsView())) {
 					this.applyBankSearch();
 				}
 				this.ptype = -1;
@@ -12813,6 +13008,9 @@ public class Client extends GameShell implements PixMap.Target {
 							brkParent.field713 = brkParent.scroll - brkParent.height;
 						}
 					}
+					if (brkTarget.showsView()) {
+						this.refitBankGrid(brkTarget); // Bank tags: a view's rows
+					}
 				}
 				this.ptype = -1;
 				return true;
@@ -12847,6 +13045,9 @@ public class Client extends GameShell implements PixMap.Target {
 					if (winTarget.invAllView()) {
 						// the main-first All view has a row break per block: fit to the cells it uses
 						this.refitBankGrid(winTarget);
+					}
+					if (winTarget.showsView()) {
+						this.refitBankGrid(winTarget); // Bank tags: a view's rows, not the window's
 					}
 					this.restoreBankScroll(winTarget);
 				}
@@ -14071,8 +14272,12 @@ public class Client extends GameShell implements PixMap.Target {
 			int[] item = var6 >= 0 && var6 < this.pluginItemRows.size() ? this.pluginItemRows.get(var6) : null;
 			String[] words = var6 >= 0 && var6 < this.pluginItemWords.size() ? this.pluginItemWords.get(var6) : null;
 			if (item != null && words != null && this.plugins != null) {
-				this.plugins.onItemMenuOption(words[0], words[1], item[0], item[1], item[2], item[3]);
+				this.plugins.onItemMenuOption(words[0], words[1], item[0], item[1], item[2], item[3], item[4]);
 			}
+			return;
+		}
+		if (var5 == BANK_TAGTAB_ACTION || var5 == BANK_TAGSCROLL_ACTION) { // Bank tags: a tag tab's row, an arrow
+			this.bankTags.useRow(var5, var6);
 			return;
 		}
 		// A plugin's own row ("Lookup"): nothing is sent and nobody moves - the plugins are told,
@@ -14894,6 +15099,11 @@ public class Client extends GameShell implements PixMap.Target {
 				// tab would appear to do nothing - close the search and let the tab win.
 				this.toggleBankSearch();
 			}
+			if (var66 != null && var66.clientCode >= BankOsrs.TAB_CODE_ALL && var66.clientCode <= BankOsrs.lastTabCode(this.bankOsrsOn()) && this.bankGridShowsView()) {
+				// Bank tags: a real tab picked while a tag tab is showing goes back to the server's bank
+				this.closeBankView();
+				this.applyBankSearch();
+			}
 			this.out.p1isaac(79);
 			this.out.p2(var4);
 			if (var66.scripts != null && var66.scripts[0][0] == 5) {
@@ -15232,6 +15442,9 @@ public class Client extends GameShell implements PixMap.Target {
 		} finally {
 			this.tooltipDepth--;
 			if (this.tooltipDepth == 0) {
+				if (arg2 != null && arg2.id == this.viewportInterfaceId) {
+					this.bankTags.draw(arg2, arg1, arg0, super.mouseX - this.layout.vpX - arg1, super.mouseY - this.layout.vpY - arg0); // Bank tags: the tag tabs, under anything carried
+				}
 				this.drawLiftedObj();
 				this.drawQueuedTooltip();
 			}
@@ -15261,7 +15474,7 @@ public class Client extends GameShell implements PixMap.Target {
 			this.fontPlain11.drawString(this.liftedX + 1, 0, this.liftedY + 10, formatObjCount(this.liftedCount));
 			this.fontPlain11.drawString(this.liftedX, objCountColour(this.liftedCount), this.liftedY + 9, formatObjCount(this.liftedCount));
 		}
-		if (this.plugins != null && this.plugins.hasItemOverlays()) {
+		if (this.liftedSlot >= 0 && this.plugins != null && this.plugins.hasItemOverlays()) {
 			this.plugins.renderItemSlot(this.liftedCom, this.liftedSlot, this.liftedObj, this.liftedCount, this.liftedX, this.liftedY, sprite);
 		}
 	}
@@ -15330,7 +15543,7 @@ public class Client extends GameShell implements PixMap.Target {
 								int var22 = 0;
 								int var23 = 0;
 								int var24 = var14.invSlotObjId[invSlot] - 1;
-								if (var20 > Pix2D.left - 32 && var20 < Pix2D.right && var21 > Pix2D.top - 32 && var21 < Pix2D.bottom || this.objDragArea != 0 && this.objDragSlot == invSlot) {
+								if (var20 > Pix2D.left - 32 && var20 < Pix2D.right && var21 > Pix2D.top - 32 && var21 < Pix2D.bottom || this.objDragArea != 0 && this.isDraggedCell(var14, var17, invSlot)) {
 									int var25 = 0;
 									if (this.objSelected == 1 && this.objSelectedSlot == invSlot && this.objSelectedInterface == var14.id) {
 										var25 = 16777215;
@@ -15349,7 +15562,7 @@ public class Client extends GameShell implements PixMap.Target {
 									// is where it is being carried to. Switch on only.
 									boolean lifted = false;
 									if (var26 != null) {
-										if (this.objDragArea != 0 && this.objDragSlot == invSlot && this.objDragInterfaceId == var14.id) {
+										if (this.objDragArea != 0 && this.objDragInterfaceId == var14.id && this.isDraggedCell(var14, var17, invSlot)) {
 											lifted = var14.clientCode == BankOsrs.GRID_CODE && this.bankOsrsOn();
 											var22 = super.mouseX - this.objGrabX;
 											var23 = super.mouseY - this.objGrabY;
@@ -15424,6 +15637,8 @@ public class Client extends GameShell implements PixMap.Target {
 										}
 									}
 								}
+							} else if (var14.invCellGhost != null && var17 < var14.invCellGhost.length && var14.invCellGhost[var17] >= 0) {
+								this.drawGhostCell(var14, var17, var14.invCellGhost[var17], var20, var21); // Bank tags
 							} else if (var14.invSlotGraphic != null && invSlot >= 0 && var17 < 20) {
 								Pix32 var30 = var14.invSlotGraphic[var17];
 								if (var30 != null) {
@@ -15559,7 +15774,7 @@ public class Client extends GameShell implements PixMap.Target {
 					}
 				} else if (var14.type == 5) {
 					Pix32 var45;
-					if (this.executeInterfaceScript(var14)) {
+					if (this.executeInterfaceScript(var14) && !this.bankTabLookSuppressed(var14)) {
 						var45 = var14.activeGraphic;
 					} else {
 						var45 = var14.graphic;
@@ -16317,6 +16532,15 @@ public class Client extends GameShell implements PixMap.Target {
 									// draw map, so the right-click menu is only ever built from a cell that holds an item.
 									int hitSlot = dropMap == null ? var18 : (var18 < dropMap.length ? dropMap[var18] : -1);
 									int realSlot = cellMap == null ? var18 : (var18 < cellMap.length ? cellMap[var18] : -1);
+									if (var13.id == this.bankGridCom) {
+										// Bank tags: the cell, for a drag in a layout; and a layout's faded item,
+										// which the bank does not hold, gets the plugins' rows and nothing else
+										this.bankHoveredCell = var18;
+										int ghost = realSlot < 0 && var13.invCellGhost != null && var18 < var13.invCellGhost.length ? var13.invCellGhost[var18] : -1;
+										if (ghost >= 0) {
+											this.addPluginItemOptions(var13.id, -1, ghost, 0, var18);
+										}
+									}
 									if (hitSlot < 0) {
 										var18++;
 										continue;
@@ -16481,7 +16705,7 @@ public class Client extends GameShell implements PixMap.Target {
 												}
 											}
 										}
-										this.addPluginItemOptions(var13.id, realSlot, var13.invSlotObjId[realSlot] - 1, var13.invSlotObjCount[realSlot]); // Inventory tags
+										this.addPluginItemOptions(var13.id, realSlot, var13.invSlotObjId[realSlot] - 1, var13.invSlotObjCount[realSlot], var13.id == this.bankGridCom ? var18 : -1); // Inventory tags
 										this.menuOption[this.menuSize] = "Examine @lre@" + var23.field811;
 										this.menuAction[this.menuSize] = 1094;
 										this.menuParamA[this.menuSize] = var23.field845;
@@ -20539,7 +20763,7 @@ public class Client extends GameShell implements PixMap.Target {
 	 */
 	public static final int PLUGIN_ITEM_ACTION = 1778;
 
-	/** The item each plugin row in the menu being built is on, {component, slot, obj, count}; paramA indexes it. */
+	/** The item each plugin row in the menu being built is on, {component, slot, obj, count, cell}; paramA indexes it. */
 	private final java.util.ArrayList<int[]> pluginItemRows = new java.util.ArrayList<int[]>();
 
 	/** And the row's words, {option, target}, as the plugin gave them. */
@@ -20547,10 +20771,15 @@ public class Client extends GameShell implements PixMap.Target {
 
 	/** One row per {option, target} the running plugins asked for on this item. */
 	private void addPluginItemOptions(int comId, int slot, int obj, int count) {
+		this.addPluginItemOptions(comId, slot, obj, count, -1);
+	}
+
+	/** The same, for the bank grid's cell (Bank tags, API 24): -1 anywhere else. */
+	private void addPluginItemOptions(int comId, int slot, int obj, int count, int cell) {
 		if (this.plugins == null || obj < 0) {
 			return;
 		}
-		java.util.List<String[]> rows = this.plugins.itemMenuOptions(comId, slot, obj, count);
+		java.util.List<String[]> rows = this.plugins.itemMenuOptions(comId, slot, obj, count, cell);
 		// the menu is stored bottom-to-top, so the first row the plugin asked for goes in last
 		for (int i = rows.size() - 1; i >= 0 && this.menuSize < 400; i--) {
 			String[] row = rows.get(i);
@@ -20559,7 +20788,7 @@ public class Client extends GameShell implements PixMap.Target {
 			this.menuParamA[this.menuSize] = this.pluginItemRows.size();
 			this.menuParamB[this.menuSize] = slot;
 			this.menuParamC[this.menuSize] = comId;
-			this.pluginItemRows.add(new int[] { comId, slot, obj, count });
+			this.pluginItemRows.add(new int[] { comId, slot, obj, count, cell });
 			this.pluginItemWords.add(row);
 			this.menuSize++;
 		}

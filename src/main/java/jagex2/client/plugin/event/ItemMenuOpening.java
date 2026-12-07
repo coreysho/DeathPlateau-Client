@@ -33,14 +33,26 @@ public final class ItemMenuOpening {
 	/** ItemSlot.IN_INVENTORY, IN_BANK, IN_EQUIPMENT or IN_OTHER. */
 	public final int where;
 
+	/**
+	 * The bank grid's CELL the menu is over, or -1 anywhere else. API level 24, for Bank tags: in a
+	 * layout two cells can show the same slot, and a cell can show an item the bank does not hold - then
+	 * {@link #slot} is -1, {@link #quantity} 0, and the item is the layout's faded one.
+	 */
+	public final int cell;
+
 	private List<String[]> rows;
 
 	public ItemMenuOpening(int componentId, int slot, int itemId, int quantity, int where) {
+		this(componentId, slot, itemId, quantity, where, -1);
+	}
+
+	public ItemMenuOpening(int componentId, int slot, int itemId, int quantity, int where, int cell) {
 		this.componentId = componentId;
 		this.slot = slot;
 		this.itemId = itemId;
 		this.quantity = quantity;
 		this.where = where;
+		this.cell = cell;
 	}
 
 	/**

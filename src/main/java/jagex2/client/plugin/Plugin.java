@@ -293,6 +293,7 @@ public abstract class Plugin {
 		this.clearItemOverlays(); // Item identification, charges and tags
 		this.clearHiddenComponents(); // Attack Styles: the combat tab's buttons come back
 		this.entityHider = null; // Entity hider: everyone it hid is drawn again
+		this.clearBankState(); // Bank tags: the tag tabs and the view go, and the bank is the server's again
 	}
 
 	public final boolean isRunning() {
@@ -596,5 +597,106 @@ public abstract class Plugin {
 	 */
 	protected boolean matchesBankSearch(String search, int objId, long total) {
 		return false;
+	}
+
+	// ---- Bank tags (API 24): tabs down the bank's left side, and a view of the bank grid.
+
+	/** {@link #bankSearchMatch}'s answers: show the item, hide it, or leave it to the name. */
+	public static final int SEARCH_HIDE = 0;
+	public static final int SEARCH_SHOW = 1;
+	public static final int SEARCH_UNDECIDED = -1;
+
+	private BankTagTab bankTagButton;
+	private List<BankTagTab> bankTagTabs;
+	private int bankTagScroll;
+	private BankView bankView;
+
+	/**
+	 * Puts buttons down the left side of the Old School bank, in the margin beside the items: a
+	 * {@code button} on top (RuneLite's "new tag tab", null for none), then {@code tabs} in order,
+	 * {@code scroll} of them scrolled off the top, with arrows when there are more than fit. The client
+	 * draws them in the bank's own tab sprites, in fixed and resizable mode alike, and says what the
+	 * player does to them with {@link jagex2.client.plugin.event.BankTagEvent}. Null tabs takes them
+	 * all away; so does stopping the plugin. Only while the bank is open and its switch is on.
+	 *
+	 * Replaces whatever this plugin set before. Cheap to call every tick: the client compares.
+	 */
+	protected final void setBankTagTabs(BankTagTab button, List<BankTagTab> tabs, int scroll) {
+		List<BankTagTab> next = tabs == null ? null : java.util.Collections.unmodifiableList(new ArrayList<BankTagTab>(tabs));
+		this.bankTagButton = tabs == null ? null : button;
+		this.bankTagTabs = next;
+		this.bankTagScroll = Math.max(0, scroll);
+	}
+
+	final BankTagTab getBankTagButton() {
+		return this.bankTagButton;
+	}
+
+	final List<BankTagTab> getBankTagTabs() {
+		return this.bankTagTabs;
+	}
+
+	final int getBankTagScroll() {
+		return this.bankTagScroll;
+	}
+
+	final void setBankTagScrollFromClient(int scroll) {
+		this.bankTagScroll = Math.max(0, scroll);
+	}
+
+	/**
+	 * Shows the bank grid as {@code view} - one tag's items, or a layout of them - instead of the tab
+	 * the server sent, until it is set to null, the client closes it (a real tab clicked, the search
+	 * opened: a {@link jagex2.client.plugin.event.BankTagEvent#VIEW_CLOSED} says so) or the plugin
+	 * stops. See {@link BankView}: a view moves nothing and sends nothing, and every cell still
+	 * withdraws its own real slot.
+	 */
+	protected final void setBankView(BankView view) {
+		if (view == this.bankView) {
+			return;
+		}
+		this.bankView = view;
+		if (this.ctx != null) {
+			this.ctx.bankViewChanged();
+		}
+	}
+
+	final BankView getBankView() {
+		return this.bankView;
+	}
+
+	/** The client took the view away (VIEW_CLOSED); the plugin is told after. */
+	final void dropBankView() {
+		this.bankView = null;
+	}
+
+	final boolean hasBankState() {
+		return this.bankView != null || this.bankTagTabs != null;
+	}
+
+	final void clearBankState() {
+		boolean had = this.bankView != null;
+		this.bankView = null;
+		this.bankTagButton = null;
+		this.bankTagTabs = null;
+		if (had && this.ctx != null) {
+			this.ctx.bankViewChanged();
+		}
+	}
+
+	/**
+	 * Asked for every item in the bank while the player searches it: {@link #SEARCH_SHOW} to show the
+	 * item whatever its name, {@link #SEARCH_HIDE} to hide it whatever its name, or
+	 * {@link #SEARCH_UNDECIDED} - the default - to leave it to the name. {@code search} is what was
+	 * typed, lower-cased. RuneLite's "bankSearchFilter": Bank tags answers "tag:food" for every item.
+	 * The first running plugin that decides wins. On the game thread, once per occupied slot per
+	 * keystroke, so it does as little as it can.
+	 */
+	protected int bankSearchMatch(int objId, String search) {
+		return SEARCH_UNDECIDED;
+	}
+
+	final int askBankSearchMatch(int objId, String search) {
+		return this.bankSearchMatch(objId, search);
 	}
 }

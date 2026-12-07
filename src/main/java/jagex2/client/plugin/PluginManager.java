@@ -151,7 +151,9 @@ public final class PluginManager {
 		// Opponent round: RuneLite's Opponent Information.
 		"jagex2.client.plugin.builtin.OpponentInfoPlugin",
 		// Bank round: RuneLite's Bank - value search, left-click guards and the search shortcut.
-		"jagex2.client.plugin.builtin.BankPlugin"
+		"jagex2.client.plugin.builtin.BankPlugin",
+		// Bank round: RuneLite's Bank Tags, with its tag tabs and layouts.
+		"jagex2.client.plugin.builtin.BankTagsPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */
@@ -1911,11 +1913,134 @@ public final class PluginManager {
 
 	/** One of those rows was chosen, on this item. */
 	public void onItemMenuOption(String option, String target, int componentId, int slot, int itemId, int quantity) {
+		this.onItemMenuOption(option, target, componentId, slot, itemId, quantity, -1);
+	}
+
+	/**
+	 * The rows for an item in the bank grid's {@code cell} (API 24, Bank tags): a layout can show one
+	 * slot in two cells, and a faded item that is in no slot at all ({@code slot} -1, quantity 0).
+	 */
+	public List<String[]> itemMenuOptions(int componentId, int slot, int itemId, int quantity, int cell) {
+		if (this.idle() || itemId < 0) {
+			return Collections.<String[]>emptyList();
+		}
+		jagex2.client.plugin.event.ItemMenuOpening event = new jagex2.client.plugin.event.ItemMenuOpening(
+			componentId, slot, itemId, quantity, ItemSlot.whereIs(componentId), cell);
+		this.bus.post(event);
+		return event.rows();
+	}
+
+	public void onItemMenuOption(String option, String target, int componentId, int slot, int itemId, int quantity, int cell) {
 		if (this.idle()) {
 			return;
 		}
 		this.bus.post(new jagex2.client.plugin.event.ItemMenuOptionClicked(option, target, componentId, slot, itemId,
-			quantity, ItemSlot.whereIs(componentId)));
+			quantity, ItemSlot.whereIs(componentId), cell));
+	}
+
+	// ---- Bank tags (API 24): the tag tabs down the bank's left side, and a view of its grid.
+
+	/** The running plugin whose tag tabs are on show: the first, in plugin order, that set any. */
+	private Plugin bankTabOwner() {
+		if (this.idle()) {
+			return null;
+		}
+		for (int i = 0; i < this.entries.size(); i++) {
+			Entry entry = this.entries.get(i);
+			if (entry.enabled && entry.plugin.getBankTagTabs() != null) {
+				return entry.plugin;
+			}
+		}
+		return null;
+	}
+
+	/** The tag tabs to draw, top first, or null for none. */
+	public List<BankTagTab> bankTagTabs() {
+		Plugin owner = this.bankTabOwner();
+		return owner == null ? null : owner.getBankTagTabs();
+	}
+
+	/** The button above them ("New tag tab"), or null. */
+	public BankTagTab bankTagButton() {
+		Plugin owner = this.bankTabOwner();
+		return owner == null ? null : owner.getBankTagButton();
+	}
+
+	/** How many tabs are scrolled off the top. */
+	public int bankTagScroll() {
+		Plugin owner = this.bankTabOwner();
+		return owner == null ? 0 : owner.getBankTagScroll();
+	}
+
+	/** The player scrolled the tabs: kept on the owner, which is told. */
+	public void setBankTagScroll(int scroll) {
+		Plugin owner = this.bankTabOwner();
+		if (owner == null || owner.getBankTagScroll() == scroll) {
+			return;
+		}
+		owner.setBankTagScrollFromClient(scroll);
+		this.bus.post(jagex2.client.plugin.event.BankTagEvent.scrolled(scroll));
+	}
+
+	/** The view of the bank grid a running plugin wants, the first in plugin order, or null. */
+	public BankView bankView() {
+		if (this.idle()) {
+			return null;
+		}
+		for (int i = 0; i < this.entries.size(); i++) {
+			Entry entry = this.entries.get(i);
+			if (entry.enabled && entry.plugin.getBankView() != null) {
+				return entry.plugin.getBankView();
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * A tag tab gesture or a layout drag, for the plugins. VIEW_CLOSED takes every plugin's view away
+	 * FIRST, so the bank is the server's whatever a plugin does with the news.
+	 */
+	public void onBankTagEvent(jagex2.client.plugin.event.BankTagEvent event) {
+		if (this.idle() || event == null) {
+			return;
+		}
+		if (event.kind == jagex2.client.plugin.event.BankTagEvent.VIEW_CLOSED) {
+			for (int i = 0; i < this.entries.size(); i++) {
+				Entry entry = this.entries.get(i);
+				if (entry.enabled) {
+					entry.plugin.dropBankView();
+				}
+			}
+		}
+		this.bus.post(event);
+	}
+
+	/**
+	 * The running plugins' say on one item of a bank search, Component.SEARCH_SHOW or SEARCH_HIDE from
+	 * the first that decides, or -1 for "leave it to the name". Asked once per occupied slot per
+	 * keystroke, so it is one call per running plugin and nothing when none runs.
+	 */
+	public int bankSearchMatch(int objId, String search) {
+		if (this.idle()) {
+			return -1;
+		}
+		for (int i = 0; i < this.entries.size(); i++) {
+			Entry entry = this.entries.get(i);
+			if (!entry.enabled) {
+				continue;
+			}
+			int says;
+			try {
+				says = entry.plugin.askBankSearchMatch(objId, search);
+			} catch (RuntimeException error) {
+				DevLog.log("PLUGIN", entry.name + " threw in bankSearchMatch", error);
+				continue;
+			}
+			if (says == Plugin.SEARCH_SHOW || says == Plugin.SEARCH_HIDE) {
+				return says;
+			}
+		}
+		return -1;
 	}
 
 	// ---- Attack Styles (API 16): components a running plugin has hidden (Plugin.setHiddenComponents).

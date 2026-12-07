@@ -292,6 +292,7 @@ public class MyToolPlugin extends Plugin {
 | 21 | The status round: `ctx.getStatusOrb` with the `ORB_*` constants (where an orb's ball is, null with the orbs off) and `ctx.getSpecialAttackEnergy` (varp 300, 0 to 1000); `ctx.getSidebarInvBounds` and `ctx.getOwnHitsplats` (Status bars); and an npc or a player named by its FACE_ENTITY number (an npc's index, a player's slot plus 32768) so a plugin can follow one from tick to tick - `ctx.getLocalEntity`, `ctx.getInteracting` (whom an actor faces, which for you is what you are interacting with), `ctx.getActor` (with a player's last health bar), `ctx.getEntitiesFacingYou` and `ctx.isInCombat` (its health bar is up) - and `OverlayGraphics.covers`, for a hover test that still works after the player drags the overlay. |
 | 22 | Npc indicators' single-npc tag - *which* npc, where the API so far said *what*: `SettingsMenuOpening.Target.npcIndex` (the npc a settings menu target is about, by the same FACE_ENTITY number level 21 uses, or -1; two npcs of the same name under the cursor are now two targets, so a plugin wanting one row per name skips the repeats), `NpcDespawned.npcIndex` (which npc left, so a plugin keeping its number forgets it as the slot frees), and `ctx.getMenuNpcIndex` (the same number for a row of the ordinary menu). |
 | 23 | The Bank plugin, and Shift at the bank: `Plugin.matchesBankSearch` (an item the bank search's name test leaves out is shown when a running plugin says so, given the text and how many of the obj the whole bank holds - only ever more items, never fewer), `ctx.isBankOpen` and `ctx.openBankSearch` (the search box as its button opens it, never over another text box), `ctx.isCtrlHeld` (Ctrl and a letter puts nothing on the key queue, so a Ctrl shortcut is a `remapKey` that asks it), and `ctx.forceRightClick` (from a `MenuBuilt` handler, a left click opens the menu instead of doing its top row). |
+| 24 | Bank tags, after level 23's bank round: `Plugin.setBankTagTabs` with `BankTagTab` (buttons down the Old School bank's left margin, drawn by the client in the bank's own tab sprites, a new-tab button above them and arrows when there are more than fit) and `BankTagEvent` (a row chosen, an item dropped on a tab, a tab dropped on a tab, the tabs scrolled); `Plugin.setBankView` with `BankView` (the grid showing one tag's items, or a layout of them with gaps and faded missing items - a view moves nothing and sends nothing, every cell withdraws its own real slot; a layout's drags come back as `LAYOUT_MOVED`, and a real tab or the search closes it with `VIEW_CLOSED`); `Plugin.bankSearchMatch` (a say in the bank search, item by item); `ItemMenuOpening.cell` / `ItemMenuOptionClicked.cell` (the bank grid's cell); `ctx.isOsrsBankOpen` (level 23's `isBankOpen`, but only the Old School bank) and `ctx.getUnnotedObj`. Only while the Old School bank's switch is on. |
 
 Note what did **not** move the level: Alt-drag arrived between 1 and 2 and a plugin calls nothing
 for it - overlays became movable underneath them. A level only goes up when there is something new
@@ -1135,6 +1136,45 @@ F-key, or a key alone. Only while the bank is open, never while another text box
 an amount, a name, the PIN keypad, the search itself - and a key that types a letter not while a
 chat line is half typed. The bank's value on its title is Item prices', where it already was.
 
+### Bank tags, in detail
+
+**Tags.** Right-click a bank item for `Edit-tags` and type its tags as a comma list - `food, melee`.
+Several to an item; they are RuneLite's, so trimmed, lower case and without `<`, `>`, `/` or `:`.
+A tag belongs to the item, so its note and its placeholder carry it too. `tag:food` in the bank
+search shows only what is tagged food (a tag found by its start, as RuneLite finds it), and a plain
+search finds an item by a tag as well as by its name.
+
+**Tag tabs** go down the bank's left side, in the margin beside the items, as RuneLite puts them:
+a new-tab button level with the bank's own tabs, then the tabs under an up arrow, as many as fit,
+and a down arrow. The tabs are the bank's own tab sprite. In resizable mode the bank is taller and
+so is the column; with the incinerator shown the column stops above it. Click a tab to see its items
+(click it again to go back), drag an item onto one to tag it, drag a tab onto another to move it (a
+swap, or an insert with the bank's Insert switch), and use the wheel or the arrows when there are
+more than fit. Right-click: `Change icon` (type an item's name), `Enable layout` / `Disable layout`,
+`Export tag tab`, `Rename tag tab` (into a name that exists, the two are merged), `Delete tag tab`
+(the tags stay on the items) and `Delete tab and tags`. The button's right-click has `Import tag tab`.
+
+**A tag tab is a view, not a move.** Nothing in the bank is rearranged to show one and nothing is
+sent: each cell stands for the item's real slot, so Withdraw from a tag tab withdraws exactly what
+it does from the main bank. A layout places a tab's items where you put them, gaps and all; dragging
+in a layout moves the item in the layout and nowhere else. An item the layout names that the bank
+no longer holds is drawn faded, with `Duplicate-item` and `Remove-layout`; a tagged item you deposit
+takes the layout's first gap. Clicking one of the bank's own tabs, or opening the search, closes the
+tag tab.
+
+**Export is RuneLite's format** - `banktags,1,name,icon,items...[,layout,cell,item...]`, copied to
+the clipboard - so a tab exported from RuneLite imports here and one exported here imports there.
+
+**Settings**: RuneLite's four - use tag tabs, remember the last tag tab, remove tab separators (the
+lines between the bank's own tabs inside a tag tab), and prevent dragging items inside a tag tab.
+Kept per account in the plugin's own file; nothing goes to the server. Only with the Old School bank
+(varp 2567); the 377 bank is untouched.
+
+**Left out from RuneLite**: variation tags (`*`, which needs RuneLite's item variation table), the
+`View tag tabs` list, the Grand Exchange's tag search (there is no Grand Exchange), `Tag-inventory` /
+`Tag-equipment` on the deposit buttons, and the delete prompt's three choices (the chatbox has no menu
+of choices, so they are two rows).
+
 ## Restyling the right-click menu
 
 Level 6. From a `MenuBuilt` handler, a plugin can draw one row in another colour and move one row
@@ -1416,6 +1456,7 @@ are small enough that a jar of their own would be more ceremony than code:
 | Status bars | no | RuneLite's: hitpoints and prayer as bars down either side of the inventory - or run energy, special attack or nothing on either side - with the number and the icon at the top, green while poisoned, and a lighter section for what the food or potion you point at would restore. |
 | Opponent information | no | RuneLite's: the name of what you are fighting and its health bar with its hitpoints (12/31), as a percentage or both, in the top-left corner, and whom it is fighting under the bar. A player you fight shows their hitpoints too. |
 | Bank | no | RuneLite's: search the bank by value (`>1m`, `<100k`, `=5`, `100k-1m`, after `qty`, `ge` or `ha`), Deposit inventory, Deposit worn items and the placeholder padlock kept off left-click (three switches, all off), and Ctrl+F to open the search. |
+| Bank tags | yes | RuneLite's: tag bank items (`Edit-tags`, `tag:food` in the search) and file them into tag tabs down the bank's left side - click one to see its items, drag items onto it, lay it out freely, export and import RuneLite's tab strings. A view, never a move: withdrawing from a tag tab withdraws the real item. Old School bank only. |
 
 The first five were client features and are on because turning them off would change what
 existing players see. The other six are additions and start off: an addition that turns itself
