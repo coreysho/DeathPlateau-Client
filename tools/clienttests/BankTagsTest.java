@@ -230,6 +230,16 @@ public class BankTagsTest {
 			shown += c >= 0 ? 1 : 0;
 		}
 		check(shown == 6, "...and leaves a plain search to the names (" + shown + ")");
+		g.invSearchMatcher = (obj, s) -> obj == 1002 ? Component.SEARCH_HIDE : -1;
+		g.rebuildCellMap();
+		shown = 0;
+		boolean hid = true;
+		for (int c : g.invCellSlot) {
+			shown += c >= 0 ? 1 : 0;
+			hid &= c != 1; // slot 1 holds obj 1002
+		}
+		check(shown == 5 && hid, "...but its HIDE hides an item even when the name matches (" + shown + ")");
+		g.invSearchMatcher = (obj, s) -> obj == 1004 ? Component.SEARCH_SHOW : s.startsWith("tag:") ? Component.SEARCH_HIDE : -1;
 		g.invSearch = "zzz";
 		g.rebuildCellMap();
 		check(g.invCellSlot[0] == 3 && g.invCellSlot[1] == -1, "...where its SHOW finds an item the name does not");
@@ -482,6 +492,13 @@ public class BankTagsTest {
 		client.releaseObjDrag();
 	}
 
+	/** Plugin.setBankView, which is protected: what any plugin may call, called from outside it. */
+	static void declareView(jagex2.client.plugin.BankView view) throws Exception {
+		java.lang.reflect.Method m = jagex2.client.plugin.Plugin.class.getDeclaredMethod("setBankView", jagex2.client.plugin.BankView.class);
+		m.setAccessible(true);
+		m.invoke(plugin, view);
+	}
+
 	static void inAClient() throws Exception {
 		setUp();
 
@@ -499,9 +516,14 @@ public class BankTagsTest {
 		plugin.data.addTab("food", 1003);
 		plugin.data.active = "food";
 		tick();
+		// the plugin declares nothing with the bank closed to it; a plugin that declared a view anyway
+		// (the client is the gate, not each plugin) must not get it on the grid either
+		declareView(plugin.viewOf("food"));
+		check(client.plugins.bankView() != null, "...(a view declared with the switch off, to test the client's gate)");
 		client.applyBankSearch();
 		check(!grid().showsView() && Arrays.equals(grid().invCellSlot, plainMap) && grid().invSearchMatcher == null,
 			"...nor a view, nor a say in the search, even with a tag tab open");
+		declareView(null);
 		plugin.data = new BankTagsData();
 
 		// ---- ON
@@ -595,7 +617,9 @@ public class BankTagsTest {
 
 		// ---- an item dropped on a tag tab
 		plugin.data.addTab("melee", 1001);
+		plugin.data.removeTag(1003, "melee"); // Edit-tags above gave it melee; the drop has to
 		plugin.changed();
+		check(!plugin.data.hasTag(1003, "melee"), "(before the drop, the item is not tagged melee)");
 		mark();
 		client.bankArrangeMode = 0;
 		dragCell(0, 17 + 20, 99 + 41 + 20); // the open food tab's first cell, onto melee
