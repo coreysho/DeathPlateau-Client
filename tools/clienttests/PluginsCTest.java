@@ -52,6 +52,7 @@ public class PluginsCTest {
 		System.out.println();
 		System.out.println("3. Interact highlight's flash and target");
 		interact();
+		sceneOrder();
 		System.out.println();
 		System.out.println("4. Metronome's beat");
 		metronome();
@@ -171,6 +172,29 @@ public class PluginsCTest {
 	}
 
 	// ------------------------------------------------------------------ 3
+
+	/**
+	 * THE ONE THING A FAKE SCENE CANNOT SAY. drawOutline finds an npc or a player by the scene's own
+	 * entry for it, and drawScene takes those entries out again with clearLocChanges. With the clear
+	 * first, the scene-layer overlay ran over a scene with nobody in it: locs and items outlined,
+	 * npcs and players never - found in a real client, not here. So the order is read off the source.
+	 */
+	static void sceneOrder() throws Exception {
+		String client = new String(java.nio.file.Files.readAllBytes(new java.io.File(System.getProperty("dp.root", "."),
+			"src/main/java/jagex2/client/Client.java").toPath()), "UTF-8");
+		int draw = client.indexOf("this.scene.draw(this.cameraX");
+		int overlays = client.indexOf("jagex2.client.plugin.Overlay.LAYER_SCENE);", draw);
+		int clear = client.indexOf("this.scene.clearLocChanges();", draw);
+		check(draw >= 0 && overlays > draw && clear > overlays,
+			"the scene-layer overlays run before clearLocChanges, so an npc or a player is still in the scene to outline");
+		// Screen markers' twin of it: the fixed frame's target is chosen by every frame, before the
+		// capture borrows it (section 9 checks what choosing it does).
+		int frame = client.indexOf("\tpublic void draw() {");
+		int choose = client.indexOf("this.chooseFixedTarget();", frame);
+		int capture = client.indexOf("this.beginFrameCapture();", frame);
+		check(frame >= 0 && choose > frame && capture > choose,
+			"every frame chooses the fixed frame's target for the top layer, before a capture borrows it");
+	}
 
 	static void interact() {
 		InteractHighlightPlugin p = new InteractHighlightPlugin();
@@ -560,12 +584,29 @@ public class PluginsCTest {
 		check(java.util.Arrays.equals(area.data, before), "and the side panel's kept raster has none of it afterwards");
 		check(Pix2D.data == bound && Pix2D.width2d == 512, "and whatever the client had bound is bound again");
 
+		// AND THE FRAME GETS THERE. The plain fixed frame leaves PixMap.target null, so draw() above
+		// was never reached by a real frame: the markers showed in resizable mode and nowhere else.
+		java.lang.reflect.Method choose = Client.class.getDeclaredMethod("chooseFixedTarget");
+		choose.setAccessible(true);
+		PixMap.target = null;
+		choose.invoke(c);
+		check(PixMap.target == c, "fixed mode: with a marker showing, the frame's areas come through the client");
+		screen = new int[765 * 503];
+		cap.set(c, screen);
+		g = window.getGraphics();
+		area.draw(205, 547, g);
+		g.dispose();
+		cap.set(c, null);
+		check((screen[(220) * 765 + 560] & 0xFFFFFF) == 0x00FF00, "and an area put on the screen the ordinary way has the marker on it");
+
 		// Hidden, and the menu.
 		s = panel();
 		check(s.rows.size() == 2 && "Hide".equals(s.rows.get(1).action), "the marker's row: Hide");
 		c.redrawFrame = false;
 		s.act(1);
 		check(!p.markers().get(0).visible && !m.hasTopOverlays(), "hidden: not drawn, and no top layer left");
+		choose.invoke(c);
+		check(PixMap.target == null, "and the fixed frame goes back to the screen untouched, as 377's did");
 		check(c.redrawFrame, "and the frame is drawn again, so the box leaves the side panel's pixels too");
 		s = panel();
 		check("Show".equals(s.rows.get(1).action), "and the button says Show");

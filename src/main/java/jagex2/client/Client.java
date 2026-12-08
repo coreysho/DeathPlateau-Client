@@ -4037,6 +4037,7 @@ public class Client extends GameShell implements PixMap.Target {
 		if (this.layout.resizable) {
 			this.prepareResizableFrame();
 		}
+		this.chooseFixedTarget();
 
 		this.beginFrameCapture();
 
@@ -10034,13 +10035,19 @@ public class Client extends GameShell implements PixMap.Target {
 			this.layout.resizable ? 0 : this.layout.vpX, this.layout.resizable ? 0 : this.layout.vpY, Pix2D.width2d, Pix2D.height2d)) {
 			java.util.Arrays.fill(Pix2D.data, 0, Pix2D.width2d * Pix2D.height2d, GpuHost.HOLE);
 		}
-		this.scene.clearLocChanges();
 		// Plugin overlays on the scene layer - ground item names among them. Here and not in
 		// draw3DEntityElements() so they sit under player names, hitsplats and headicons rather
 		// than over them. First of the two overlay passes in a frame.
-		if (this.plugins != null) {
-			this.plugins.renderOverlays(this.layout.openW, this.layout.openH,
-				jagex2.client.plugin.Overlay.LAYER_SCENE);
+		// BEFORE clearLocChanges, which takes this frame's players and npcs back out of the scene:
+		// Interact highlight's outline (PluginContext.drawOutline) finds an npc or a player by its
+		// entry in the scene, and after the clear there is none, so it outlined only locs and items.
+		try {
+			if (this.plugins != null) {
+				this.plugins.renderOverlays(this.layout.openW, this.layout.openH,
+					jagex2.client.plugin.Overlay.LAYER_SCENE);
+			}
+		} finally {
+			this.scene.clearLocChanges();
 		}
 		this.draw2DEntityElements();
 		this.drawTileHint();
@@ -19111,8 +19118,9 @@ public class Client extends GameShell implements PixMap.Target {
 	// Resizable mode (F9, "Resizable window"). Layout says where everything goes and why; this is the
 	// client's side of it.
 	//
-	// In fixed mode none of this runs: the layout is Layout.fixed(), PixMap.target is null, the mouse
-	// is AWT's, and every area goes on the screen where 377 put it.
+	// In fixed mode none of this runs: the layout is Layout.fixed(), PixMap.target is null (but while
+	// a plugin draws a top layer - chooseFixedTarget), the mouse is AWT's, and every area goes on the
+	// screen where 377 put it.
 	//
 	// In resizable mode the areas of the fixed frame (the stone, the sidebar, the chat, the tab rows,
 	// the minimap) are still drawn exactly as they always were, but PixMap.target (this) catches them
@@ -19944,6 +19952,20 @@ public class Client extends GameShell implements PixMap.Target {
 			return true;
 		} finally {
 			System.arraycopy(under, 0, area.data, 0, Math.min(under.length, area.data.length));
+		}
+	}
+
+	/**
+	 * PixMap.target for the frame about to be drawn, in the plain fixed frame (not resizable, not
+	 * scaled, where the layout leaves it null): this client while a plugin draws over the whole
+	 * game (Screen markers), so each area comes through draw() above and gets the layer laid over
+	 * it - and null again once none does, so a fixed frame with no markers goes on the screen
+	 * exactly as 377's did. Without it the top layer was only ever drawn in resizable and scaled
+	 * mode. Before beginFrameCapture, which borrows the target for its frame and gives it back.
+	 */
+	void chooseFixedTarget() {
+		if (!this.layout.resizable && !this.scaled) {
+			PixMap.target = this.ingame && this.plugins != null && this.plugins.hasTopOverlays() ? this : null;
 		}
 	}
 
