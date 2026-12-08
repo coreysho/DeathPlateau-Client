@@ -175,6 +175,7 @@ jobs:
           - osrsbank
           - bankresize
           - banktags
+          - batcha
     steps:
     - uses: actions/checkout@v7
       with:

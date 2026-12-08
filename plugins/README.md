@@ -293,6 +293,7 @@ public class MyToolPlugin extends Plugin {
 | 22 | Npc indicators' single-npc tag - *which* npc, where the API so far said *what*: `SettingsMenuOpening.Target.npcIndex` (the npc a settings menu target is about, by the same FACE_ENTITY number level 21 uses, or -1; two npcs of the same name under the cursor are now two targets, so a plugin wanting one row per name skips the repeats), `NpcDespawned.npcIndex` (which npc left, so a plugin keeping its number forgets it as the slot frees), and `ctx.getMenuNpcIndex` (the same number for a row of the ordinary menu). |
 | 23 | The Bank plugin, and Shift at the bank: `Plugin.matchesBankSearch` (an item the bank search's name test leaves out is shown when a running plugin says so, given the text and how many of the obj the whole bank holds - only ever more items, never fewer), `ctx.isBankOpen` and `ctx.openBankSearch` (the search box as its button opens it, never over another text box), `ctx.isCtrlHeld` (Ctrl and a letter puts nothing on the key queue, so a Ctrl shortcut is a `remapKey` that asks it), and `ctx.forceRightClick` (from a `MenuBuilt` handler, a left click opens the menu instead of doing its top row). |
 | 24 | Bank tags, after level 23's bank round: `Plugin.setBankTagTabs` with `BankTagTab` (buttons down the Old School bank's left margin, drawn by the client in the bank's own tab sprites, a new-tab button above them and arrows when there are more than fit) and `BankTagEvent` (a row chosen, an item dropped on a tab, a tab dropped on a tab, the tabs scrolled); `Plugin.setBankView` with `BankView` (the grid showing one tag's items, or a layout of them with gaps and faded missing items - a view moves nothing and sends nothing, every cell withdraws its own real slot; a layout's drags come back as `LAYOUT_MOVED`, and a real tab or the search closes it with `VIEW_CLOSED`); `Plugin.bankSearchMatch` (a say in the bank search, item by item); `ItemMenuOpening.cell` / `ItemMenuOptionClicked.cell` (the bank grid's cell); `ctx.isOsrsBankOpen` (level 23's `isBankOpen`, but only the Old School bank) and `ctx.getUnnotedObj`. Only while the Old School bank's switch is on. |
+| 25 | Batch A - Chat timestamps, Report button, Friend list, Examine and Logout timer: `Plugin.chatTimestamp` and `Plugin.chatTimestampColour` (words before a chat message's first line, given when it arrived, drawn by the client, which keeps each message's time and wraps the chatbox again when a stamp's width changes; `ctx.getChatMessageTime`, and a time on `ctx.restoreChatMessage` so Chat history's lines keep theirs); `Plugin.reportButtonText` (the Report button's words - it still opens the report screen); `Plugin.setComponentText` (other words on a text *label* such as a list's title, never on a button); `ctx.getWorld`, `ctx.getFriendCount` / `getIgnoreCount`, `ctx.getFriendListLimit` / `getIgnoreListLimit` (the server's 200 or 100, and 100) and `ctx.getFriendWorld`; and `ctx.getMillisSinceInput` (the clock the server's idle logout runs on) with `ctx.isAdministrator`. |
 
 Note what did **not** move the level: Alt-drag arrived between 1 and 2 and a plugin calls nothing
 for it - overlays became movable underneath them. A level only goes up when there is something new
@@ -1175,6 +1176,33 @@ Kept per account in the plugin's own file; nothing goes to the server. Only with
 `Tag-equipment` on the deposit buttons, and the delete prompt's three choices (the chatbox has no menu
 of choices, so they are two rows).
 
+### Chat timestamps, Report button, Friend list, Examine and Logout timer, in detail
+
+**Chat timestamps** writes the time a message reached you in front of it, in the format you give
+(Java's letters: `HH:mm` is 14:05, `hh:mm a` is 02:05 PM) and in the time zone your computer is set
+to - the server's zone never comes into it. The stamp is on every kind of line and on the split
+private chat; the lines move right to make room, and the chatbox is wrapped again when the format
+changes. Chat history keeps each line's time, so a line put back after a login keeps its own.
+
+**Report button** keeps the button working - it still opens the report screen - and changes only
+its words. "Server Time" stands where RuneLite has "Jagex HQ Time" and is US Eastern, where the
+server is; "Idle Time" is the server's idle clock (see the Logout timer).
+
+**Friend list**'s limits are the server's (FriendServerRepository): 200 friends for a member, 100
+otherwise, and 100 ignored names. The titles are plain labels, retitled with `setComponentText`,
+which never applies to a button.
+
+**Examine** prices what you examine in the bag, the bank, the worn tab or a shop, or on the ground:
+the store value (there is no Grand Exchange) and high alchemy, for the stack and for one. Coins say
+nothing; a note is priced as its item; a shop's stock and a ground item are priced as one.
+
+**Logout timer** cannot stretch the idle logout as RuneLite's does, because here the server decides
+it: ten minutes (1000 ticks) after the last thing the server counted as you being there - an action,
+a click, the camera, the mouse moved over the game, a chat line sent - it logs you out once you are
+out of combat, and after thirty minutes even in combat. Typing without pressing Enter sends nothing
+and does not count. The client keeps the same clock from the packets it sends, so the warning comes
+when the server's time is really running out. Administrators are never idled out and never warned.
+
 ## Restyling the right-click menu
 
 Level 6. From a `MenuBuilt` handler, a plugin can draw one row in another colour and move one row
@@ -1457,6 +1485,11 @@ are small enough that a jar of their own would be more ceremony than code:
 | Opponent information | no | RuneLite's: the name of what you are fighting and its health bar with its hitpoints (12/31), as a percentage or both, in the top-left corner, and whom it is fighting under the bar. A player you fight shows their hitpoints too. |
 | Bank | no | RuneLite's: search the bank by value (`>1m`, `<100k`, `=5`, `100k-1m`, after `qty`, `ge` or `ha`), Deposit inventory, Deposit worn items and the placeholder padlock kept off left-click (three switches, all off), and Ctrl+F to open the search. |
 | Bank tags | yes | RuneLite's: tag bank items (`Edit-tags`, `tag:food` in the search) and file them into tag tabs down the bank's left side - click one to see its items, drag items onto it, lay it out freely, export and import RuneLite's tab strings. A view, never a move: withdrawing from a tag tab withdraws the real item. Old School bank only. |
+| Chat timestamps | no | RuneLite's: a time in front of every chat line, `[HH:mm]` or any format you write, in your own computer's time zone, in the line's colour or one you pick. |
+| Report button | no | RuneLite's: the Report button shows how long you have been logged in, the time (local, UTC or the server's), the date, game ticks or how long you have been idle. |
+| Friend list | no | RuneLite's: `Friends - W1 (12/200)` and `Ignores - W1 (3/100)` on the lists' titles, against this server's limits; a friend's world on their login message; and Hide notifications on a friend. |
+| Examine | no | RuneLite's: an item's store value and high alchemy value after its examine text, for the whole stack with the price of one beside it. |
+| Logout timer | no | A warning, and a countdown box, before the server logs you out for being idle (ten minutes without a click, a mouse move, the camera or an action). |
 
 The first five were client features and are on because turning them off would change what
 existing players see. The other six are additions and start off: an addition that turns itself

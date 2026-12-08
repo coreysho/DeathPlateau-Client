@@ -807,14 +807,15 @@ public class Client extends GameShell implements PixMap.Target {
 	// the same @col@ tags an interface text can - @dre@, @dbl@, @red@, @gre@ and the rest of
 	// PixFont.evaluateTag - and the server can colour part of a line. Black stays the default. The
 	// width was already measured with stringWidTag, which skips tags, so the crown lands where it did.
-	private void drawGameMessage(PixFont font, int y, String text, int colour) {
+	private void drawGameMessage(PixFont font, int x, int y, String text, int colour) {
 		// Chat colour: a game message in a colour of the player's still ends its coloured spans
 		// with @bla@, which means "back to the line's colour" - see drawGameMessageSpans.
+		// x is 4, or past a chat timestamp (API 25).
 		if (colour != 0 && text != null && text.indexOf("@bla@") >= 0) {
-			this.drawGameMessageSpans(font, y, text, colour);
+			this.drawGameMessageSpans(font, x, y, text, colour);
 			return;
 		}
-		ChatIcons.draw(font, this.imageModIcons, 4, y, colour, text);
+		ChatIcons.draw(font, this.imageModIcons, x, y, colour, text);
 	}
 
 
@@ -4860,6 +4861,11 @@ public class Client extends GameShell implements PixMap.Target {
 				this.field595 = 0;
 				this.mouseTracking.field99 = 0;
 				super.hasFocus = true;
+				// Logout timer (API 25): the idle clock starts with the session, as the server's does
+				// (Player.lastUserInput is -1 until World.processLogouts first sees the player). Not on
+				// a reconnect (15), which is the same session and the same clock on the server.
+				this.lastUserInputMillis = System.currentTimeMillis();
+				this.out.opcodeSent = this.outgoingWatch;
 				// A fresh login: nothing sent yet. Not on a reconnect (15), which is the same session.
 				java.util.Arrays.fill(this.varpSent, false);
 				// The OSRS bank's switch is off until THIS server sends it, so the bank grid drops
@@ -5304,6 +5310,11 @@ public class Client extends GameShell implements PixMap.Target {
 						}
 					}
 					this.out.psize1(this.out.pos - var4);
+					// Logout timer (API 25): only a mouse that MOVED keeps the player logged in - the
+					// server counts this packet when it carries a position (UserInput.isUserInput).
+					if (this.out.pos - var4 > 0) {
+						this.lastUserInputMillis = System.currentTimeMillis();
+					}
 					if (var5 >= this.mouseTracking.field99) {
 						this.mouseTracking.field99 = 0;
 					} else {
@@ -6870,7 +6881,7 @@ public class Client extends GameShell implements PixMap.Target {
 				if ((var5 == 3 || var5 == 7) && (var5 == 7 || this.chatPrivateMode == 0 || this.chatPrivateMode == 1 && this.isFriend(var6))) {
 					int var10 = this.layout.openH - 5 - var3 * 13;
 					if (super.mouseX > this.layout.vpX && super.mouseY - this.layout.vpY > var10 - 10 && super.mouseY - this.layout.vpY <= var10 + 3) {
-						int var11 = this.fontPlain12.stringWid("From:  " + var6 + this.messageText[var4]) + 25;
+						int var11 = this.fontPlain12.stringWid("From:  " + var6 + this.messageText[var4]) + 25 + this.chatStampShift(this.fontPlain12, var4); // Chat timestamps
 						if (var11 > 450) {
 							var11 = 450;
 						}
@@ -9838,6 +9849,13 @@ public class Client extends GameShell implements PixMap.Target {
 			this.chatBarHover = barHover;
 			this.redrawPrivacySettings = true;
 		}
+		// Report button (API 25): a plugin's words on the Report button - a clock, a session timer.
+		// The bar is kept between frames, so it is drawn again only when the words change.
+		String reportLabel = this.reportButtonLabel();
+		if (!reportLabel.equals(this.drawnReportLabel)) {
+			this.drawnReportLabel = reportLabel;
+			this.redrawPrivacySettings = true;
+		}
 		if (this.redrawPrivacySettings) {
 			this.redrawPrivacySettings = false;
 
@@ -9852,7 +9870,7 @@ public class Client extends GameShell implements PixMap.Target {
 				this.drawChatBarLabel(x, BAR_BUTTON_W, BAR_LABELS[i], modes[i] == -1 ? null : chatModeName(modes[i]), modes[i] == -1 ? 0 : chatModeColour(modes[i]));
 			}
 			this.imageReportbutton[this.chatBarHover == 6 ? 1 : 0].plotSprite(1, BAR_REPORT_X);
-			this.drawChatBarLabel(BAR_REPORT_X, BAR_REPORT_W, "Report abuse", null, 0);
+			this.drawChatBarLabel(BAR_REPORT_X, BAR_REPORT_W, this.drawnReportLabel, null, 0);
 
 			this.areaBackbase1.draw(BAR_Y, 0, super.graphics);
 
@@ -10796,16 +10814,18 @@ public class Client extends GameShell implements PixMap.Target {
 				}
 				if ((var5 == 3 || var5 == 7) && (var5 == 7 || this.chatPrivateMode == 0 || this.chatPrivateMode == 1 && this.isFriend(var6))) {
 					int var8 = this.layout.openH - 5 - var3 * 13;
+					// Chat timestamps (API 25): stamped and moved right, as in the chatbox
+					int stamp = this.drawSplitChatStamp(var2, var4, var8);
 					if (this.messageCont[var4]) {
-						var2.drawString(4 + this.messageIndent[var4], 0, var8, this.messageText[var4]);
-						var2.drawString(4 + this.messageIndent[var4], 65535, var8 - 1, this.messageText[var4]);
+						var2.drawString(4 + stamp + this.messageIndent[var4], 0, var8, this.messageText[var4]);
+						var2.drawString(4 + stamp + this.messageIndent[var4], 65535, var8 - 1, this.messageText[var4]);
 						var3++;
 						if (var3 >= 5) {
 							return;
 						}
 						continue;
 					}
-					byte var9 = 4;
+					int var9 = 4 + stamp;
 					var2.drawString(var9, 0, var8, "From");
 					var2.drawString(var9, 65535, var8 - 1, "From");
 					int var10 = var9 + var2.stringWidTag("From ");
@@ -10822,8 +10842,9 @@ public class Client extends GameShell implements PixMap.Target {
 				}
 				if (var5 == 5 && this.chatPrivateMode < 2) {
 					int var11 = this.layout.openH - 5 - var3 * 13;
-					var2.drawString(4, 0, var11, this.messageText[var4]);
-					var2.drawString(4, 65535, var11 - 1, this.messageText[var4]);
+					int stamp = this.drawSplitChatStamp(var2, var4, var11);
+					var2.drawString(4 + stamp, 0, var11, this.messageText[var4]);
+					var2.drawString(4 + stamp, 65535, var11 - 1, this.messageText[var4]);
 					var3++;
 					if (var3 >= 5) {
 						return;
@@ -10832,7 +10853,7 @@ public class Client extends GameShell implements PixMap.Target {
 				if (var5 == 6 && this.chatPrivateMode < 2) {
 					int var12 = this.layout.openH - 5 - var3 * 13;
 					String toLine = this.messageCont[var4] ? this.messageText[var4] : "To " + var6 + ": " + this.messageText[var4];
-					int toX = this.messageCont[var4] ? 4 + this.messageIndent[var4] : 4;
+					int toX = (this.messageCont[var4] ? 4 + this.messageIndent[var4] : 4) + this.drawSplitChatStamp(var2, var4, var12);
 					var2.drawString(toX, 0, var12, toLine);
 					var2.drawString(toX, 65535, var12 - 1, toLine);
 					var3++;
@@ -15705,7 +15726,7 @@ public class Client extends GameShell implements PixMap.Target {
 						}
 					}
 					if (this.plugins != null) {
-						var34 = this.plugins.componentText(var14.id, var34); // Item prices: the bank title's value
+						var34 = this.plugins.componentText(var14.id, var34, var14.buttonType != 0); // Item prices: the bank title's value; Friend list: its title (API 25, never a button)
 					}
 					if (var14.buttonType == 6 && this.pressedContinueOption) {
 						var34 = "Please wait...";
@@ -17551,17 +17572,21 @@ public class Client extends GameShell implements PixMap.Target {
 					if (var11 != null) {
 						var11 = var11.substring(var12.length());
 					}
+					// Chat timestamps (API 25): the stamp before a message's first line, and every line of
+					// it moved right by the stamp's width so a wrapped line still sits under its text.
+					// drawChatStamp draws it on the first line only; 0 when no plugin stamps.
 					if (var9 == 0) {
 						if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
-							this.drawGameMessage(var5, var10, this.messageText[var7], this.chatColour(var7, 0));
+							int ts = this.drawChatStamp(var5, var7, var10, 0);
+							this.drawGameMessage(var5, 4 + ts, var10, this.messageText[var7], this.chatColour(var7, 0));
 						}
 						var6++;
 					}
 					if ((var9 == 1 || var9 == 2) && (var9 == 1 || this.chatPublicMode == 0 || this.chatPublicMode == 1 && this.isFriend(var11))) {
 						if (var10 > 0 && var10 < CHAT_LOG_H + 33 && this.messageCont[var7]) {
-							var5.drawString(4 + this.messageIndent[var7], this.chatColour(var7, 255), var10, this.messageText[var7]);
+							var5.drawString(4 + this.chatStampShift(var5, var7) + this.messageIndent[var7], this.chatColour(var7, 255), var10, this.messageText[var7]);
 						} else if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
-							int var13 = 4;
+							int var13 = 4 + this.drawChatStamp(var5, var7, var10, 255);
 							if (var12.length() > 0) {
 								ChatIcons.draw(var5, this.imageModIcons, var13, var10, 0, var12);
 								var13 += ChatIcons.width(var5, var12);
@@ -17574,9 +17599,9 @@ public class Client extends GameShell implements PixMap.Target {
 					}
 					if ((var9 == 3 || var9 == 7) && this.splitPrivateChat == 0 && (var9 == 7 || this.chatPrivateMode == 0 || this.chatPrivateMode == 1 && this.isFriend(var11))) {
 						if (var10 > 0 && var10 < CHAT_LOG_H + 33 && this.messageCont[var7]) {
-							var5.drawString(4 + this.messageIndent[var7], this.chatColour(var7, 8388608), var10, this.messageText[var7]);
+							var5.drawString(4 + this.chatStampShift(var5, var7) + this.messageIndent[var7], this.chatColour(var7, 8388608), var10, this.messageText[var7]);
 						} else if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
-							byte var15 = 4;
+							int var15 = 4 + this.drawChatStamp(var5, var7, var10, 8388608);
 							var5.drawString(var15, this.chatNameColour(var7), var10, "From"); // Chat colour
 							int var16 = var15 + var5.stringWidTag("From ");
 							if (var12.length() > 0) {
@@ -17591,30 +17616,31 @@ public class Client extends GameShell implements PixMap.Target {
 					}
 					if (var9 == 4 && (this.chatTradeMode == 0 || this.chatTradeMode == 1 && this.isFriend(var11))) {
 						if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
-							var5.drawString(4, this.chatColour(var7, 8388736), var10, this.messageCont[var7] ? this.messageText[var7] : var11 + " " + this.messageText[var7]);
+							var5.drawString(4 + this.drawChatStamp(var5, var7, var10, 8388736), this.chatColour(var7, 8388736), var10, this.messageCont[var7] ? this.messageText[var7] : var11 + " " + this.messageText[var7]);
 						}
 						var6++;
 					}
 					if (var9 == 5 && this.splitPrivateChat == 0 && this.chatPrivateMode < 2) {
 						if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
-							var5.drawString(4, this.chatColour(var7, 8388608), var10, this.messageText[var7]);
+							var5.drawString(4 + this.drawChatStamp(var5, var7, var10, 8388608), this.chatColour(var7, 8388608), var10, this.messageText[var7]);
 						}
 						var6++;
 					}
 					if (var9 == 6 && this.splitPrivateChat == 0 && this.chatPrivateMode < 2) {
 						if (var10 > 0 && var10 < CHAT_LOG_H + 33 && this.messageCont[var7]) {
-							var5.drawString(4 + this.messageIndent[var7], this.chatColour(var7, 8388608), var10, this.messageText[var7]);
+							var5.drawString(4 + this.chatStampShift(var5, var7) + this.messageIndent[var7], this.chatColour(var7, 8388608), var10, this.messageText[var7]);
 						} else if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
-							var5.drawString(4, this.chatNameColour(var7), var10, "To " + var11 + ":"); // Chat colour
-							var5.drawString(var5.stringWidTag("To " + var11) + 12, this.chatColour(var7, 8388608), var10, this.messageText[var7]);
+							int toX = 4 + this.drawChatStamp(var5, var7, var10, 8388608);
+							var5.drawString(toX, this.chatNameColour(var7), var10, "To " + var11 + ":"); // Chat colour
+							var5.drawString(toX - 4 + var5.stringWidTag("To " + var11) + 12, this.chatColour(var7, 8388608), var10, this.messageText[var7]);
 						}
 						var6++;
 					}
 					if (var9 == 11 && this.showClanLine(var11)) {
 						if (var10 > 0 && var10 < CHAT_LOG_H + 33 && this.messageCont[var7]) {
-							var5.drawString(4 + this.messageIndent[var7], this.chatColour(var7, 0x7F0000), var10, this.messageText[var7]);
+							var5.drawString(4 + this.chatStampShift(var5, var7) + this.messageIndent[var7], this.chatColour(var7, 0x7F0000), var10, this.messageText[var7]);
 						} else if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
-							int x = 4;
+							int x = 4 + this.drawChatStamp(var5, var7, var10, 0x7F0000);
 							String chan = "[" + this.messageChannel[var7] + "] ";
 							var5.drawString(x, this.chatChannelColour(var7), var10, chan); // Chat colour
 							x += var5.stringWidTag(chan);
@@ -17629,7 +17655,7 @@ public class Client extends GameShell implements PixMap.Target {
 					}
 					if (var9 == 8 && (this.chatTradeMode == 0 || this.chatTradeMode == 1 && this.isFriend(var11))) {
 						if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
-							var5.drawString(4, this.chatColour(var7, 8270336), var10, this.messageCont[var7] ? this.messageText[var7] : var11 + " " + this.messageText[var7]);
+							var5.drawString(4 + this.drawChatStamp(var5, var7, var10, 8270336), this.chatColour(var7, 8270336), var10, this.messageCont[var7] ? this.messageText[var7] : var11 + " " + this.messageText[var7]);
 						}
 						var6++;
 					}
@@ -17992,7 +18018,11 @@ public class Client extends GameShell implements PixMap.Target {
 		}
 		// QoL (2026-09-21): a line wider than the chatbox continues on the next line instead of
 		// running off the edge - whatever sent it, game message or chat. See wrapChat.
-		java.util.List<String> lines = this.wrapChat(arg0, arg2, arg3);
+		// Chat timestamps (API 25): when the message arrived - or, for a line Chat history puts back,
+		// when it first did - and its whole text, so it can be wrapped again when a stamp's width changes.
+		this.pushingMessageTime = this.nextMessageTime > 0L ? this.nextMessageTime : System.currentTimeMillis();
+		this.pushingMessageWhole = arg2;
+		java.util.List<String> lines = this.wrapChat(arg0, arg2, arg3, this.pushingMessageTime);
 		int indent = lines.size() > 1 ? this.chatPrefixWidth(arg0, arg2, arg3) : 0;
 		// Chat notifications: a plugin may give the line a colour of its own (PluginManager.chatLineColour).
 		int highlight = this.plugins == null ? -1 : this.plugins.chatLineColour(arg0, arg2, arg3);
@@ -18051,7 +18081,7 @@ public class Client extends GameShell implements PixMap.Target {
 	// Split on spaces to fit. The first line fits beside its prefix; the rest are indented to sit
 	// under it (chat) or start at the margin (game, trade and "To" lines, whose prefix is the line).
 	// A word too long for a line on its own is cut. In a game message a colour tag carries onto the next line.
-	private java.util.List<String> wrapChat(String sender, String text, int type) {
+	private java.util.List<String> wrapChat(String sender, String text, int type, long time) {
 		java.util.List<String> out = new java.util.ArrayList<>();
 		PixFont font = this.fontPlain12;
 		if (font == null || text == null) {
@@ -18059,13 +18089,15 @@ public class Client extends GameShell implements PixMap.Target {
 			return out;
 		}
 		int prefix = this.chatPrefixWidth(sender, text, type);
+		// Chat timestamps (API 25): every line of a stamped message is drawn that much further right.
+		int stamp = this.chatStampWidth(font, time);
 		// Only a game message is drawn reading its tags. Every other line - a player's chat above
 		// all - is drawn with drawString, which prints "@red@" as five characters, so it is measured
 		// the same way and no colour is carried onto its next line.
 		boolean tags = type == 0;
 		boolean indented = !(type == 0 || type == 4 || type == 5 || type == 8);
-		int first = CHAT_WIDTH - prefix;
-		int rest = indented ? first : CHAT_WIDTH;
+		int first = CHAT_WIDTH - stamp - prefix;
+		int rest = indented ? first : CHAT_WIDTH - stamp;
 		if (this.chatWidth(font, tags, text) <= first || first < 60) {
 			out.add(text);
 			return out;
@@ -18136,7 +18168,11 @@ public class Client extends GameShell implements PixMap.Target {
 			this.messageColour[var5] = this.messageColour[var5 - 1];
 			this.messageId[var5] = this.messageId[var5 - 1];
 			this.messageExamine[var5] = this.messageExamine[var5 - 1]; // Chat colour
+			this.messageTime[var5] = this.messageTime[var5 - 1]; // Chat timestamps
+			this.messageWhole[var5] = this.messageWhole[var5 - 1];
 		}
+		this.messageTime[0] = this.pushingMessageTime;
+		this.messageWhole[0] = this.pushingMessageWhole;
 		this.messageExamine[0] = this.nextMessageExamine; // Chat colour
 		this.messageId[0] = this.pushingMessageId;
 		this.messageType[0] = type;
@@ -18297,9 +18333,9 @@ public class Client extends GameShell implements PixMap.Target {
 		if (arg0 == 0L) {
 			return;
 		}
-		if (this.friendCount >= 100 && this.membersAccount != 1) {
+		if (this.friendCount >= FRIEND_LIMIT_FREE && this.membersAccount != 1) {
 			this.addMessage("", "Your friendlist is full. Max of 100 for free users, and 200 for members", 0);
-		} else if (this.friendCount >= 200) {
+		} else if (this.friendCount >= FRIEND_LIMIT_MEMBERS) {
 			this.addMessage("", "Your friendlist is full. Max of 100 for free users, and 200 for members", 0);
 		} else {
 			String var4 = JString.formatDisplayName(JString.fromBase37(arg0));
@@ -18355,7 +18391,7 @@ public class Client extends GameShell implements PixMap.Target {
 		if (arg1 == 0L) {
 			return;
 		}
-		if (this.ignoreCount >= 100) {
+		if (this.ignoreCount >= IGNORE_LIMIT) {
 			this.addMessage("", "Your ignore list is full. Max of 100 hit", 0);
 			return;
 		}
@@ -20594,7 +20630,7 @@ public class Client extends GameShell implements PixMap.Target {
 		int indent;
 		this.nextMessageChannel = channel;
 		try {
-			lines = this.wrapChat(sender, text, type);
+			lines = this.wrapChat(sender, text, type, this.messageTime[high]);
 			indent = lines.size() > 1 ? this.chatPrefixWidth(sender, text, type) : 0;
 		} finally {
 			this.nextMessageChannel = saved;
@@ -20611,6 +20647,9 @@ public class Client extends GameShell implements PixMap.Target {
 		int colour = this.messageColour[high];
 		boolean[] oldExamine = this.messageExamine.clone(); // Chat colour: an examine line stays one
 		boolean examine = this.messageExamine[high];
+		long[] oldTime = this.messageTime.clone(); // Chat timestamps: and keeps when it arrived
+		long time = this.messageTime[high];
+		String[] oldWhole = this.messageWhole.clone();
 		int n = lines.size();
 		int lineIndent = type == 0 || type == 4 || type == 5 || type == 8 ? 0 : indent;
 		// Newest first, as the buffer is: the lines above this message stay where they are, then
@@ -20627,6 +20666,8 @@ public class Client extends GameShell implements PixMap.Target {
 			this.messageId[at] = id;
 			this.messageColour[at] = colour;
 			this.messageExamine[at] = examine;
+			this.messageTime[at] = time;
+			this.messageWhole[at] = text;
 		}
 		for (int from = high + 1, at = low + n; at < 100; from++, at++) {
 			boolean have = from < 100;
@@ -20639,6 +20680,8 @@ public class Client extends GameShell implements PixMap.Target {
 			this.messageId[at] = have ? oldId[from] : 0;
 			this.messageColour[at] = have ? oldColour[from] : -1;
 			this.messageExamine[at] = have && oldExamine[from];
+			this.messageTime[at] = have ? oldTime[from] : 0L;
+			this.messageWhole[at] = have ? oldWhole[from] : null;
 		}
 		this.redrawChatback = true;
 		return true;
@@ -20925,8 +20968,7 @@ public class Client extends GameShell implements PixMap.Target {
 	 * - "back to the line's own colour", which was always black - so here each piece after an @bla@
 	 * starts again in the line's colour, with any shadow still on carried across.
 	 */
-	private void drawGameMessageSpans(PixFont font, int y, String text, int colour) {
-		int x = 4;
+	private void drawGameMessageSpans(PixFont font, int x, int y, String text, int colour) {
 		boolean shadow = false;
 		int start = 0;
 		while (true) {
@@ -20990,6 +21032,8 @@ public class Client extends GameShell implements PixMap.Target {
 				this.messageColour[kept] = this.messageColour[i];
 				this.messageId[kept] = this.messageId[i];
 				this.messageExamine[kept] = this.messageExamine[i];
+				this.messageTime[kept] = this.messageTime[i]; // Chat timestamps
+				this.messageWhole[kept] = this.messageWhole[i];
 			}
 			kept++;
 		}
@@ -21003,6 +21047,8 @@ public class Client extends GameShell implements PixMap.Target {
 			this.messageColour[i] = -1;
 			this.messageId[i] = 0;
 			this.messageExamine[i] = false;
+			this.messageTime[i] = 0L;
+			this.messageWhole[i] = null;
 		}
 		if (removed > 0) {
 			this.redrawChatback = true;
@@ -21036,10 +21082,20 @@ public class Client extends GameShell implements PixMap.Target {
 
 	/** A message put back by Chat history (PluginManager.replayChatMessage): a clan line keeps its channel. */
 	public void restoreMessage(String sender, String text, int type, String channel) {
-		if (type == 11) {
-			this.addClanMessage(channel == null ? "" : channel, sender, text);
-		} else {
-			this.addMessage(sender, text, type);
+		this.restoreMessage(sender, text, type, channel, 0L);
+	}
+
+	/** The same, stamped with when the message first arrived (Chat timestamps, API 25); 0 for now. */
+	public void restoreMessage(String sender, String text, int type, String channel, long time) {
+		this.nextMessageTime = time;
+		try {
+			if (type == 11) {
+				this.addClanMessage(channel == null ? "" : channel, sender, text);
+			} else {
+				this.addMessage(sender, text, type);
+			}
+		} finally {
+			this.nextMessageTime = 0L;
 		}
 	}
 
@@ -21109,5 +21165,189 @@ public class Client extends GameShell implements PixMap.Target {
 			this.plugins.onChatMenuOption((String) row[0], (Integer) row[1], (Integer) row[2], (Integer) row[3],
 				(String) row[4], (String) row[5]);
 		}
+	}
+
+	// ------------------------------------------------------------------ plugin hooks: batch A (API 25)
+	// Logout timer, Report button, Friend list and Chat timestamps.
+
+	/*
+	 * THE IDLE CLOCK, for the Logout timer and the Report button's "Idle Time".
+	 *
+	 * THE SERVER DECIDES, SO THIS COPIES THE SERVER. Engine-TS logs a player out for being idle in
+	 * World.processLogouts: NODE_IDLE_LOGOUT_TICKS (1000 by default, ten minutes) after the last
+	 * packet it counted as input, it asks for the ordinary idle logout, which waits for combat to end;
+	 * three times that and it does not wait. What it counts is UserInput.isUserInput: any packet of
+	 * the USER_EVENT category (every op, button, dialogue, chat line and walk), a mouse click, a
+	 * camera turn, and a mouse-move report that carries a position - the client sends one every two
+	 * seconds and leaves it empty when the mouse sat still. The keep-alives, the focus report, the
+	 * anticheat packets and the client's own IDLE_TIMER never count.
+	 *
+	 * So the client needs no guess about what the server saw: every packet it sends passes
+	 * Packet.p1isaac, which tells outgoingWatch its opcode, and the mouse-move report is judged
+	 * where it is written, by whether it carries anything. Typing alone is not input - nothing is sent
+	 * until Enter - which is the server's rule too.
+	 */
+
+	/** When the client last sent something the server counts as the player being there; 0 before a login. */
+	public long lastUserInputMillis;
+
+	/**
+	 * The opcodes the server does NOT count (Engine-TS ClientGameProt): NO_TIMEOUT 40, PONG 2,
+	 * IDLE_TIMER 202, EVENT_APPLET_FOCUS 187, EVENT_HAS_WINDOW 78, EVENT_SYNTH_ERROR 80,
+	 * MAP_BUILD_COMPLETE 6, ANTICHEAT_OPLOGIC1-5 95 165 157 222 126 and ANTICHEAT_CYCLELOGIC1-6 244
+	 * 168 197 173 248 22. EVENT_MOUSE_MOVE 171 is judged by its contents instead (above, where it is
+	 * written). Every other packet is a USER_EVENT, a click or the camera, and counts.
+	 */
+	static final int[] NOT_USER_INPUT = { 40, 2, 202, 187, 78, 80, 6, 95, 165, 157, 222, 126, 244, 168, 197, 173, 248, 22, 171 };
+
+	/** Whether the server counts a packet with this opcode as the player being there (171 aside). */
+	static boolean countsAsUserInput(int opcode) {
+		for (int i = 0; i < NOT_USER_INPUT.length; i++) {
+			if (NOT_USER_INPUT[i] == opcode) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private final java.util.function.IntConsumer outgoingWatch = new java.util.function.IntConsumer() {
+
+		public void accept(int opcode) {
+			if (countsAsUserInput(opcode)) {
+				Client.this.lastUserInputMillis = System.currentTimeMillis();
+			}
+		}
+	};
+
+	/*
+	 * THE REPORT BUTTON. Its words are drawn by the client, not an interface, so a plugin is asked
+	 * for them (PluginManager.reportButtonText) and the button keeps doing what it does: it still
+	 * opens the report screen. "Report abuse" when no plugin answers.
+	 */
+	private String drawnReportLabel = "Report abuse";
+
+	private String reportButtonLabel() {
+		String text = this.plugins == null ? null : this.plugins.reportButtonText();
+		// No tags: the label is the plugin's words, never a colour or an icon of the game's.
+		return text == null || text.length() == 0 ? "Report abuse" : text.replace("@", "");
+	}
+
+	/*
+	 * THE LISTS' LIMITS, as Engine-TS enforces them (FriendServerRepository.addFriend and addIgnore):
+	 * 200 friends for a member, 100 for anyone else, and 100 ignored. The client's own "list is full"
+	 * messages above say the same numbers and now read them from here.
+	 */
+	public static final int FRIEND_LIMIT_MEMBERS = 200;
+	public static final int FRIEND_LIMIT_FREE = 100;
+	public static final int IGNORE_LIMIT = 100;
+
+	/** This account's friends limit: UPDATE_PID's members flag is the account's, the one the server checks. */
+	public int friendListLimit() {
+		return this.membersAccount == 1 ? FRIEND_LIMIT_MEMBERS : FRIEND_LIMIT_FREE;
+	}
+
+	/*
+	 * CHAT TIMESTAMPS. Every message keeps when it arrived (messageTime, shifted with the buffer like
+	 * every other per-line array) and its whole text (messageWhole). A plugin says what to write in
+	 * front of a message's first line; the client draws it in the line's own colour or the plugin's,
+	 * and moves every line of the message right by its width.
+	 *
+	 * THE ROOM IS MADE WHEN THE LINE IS WRAPPED, or a full line would run under the scrollbar. So
+	 * when a stamp's width changes - the plugin turned on or off, another format - every message is
+	 * wrapped again from its whole text (rewrapMessages), which is what messageWhole is for: joining
+	 * the wrapped lines back together would carry their repeated colour tags into the new wrap.
+	 */
+	private final long[] messageTime = new long[100];
+	private final String[] messageWhole = new String[100];
+	private long pushingMessageTime;
+	private String pushingMessageWhole;
+	/** A restored line's first arrival (restoreMessage), or 0 for now. */
+	private long nextMessageTime;
+
+	/** What a plugin writes before a message that arrived at {@code time}, or null for nothing. */
+	private String chatStamp(long time) {
+		if (this.plugins == null || time <= 0L) {
+			return null;
+		}
+		String stamp = this.plugins.chatTimestamp(time);
+		return stamp == null || stamp.length() == 0 ? null : stamp;
+	}
+
+	/** How far a stamped message's lines move right: the stamp and a space. 0 for none. */
+	private int chatStampWidth(PixFont font, long time) {
+		String stamp = this.chatStamp(time);
+		return stamp == null || font == null ? 0 : font.stringWid(stamp + " ");
+	}
+
+	/** The same for a line of the buffer. */
+	private int chatStampShift(PixFont font, int line) {
+		return line < 0 || line >= 100 ? 0 : this.chatStampWidth(font, this.messageTime[line]);
+	}
+
+	/**
+	 * Draws a line's stamp at x 4 if it is the first line of its message, in the plugin's colour or
+	 * the line's own ({@code normal} is the colour the client draws that kind of line in), and
+	 * returns how far the line moves right - for every line of the message, so a continuation stays
+	 * under its text.
+	 */
+	private int drawChatStamp(PixFont font, int line, int y, int normal) {
+		String stamp = line < 0 || line >= 100 ? null : this.chatStamp(this.messageTime[line]);
+		if (stamp == null) {
+			return 0;
+		}
+		if (!this.messageCont[line]) {
+			int colour = this.plugins.chatTimestampColour();
+			font.drawString(4, colour >= 0 ? colour : this.chatColour(line, normal), y, stamp);
+		}
+		return font.stringWid(stamp + " ");
+	}
+
+	/** The split private chat's stamp: white on a black shadow, as those lines are drawn. */
+	private int drawSplitChatStamp(PixFont font, int line, int y) {
+		String stamp = line < 0 || line >= 100 ? null : this.chatStamp(this.messageTime[line]);
+		if (stamp == null) {
+			return 0;
+		}
+		if (!this.messageCont[line]) {
+			int colour = this.plugins.chatTimestampColour();
+			font.drawString(4, 0, y, stamp);
+			font.drawString(4, colour >= 0 ? colour : 65535, y - 1, stamp);
+		}
+		return font.stringWid(stamp + " ");
+	}
+
+	/**
+	 * Wraps every message in the chatbox again, from its whole text and at its own time, because the
+	 * room a stamp takes has changed. Newest first; each message is found again by its number, as the
+	 * lines above it may have grown or shrunk.
+	 */
+	public void rewrapMessages() {
+		java.util.List<Integer> ids = new java.util.ArrayList<Integer>();
+		for (int i = 0; i < 100; i++) {
+			if (this.messageText[i] != null && this.messageId[i] > 0 && !ids.contains(this.messageId[i])) {
+				ids.add(this.messageId[i]);
+			}
+		}
+		for (int i = 0; i < ids.size(); i++) {
+			int id = ids.get(i);
+			String whole = null;
+			for (int line = 0; line < 100 && whole == null; line++) {
+				if (this.messageText[line] != null && this.messageId[line] == id) {
+					whole = this.messageWhole[line];
+				}
+			}
+			this.replaceMessage(id, whole != null ? whole : this.messageTextOf(id));
+		}
+		this.redrawChatback = true;
+	}
+
+	/** When a chat message arrived, by its number (ChatMessage.id); 0 once it has gone. */
+	public long messageTimeOf(int id) {
+		for (int i = 0; id > 0 && i < 100; i++) {
+			if (this.messageText[i] != null && this.messageId[i] == id) {
+				return this.messageTime[i];
+			}
+		}
+		return 0L;
 	}
 }

@@ -3329,4 +3329,98 @@ public final class PluginContext {
 	void bankViewChanged() {
 		this.client.applyBankSearch();
 	}
+
+	// ------------------------------------------------------------------ level 25: batch A
+	// Chat timestamps, Report button, Friend list, Examine and Logout timer.
+
+	/** The world this client is on, as the friends list's title says it ("World 1"). */
+	public int getWorld() {
+		return Client.nodeId - 9;
+	}
+
+	/** How many names are on the friends list, or -1 while it is still loading (as getFriendNames). */
+	public int getFriendCount() {
+		if (!this.isLoggedIn() || this.client.friendlistStatus != 2) {
+			return -1;
+		}
+		return this.client.friendCount;
+	}
+
+	/** How many names are on the ignore list, or -1 before it has arrived. */
+	public int getIgnoreCount() {
+		if (!this.isLoggedIn() || this.client.friendlistStatus == 0) {
+			return -1;
+		}
+		return this.client.ignoreCount;
+	}
+
+	/**
+	 * How many friends this account may have: what the SERVER allows, 200 for a member and 100 for
+	 * anyone else (Engine-TS FriendServerRepository.addFriend), by the members flag the server sent
+	 * this session. A plugin saying "12/200" should not have to know the rule.
+	 */
+	public int getFriendListLimit() {
+		return this.client.friendListLimit();
+	}
+
+	/** How many names this account may ignore: 100 for everyone (FriendServerRepository.addIgnore). */
+	public int getIgnoreListLimit() {
+		return Client.IGNORE_LIMIT;
+	}
+
+	/**
+	 * The world a friend is on as the friends list writes it ("World 3" is 3), 0 when they are
+	 * offline, and -1 for a name that is not on the list or a list still loading.
+	 */
+	public int getFriendWorld(String name) {
+		if (name == null || !this.isLoggedIn() || this.client.friendlistStatus != 2 || this.client.friendName37 == null) {
+			return -1;
+		}
+		long name37 = jagex2.jstring.JString.toBase37(name);
+		for (int i = 0; i < this.client.friendCount && i < this.client.friendName37.length; i++) {
+			if (this.client.friendName37[i] == name37) {
+				int node = this.client.friendWorld[i];
+				return node == 0 ? 0 : node < 200 ? node - 9 : node - 219;
+			}
+		}
+		return -1;
+	}
+
+	/**
+	 * How long it has been, in milliseconds, since this client last sent the server something the
+	 * SERVER counts as the player being there - an action, a click, the camera, the mouse moved, a
+	 * chat line - or -1 when not logged in. The clock the server's idle logout runs on (Engine-TS
+	 * World.processLogouts and UserInput.isUserInput); see Client.lastUserInputMillis for what does
+	 * and does not count. A read: nothing here keeps anybody logged in.
+	 */
+	public long getMillisSinceInput() {
+		if (!this.isLoggedIn() || this.client.lastUserInputMillis <= 0L) {
+			return -1L;
+		}
+		return Math.max(0L, System.currentTimeMillis() - this.client.lastUserInputMillis);
+	}
+
+	/**
+	 * Whether the server counts this account as an administrator or above. The rank byte the server
+	 * sends at login is the chat crown (ChatCrown.chatCrown), which is 2 or more exactly when the
+	 * account's staff level is 3 or more - the level the idle logout leaves alone.
+	 */
+	public boolean isAdministrator() {
+		return this.isLoggedIn() && this.client.staffmodlevel >= 2;
+	}
+
+	/**
+	 * Chat history's restore, with the time the message first arrived, so a chat timestamp says when
+	 * it was said rather than when it was put back. 0 is now.
+	 */
+	public void restoreChatMessage(String sender, String message, int type, String channel, long time) {
+		if (this.manager != null && message != null) {
+			this.manager.replayChatMessage(sender, message, type, channel, time);
+		}
+	}
+
+	/** When a chat message arrived (System.currentTimeMillis()), by its ChatMessage.id; 0 once it has gone. */
+	public long getChatMessageTime(int id) {
+		return this.client.messageTimeOf(id);
+	}
 }
