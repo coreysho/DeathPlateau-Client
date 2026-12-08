@@ -21,6 +21,8 @@ SYNC = os.path.join(JAVA, 'SettingsSync.java')
 PROFILES = os.path.join(JAVA, 'SettingsProfiles.java')
 CLIENT = os.path.join(JAVA, 'Client.java')
 PANEL = os.path.join(JAVA, 'plugin/ui/ProfilesPanel.java')
+HUB = os.path.join(JAVA, 'plugin/hub/Hub.java')
+SIDEBAR = os.path.join(JAVA, 'plugin/ui/Sidebar.java')
 RUNNER = os.path.join(HERE, 'run_settingssynctest.py')
 
 MUTS = [
@@ -72,6 +74,35 @@ MUTS = [
      '\t\t\tif (false) {\n\t\t\t\t// Nothing is written on the way out.'),
     (SYNC, 'a deletion sent on the way out sent again at every start, a new version each time',
      '\t\t\t\t\t\thashes.put(known.getKey(), GONE);', ''),
+    # HUB PLUGINS: A NAME IN THE CLOUD, THE INSTALL BY THIS COMPUTER'S OWN HUB.
+    (SYNC, "the hub's plugins never put up",
+     '\t\t\t\tput(out, HUB + id, HUB_INSTALLED);', ''),
+    (HUB, 'a jar dropped in by hand sent as if the hub had installed it',
+     '\t\treturn this.state.installedIds(this.manager.getPluginDirectory());',
+     '\t\tjava.util.Set<String> all = new java.util.TreeSet<String>();\n'
+     '\t\tfor (java.io.File f : this.manager.getPluginDirectory().listFiles()) {\n'
+     '\t\t\tif (f.getName().endsWith(".jar")) {\n'
+     '\t\t\t\tall.add(f.getName().substring(0, f.getName().length() - 4));\n'
+     '\t\t\t}\n\t\t}\n\t\treturn all;'),
+    (SYNC, 'a hub plugin the other computer installed never installed here',
+     '(want == null ? hub.remove : hub.install).add(', '(want == null ? hub.remove : new java.util.TreeSet<String>()).add('),
+    (SYNC, 'a hub plugin removed on the other computer kept here',
+     '(want == null ? hub.remove : hub.install).add(', '(want == null ? new java.util.TreeSet<String>() : hub.install).add('),
+    (HUB, 'a plugin built for a newer client installed by sync, to fail on its first frame',
+     'if (entry.needsNewerClient() || PluginManager.replacedByBuiltIn(id) != null) {',
+     'if (PluginManager.replacedByBuiltIn(id) != null) {'),
+    (HUB, 'a hub plugin a built-in replaced installed by sync',
+     'if (entry.needsNewerClient() || PluginManager.replacedByBuiltIn(id) != null) {',
+     'if (entry.needsNewerClient()) {'),
+    (SYNC, 'an install that failed settled as done, and sent back as removed',
+     '\t\t\tif (after.contains(id)) {\n\t\t\t\thashes.put(HUB + id, hash(HUB_INSTALLED));',
+     '\t\t\tif (true) {\n\t\t\t\thashes.put(HUB + id, hash(HUB_INSTALLED));'),
+    (HUB, 'a failed download tried again from the same stale index, never fixed',
+     '\t\t\t\t\tretrying |= this.failedDownloads.contains(id);\n', ''),
+    (SYNC, 'a client with no hub removing every hub plugin everywhere',
+     '\t\t\tif (!hasHub && known.getKey().startsWith(HUB)) {\n\t\t\t\tcontinue;\n\t\t\t}\n', ''),
+    (SIDEBAR, "the hub page keeping a hub of its own, blind to sync's installs",
+     'this.hubPanel = new HubPanel(manager.hub());', 'this.hubPanel = new HubPanel(new jagex2.client.plugin.hub.Hub(manager));'),
     # THE CLIENT'S HALF.
     (CLIENT, 'the client never starting the sync',
      '\t\t\tSettingsSync.start(this.plugins != null ? SettingsSync.forManager(this.plugins) : SettingsSync.direct());',

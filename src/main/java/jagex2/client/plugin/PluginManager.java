@@ -441,6 +441,25 @@ public final class PluginManager {
 		return this.pluginDirectory;
 	}
 
+	/** The folder a manager would read jars from, for code with no manager to ask (settings sync). */
+	public static File pluginFolder() {
+		return findPluginDirectory();
+	}
+
+	private jagex2.client.plugin.hub.Hub hub;
+
+	/**
+	 * The one hub for this client. ONE, because the hub keeps its record of what it installed in
+	 * memory: the sidebar's page and settings sync each holding their own would each believe only
+	 * their own installs.
+	 */
+	public synchronized jagex2.client.plugin.hub.Hub hub() {
+		if (this.hub == null) {
+			this.hub = new jagex2.client.plugin.hub.Hub(this);
+		}
+		return this.hub;
+	}
+
 	/**
 	 * The plugins, running or not. Read from the game thread, or from the UI thread for display
 	 * only - anything that CHANGES one goes through {@link #invokeOnClientThread(Runnable)}.

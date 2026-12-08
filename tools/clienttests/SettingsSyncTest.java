@@ -246,6 +246,15 @@ public class SettingsSyncTest {
 			this.restarted.addAll(folders);
 			write.run();
 		}
+
+		/** No hub: a client whose plugin system did not start. Section 14 has real ones. */
+		public Set<String> hubInstalled() {
+			return null;
+		}
+
+		public Set<String> hubApply(Set<String> install, Set<String> remove) {
+			return null;
+		}
 	}
 
 	static TestHost host = new TestHost();
@@ -572,6 +581,227 @@ public class SettingsSyncTest {
 		System.out.println();
 		System.out.println("13. in a running client, through the game thread's queue");
 		inAClient();
+
+		System.out.println();
+		System.out.println("14. plugins from the hub");
+		fromHub();
+	}
+
+	// ------------------------------------------------------------------------------- the hub
+
+	/** A real PluginManager for whichever computer this is now, with a thread draining its queue as the game loop does. */
+	static final class Running {
+
+		final jagex2.client.plugin.PluginManager manager;
+		final SettingsSync.Host host;
+		volatile boolean stop;
+
+		Running() throws Exception {
+			Client client = new Client();
+			this.manager = new jagex2.client.plugin.PluginManager(client, null, null, null);
+			client.plugins = this.manager;
+			this.manager.reload();
+			this.host = SettingsSync.forManager(this.manager);
+			final java.lang.reflect.Method drain = jagex2.client.plugin.PluginManager.class.getDeclaredMethod("drainTasks");
+			drain.setAccessible(true);
+			Thread loop = new Thread(new Runnable() {
+
+				public void run() {
+					while (!Running.this.stop) {
+						try {
+							drain.invoke(Running.this.manager);
+							Thread.sleep(10L);
+						} catch (Exception ignored) {
+						}
+					}
+				}
+			}, "game-loop");
+			loop.setDaemon(true);
+			loop.start();
+		}
+
+		int sync() {
+			return SettingsSync.sync(this.host, SettingsSync.Mode.NORMAL, 8000);
+		}
+
+		/** The hub page's Install or Remove, waited on. Null when it worked. */
+		String press(final String id, final boolean install) throws Exception {
+			final jagex2.client.plugin.hub.Hub hub = this.manager.hub();
+			final String[] error = new String[1];
+			final java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+			final jagex2.client.plugin.hub.Hub.Callback callback = new jagex2.client.plugin.hub.Hub.Callback() {
+
+				public void onFinished(String e) {
+					error[0] = e;
+					done.countDown();
+				}
+			};
+			if (hub.getIndex() == null) {
+				hub.refresh(callback);
+				done.await(20, java.util.concurrent.TimeUnit.SECONDS);
+				if (error[0] != null) {
+					return error[0];
+				}
+			}
+			final java.util.concurrent.CountDownLatch done2 = new java.util.concurrent.CountDownLatch(1);
+			jagex2.client.plugin.hub.Hub.Callback second = new jagex2.client.plugin.hub.Hub.Callback() {
+
+				public void onFinished(String e) {
+					error[0] = e;
+					done2.countDown();
+				}
+			};
+			jagex2.client.plugin.hub.HubEntry entry = hub.getIndex().byId(id);
+			if (install) {
+				hub.install(entry, null, second);
+			} else {
+				hub.remove(entry, second);
+			}
+			done2.await(20, java.util.concurrent.TimeUnit.SECONDS);
+			return error[0];
+		}
+	}
+
+	static String hubEntry(String id, String url, String sha, int clientApi) {
+		return "{\"id\":\"" + id + "\",\"name\":\"" + id + "\",\"author\":\"Tester\",\"version\":\"1.0\",\"description\":\"A plugin\",\"url\":\""
+			+ url + "\",\"sha256\":\"" + sha + "\"" + (clientApi > 0 ? ",\"clientApi\":" + clientApi : "") + "}";
+	}
+
+	static File pluginJar(String computer, String id) {
+		return new File(new File(dp(computer), "plugins"), id + ".jar");
+	}
+
+	/**
+	 * Hub plugins: a name in the cloud, and the other computer's OWN hub doing the install from its
+	 * own index, checksum and all. The index and the jars are on a loopback port, the managers real.
+	 */
+	static void fromHub() throws Exception {
+		if (java.awt.GraphicsEnvironment.isHeadless()) {
+			check(false, "no display, so a Client cannot be constructed - run under xvfb-run");
+			return;
+		}
+		java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+		java.util.jar.JarOutputStream jar = new java.util.jar.JarOutputStream(bytes, new java.util.jar.Manifest());
+		jar.putNextEntry(new java.util.jar.JarEntry("readme.txt"));
+		jar.write("a plugin from the hub".getBytes("UTF-8"));
+		jar.closeEntry();
+		jar.close();
+		final byte[] jarBytes = bytes.toByteArray();
+		byte[] d = java.security.MessageDigest.getInstance("SHA-256").digest(jarBytes);
+		StringBuilder hex = new StringBuilder();
+		for (int i = 0; i < d.length; i++) {
+			hex.append(String.format("%02x", d[i] & 0xff));
+		}
+		final String good = hex.toString();
+		final String wrong = good.replace(good.charAt(0), good.charAt(0) == 'f' ? 'e' : 'f');
+
+		HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 8);
+		final String[] index = new String[1];
+		server.createContext("/", new HttpHandler() {
+
+			public void handle(HttpExchange x) throws java.io.IOException {
+				String path = x.getRequestURI().getPath();
+				byte[] body = path.endsWith(".jar") ? jarBytes : path.endsWith("index.json") ? index[0].getBytes("UTF-8") : null;
+				if (body == null) {
+					x.sendResponseHeaders(404, -1);
+					x.close();
+					return;
+				}
+				x.sendResponseHeaders(200, body.length);
+				OutputStream out = x.getResponseBody();
+				out.write(body);
+				out.close();
+			}
+		});
+		server.start();
+		String at = "http://127.0.0.1:" + server.getAddress().getPort();
+		System.setProperty("lostcity.pluginindex", at + "/index.json");
+		int tooNew = jagex2.client.plugin.PluginApi.LEVEL + 1;
+		index[0] = "[" + hubEntry("boss-timer", at + "/boss-timer.jar", good, 0) + ","
+			+ hubEntry("tampered", at + "/tampered.jar", wrong, 0) + ","
+			+ hubEntry("too-new", at + "/too-new.jar", good, tooNew) + ","
+			+ hubEntry("xptracker", at + "/xptracker.jar", good, 0) + "]";
+
+		Running desktop = null;
+		Running laptop = null;
+		try {
+			// The desktop had three installed before: one whose index entry has since gone bad, one
+			// that needs a newer client than the laptop's, and the old hub XP tracker a built-in
+			// replaced. And a jar dropped in by hand, which is not the hub's.
+			be("desktop", DESKTOP);
+			File plugins = new File(dp("desktop"), "plugins");
+			plugins.mkdirs();
+			for (String id : new String[] { "tampered", "too-new", "xptracker", "handmade" }) {
+				java.nio.file.Files.write(new File(plugins, id + ".jar").toPath(), jarBytes);
+			}
+			write(new File(plugins, "installed.txt"), "tampered\t1.0\ntoo-new\t1.0\nxptracker\t1.0\n");
+			desktop = new Running();
+			check(desktop.press("boss-timer", true) == null && pluginJar("desktop", "boss-timer").isFile(),
+				"the desktop installs Boss Timer from the hub page");
+			check(desktop.sync() == SettingsSync.SYNCED, "and syncs");
+			Map<String, SettingsSync.Unit> doc = get(DESKTOP).doc;
+			check(doc.get("hub#boss-timer") != null && "1".equals(doc.get("hub#boss-timer").v), "the cloud has Boss Timer installed");
+			check(doc.get("hub#tampered") != null && doc.get("hub#too-new") != null && doc.get("hub#xptracker") != null,
+				"and the three it had before");
+			check(!doc.containsKey("hub#handmade"), "but not the jar dropped in by hand, which the hub never installed");
+
+			desktop.stop = true;
+			be("laptop", LAPTOP);
+			laptop = new Running();
+			check(laptop.sync() == SettingsSync.SYNCED, "the laptop syncs");
+			check(pluginJar("laptop", "boss-timer").isFile() && laptop.manager.hub().installedIds().contains("boss-timer"),
+				"BOSS TIMER IS INSTALLED ON THE LAPTOP, through its own hub");
+			check(!pluginJar("laptop", "tampered").exists(), "a download that fails the index's checksum is not installed");
+			check(!pluginJar("laptop", "too-new").exists(), "nor one that needs a newer client");
+			check(!pluginJar("laptop", "xptracker").exists(), "nor one a built-in replaced");
+			check(!pluginJar("laptop", "handmade").exists(), "nor the desktop's hand-dropped jar");
+			doc = get(LAPTOP).doc;
+			check(doc.get("hub#tampered") != null && "1".equals(doc.get("hub#tampered").v),
+				"what the laptop could not install is not sent back as removed");
+
+			// The index is fixed: the next sync tries again, without anyone pressing anything.
+			index[0] = index[0].replace(wrong, good);
+			check(laptop.sync() == SettingsSync.SYNCED && pluginJar("laptop", "tampered").isFile(),
+				"once the index is fixed, the next sync installs it");
+			int requestsBefore = laptop.manager.hub().installedIds().size();
+			check(laptop.sync() == SettingsSync.SYNCED && laptop.manager.hub().installedIds().size() == requestsBefore,
+				"and a sync after that changes nothing");
+
+			// Removed on the desktop, removed on the laptop.
+			laptop.stop = true;
+			be("desktop", DESKTOP);
+			desktop.stop = false;
+			desktop = new Running();
+			check(desktop.press("boss-timer", false) == null && !pluginJar("desktop", "boss-timer").exists(),
+				"the desktop removes Boss Timer");
+			check(desktop.sync() == SettingsSync.SYNCED, "and syncs");
+			desktop.stop = true;
+			be("laptop", LAPTOP);
+			laptop = new Running();
+			check(laptop.sync() == SettingsSync.SYNCED && !pluginJar("laptop", "boss-timer").exists()
+				&& !laptop.manager.hub().installedIds().contains("boss-timer"), "it is gone from the laptop too");
+			check(pluginJar("laptop", "tampered").isFile(), "and the rest are still there");
+
+			// A client whose plugins did not start has no hub: it neither installs nor removes, and
+			// says nothing about the hub to the cloud.
+			laptop.stop = true;
+			be("laptop", LAPTOP);
+			int bodiesBefore = fake == null ? 0 : fake.bodies.size();
+			edit(new File(cache("laptop"), "plugins.dat"), "xptracker.colour", "dddddd", System.currentTimeMillis());
+			check(sync() == SettingsSync.SYNCED, "the laptop syncs with no hub");
+			doc = get(LAPTOP).doc;
+			check(doc.get("hub#tampered") != null && "1".equals(doc.get("hub#tampered").v),
+				"and its hub plugins are still installed in the cloud");
+			check(fake == null || !fake.bodies.get(bodiesBefore).contains("hub#"), "...because it said nothing about them");
+		} finally {
+			if (desktop != null) {
+				desktop.stop = true;
+			}
+			if (laptop != null) {
+				laptop.stop = true;
+			}
+			server.stop(0);
+		}
 	}
 
 	/**

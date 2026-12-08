@@ -31,7 +31,17 @@ import jagex2.client.plugin.hub.Json;
  * WHAT GOES. Every settings profile (SettingsProfiles.SYNCED_FILES: which plugins are on and each
  * one's settings, DP settings, Menu Swapper's swaps, the ground item lists), the profiles' names
  * and which account each is linked to, and the files of the plugins whose data is a setting rather
- * than a record - bank tags, notes, friend notes, inventory tags (DATA_FOLDERS).
+ * than a record - bank tags, notes, friend notes, inventory tags (DATA_FOLDERS) - and which
+ * plugins are installed from the plugin hub.
+ *
+ * HUB PLUGINS GO AS A NAME, NEVER AS CODE. Each one the hub installed here is a unit "hub#<id>";
+ * a computer that finds one it lacks asks its own hub to install that id (Hub.syncTo), which
+ * downloads what ITS index offers under that id and checks it against the index's checksum, the
+ * same as pressing Install. A jar dropped into the plugins folder by hand is not the hub's and is
+ * not sent. A plugin's on/off and settings were already in plugins.dat, which keeps the keys of a
+ * plugin that is not installed yet, so they are waiting for it when it arrives. A client whose
+ * plugin system did not start has no hub (Host.hubInstalled() is null) and leaves these units
+ * alone in both directions.
  *
  * WHAT NEVER GOES. Saved logins (LoginProfiles, profiles.properties): not one byte of them is read
  * here. Display (display.properties): window size and scale belong to the screen, not the player.
@@ -70,6 +80,9 @@ public final class SettingsSync {
 
 	static final String INDEX = "index#";
 	static final String DATA = "data/";
+	static final String HUB = "hub#";
+	/** A hub unit's value: installed. Presence is what syncs, not the version - each hub updates itself. */
+	static final String HUB_INSTALLED = "1";
 
 	/** A plugin data file bigger than this is not a setting, and is left out. */
 	static final int MAX_DATA_FILE = 256 * 1024;
@@ -123,6 +136,15 @@ public final class SettingsSync {
 
 		/** Stops the plugins with these data folders, runs `write`, starts them again. */
 		void restartAround(Set<String> folders, Runnable write);
+
+		/** The ids the plugin hub installed here, or null when this client has no hub. Any thread. */
+		Set<String> hubInstalled();
+
+		/**
+		 * Installs and removes hub plugins, on the SYNC thread (a download must never hold up the
+		 * game), and returns what is installed afterwards - or null when nothing could be done now.
+		 */
+		Set<String> hubApply(Set<String> install, Set<String> remove);
 	}
 
 	public static Host direct() {
@@ -147,6 +169,14 @@ public final class SettingsSync {
 
 			public void restartAround(Set<String> folders, Runnable write) {
 				write.run();
+			}
+
+			public Set<String> hubInstalled() {
+				return null;
+			}
+
+			public Set<String> hubApply(Set<String> install, Set<String> remove) {
+				return null;
 			}
 		};
 	}
@@ -209,6 +239,14 @@ public final class SettingsSync {
 
 			public void restartAround(Set<String> folders, Runnable write) {
 				manager.restartAround(folders, write);
+			}
+
+			public Set<String> hubInstalled() {
+				return manager.hub().installedIds();
+			}
+
+			public Set<String> hubApply(Set<String> install, Set<String> remove) {
+				return manager.hub().syncTo(install, remove);
 			}
 		};
 	}
@@ -377,7 +415,8 @@ public final class SettingsSync {
 					}
 					// A change is sent once it has sat still for one poll, so dragging a slider
 					// is one sync and not twenty.
-					Map<String, Change> pending = changes(snapshot(), readHashes(), System.currentTimeMillis());
+					Host here = host;
+					Map<String, Change> pending = changes(snapshot(here), readHashes(), System.currentTimeMillis(), hasHub(here));
 					if (pending.isEmpty()) {
 						waiting = null;
 						continue;
@@ -481,7 +520,7 @@ public final class SettingsSync {
 					public void run() {
 						keepProfilesApart(remote.doc, h);
 						h.saveStores();
-						before[0] = snapshot();
+						before[0] = snapshot(h);
 					}
 				});
 				Map<String, Change> send = new TreeMap<String, Change>();
@@ -493,8 +532,8 @@ public final class SettingsSync {
 				}
 				reply = send.isEmpty() ? remote : request("POST", "/launcher/settings", body(send), token, timeoutMs);
 			} else if (mode == Mode.EXIT) {
-				before[0] = snapshot();
-				Map<String, Change> send = changes(before[0], readHashes(), System.currentTimeMillis());
+				before[0] = snapshot(h);
+				Map<String, Change> send = changes(before[0], readHashes(), System.currentTimeMillis(), hasHub(h));
 				if (send.isEmpty()) {
 					return SYNCED;
 				}
@@ -504,13 +543,13 @@ public final class SettingsSync {
 
 					public void run() {
 						h.saveStores();
-						before[0] = snapshot();
+						before[0] = snapshot(h);
 					}
 				});
 				if (mode == Mode.UNDO) {
 					reply = request("POST", "/launcher/settings/restore", "{}", token, timeoutMs);
 				} else {
-					Map<String, Change> send = changes(before[0], readHashes(), System.currentTimeMillis());
+					Map<String, Change> send = changes(before[0], readHashes(), System.currentTimeMillis(), hasHub(h));
 					reply = request(send.isEmpty() ? "GET" : "POST", "/launcher/settings", send.isEmpty() ? null : body(send),
 						token, timeoutMs);
 				}
@@ -539,12 +578,14 @@ public final class SettingsSync {
 				writeHashes(hashes);
 			} else {
 				final Reply answer = reply;
+				final HubWork[] hub = new HubWork[1];
 				h.onGameThread(new Runnable() {
 
 					public void run() {
-						apply(answer.doc, before[0], hashes, h);
+						hub[0] = apply(answer.doc, before[0], hashes, h);
 					}
 				});
+				applyHub(hub[0], hashes, h);
 				writeHashes(hashes);
 			}
 
@@ -643,9 +684,20 @@ public final class SettingsSync {
 		}
 	}
 
-	/** Every unit this computer holds now, by name. */
+	/** Every unit this computer holds now, by name, without the hub's (a client with no hub). */
 	static Map<String, String> snapshot() {
+		return snapshot(null);
+	}
+
+	/** Every unit this computer holds now, by name. */
+	static Map<String, String> snapshot(Host h) {
 		Map<String, String> out = new TreeMap<String, String>();
+		Set<String> hub = h == null ? null : h.hubInstalled();
+		if (hub != null) {
+			for (String id : hub) {
+				put(out, HUB + id, HUB_INSTALLED);
+			}
+		}
 		Map<String, String> index = SettingsProfiles.syncedIndex();
 		for (Map.Entry<String, String> e : index.entrySet()) {
 			put(out, INDEX + e.getKey(), e.getValue());
@@ -749,6 +801,10 @@ public final class SettingsSync {
 		if (unit.startsWith(DATA)) {
 			return new File(jagex2.client.plugin.PluginManager.dataDirectory(), unit.substring(DATA.length()));
 		}
+		if (unit.startsWith(HUB)) {
+			// Installed when its jar was written; gone, it is the time it was noticed gone.
+			return new File(jagex2.client.plugin.PluginManager.pluginFolder(), unit.substring(HUB.length()) + ".jar");
+		}
 		int slash = unit.indexOf('/');
 		int hash = unit.indexOf('#');
 		String id = unit.substring(0, slash);
@@ -761,8 +817,16 @@ public final class SettingsSync {
 		return at > 0L ? at : System.currentTimeMillis();
 	}
 
-	/** What changed here since the last sync, each with the time its file was written. */
-	static Map<String, Change> changes(Map<String, String> local, Map<String, String> hashes, long now) {
+	static boolean hasHub(Host h) {
+		return h != null && h.hubInstalled() != null;
+	}
+
+	/**
+	 * What changed here since the last sync, each with the time its file was written. `hasHub`
+	 * false is a client whose plugins did not start: it cannot see what the hub installed, so a
+	 * hub plugin missing from its snapshot is unknown, not removed.
+	 */
+	static Map<String, Change> changes(Map<String, String> local, Map<String, String> hashes, long now, boolean hasHub) {
 		Map<String, Change> out = new TreeMap<String, Change>();
 		for (Map.Entry<String, String> unit : local.entrySet()) {
 			if (!hash(unit.getValue()).equals(hashes.get(unit.getKey()))) {
@@ -770,6 +834,9 @@ public final class SettingsSync {
 			}
 		}
 		for (Map.Entry<String, String> known : hashes.entrySet()) {
+			if (!hasHub && known.getKey().startsWith(HUB)) {
+				continue;
+			}
 			if (!local.containsKey(known.getKey()) && !GONE.equals(known.getValue())) {
 				// Gone since the last sync. When, the file cannot say if it is gone too.
 				File file = fileOf(known.getKey());
@@ -794,10 +861,12 @@ public final class SettingsSync {
 	 * sync started; a unit that has changed since is somebody's setting from the last few seconds
 	 * and is left alone, to go up next time. `hashes` is updated with what is now in step.
 	 */
-	static void apply(Map<String, Unit> doc, Map<String, String> before, Map<String, String> hashes, Host h) {
+	static HubWork apply(Map<String, Unit> doc, Map<String, String> before, Map<String, String> hashes, Host h) {
 		h.saveStores();
-		Map<String, String> now = snapshot();
+		Map<String, String> now = snapshot(h);
 		boolean loggedIn = h.loggedIn();
+		boolean hasHub = h.hubInstalled() != null;
+		HubWork hub = new HubWork();
 
 		Map<String, String> index = new LinkedHashMap<String, String>();
 		boolean indexChanged = false;
@@ -827,7 +896,13 @@ public final class SettingsSync {
 			if (name.startsWith(DATA) && loggedIn) {
 				continue; // a plugin has this account's file open; on the login screen instead
 			}
-			if (name.startsWith(INDEX)) {
+			if (name.startsWith(HUB)) {
+				// Not settled here: the install is a download, done after this on the sync thread,
+				// and only what it managed is settled (applyHub). No hub here, nothing done at all.
+				if (hasHub) {
+					(want == null ? hub.remove : hub.install).add(name.substring(HUB.length()));
+				}
+			} else if (name.startsWith(INDEX)) {
 				String key = name.substring(INDEX.length());
 				if (!same(here, want)) {
 					indexChanged = true;
@@ -945,6 +1020,41 @@ public final class SettingsSync {
 		}
 		DevLog.log("SYNC", "applied: " + keyedWrites.size() + " settings files, " + wholeWrites.size() + " lists, "
 			+ dataWrites.size() + " plugin files" + (indexChanged ? ", the profile list" : ""));
+		return hub;
+	}
+
+	/** Hub plugins to install and remove, found by apply() on the game thread, done off it. */
+	static final class HubWork {
+
+		final Set<String> install = new java.util.TreeSet<String>();
+		final Set<String> remove = new java.util.TreeSet<String>();
+	}
+
+	/**
+	 * The hub's half of applying, on the sync thread. What is in step with the cloud afterwards is
+	 * settled; an install that failed is not, so the next sync tries it again - and it is never sent
+	 * back as a deletion, because only a SETTLED unit that goes missing is one.
+	 */
+	static void applyHub(HubWork work, Map<String, String> hashes, Host h) {
+		if (work == null || work.install.isEmpty() && work.remove.isEmpty()) {
+			return;
+		}
+		Set<String> after = h.hubApply(work.install, work.remove);
+		if (after == null) {
+			return;
+		}
+		for (String id : work.install) {
+			if (after.contains(id)) {
+				hashes.put(HUB + id, hash(HUB_INSTALLED));
+			}
+		}
+		for (String id : work.remove) {
+			if (!after.contains(id)) {
+				hashes.put(HUB + id, GONE);
+			}
+		}
+		DevLog.log("SYNC", "hub plugins: " + work.install.size() + " to install, " + work.remove.size() + " to remove, "
+			+ after.size() + " installed now");
 	}
 
 	private static void forget(Map<String, String> settled, String prefix, Map<String, String> values) {

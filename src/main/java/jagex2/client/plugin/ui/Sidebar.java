@@ -92,7 +92,7 @@ public final class Sidebar extends JPanel {
 		this.manager = manager;
 		this.list = new PluginListPanel(manager, this);
 		this.config = new ConfigPanel(manager, this);
-		this.hubPanel = new HubPanel(new jagex2.client.plugin.hub.Hub(manager));
+		this.hubPanel = new HubPanel(manager.hub());
 		this.panel = new PanelPage(manager);
 		this.display = new DisplayPanel(manager);
 		this.qol = new QolPanel(manager);

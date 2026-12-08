@@ -40,13 +40,15 @@ HOOKS = [
      'closing the game sends the last changes, after the plugins have saved theirs'),
     ('plugin/ui/ProfilesPanel.java', '\t\tthis.rows.add(this.syncSection());',
      'the Profiles page shows the sync switch and when it last synced'),
+    ('plugin/ui/Sidebar.java', 'this.hubPanel = new HubPanel(manager.hub());',
+     "the hub page and the sync share one hub, so each sees what the other installed"),
 ]
 
 
 def hooks():
     """The test drives SettingsSync directly; this is what shows the client calls it."""
     print('')
-    print('14. the client calls it')
+    print('15. the client calls it')
     ok = True
     for name, text, what in HOOKS:
         with open(os.path.join(SRC, 'jagex2/client', name), encoding='utf-8') as f:
