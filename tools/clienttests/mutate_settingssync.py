@@ -70,6 +70,8 @@ MUTS = [
     (SYNC, 'the way out writing what the site answered over the closing client',
      '\t\t\tif (mode == Mode.EXIT) {\n\t\t\t\t// Nothing is written on the way out.',
      '\t\t\tif (false) {\n\t\t\t\t// Nothing is written on the way out.'),
+    (SYNC, 'a deletion sent on the way out sent again at every start, a new version each time',
+     '\t\t\t\t\t\thashes.put(known.getKey(), GONE);', ''),
     # THE CLIENT'S HALF.
     (CLIENT, 'the client never starting the sync',
      '\t\t\tSettingsSync.start(this.plugins != null ? SettingsSync.forManager(this.plugins) : SettingsSync.direct());',

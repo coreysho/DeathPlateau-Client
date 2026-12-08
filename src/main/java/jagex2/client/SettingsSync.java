@@ -530,6 +530,13 @@ public final class SettingsSync {
 						hashes.put(unit.getKey(), hash(unit.getValue()));
 					}
 				}
+				// ...and a deletion sent is settled too, so it is not sent again at the next start.
+				for (Map.Entry<String, String> known : new TreeMap<String, String>(hashes).entrySet()) {
+					Unit there = reply.doc.get(known.getKey());
+					if (!before[0].containsKey(known.getKey()) && (there == null || there.v == null)) {
+						hashes.put(known.getKey(), GONE);
+					}
+				}
 				writeHashes(hashes);
 			} else {
 				final Reply answer = reply;
@@ -875,7 +882,10 @@ public final class SettingsSync {
 			String id = unit.substring(0, unit.indexOf('/'));
 			String fileName = unit.substring(unit.indexOf('/') + 1);
 			if (!profiles.contains(id) || !syncedFile(fileName) || !keyed(fileName)) {
-				forget(settled, unit + "#", file.getValue().keySet());
+				// A profile not here (deleted, or its name not yet come down): nothing to write. A
+				// deletion of it is settled - there is nothing of it left to delete - but a value is
+				// left unsettled, to be written once the profile exists.
+				forget(settled, unit + "#", file.getValue());
 				continue;
 			}
 			writeKeyed(SettingsProfiles.fileIn(id, fileName), file.getValue());
@@ -887,7 +897,9 @@ public final class SettingsSync {
 			String id = unit.substring(0, slash);
 			String fileName = unit.substring(slash + 1);
 			if (!profiles.contains(id) || !syncedFile(fileName) || keyed(fileName)) {
-				settled.remove(unit);
+				if (file.getValue() != null) {
+					settled.remove(unit);
+				}
 				continue;
 			}
 			File target = SettingsProfiles.fileIn(id, fileName);
@@ -936,9 +948,11 @@ public final class SettingsSync {
 			+ dataWrites.size() + " plugin files" + (indexChanged ? ", the profile list" : ""));
 	}
 
-	private static void forget(Map<String, String> settled, String prefix, Set<String> keys) {
-		for (String key : keys) {
-			settled.remove(prefix + key);
+	private static void forget(Map<String, String> settled, String prefix, Map<String, String> values) {
+		for (Map.Entry<String, String> e : values.entrySet()) {
+			if (e.getValue() != null) {
+				settled.remove(prefix + e.getKey());
+			}
 		}
 	}
 

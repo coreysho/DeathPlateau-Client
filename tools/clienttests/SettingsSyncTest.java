@@ -131,7 +131,8 @@ public class SettingsSyncTest {
 						String v = (String) c.get("v");
 						long t = Math.min(now, Math.round((Double) c.get("at")) + offset);
 						Object[] had = next.get(e.getKey());
-						if (had == null && v == null) {
+						// Deleting what is not there, or is already deleted, changes nothing.
+						if (v == null && (had == null || had[0] == null)) {
 							continue;
 						}
 						if (had == null || t > (Long) had[1] || t == (Long) had[1] && v != null
@@ -478,11 +479,27 @@ public class SettingsSyncTest {
 
 		System.out.println();
 		System.out.println("8. the way out sends, and writes nothing");
+		// The desktop changes something the laptop has not heard of yet...
+		be("desktop", DESKTOP);
+		edit(desktopPlugins, "groundmarkers.enabled", "0", System.currentTimeMillis() - 2000L);
+		sync();
+		be("laptop", LAPTOP);
+		// ...and the laptop, closing, has a change of its own.
 		edit(laptopPlugins, "xptracker.colour", "cccccc", System.currentTimeMillis());
-		String before = SettingsSync.read(new File(cache("laptop"), "qol_swaps.dat"));
+		String before = SettingsSync.read(laptopPlugins);
 		check(SettingsSync.sync(SettingsSync.direct(), SettingsSync.Mode.EXIT, 3000) == SettingsSync.SYNCED, "the sync on exit works");
 		check("cccccc".equals(get(LAPTOP).doc.get("default/plugins.dat#xptracker.colour").v), "the change made just before closing is up");
-		check(before.equals(SettingsSync.read(new File(cache("laptop"), "qol_swaps.dat"))), "and nothing on the closing computer was rewritten");
+		check(before.equals(SettingsSync.read(laptopPlugins)), "and the closing computer's files were not rewritten with the desktop's change");
+		sync();
+		check("0".equals(key(laptopPlugins, "groundmarkers.enabled")), "the desktop's change arrives at the laptop's next start instead");
+		// Nothing new is nothing sent: in particular not the profile the desktop deleted in section
+		// 7, again. Sent every time, each one would be a new version and push the real ones out of
+		// the five kept for undo.
+		long revBefore = get(LAPTOP).rev;
+		int bodiesBefore = fake == null ? 0 : fake.bodies.size();
+		sync();
+		check(get(LAPTOP).rev == revBefore, "a sync with nothing new is not a new version");
+		check(fake == null || fake.bodies.get(bodiesBefore).length() == 0, "...and sends no changes at all, not even old deletions");
 
 		System.out.println();
 		System.out.println("9. undo");
