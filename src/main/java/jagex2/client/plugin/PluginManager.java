@@ -175,7 +175,9 @@ public final class PluginManager {
 		"jagex2.client.plugin.builtin.NpcAggroAreaPlugin",
 		"jagex2.client.plugin.builtin.SpecialCounterPlugin",
 		"jagex2.client.plugin.builtin.SmeltingPlugin",
-		"jagex2.client.plugin.builtin.QuestListPlugin"
+		"jagex2.client.plugin.builtin.QuestListPlugin",
+		// Minigame round: RuneLite's Mage Training Arena, on this game's own arena.
+		"jagex2.client.plugin.builtin.MageTrainingArenaPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */
