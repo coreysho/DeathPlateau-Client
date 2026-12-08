@@ -384,6 +384,23 @@ package jagex2.client.plugin;
  *     </ul>
  *     Reads and words on this screen, as everything here is: nothing is sent, and no stamp, label or
  *     clock changes what a message says or what a button does.</dd>
+ * <dt>26</dt><dd>Batch B - RuneLite's Virtual Levels, XP Globes, Prayer, Rune Pouch and Inventory
+ *     Viewer:
+ *     <ul>
+ *     <li>{@code Plugin.skillTabValue} with {@code SKILL_TAB_LEVEL}, {@code SKILL_TAB_MAX_LEVEL} and
+ *         {@code SKILL_TAB_TOTAL}: a say in three numbers the skills tab shows - a skill's level, the
+ *         level it tops out at and the total - RuneLite's skillTab script callbacks. Asked only for
+ *         the interface on the skills tab; anything else reading a level reads the real one.</li>
+ *     <li>{@code OverlayGraphics.fillCircle}, {@code arc} (Java2D's Arc2D angles, stroked) and
+ *         {@code spriteScaled}, and {@code Sprite.trimmed}: an XP globe, and an 11-pixel rune.</li>
+ *     <li>{@code ctx.setStatusOrbText} and {@code ctx.setStatusOrbMarker}: words in place of an
+ *         orb's number and the flick helper's line across its ball, drawn by the client with the
+ *         orbs; {@code ctx.getHoveredStatusOrb} and {@code ctx.getMinimapMouseX/Y} for a tooltip on
+ *         one from the minimap layer.</li>
+ *     <li>{@code ctx.getHealthBarPoint}: where the client draws an actor's health bar, for a bar
+ *         under it.</li>
+ *     </ul>
+ *     Display only, as everything here: nothing is sent, and the server's levels are untouched.</dd>
  * </dl>
  */
 public final class PluginApi {
@@ -392,7 +409,7 @@ public final class PluginApi {
 	 * The highest API level this client provides. Compared against
 	 * {@link PluginDescriptor#apiLevel()} before a plugin is constructed.
 	 */
-	public static final int LEVEL = 25;
+	public static final int LEVEL = 26;
 
 	private PluginApi() {
 	}

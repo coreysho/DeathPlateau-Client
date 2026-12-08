@@ -585,6 +585,109 @@ public final class OverlayGraphics {
 		Pix2D.data[at] = r << 16 | g << 8 | b;
 	}
 
+	// ---- XP globes and Rune pouch (API 26): circles, arcs and a picture at another size.
+
+	/**
+	 * A filled circle {@code diameter} across with its bounding box's top left at x, y - Java2D's
+	 * {@code fill(new Ellipse2D.Double(x, y, d, d))} - at alpha 0 (none) to 255 (solid). A pixel is
+	 * in when its middle is: the client has no anti-aliasing, so neither has this.
+	 */
+	public void fillCircle(int x, int y, int diameter, int colour, int alpha) {
+		if (diameter <= 0 || alpha <= 0) {
+			return;
+		}
+		double r = diameter / 2.0;
+		int left = this.tx(x);
+		int top = this.ty(y);
+		int a = alpha >= 255 ? 256 : alpha;
+		for (int py = 0; py < diameter; py++) {
+			double dy = py + 0.5 - r;
+			for (int px = 0; px < diameter; px++) {
+				double dx = px + 0.5 - r;
+				if (dx * dx + dy * dy <= r * r) {
+					plot(left + px, top + py, colour, a);
+				}
+			}
+		}
+		this.mark(left, top, diameter, diameter);
+	}
+
+	/**
+	 * An arc of the circle {@code diameter} across whose box's top left is x, y, stroked
+	 * {@code stroke} pixels wide across the circle's line - Java2D's {@code draw(new Arc2D.Double(x,
+	 * y, d, d, start, extent, OPEN))} with a butt-capped BasicStroke, which is what RuneLite's XP
+	 * globes and orb rings draw with. Angles are Java2D's: degrees, 0 at three o'clock, positive
+	 * counter-clockwise, so a progress arc from twelve o'clock going clockwise is start 90 and a
+	 * negative extent. An extent of 360 or more is the whole ring.
+	 */
+	public void arc(int x, int y, int diameter, double start, double extent, int stroke, int colour, int alpha) {
+		if (diameter <= 0 || stroke <= 0 || alpha <= 0 || extent == 0) {
+			return;
+		}
+		double r = diameter / 2.0;
+		double half = stroke / 2.0;
+		boolean whole = Math.abs(extent) >= 360;
+		// The sweep as [from, from + span) counter-clockwise, whichever way it was given.
+		double from = extent > 0 ? start : start + extent;
+		double span = Math.abs(extent);
+		from = ((from % 360) + 360) % 360;
+		int pad = (int) Math.ceil(half) + 1;
+		int left = this.tx(x);
+		int top = this.ty(y);
+		int a = alpha >= 255 ? 256 : alpha;
+		for (int py = -pad; py < diameter + pad; py++) {
+			double dy = py + 0.5 - r;
+			for (int px = -pad; px < diameter + pad; px++) {
+				double dx = px + 0.5 - r;
+				double d = Math.sqrt(dx * dx + dy * dy);
+				if (d < r - half || d > r + half) {
+					continue;
+				}
+				if (!whole) {
+					// Screen y runs down, Java2D's angles run up.
+					double angle = Math.toDegrees(Math.atan2(-dy, dx));
+					double into = ((angle - from) % 360 + 360) % 360;
+					if (into > span) {
+						continue;
+					}
+				}
+				plot(left + px, top + py, colour, a);
+			}
+		}
+		this.mark(left - pad, top - pad, diameter + 2 * pad, diameter + 2 * pad);
+	}
+
+	/**
+	 * A sprite drawn at another size, {@code width} by {@code height}, nearest pixel - RuneLite's
+	 * rune icons on the pouch are 11 across, and a skill's icon in an XP globe is two thirds of the
+	 * globe. A null sprite or a size of 0 draws nothing.
+	 */
+	public void spriteScaled(int x, int y, Sprite sprite, int width, int height) {
+		if (sprite == null || width <= 0 || height <= 0) {
+			return;
+		}
+		jagex2.graphics.Pix32 image = sprite.image;
+		int sw = image.wi;
+		int sh = image.hi;
+		if (sw <= 0 || sh <= 0 || image.pixels == null) {
+			return;
+		}
+		int left = this.tx(x);
+		int top = this.ty(y);
+		for (int py = 0; py < height; py++) {
+			int sy = py * sh / height;
+			for (int px = 0; px < width; px++) {
+				int sx = px * sw / width;
+				int at = sy * sw + sx;
+				int c = at < image.pixels.length ? image.pixels[at] : 0;
+				if (c != 0) {
+					plot(left + px, top + py, c, 256);
+				}
+			}
+		}
+		this.mark(left, top, width, height);
+	}
+
 	// ---- Opponent information: whether the cursor is on something this overlay draws.
 
 	/**

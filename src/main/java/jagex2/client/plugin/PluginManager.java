@@ -159,7 +159,13 @@ public final class PluginManager {
 		"jagex2.client.plugin.builtin.ReportButtonPlugin",
 		"jagex2.client.plugin.builtin.FriendListPlugin",
 		"jagex2.client.plugin.builtin.ExaminePlugin",
-		"jagex2.client.plugin.builtin.LogoutTimerPlugin"
+		"jagex2.client.plugin.builtin.LogoutTimerPlugin",
+		// Batch B: RuneLite's Virtual Levels, XP Globes, Prayer, Rune Pouch and Inventory Viewer.
+		"jagex2.client.plugin.builtin.VirtualLevelsPlugin",
+		"jagex2.client.plugin.builtin.XpGlobesPlugin",
+		"jagex2.client.plugin.builtin.PrayerPlugin",
+		"jagex2.client.plugin.builtin.RunePouchPlugin",
+		"jagex2.client.plugin.builtin.InventoryViewerPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */
@@ -2066,6 +2072,35 @@ public final class PluginManager {
 			}
 		}
 		return -1;
+	}
+
+	// ---- Virtual levels (API 26): the skills tab's numbers (Plugin.skillTabValue).
+
+	/** Whether any plugin could want a say in the skills tab: one is running. */
+	public boolean hasSkillTabHook() {
+		return !this.idle();
+	}
+
+	/**
+	 * A number the skills tab is about to show, passed through every running plugin in turn. Asked
+	 * by the client only for the interface on the skills tab, and only when that tab is drawn.
+	 */
+	public int skillTabValue(int what, int skill, int value) {
+		if (this.idle()) {
+			return value;
+		}
+		for (int i = 0; i < this.entries.size(); i++) {
+			Entry entry = this.entries.get(i);
+			if (!entry.enabled) {
+				continue;
+			}
+			try {
+				value = entry.plugin.askSkillTabValue(what, skill, value);
+			} catch (RuntimeException error) {
+				DevLog.log("PLUGIN", entry.name + " threw in skillTabValue", error);
+			}
+		}
+		return value;
 	}
 
 	// ---- Attack Styles (API 16): components a running plugin has hidden (Plugin.setHiddenComponents).

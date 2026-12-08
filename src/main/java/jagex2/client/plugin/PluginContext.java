@@ -3037,6 +3037,76 @@ public final class PluginContext {
 		return this.getVarp(jagex2.client.StatusOrbs.VARP_SA_ENERGY);
 	}
 
+	// ------------------------------------------------------------------ Prayer (API 26)
+
+	/**
+	 * Words drawn in place of an orb's number - RuneLite's prayer "Show time left" - or null to put
+	 * the number back. Drawn in the number's own font, colour and place. It stays until it is
+	 * changed, so a plugin that sets it clears it when it stops.
+	 */
+	public void setStatusOrbText(int orb, String text) {
+		jagex2.client.StatusOrbs.setText(orb, text);
+	}
+
+	/**
+	 * RuneLite's prayer flick helper on an orb's ball: a line one pixel wide, {@code across} of the
+	 * way from the ball's left edge (0 to 1) and {@code tall} of its height (0 to 1), centred on the
+	 * ball's middle, in {@code colour} (0xRRGGBB). An {@code across} below 0 takes it away. The orbs
+	 * are drawn once a frame, so a line moved every frame moves smoothly.
+	 */
+	public void setStatusOrbMarker(int orb, double across, double tall, int colour) {
+		jagex2.client.StatusOrbs.setMarker(orb, across, tall, colour);
+	}
+
+	/**
+	 * Which status orb the cursor is on - its frame's drawn pixels - as an {@code ORB_*} constant, or
+	 * -1 for none or with the orbs off. With {@link #getMinimapMouseX()} it is how a plugin puts a
+	 * tooltip on an orb, from a {@link Overlay#LAYER_MINIMAP} overlay.
+	 */
+	public int getHoveredStatusOrb() {
+		if (!jagex2.client.StatusOrbs.onScreen || !this.client.statusOrbsShown()) {
+			return -1;
+		}
+		return jagex2.client.StatusOrbs.orbAt(this.client.mouseX, this.client.mouseY);
+	}
+
+	/**
+	 * Where the cursor is in the MINIMAP panel's own coordinates - the ones a
+	 * {@link Overlay#LAYER_MINIMAP} overlay and {@link #getStatusOrb} use, so an orb hanging off the
+	 * panel's left reads a negative x - or -1 when it is not on the minimap panel or an orb.
+	 */
+	public int getMinimapMouseX() {
+		return this.mouseOnMinimap() ? this.client.mouseX - 545 : -1;
+	}
+
+	public int getMinimapMouseY() {
+		return this.mouseOnMinimap() ? this.client.mouseY - 4 : -1;
+	}
+
+	private boolean mouseOnMinimap() {
+		int x = this.client.mouseX - 545;
+		int y = this.client.mouseY - 4;
+		return x >= 0 && y >= 0 && x < 172 && y < 156 || this.getHoveredStatusOrb() != -1;
+	}
+
+	/**
+	 * Where the client draws an actor's health bar - over its head, whether or not one is showing -
+	 * as {centreX, top} in the game view's coordinates, the ones {@link #project} answers in; the
+	 * client's bar is 30 wide and 5 tall from there. Null for nobody in view or off the screen.
+	 * RuneLite's prayer bar goes under it. A FACE_ENTITY number, as {@link #getActor} takes.
+	 */
+	public int[] getHealthBarPoint(int entity) {
+		jagex2.dash3d.ClientEntity e = this.liveEntity(entity);
+		if (e == null || !inScene(e.field1157, e.field1158)) {
+			return null;
+		}
+		this.client.projectFromEntity(e, e.field1141 + 15);
+		if (this.client.projectX == -1) {
+			return null;
+		}
+		return new int[] { this.client.projectX, this.client.projectY - 3 };
+	}
+
 	// ------------------------------------------------------------------ Status bars round
 
 	/**
