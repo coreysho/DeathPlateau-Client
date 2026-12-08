@@ -46,6 +46,17 @@ public final class HubState {
 		return new File(pluginDirectory, id + ".jar").isFile() ? version : null;
 	}
 
+	/** Every id the hub installed whose jar is still there - what settings sync carries. */
+	public java.util.Set<String> installedIds(File pluginDirectory) {
+		java.util.Set<String> out = new java.util.TreeSet<String>();
+		for (String id : this.versions.keySet()) {
+			if (this.installedVersion(pluginDirectory, id) != null) {
+				out.add(id);
+			}
+		}
+		return out;
+	}
+
 	public void record(String id, String version) {
 		this.versions.put(id, version == null ? "" : version);
 		this.save();

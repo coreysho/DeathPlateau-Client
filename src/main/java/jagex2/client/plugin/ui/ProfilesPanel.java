@@ -183,8 +183,9 @@ final class ProfilesPanel extends JPanel {
 		this.rows.add(Sidebar.leftStrip(Sidebar.wrappedLabel(
 			"Each profile keeps which plugins are on, every plugin's settings, DP settings and Display."
 				+ " Link one to an account and it loads when that account logs in; an account with no"
-				+ " link keeps the profile in use. With sync on, every profile, its links, bank tags and"
-				+ " notes are the same on each computer; Display and saved logins stay on this one.",
+				+ " link keeps the profile in use. With sync on, every profile, its links, bank tags,"
+				+ " notes and the plugins you installed from the hub are the same on each computer;"
+				+ " Display and saved logins stay on this one.",
 			Theme.TEXT_DIM, Theme.FONT_SMALL, 200), 10, 10, 10, 10));
 		this.rows.revalidate();
 		this.rows.repaint();

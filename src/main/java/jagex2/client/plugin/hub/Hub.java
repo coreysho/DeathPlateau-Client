@@ -35,7 +35,14 @@ public final class Hub {
 	private final String indexUrl;
 
 	private volatile HubIndex index;
+	private volatile long indexRead;
 	private volatile boolean busy;
+
+	/** Ids whose sync download failed: the index may be fixed by the next try, so it is read again. */
+	private final java.util.Set<String> failedDownloads = new java.util.HashSet<String>();
+
+	/** How long settings sync trusts the index it has before reading it again. */
+	private static final long INDEX_FRESH_MILLIS = 10L * 60L * 1000L;
 
 	/** Told when something finishes. error is null on success, or a sentence to show the player. */
 	public interface Callback {
@@ -92,6 +99,7 @@ public final class Hub {
 
 			public void run() throws IOException {
 				Hub.this.index = HubClient.fetchIndex(Hub.this.indexUrl);
+				Hub.this.indexRead = System.currentTimeMillis();
 				DevLog.log("HUB", Hub.this.index.getEntries().size() + " plugins offered by " + Hub.this.indexUrl);
 			}
 		});
@@ -127,6 +135,101 @@ public final class Hub {
 		});
 	}
 
+	/** The ids the hub installed here whose jars are still there. Hand-dropped jars are not in it. */
+	public java.util.Set<String> installedIds() {
+		return this.state.installedIds(this.manager.getPluginDirectory());
+	}
+
+	/**
+	 * Settings sync's half: installs and removes plugins to match the player's other computers,
+	 * then rescans once. Runs on the CALLER's thread - the sync's own, never the game's - and
+	 * returns the ids installed afterwards, or null when nothing could be done this time (the hub
+	 * is busy with the player's own install, or the index cannot be read).
+	 *
+	 * AN ID IS ALL THE CLOUD CAN SAY. What is downloaded, from where, and the checksum it has to
+	 * match all come from the index this client reads, exactly as if the player had pressed
+	 * Install - so settings sync can only ever put on a computer what the hub offers it. An id the
+	 * index does not offer, or whose download fails its checksum, is left out and tried again at
+	 * the next sync.
+	 */
+	public java.util.Set<String> syncTo(java.util.Set<String> install, java.util.Set<String> remove) {
+		synchronized (this) {
+			if (this.busy) {
+				return null;
+			}
+			this.busy = true;
+		}
+		try {
+			boolean changed = false;
+			if (!install.isEmpty()) {
+				HubIndex offered = this.index;
+				boolean retrying = false;
+				for (String id : install) {
+					retrying |= this.failedDownloads.contains(id);
+				}
+				if (offered == null || retrying || !offersAll(offered, install)
+					|| System.currentTimeMillis() - this.indexRead > INDEX_FRESH_MILLIS) {
+					offered = HubClient.fetchIndex(this.indexUrl);
+					this.index = offered;
+					this.indexRead = System.currentTimeMillis();
+				}
+				for (String id : install) {
+					HubEntry entry = HubEntry.isSafeId(id) ? offered.byId(id) : null;
+					if (entry == null || !entry.isUsable()) {
+						DevLog.log("HUB", "sync: " + id + " is not offered by " + this.indexUrl);
+						continue;
+					}
+					// What the hub page would not offer, sync does not install either: a build this
+					// client cannot run (it installs once the client is updated), or a plugin a
+					// built-in has replaced.
+					if (entry.needsNewerClient() || PluginManager.replacedByBuiltIn(id) != null) {
+						DevLog.log("HUB", "sync: " + id + " is not one this client can install");
+						continue;
+					}
+					try {
+						this.release(entry.fileName());
+						HubClient.install(entry, this.manager.getPluginDirectory(), this.state, null);
+						this.failedDownloads.remove(id);
+						changed = true;
+					} catch (IOException failure) {
+						this.failedDownloads.add(id);
+						DevLog.log("HUB", "sync: install " + id + " failed: " + failure.getMessage());
+					}
+				}
+			}
+			for (String id : remove) {
+				if (!HubEntry.isSafeId(id) || this.state.installedVersion(this.manager.getPluginDirectory(), id) == null) {
+					continue;
+				}
+				try {
+					this.release(id + ".jar");
+					HubClient.remove(id, this.manager.getPluginDirectory(), this.state);
+					changed = true;
+				} catch (IOException failure) {
+					DevLog.log("HUB", "sync: remove " + id + " failed: " + failure.getMessage());
+				}
+			}
+			if (changed) {
+				this.reload();
+			}
+			return this.installedIds();
+		} catch (Throwable failure) {
+			DevLog.log("HUB", "sync: " + failure);
+			return null;
+		} finally {
+			this.busy = false;
+		}
+	}
+
+	private static boolean offersAll(HubIndex index, java.util.Set<String> ids) {
+		for (String id : ids) {
+			if (index.byId(id) == null) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	// ------------------------------------------------------------------ running the work
 
 	private interface Job {
@@ -142,13 +245,18 @@ public final class Hub {
 	 * about.
 	 */
 	private void run(final String what, final Callback callback, final Job job) {
-		if (this.busy) {
+		// Checked and set together: settings sync (syncTo) takes the same flag from its own thread.
+		boolean refused;
+		synchronized (this) {
+			refused = this.busy;
+			this.busy = true;
+		}
+		if (refused) {
 			if (callback != null) {
 				callback.onFinished("Something else is still running.");
 			}
 			return;
 		}
-		this.busy = true;
 		Thread thread = new Thread(new Runnable() {
 
 			public void run() {
