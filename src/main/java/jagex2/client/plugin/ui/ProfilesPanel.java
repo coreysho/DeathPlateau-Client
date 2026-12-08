@@ -15,6 +15,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 
 import jagex2.client.SettingsProfiles;
+import jagex2.client.SettingsSync;
 import jagex2.client.plugin.PluginManager;
 import lostcity.Theme;
 
@@ -29,6 +30,7 @@ final class ProfilesPanel extends JPanel {
 
 	private final PluginManager manager;
 	private final JPanel rows = new JPanel();
+	private JLabel syncStatus;
 
 	ProfilesPanel(PluginManager manager) {
 		this.manager = manager;
@@ -42,6 +44,99 @@ final class ProfilesPanel extends JPanel {
 		holder.add(this.rows, BorderLayout.NORTH);
 		this.add(Sidebar.scroll(holder), BorderLayout.CENTER);
 		this.rebuild();
+
+		// A sync can change the list of profiles and always changes "last synced": redrawn when
+		// it says so, and the "minutes ago" kept honest twice a minute.
+		SettingsSync.addListener(new Runnable() {
+
+			public void run() {
+				javax.swing.SwingUtilities.invokeLater(new Runnable() {
+
+					public void run() {
+						ProfilesPanel.this.rebuild();
+					}
+				});
+			}
+		});
+		javax.swing.Timer tick = new javax.swing.Timer(30000, new ActionListener() {
+
+			public void actionPerformed(ActionEvent event) {
+				// Rebuilt rather than setText: the label's lines are measured where it is made.
+				if (ProfilesPanel.this.isShowing()) {
+					ProfilesPanel.this.rebuild();
+				}
+			}
+		});
+		tick.start();
+	}
+
+	/**
+	 * Cloud sync, at the top of the page: the switch, what it last did, Sync now and Undo. Only
+	 * the line of text without a launcher Discord sign-in, which is the one thing that turns it on.
+	 */
+	private JPanel syncSection() {
+		JPanel box = new JPanel();
+		box.setLayout(new BoxLayout(box, BoxLayout.Y_AXIS));
+		box.setBackground(Theme.ROW);
+		box.setAlignmentX(LEFT_ALIGNMENT);
+		box.setBorder(BorderFactory.createCompoundBorder(
+			BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.SEPARATOR),
+			BorderFactory.createEmptyBorder(6, 8, 6, 6)));
+		boolean signedIn = SettingsSync.signedIn();
+		boolean on = signedIn && SettingsSync.enabled();
+		box.add(Sidebar.wrappedLabel("Sync across computers" + (signedIn ? (on ? ": on" : ": off") : ""),
+			on ? Theme.ACCENT : Theme.TEXT, Theme.FONT, 200));
+		this.syncStatus = Sidebar.wrappedLabel(SettingsSync.describe(System.currentTimeMillis()), Theme.TEXT_DIM,
+			Theme.FONT_SMALL, 200);
+		box.add(this.syncStatus);
+		if (signedIn) {
+			JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+			buttons.setOpaque(false);
+			final boolean turnOn = !on;
+			buttons.add(this.button(turnOn ? "Turn on" : "Turn off", turnOn, new Runnable() {
+
+				public void run() {
+					SettingsSync.setEnabled(turnOn);
+					ProfilesPanel.this.rebuild();
+				}
+			}));
+			if (on) {
+				buttons.add(this.button("Sync now", false, new Runnable() {
+
+					public void run() {
+						ProfilesPanel.this.inBackground(false);
+					}
+				}));
+				buttons.add(this.button("Undo last sync", false, new Runnable() {
+
+					public void run() {
+						int answer = JOptionPane.showConfirmDialog(ProfilesPanel.this,
+							"Put your settings back the way they were before the last sync?"
+								+ "\nEvery computer you play on gets them the next time it syncs.",
+							"Undo last sync", JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
+						if (answer == JOptionPane.OK_OPTION) {
+							ProfilesPanel.this.inBackground(true);
+						}
+					}
+				}));
+			}
+			buttons.setAlignmentX(LEFT_ALIGNMENT);
+			box.add(buttons);
+		}
+		box.setMaximumSize(new Dimension(Integer.MAX_VALUE, box.getPreferredSize().height));
+		return box;
+	}
+
+	/** A sync off the event thread, which it would otherwise hold for as long as the network takes. */
+	private void inBackground(final boolean undo) {
+		Thread t = new Thread(new Runnable() {
+
+			public void run() {
+				SettingsSync.syncNow(undo);
+			}
+		}, "settings-sync-now");
+		t.setDaemon(true);
+		t.start();
 	}
 
 	private JPanel buildHeader() {
@@ -58,6 +153,7 @@ final class ProfilesPanel extends JPanel {
 	/** Reads the profiles again. Call on the EDT. */
 	void rebuild() {
 		this.rows.removeAll();
+		this.rows.add(this.syncSection());
 		String active = SettingsProfiles.activeId();
 		String account = this.manager.loggedInAccount();
 		String accountsProfile = account == null ? null : SettingsProfiles.profileFor(account);
@@ -87,7 +183,8 @@ final class ProfilesPanel extends JPanel {
 		this.rows.add(Sidebar.leftStrip(Sidebar.wrappedLabel(
 			"Each profile keeps which plugins are on, every plugin's settings, DP settings and Display."
 				+ " Link one to an account and it loads when that account logs in; an account with no"
-				+ " link keeps the profile in use.",
+				+ " link keeps the profile in use. With sync on, every profile, its links, bank tags and"
+				+ " notes are the same on each computer; Display and saved logins stay on this one.",
 			Theme.TEXT_DIM, Theme.FONT_SMALL, 200), 10, 10, 10, 10));
 		this.rows.revalidate();
 		this.rows.repaint();

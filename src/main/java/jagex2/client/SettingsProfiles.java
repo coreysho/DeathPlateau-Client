@@ -307,22 +307,135 @@ public final class SettingsProfiles {
 		return false;
 	}
 
+	/**
+	 * A folder id no profile here has. RANDOM, NOT THE NEXT NUMBER, since cloud sync
+	 * (SettingsSync): two computers counting up from p1 would both make a "p2" for two different
+	 * profiles, and the sync would pour one into the other. Still "p" and digits, the only ids
+	 * load() and an older client accept.
+	 */
 	private static String nextId() {
-		int max = 0;
+		java.util.Random random = new java.util.Random();
+		while (true) {
+			String id = "p" + (100000 + random.nextInt(900000000));
+			// Never a number a deleted profile's folder still holds, so deleted/ is never overwritten.
+			if (find(id) == null && !new File(root(), id).exists()) {
+				return id;
+			}
+		}
+	}
+
+	// ----------------------------------------------------------------------------- cloud sync
+
+	/** The files SettingsSync carries for each profile. Not display.properties: that is this computer's. */
+	public static final String[] SYNCED_FILES = { "plugins.dat", "qol_settings.dat", "qol_swaps.dat", "qol_grounditems.dat" };
+
+	/**
+	 * The index as SettingsSync sends it: "name.<id>" for every profile and "link.<account>" for
+	 * every link. Not "last" - which profile is in use is this computer's choice - and not "order",
+	 * which is rebuilt from the names.
+	 */
+	public static synchronized Map<String, String> syncedIndex() {
+		ensureLoaded();
+		Map<String, String> out = new LinkedHashMap<String, String>();
 		for (Profile p : profiles) {
-			if (p.id.startsWith("p")) {
-				try {
-					max = Math.max(max, Integer.parseInt(p.id.substring(1)));
-				} catch (NumberFormatException ignored) {
+			out.put("name." + p.id, p.name);
+		}
+		for (Map.Entry<String, String> link : links.entrySet()) {
+			out.put("link." + link.getKey(), link.getValue());
+		}
+		return out;
+	}
+
+	/**
+	 * The index made to say what a sync says: these profiles, these names, these links. Profiles
+	 * already here keep their place in the list, new ones go after them. A profile that went is
+	 * moved to deleted/, as delete() does; if it was the one in use, Default is in use instead and
+	 * the caller reloads the stores. True when the profile in use changed.
+	 */
+	public static synchronized boolean applySynced(Map<String, String> index) {
+		ensureLoaded();
+		Map<String, String> names = new LinkedHashMap<String, String>();
+		for (Map.Entry<String, String> e : index.entrySet()) {
+			if (e.getKey().startsWith("name.")) {
+				String id = e.getKey().substring(5);
+				String name = cleanName(e.getValue());
+				if (name != null && (DEFAULT_ID.equals(id) || id.matches("p[0-9]+"))) {
+					names.put(id, name);
 				}
 			}
 		}
-		// Never a number a deleted profile's folder still holds, so deleted/ is never overwritten.
-		int n = max + 1;
-		while (new File(root(), "p" + n).exists()) {
-			n++;
+		List<Profile> next = new ArrayList<Profile>();
+		next.add(new Profile(DEFAULT_ID, names.containsKey(DEFAULT_ID) ? names.get(DEFAULT_ID) : "Default"));
+		for (Profile p : profiles) {
+			if (!DEFAULT_ID.equals(p.id) && names.containsKey(p.id)) {
+				next.add(new Profile(p.id, names.get(p.id)));
+			}
 		}
-		return "p" + n;
+		List<String> added = new ArrayList<String>();
+		for (String id : names.keySet()) {
+			if (!DEFAULT_ID.equals(id) && find(id) == null) {
+				added.add(id);
+			}
+		}
+		Collections.sort(added);
+		for (String id : added) {
+			new File(root(), id).mkdirs();
+			next.add(new Profile(id, names.get(id)));
+		}
+		for (Profile p : profiles) {
+			if (!DEFAULT_ID.equals(p.id) && !names.containsKey(p.id)) {
+				File dir = new File(root(), p.id);
+				File graveyard = new File(root(), "deleted");
+				graveyard.mkdirs();
+				if (dir.isDirectory()) {
+					dir.renameTo(new File(graveyard, p.id + "-" + System.currentTimeMillis()));
+				}
+			}
+		}
+		profiles.clear();
+		profiles.addAll(next);
+		links.clear();
+		for (Map.Entry<String, String> e : index.entrySet()) {
+			if (e.getKey().startsWith("link.") && find(e.getValue()) != null) {
+				links.put(e.getKey().substring(5), e.getValue());
+			}
+		}
+		boolean activeChanged = find(active) == null;
+		if (activeChanged) {
+			active = DEFAULT_ID;
+		}
+		save();
+		return activeChanged;
+	}
+
+	/**
+	 * Gives a profile a new folder id, keeping its name, files and links. For a computer's first
+	 * sync, when the cloud already holds a DIFFERENT profile under the same id - both computers
+	 * made a "p1" before ids were random - so the two are kept apart instead of merged.
+	 */
+	public static synchronized String reassign(String id) {
+		ensureLoaded();
+		Profile p = find(id);
+		if (p == null || DEFAULT_ID.equals(id)) {
+			return null;
+		}
+		String fresh = nextId();
+		File from = new File(root(), id);
+		if (from.isDirectory() && !from.renameTo(new File(root(), fresh))) {
+			return null;
+		}
+		Profile moved = new Profile(fresh, p.name);
+		profiles.set(profiles.indexOf(p), moved);
+		for (Map.Entry<String, String> link : links.entrySet()) {
+			if (link.getValue().equals(id)) {
+				link.setValue(fresh);
+			}
+		}
+		if (id.equals(active)) {
+			active = fresh;
+		}
+		save();
+		return fresh;
 	}
 
 	private static void ensureLoaded() {
