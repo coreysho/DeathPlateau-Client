@@ -48,6 +48,12 @@ public final class MenuOptionClicked {
 		public static final String OBJ = "obj";
 		public static final String WORN = "worn";
 		public static final String PLAYER = "player";
+		/**
+		 * An obj lying on the floor (API 27, Interact highlight): {@link #id} is the obj, the tile is
+		 * where it lies. Before level 27 these rows were {@link #NONE}; {@link #OBJ} is still only
+		 * an obj in the bag, so nothing matching that changes.
+		 */
+		public static final String GROUND = "ground";
 
 		/** One of the constants above. */
 		public final String kind;
@@ -70,12 +76,26 @@ public final class MenuOptionClicked {
 		public final int sceneTileX;
 		public final int sceneTileZ;
 
+		/**
+		 * WHICH one in the scene (API 27): an npc's index in the client's npc list - the number
+		 * ctx.getActor and ctx.getMenuNpcIndex take - or a player's index in the player list, which
+		 * is the same as {@link #id} for a player. -1 for anything else. {@link #id} says what an
+		 * npc is; this says which of three goblins was clicked, which is what an outline round the
+		 * one you are fighting needs.
+		 */
+		public final int index;
+
 		public Target(String kind, int id, int op, int sceneTileX, int sceneTileZ) {
+			this(kind, id, op, sceneTileX, sceneTileZ, -1);
+		}
+
+		public Target(String kind, int id, int op, int sceneTileX, int sceneTileZ, int index) {
 			this.kind = kind == null ? NONE : kind;
 			this.id = id;
 			this.op = op;
 			this.sceneTileX = sceneTileX;
 			this.sceneTileZ = sceneTileZ;
+			this.index = index;
 		}
 
 		public boolean is(String kind) {

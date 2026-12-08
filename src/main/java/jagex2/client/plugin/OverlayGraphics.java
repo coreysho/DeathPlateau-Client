@@ -424,6 +424,19 @@ public final class OverlayGraphics {
 		}
 	}
 
+	/**
+	 * A sprite drawn see-through, alpha 0 (invisible) to 255 (solid) - Inventory grid's preview of
+	 * an item in the slot it is about to land in (API 27). The client's own translucent draw, the
+	 * one it carries a dragged item with.
+	 */
+	public void sprite(int x, int y, Sprite sprite, int alpha) {
+		if (sprite == null || alpha <= 0) {
+			return;
+		}
+		this.mark(this.tx(x), this.ty(y), sprite.width(), sprite.height());
+		sprite.image.transPlotSprite(this.tx(x), this.ty(y), alpha >= 255 ? 256 : alpha);
+	}
+
 	/** Solid filled rectangle. */
 	public void fill(int x, int y, int width, int height, int colour) {
 		this.mark(this.tx(x), this.ty(y), width, height);
@@ -553,6 +566,18 @@ public final class OverlayGraphics {
 			}
 		}
 		this.mark(left, top, icon.wi, icon.hi);
+	}
+
+	// ---- Interact highlight (API 27): a model's outline, pixel by pixel (PluginContext.drawOutline).
+
+	/** One pixel at x, y in this overlay's coordinates, blended at alpha out of 256. Not marked. */
+	void blend(int x, int y, int colour, int alpha) {
+		plot(this.tx(x), this.ty(y), colour, alpha);
+	}
+
+	/** Records a rectangle in this overlay's coordinates as drawn on, for what blend() painted. */
+	void markDrawn(int x, int y, int width, int height) {
+		this.mark(this.tx(x), this.ty(y), width, height);
 	}
 
 	/** Whether a pixel of the picture is drawn: 0 is the client's one transparent colour (Sprite). */

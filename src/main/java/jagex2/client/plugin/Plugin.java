@@ -583,6 +583,23 @@ public abstract class Plugin {
 		return this.entityHider;
 	}
 
+	// ---- Screen markers (API 27): the game window's mouse, for drawing a box.
+
+	private MouseCapture mouseCapture;
+
+	/**
+	 * Takes the game window's presses for this plugin until it is set back to null - see {@link
+	 * MouseCapture}. One plugin at a time has it; the first running plugin with one set wins. Goes
+	 * when the plugin stops.
+	 */
+	protected final void setMouseCapture(MouseCapture capture) {
+		this.mouseCapture = capture;
+	}
+
+	final MouseCapture getMouseCapture() {
+		return this.mouseCapture;
+	}
+
 	// ---- Bank (API 23): the bank search box shows more than the names that match.
 
 	/**

@@ -319,7 +319,7 @@ public final class Icons {
 	 * client's furniture, and so the rail reads as one set of icons rather than as a row of
 	 * everybody's. Adding to the set is adding a case here.
 	 */
-	public static final String[] KNOWN = { "chart", "coins", "bag", "sprout", "skull", "scroll", "bell", "wrench", "download", "move", "refresh", "pin", "list", "trophy", "trend", "ring", "note" };
+	public static final String[] KNOWN = { "chart", "coins", "bag", "sprout", "skull", "scroll", "bell", "wrench", "download", "move", "refresh", "pin", "list", "trophy", "trend", "ring", "note", "marker" };
 
 	/**
 	 * Whether the set has an icon of this name, which is what stops two pages wearing the same
@@ -388,7 +388,28 @@ public final class Icons {
 		if ("note".equals(name)) {
 			return note(size, colour); // Notes (level 18)
 		}
+		if ("marker".equals(name)) {
+			return marker(size, colour); // Screen markers (level 27)
+		}
 		return list(size, colour);
+	}
+
+	/** A box drawn round something, its corners marked: Screen markers. */
+	public static Icon marker(int size, Color colour) {
+		return new Vector(size, colour) {
+
+			void draw(Graphics2D g, int size) {
+				int a = 3;
+				int b = size - 4;
+				int c = Math.max(3, size / 4);
+				g.setStroke(new java.awt.BasicStroke(2f));
+				g.drawRect(a, a, b - a, b - a);
+				g.fillRect(a - 1, a - 1, c, 2);
+				g.fillRect(a - 1, a - 1, 2, c);
+				g.fillRect(b - c + 2, b, c, 2);
+				g.fillRect(b, b - c + 2, 2, c);
+			}
+		};
 	}
 
 	/** A cup on a stem: the hiscores, as RuneLite marks its own hiscore page. */

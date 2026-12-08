@@ -415,7 +415,7 @@ public class signlink implements Runnable {
 	// touches the disk and nothing blocks the signlink thread. Midi is untouched: it still goes
 	// through savereq, because exactly one piece of music plays at a time and that is correct.
 	private static final int WAVE_VOICES = 4;
-	private static final java.util.concurrent.BlockingQueue<byte[]> wavequeue = new java.util.concurrent.ArrayBlockingQueue<byte[]>(24);
+	private static final java.util.concurrent.BlockingQueue<Object> wavequeue = new java.util.concurrent.ArrayBlockingQueue<Object>(24);
 	private static byte[] lastwave = null;
 	private static boolean wavevoicesstarted = false;
 
@@ -428,6 +428,35 @@ public class signlink implements Runnable {
 		System.arraycopy(arg0, 0, wav, 0, arg1);
 		lastwave = wav;
 		return wavequeue.offer(wav) | startwavevoices();
+	}
+
+	/**
+	 * A sound of a plugin's own at a volume of its own (API 27, the Metronome): 0 to 127, RuneLite's
+	 * sound effect volume scale, played whatever the Options tab's sound effect volume is - which is
+	 * what RuneLite's metronome does by setting the game's volume for the length of the call.
+	 *
+	 * NOT THE GAME'S lastwave. Client.updateAudio replays lastwave when the server sends the same
+	 * sound twice running, so a plugin's sound left there would be played in place of the server's.
+	 */
+	public static synchronized boolean pluginwave(byte[] arg0, int arg1, int volume) {
+		if (arg0 == null || arg1 <= 0 || arg1 > 2000000) {
+			return false;
+		}
+		byte[] wav = new byte[arg1];
+		System.arraycopy(arg0, 0, wav, 0, arg1);
+		return wavequeue.offer(new PluginWave(wav, volume < 0 ? 0 : volume > 127 ? 127 : volume)) | startwavevoices();
+	}
+
+	/** A queued plugin sound and its volume, 0 to 127. */
+	private static final class PluginWave {
+
+		final byte[] wav;
+		final int volume;
+
+		PluginWave(byte[] wav, int volume) {
+			this.wav = wav;
+			this.volume = volume;
+		}
 	}
 
 	public static synchronized boolean wavereplay() {
@@ -449,13 +478,18 @@ public class signlink implements Runnable {
 			Thread voice = new Thread(new Runnable() {
 				public void run() {
 					while (true) {
-						byte[] wav;
+						Object next;
 						try {
-							wav = wavequeue.take();
+							next = wavequeue.take();
 						} catch (InterruptedException stop) {
 							return;
 						}
-						playwave(wav);
+						if (next instanceof PluginWave) {
+							// 0..127 onto the same 0..128 the game's levels use
+							playwave(((PluginWave) next).wav, ((PluginWave) next).volume * 128 / 127);
+						} else {
+							playwave((byte[]) next, wavevol);
+						}
 					}
 				}
 			});
@@ -467,7 +501,7 @@ public class signlink implements Runnable {
 	}
 
 	/** One sound on one line. Everything here is per-call, so two voices never share state. */
-	private static void playwave(byte[] wav) {
+	private static void playwave(byte[] wav, int volume) {
 		AudioInputStream in = null;
 		SourceDataLine line = null;
 		try {
@@ -481,7 +515,7 @@ public class signlink implements Runnable {
 			// MASTER_GAIN is in decibels and a linear fraction of it is not a linear loudness.
 			if (line.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
 				FloatControl gain = (FloatControl) line.getControl(FloatControl.Type.MASTER_GAIN);
-				int vol = wavevol < 0 ? 0 : (wavevol > 128 ? 128 : wavevol);
+				int vol = volume < 0 ? 0 : (volume > 128 ? 128 : volume);
 				float db = vol == 0 ? gain.getMinimum() : (float) (20.0 * Math.log10((double) vol / 128.0));
 				if (db < gain.getMinimum()) {
 					db = gain.getMinimum();
