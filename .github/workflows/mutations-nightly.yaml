@@ -122,6 +122,7 @@ jobs:
           - chatcommands
           - friendmenu
           - settingsprofiles
+          - settingssync
           - pickonly
           - seethrough
           - atomicsave

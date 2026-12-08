@@ -494,7 +494,7 @@ public final class PluginManager {
 	 * Where plugins keep files of their own (Plugin.readData): a folder beside the plugins folder,
 	 * one folder in it per plugin.
 	 */
-	static File dataDirectory() {
+	public static File dataDirectory() {
 		File plugins = findPluginDirectory();
 		File parent = plugins.getAbsoluteFile().getParentFile();
 		return new File(parent == null ? plugins : parent, "plugin-data");
@@ -867,7 +867,55 @@ public final class PluginManager {
 		if (!jagex2.client.SettingsProfiles.setActive(id)) {
 			return false;
 		}
+		this.rereadSettings(oldMode, oldDistance);
+		return true;
+	}
 
+	/**
+	 * Every store read again from the files of the profile in use, as a switch does, for when the
+	 * FILES changed under the client rather than the profile: cloud sync (jagex2.client.SettingsSync)
+	 * has just written what another computer saved. Nothing is saved first - the files are the
+	 * news. Game thread only, like a switch.
+	 */
+	public void reloadSettings() {
+		this.dragging = null;
+		this.hovered = null;
+		this.rereadSettings(jagex2.client.DisplaySettings.mode(), jagex2.client.DisplaySettings.drawDistance());
+	}
+
+	/** Saves the plugin store, so its file says what the client holds. For cloud sync, before it reads. */
+	public void saveSettings() {
+		this.store.save();
+	}
+
+	/**
+	 * Stops every running plugin whose data folder (Plugin.readData) is one of `folders`, runs
+	 * `write`, and starts them again, so a plugin holding a file in memory neither writes its old
+	 * copy over the new one nor keeps drawing the old one. For cloud sync. Game thread only.
+	 */
+	public void restartAround(java.util.Set<String> folders, Runnable write) {
+		List<Entry> stopped = new ArrayList<Entry>();
+		for (int i = 0; i < this.entries.size(); i++) {
+			Entry entry = this.entries.get(i);
+			if (entry.enabled && folders.contains(Plugin.safeName(entry.key))) {
+				this.stop(entry);
+				stopped.add(entry);
+			}
+		}
+		try {
+			write.run();
+		} finally {
+			for (int i = 0; i < stopped.size(); i++) {
+				this.start(stopped.get(i));
+			}
+			if (!stopped.isEmpty()) {
+				this.rebuildOverlays();
+				this.fireChanged();
+			}
+		}
+	}
+
+	private void rereadSettings(int oldMode, int oldDistance) {
 		this.store.reopen(jagex2.client.SettingsProfiles.file(STORE_FILE));
 		jagex2.client.QolSettings.load();
 		jagex2.client.MenuSwaps.load();
@@ -911,7 +959,6 @@ public final class PluginManager {
 		DevLog.log("PLUGIN", "settings profile '" + jagex2.client.SettingsProfiles.activeName() + "' is active, "
 			+ this.running + " running");
 		this.fireChanged();
-		return true;
 	}
 
 	/**

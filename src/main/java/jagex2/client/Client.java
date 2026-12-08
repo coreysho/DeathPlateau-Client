@@ -3435,6 +3435,10 @@ public class Client extends GameShell implements PixMap.Target {
 				this.plugins = null;
 				DevLog.log("PLUGIN", "plugin system disabled for this session: " + error);
 			}
+			// Cloud sync of the settings profiles, for a client started from a launcher signed in
+			// with Discord: the cloud's settings now, before login, and changes sent as they are
+			// made. Its own thread; without a sign-in it does nothing at all.
+			SettingsSync.start(this.plugins != null ? SettingsSync.forManager(this.plugins) : SettingsSync.direct());
 
 			this.loadTitleBackground();
 			this.loadTitleImages();
@@ -4161,6 +4165,9 @@ public class Client extends GameShell implements PixMap.Target {
 		if (this.plugins != null) {
 			this.plugins.shutdown();
 		}
+		// What the plugins just wrote on their way out, sent - briefly, and never in the way of
+		// the window closing. Nothing is sent without a launcher sign-in.
+		SettingsSync.syncOnExit(2500L);
 		this.players = null;
 		this.playerIds = null;
 		this.entityUpdateIds = null;
@@ -5197,6 +5204,9 @@ public class Client extends GameShell implements PixMap.Target {
 		this.nextMidiSong = -1;
 		this.midiSong = -1;
 		this.nextMusicDelay = 0;
+		// Settings changed in that session go up now, and anything another computer sent that
+		// waited for the login screen (a plugin had this account's file open) comes down.
+		SettingsSync.syncSoon();
 		// System.gc() above is a full collection, which stops every thread including the one
 		// drawing the window - so if a logout ever feels slow, this is the first number to read.
 		DevLog.log("SESSION", "logout() took " + (System.currentTimeMillis() - logoutAt) + "ms");
