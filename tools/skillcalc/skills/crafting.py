@@ -8,7 +8,7 @@ one a script can actually reach:
                is the furnace's literal
   pottery      crafting_pottery_struct: shaping pays processexp at levelrequire; firing pays productexp
                and checks no level at all (pottery.rs2 says so)
-  spinning     crafting_spinning_struct of the objs that carry one (magic roots does not - see below)
+  spinning     crafting_spinning_struct of the objs that carry one
   jewellery    crafting_jewelry_struct of every obj the gold panel puts in its strips (the invis_*
                stand-ins it sets and the gold items the invs stock), and of silver_casting.rs2's products
   leather      craft_leather_table, for every product leather.rs2 names or a dragonhide row offers
@@ -19,9 +19,6 @@ one a script can actually reach:
 and the literals, each parsed out of its script: stringing an amulet (one flat amount for all), dyeing
 a cape, the Slayer ring, and the Crafting half of chiselling wolf bone arrowtips.
 
-MAGIC STRING IS NOT A ROW. spinning.struct has a magic_roots struct, and spinning.rs2 offers magic
-string, but the magic_roots obj carries no crafting_spinning_struct param, so ~craft_spinning_batch
-finds no struct and spinning it pays nothing.
 """
 import re
 
@@ -162,7 +159,7 @@ def _spinning(ctx):
             continue
         s = ctx.obj_param(ingredient, 'crafting_spinning_struct')
         if s in (None, 'null'):
-            continue  # no struct on the obj: spinning it pays nothing (magic roots)
+            continue  # no struct on the obj: spinning it pays nothing
         entries = ctx.struct(s)
         made = ctx.param(entries, 'product')
         out.append(Action(ctx.obj_name(made), _sp(ctx, entries, 'levelrequire'), _sp(ctx, entries, 'productexp'),

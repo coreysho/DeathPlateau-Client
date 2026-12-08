@@ -70,7 +70,7 @@ final class SkillCalculatorData {
 		{ 1025 },
 		{},
 		{},
-		{ 4, 7, 340, 390 },
+		{ 4, 7, 250, 350 },
 		{},
 		{ 1025 },
 		{},
@@ -558,6 +558,7 @@ final class SkillCalculatorData {
 			"Cheese (from cream)",
 			"Cheese (from milk)",
 			"Axeman's folly (vat)",
+			"Chocolate cake",
 			"Cooked oomlie wrap",
 			"Wrapped oomlie",
 			"Lava eel",
@@ -623,6 +624,7 @@ final class SkillCalculatorData {
 			"Xerician robe",
 			"Leather chaps",
 			"Silver sickle",
+			"Magic string",
 			"Sapphire",
 			"Sapphire ring",
 			"Sapphire necklace",
@@ -1947,6 +1949,7 @@ final class SkillCalculatorData {
 			48, // Cheese (from cream)
 			48, // Cheese (from milk)
 			49, // Axeman's folly (vat)
+			50, // Chocolate cake
 			50, // Cooked oomlie wrap
 			50, // Wrapped oomlie
 			53, // Lava eel
@@ -2012,6 +2015,7 @@ final class SkillCalculatorData {
 			17, // Xerician robe
 			18, // Leather chaps
 			18, // Silver sickle
+			19, // Magic string
 			20, // Sapphire
 			20, // Sapphire ring
 			22, // Sapphire necklace
@@ -3336,6 +3340,7 @@ final class SkillCalculatorData {
 			460, // Cheese (from cream) - skill_cooking/scripts/churn/churn.rs2
 			640, // Cheese (from milk) - skill_cooking/scripts/churn/churn.rs2
 			4130, // Axeman's folly (vat) - skill_cooking/configs/brewing/brewing.dbrow brewing_axemans_folly
+			300, // Chocolate cake - skill_cooking/scripts/cooking_inv/scripts/cakes/cakes.rs2 [label,make_chocolate_cake]
 			300, // Cooked oomlie wrap - skill_cooking/configs/cooking_source/cooking_generic.dbrow cooking_generic_wrapped_oomlie
 			100, // Wrapped oomlie - skill_cooking/scripts/cooking_inv/scripts/oomlie_bird_meat/oomlie_bird_meat.rs2
 			300, // Lava eel - skill_cooking/configs/cooking_source/cooking_generic.dbrow cooking_generic_lava_eel
@@ -3401,6 +3406,7 @@ final class SkillCalculatorData {
 			880, // Xerician robe - skill_crafting/scripts/xerician.rs2 ^xerician_robe_xp
 			270, // Leather chaps - skill_crafting/configs/leather/leather.dbrow craft_leather_chaps
 			500, // Silver sickle - jewellery.struct silver_sickle
+			300, // Magic string - spinning.struct magic_roots
 			500, // Sapphire - skill_crafting/configs/gem/gem.dbrow sapphire_cutting
 			400, // Sapphire ring - jewellery.struct sapphire_ring
 			550, // Sapphire necklace - jewellery.struct sapphire_necklace
@@ -3796,7 +3802,7 @@ final class SkillCalculatorData {
 			130, // Jute (plant) - obj jute_seed plant
 			150, // Marrentill (harvest) - obj marrentill_seed farming_harvest_xp, each
 			135, // Marrentill (plant) - obj marrentill_seed plant
-			46870, // Oak tree - obj plantpot_oak_sapling plant + check
+			4813, // Oak tree - obj plantpot_oak_sapling plant + check
 			160, // Yanillian hops (harvest) - obj yanillian_hop_seed farming_harvest_xp, each
 			145, // Yanillian hops (plant) - obj yanillian_hop_seed plant
 			180, // Tarromin (harvest) - obj tarromin_seed farming_harvest_xp, each
@@ -3817,7 +3823,7 @@ final class SkillCalculatorData {
 			85, // Apple tree (pick) - obj plantpot_apple_sapling farming_harvest_xp, each
 			260, // Wildblood hops (harvest) - obj wildblood_hop_seed farming_harvest_xp, each
 			230, // Wildblood hops (plant) - obj wildblood_hop_seed plant
-			145900, // Willow tree - obj plantpot_willow_sapling plant + check
+			14815, // Willow tree - obj plantpot_willow_sapling plant + check
 			290, // Strawberry (harvest) - obj strawberry_seed farming_harvest_xp, each
 			260, // Strawberry (plant) - obj strawberry_seed plant
 			305, // Ranarr (harvest) - obj ranarr_seed farming_harvest_xp, each
@@ -3834,14 +3840,14 @@ final class SkillCalculatorData {
 			150, // Curry tree (pick) - obj plantpot_curry_sapling farming_harvest_xp, each
 			485, // Irit (harvest) - obj irit_seed farming_harvest_xp, each
 			430, // Irit (plant) - obj irit_seed plant
-			340790, // Maple tree - obj plantpot_maple_sapling plant + check
+			34484, // Maple tree - obj plantpot_maple_sapling plant + check
 			545, // Watermelon (harvest) - obj watermelon_seed farming_harvest_xp, each
 			485, // Watermelon (plant) - obj watermelon_seed plant
 			3350, // Jangerberry bush - obj jangerberry_bush_seed plant + check
 			190, // Jangerberry bush (pick) - obj jangerberry_bush_seed farming_harvest_xp, each
 			615, // Avantoe (harvest) - obj avantoe_seed farming_harvest_xp, each
 			545, // Avantoe (plant) - obj avantoe_seed plant
-			47197, // Pineapple tree - obj plantpot_pineapple_sapling plant + check
+			46627, // Pineapple tree - obj plantpot_pineapple_sapling plant + check
 			215, // Pineapple tree (pick) - obj plantpot_pineapple_sapling farming_harvest_xp, each
 			577, // Mushroom (pick) - obj mushroom_seed farming_harvest_xp, each
 			615, // Mushroom (plant) - obj mushroom_seed plant
@@ -3849,11 +3855,11 @@ final class SkillCalculatorData {
 			250, // Cactus (pick) - obj cactus_seed farming_harvest_xp, each
 			780, // Kwuarm (harvest) - obj kwuarm_seed farming_harvest_xp, each
 			690, // Kwuarm (plant) - obj kwuarm_seed plant
-			62904, // Papaya tree - obj plantpot_papaya_sapling plant + check
+			62184, // Papaya tree - obj plantpot_papaya_sapling plant + check
 			270, // Papaya tree (pick) - obj plantpot_papaya_sapling farming_harvest_xp, each
 			5155, // Whiteberry bush - obj whiteberry_bush_seed plant + check
 			290, // Whiteberry bush (pick) - obj whiteberry_bush_seed farming_harvest_xp, each
-			707800, // Yew tree - obj plantpot_yew_sapling plant + check
+			71509, // Yew tree - obj plantpot_yew_sapling plant + check
 			985, // Snapdragon (harvest) - obj snapdragon_seed farming_harvest_xp, each
 			875, // Snapdragon (plant) - obj snapdragon_seed plant
 			6030, // Belladonna - obj belladonna_seed plant + harvest
@@ -3867,10 +3873,10 @@ final class SkillCalculatorData {
 			485, // Calquat tree (pick) - obj plantpot_calquat_sapling farming_harvest_xp, each
 			1515, // Lantadyme (harvest) - obj lantadyme_seed farming_harvest_xp, each
 			1345, // Lantadyme (plant) - obj lantadyme_seed plant
-			1378285, // Magic tree - obj plantpot_magic_tree_sapling plant + check
+			139138, // Magic tree - obj plantpot_magic_tree_sapling plant + check
 			1920, // Dwarf weed (harvest) - obj dwarf_weed_seed farming_harvest_xp, each
 			1705, // Dwarf weed (plant) - obj dwarf_weed_seed plant
-			195005, // Spirit tree - obj plantpot_spirit_tree_sapling plant + check
+			195013, // Spirit tree - obj plantpot_spirit_tree_sapling plant + check
 			2245, // Torstol (harvest) - obj torstol_seed farming_harvest_xp, each
 			1995, // Torstol (plant) - obj torstol_seed plant
 		},
@@ -4725,6 +4731,7 @@ final class SkillCalculatorData {
 			1985, // cheese
 			1985, // cheese
 			5751, // axemans_folly
+			1897, // chocolate_cake
 			2343, // cooked_oomlie
 			2341, // wrapped_oomlie
 			2149, // lava_eel
@@ -4790,6 +4797,7 @@ final class SkillCalculatorData {
 			8420, // xerician_robe
 			1095, // leather_chaps
 			2961, // silver_sickle
+			6038, // magic_string
 			1607, // sapphire
 			1637, // sapphire_ring
 			1656, // sapphire_necklace
@@ -6127,6 +6135,7 @@ final class SkillCalculatorData {
 			0,
 			0,
 			0,
+			0,
 		},
 		{ // prayer
 			0,
@@ -6144,6 +6153,7 @@ final class SkillCalculatorData {
 			0,
 		},
 		{ // crafting
+			0,
 			0,
 			0,
 			0,

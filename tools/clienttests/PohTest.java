@@ -47,6 +47,16 @@ public class PohTest {
 		return -1;
 	}
 
+	/** The first lit light that is (or, with false, is not) an incense burner. */
+	static int lit(boolean burner) {
+		for (int i = 0; i < PohData.LOC.length; i++) {
+			if (PohData.KIND[i] == PohData.LIT && PohData.BURNER[i] == burner) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
 	static int labelled(String label) {
 		for (int i = 0; i < PohData.LOC.length; i++) {
 			if (PohData.LABEL[i].equals(label)) {
@@ -58,7 +68,8 @@ public class PohTest {
 
 	static void table() {
 		check(PohData.LOC.length == PohData.KIND.length && PohData.LOC.length == PohData.LABEL.length
-			&& PohData.LOC.length == PohData.TIER.length, "every column has a row for every piece");
+			&& PohData.LOC.length == PohData.TIER.length && PohData.LOC.length == PohData.BURNER.length,
+			"every column has a row for every piece");
 		check(first(PohData.EXIT) >= 0 && PohData.LABEL[first(PohData.EXIT)].equals("Exit"), "the way out is labelled Exit");
 		String[] towns = { "Varrock", "Lumbridge", "Falador", "Camelot", "Ardougne", "Yanille", "Trollheim" };
 		boolean all = true;
@@ -82,6 +93,14 @@ public class PohTest {
 			unlit += PohData.KIND[i] == PohData.UNLIT ? 1 : 0;
 		}
 		check(lit == unlit && lit > 0, "every light has a lit form and an unlit one (" + lit + " each)");
+		int burners = 0;
+		boolean onlyLit = true;
+		for (int i = 0; i < PohData.LOC.length; i++) {
+			burners += PohData.BURNER[i] ? 1 : 0;
+			onlyLit &= !PohData.BURNER[i] || PohData.KIND[i] == PohData.LIT;
+		}
+		check(burners == 3 && onlyLit && lit(false) >= 0,
+			"the three lit incense burners are the lights that count, and a lit torch is not one of them");
 		check(PohData.indexOf(PohData.LOC[0]) == 0 && PohData.indexOf(-5) == -1, "a loc finds its own row, and nonsense finds none");
 	}
 
@@ -90,19 +109,22 @@ public class PohTest {
 	}
 
 	static void altar() {
-		check(PohPlugin.altarPercent(1, 0) == PohData.ALTAR_BASE, "a plain altar in a dark room pays the base");
-		check(PohPlugin.altarPercent(7, 2) == PohData.ALTAR_BASE + 6 * PohData.ALTAR_STEP + 2 * PohData.ALTAR_LIT,
-			"the best altar with two lit pays six steps and two lights more");
-		int lit = first(PohData.LIT);
+		// 2006's chapel: 100% at the oak altar, 250% at the gilded one, and 50% a lit burner.
+		check(PohPlugin.altarPercent(1, 0) == 100 && PohData.ALTAR_PERCENT[1] == 100, "a plain altar in a dark room pays 100%");
+		check(PohPlugin.altarPercent(7, 2) == 350 && PohData.ALTAR_PERCENT[7] + 2 * PohData.ALTAR_LIT == 350,
+			"the best altar with both burners lit pays 350%");
+		int lit = lit(true);
+		int torch = lit(false);
 		int unlit = first(PohData.UNLIT);
 		List<SceneLoc> locs = new ArrayList<SceneLoc>();
 		// Scene base 6400 + 48: tiles 0..7 of the scene are world 6448..6455, one room.
 		locs.add(loc(lit, 1, 1));
 		locs.add(loc(lit, 6, 6));
+		locs.add(loc(torch, 2, 2));
 		locs.add(loc(unlit, 3, 3));
 		locs.add(loc(lit, 8, 3));
 		check(PohPlugin.litInRoom(locs, 6448, 6448, 4, 4) == 2,
-			"two lit in the altar's room; the unlit one and the one in the next room do not count");
+			"two lit burners in the altar's room; a lit torch, the unlit one and the one in the next room do not count");
 		check(PohPlugin.litInRoom(locs, 6448, 6448, 9, 4) == 1, "the next room has its own one");
 		// Shift the scene four tiles west: scene 4 is world 6448 now, and the room it is in holds
 		// scene 4..11 - the lights at 6 and 8, not the one at 1.
@@ -137,7 +159,7 @@ public class PohTest {
 
 		int varrock = labelled("Varrock");
 		int altar = first(PohData.ALTAR);
-		int lit = first(PohData.LIT);
+		int lit = lit(true);
 		int unlit = first(PohData.UNLIT);
 		int glory = first(PohData.GLORY);
 		// The altar's room is world 6448..6455 (scene 48..55, since the scene starts at 6400).
@@ -203,9 +225,10 @@ public class PohTest {
 		}
 		check(generator("Poh"), "PohData is up to date with the content");
 		String ops = contentFile("scripts/skill_construction/scripts/poh_furn_ops.rs2");
-		check(ops != null && ops.indexOf("def_int $pct = calc(^poh_altar_base + calc(enum(int, int, poh_furn_tier, $item) - 1) * ^poh_altar_step);") >= 0
-			&& ops.indexOf("return(calc($pct + ~poh_furn_lit_in_room * ^poh_altar_burner));") >= 0,
-			"the altar still pays base + (tier - 1) * step + a share a lit thing, which altarPercent copies");
+		check(ops != null && ops.indexOf("switch_int (enum(int, int, poh_furn_tier, $item)) {") >= 0
+			&& ops.indexOf("return(calc($pct + ~poh_furn_lit_in_room * ^poh_altar_burner));") >= 0
+			&& ops.indexOf("~poh_furn_field($v, ^poh_furn_bit_lit, 1) = 1 & ~poh_furn_item($v) >= ") >= 0,
+			"the altar still pays a share by tier plus a share a lit burner, which altarPercent copies");
 		int lights = 0;
 		int unlights = 0;
 		for (String rel : new String[] { "poh.rs2", "poh_build.rs2", "poh_furn_ops.rs2", "poh_furniture.rs2", "poh_decor.rs2" }) {

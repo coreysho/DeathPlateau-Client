@@ -456,11 +456,33 @@ def poh(content):
             rows.append((KIND_ORDER.index(kind), label, locs[debug], debug))
     rows.sort(key=lambda r: (r[0], r[2]))
     # WHAT AN ALTAR PAYS. [oplocu,<altar>] hands ~poh_furn_offer the furniture item it was built
-    # from, poh_furn_tier says how good that item is, and [proc,poh_furn_altar_bonus] is
-    # base + (tier - 1) * step + burner for each lit thing in the room - all three from
-    # construction.constant.
+    # from, poh_furn_tier says how good that item is, and [proc,poh_furn_altar_bonus] picks a
+    # percentage per tier out of a switch, then adds ^poh_altar_burner for each lit incense burner
+    # in the room.
     ops = open(os.path.join(content, 'scripts/skill_construction/scripts/poh_furn_ops.rs2'),
-               encoding='utf-8', errors='replace').read()
+               encoding='utf-8', errors='replace').read().replace('\r\n', '\n')
+    bonus = block(content, 'scripts/skill_construction/scripts/poh_furn_ops.rs2', '[proc,poh_furn_altar_bonus]')
+    first_pct = re.search(r'def_int \$pct = (\d+);\s*switch_int \(enum\(int, int, poh_furn_tier, \$item\)\) \{', bonus)
+    if not first_pct or 'return(calc($pct + ~poh_furn_lit_in_room * ^poh_altar_burner));' not in bonus:
+        raise SystemExit('make_areas: ~poh_furn_altar_bonus no longer pays a percentage by tier plus a share a burner')
+    pct = {1: int(first_pct.group(1))}
+    pct.update((int(t), int(p)) for t, p in re.findall(r'case (\d+) : \$pct = (\d+);', bonus))
+    if sorted(pct) != list(range(1, 8)):
+        raise SystemExit('make_areas: ~poh_furn_altar_bonus has no percentage for every tier 1 to 7: %r' % pct)
+    # WHICH LIGHTS COUNT. ~poh_furn_lit_in_room counts a lit piece only if its furniture item is in
+    # one run - the incense burners - and ~poh_furn_show_lit says which loc each of those becomes
+    # when lit. A lit torch or candle is still labelled Lit, but adds nothing to the altar.
+    run = re.search(r'~poh_furn_field\(\$v, \^poh_furn_bit_lit, 1\) = 1 & ~poh_furn_item\(\$v\) >= (\d+)'
+                    r' & ~poh_furn_item\(\$v\) <= (\d+)\)',
+                    block(content, 'scripts/skill_construction/scripts/poh_furn_ops.rs2', '[proc,poh_furn_lit_in_room]'))
+    if not run:
+        raise SystemExit('make_areas: ~poh_furn_lit_in_room no longer counts one run of furniture items')
+    show = block(content, 'scripts/skill_construction/scripts/poh_furniture.rs2', '[proc,poh_furn_show_lit]')
+    lit_loc = {int(i): l for i, l in re.findall(r'case (\d+) : loc_add\(\$spot, (\w+),', show)}
+    lo, hi = int(run.group(1)), int(run.group(2))
+    if any(i not in lit_loc for i in range(lo, hi + 1)):
+        raise SystemExit('make_areas: ~poh_furn_show_lit has no lit form for every burner %d-%d' % (lo, hi))
+    burners = {lit_loc[i] for i in range(lo, hi + 1)}
     item_of = {m.group(1): int(m.group(2)) for m in
                re.finditer(r'^\[oplocu,(\w+)\]\s*\n~poh_furn_offer\((\d+)\);', ops, re.M)}
     enums = read_configs(content, 'enum', under='scripts/skill_construction')
@@ -480,9 +502,12 @@ def poh(content):
         if item_of[r[3]] not in tier_of:
             raise SystemExit('make_areas: no tier for the altar %s' % r[3])
         tiers.append(tier_of[item_of[r[3]]])
+    lit = [KIND_ORDER[r[0]] == 'LIT' and r[3] in burners for r in rows]
+    if sum(lit) != len(burners):
+        raise SystemExit('make_areas: not every lit burner %s is a Lit row' % sorted(burners))
     const = read_constants(content)
-    return {'rows': rows, 'tiers': tiers,
-            'altar': [int(const['poh_altar_' + k]) for k in ('base', 'step', 'burner')]}
+    return {'rows': rows, 'tiers': tiers, 'burner': lit,
+            'altar': [pct[t] for t in range(1, 8)], 'lit': int(need(const, 'poh_altar_burner', 'constant'))}
 
 
 def render_poh(d):
@@ -500,11 +525,14 @@ def render_poh(d):
     L += ['\t};', '', '\t/** An altar\'s tier, 1 to 7, off the item it is built from (poh_furn_tier); 0 for the rest. */',
           '\tstatic final int[] TIER = {']
     L += ['\t\t%d,' % t for t in d['tiers']]
+    L += ['\t};', '', '\t/** Whether it is a lit incense burner, the only light that adds to the altar (~poh_furn_lit_in_room). */',
+          '\tstatic final boolean[] BURNER = {']
+    L += ['\t\t%s,' % ('true' if b else 'false') for b in d['burner']]
     L += ['\t};', '',
-          '\t/** [proc,poh_furn_altar_bonus]: base + (tier - 1) * step + lit * each lit thing in the room, in %. */',
-          '\tstatic final int ALTAR_BASE = %d;' % d['altar'][0],
-          '\tstatic final int ALTAR_STEP = %d;' % d['altar'][1],
-          '\tstatic final int ALTAR_LIT = %d;' % d['altar'][2], '',
+          '\t/** [proc,poh_furn_altar_bonus]: an altar\'s own share by tier, 1 to 7 (0 is unused), in %. */',
+          '\tstatic final int[] ALTAR_PERCENT = { 0, %s };' % ', '.join(str(p) for p in d['altar']), '',
+          '\t/** What each lit incense burner in the altar\'s room adds (^poh_altar_burner), in %. */',
+          '\tstatic final int ALTAR_LIT = %d;' % d['lit'], '',
           '\t/** Where a loc id is in the table, or -1. */', '\tstatic int indexOf(int locId) {',
           '\t\tfor (int i = 0; i < LOC.length; i++) {', '\t\t\tif (LOC[i] == locId) {', '\t\t\t\treturn i;',
           '\t\t\t}', '\t\t}', '\t\treturn -1;', '\t}', '}']
