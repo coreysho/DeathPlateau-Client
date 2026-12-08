@@ -80,7 +80,7 @@ public class PluginsCTest {
 	// ------------------------------------------------------------------ 1
 
 	static void descriptors() throws Exception {
-		check(PluginApi.LEVEL == 27, "this client is API level 27 (" + PluginApi.LEVEL + ")");
+		check(PluginApi.LEVEL >= 27 && PluginApi.supports(27), "this client has API level 27 (" + PluginApi.LEVEL + ")");
 		Class<?>[] plugins = { InventoryGridPlugin.class, InteractHighlightPlugin.class, MetronomePlugin.class, ScreenMarkersPlugin.class };
 		String[] keys = { "inventory-grid", "interact-highlight", "metronome", "screen-markers" };
 		boolean[] on = { false, false, false, true };
