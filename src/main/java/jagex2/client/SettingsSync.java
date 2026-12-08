@@ -3,7 +3,6 @@ package jagex2.client;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -1226,21 +1225,16 @@ public final class SettingsSync {
 	}
 
 	private static void writeProps(File file, Properties p) {
-		OutputStream out = null;
 		try {
 			File dir = file.getAbsoluteFile().getParentFile();
 			if (!dir.isDirectory() && !dir.mkdirs()) {
 				return;
 			}
-			File tmp = new File(dir, file.getName() + ".tmp");
-			out = new FileOutputStream(tmp);
-			p.store(out, "Death Plateau settings sync - this computer only, never sent");
-			out.close();
-			out = null;
-			SettingsProfiles.replace(tmp, file);
-		} catch (Exception ignored) {
-		} finally {
-			close(out);
+			ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+			p.store(bytes, "Death Plateau settings sync - this computer only, never sent");
+			lostcity.AtomicFile.write(file, bytes.toByteArray(), false);
+		} catch (Exception unwritable) {
+			DevLog.log("SYNC", "could not write " + file.getName(), unwritable);
 		}
 	}
 
