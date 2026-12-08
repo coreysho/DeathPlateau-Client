@@ -181,6 +181,7 @@ jobs:
           - pluginsc
           - aggrospecquest
           - mta
+          - skillcalculator
     steps:
     - uses: actions/checkout@v7
       with:
