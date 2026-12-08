@@ -50,28 +50,33 @@ public class MageTrainingArenaTest {
 		skips++;
 	}
 
+	interface Section {
+		void run() throws Exception;
+	}
+
+	/**
+	 * One numbered section, and an exception in it is a FAIL that names the section rather than a
+	 * crash: a clock left with nothing to say (likely() -1) used to index an array with it and end
+	 * the run with a stack trace and no check named.
+	 */
+	static void section(String title, Section body) {
+		System.out.println(title);
+		try {
+			body.run();
+		} catch (Throwable e) {
+			check(false, title + " threw " + e);
+		}
+		System.out.println();
+	}
+
 	public static void main(String[] args) throws Exception {
-		System.out.println("1. the alchemy rules");
-		alchemyRules();
-		System.out.println();
-		System.out.println("2. the rotation clock");
-		clock();
-		System.out.println();
-		System.out.println("3. the enchantment and graveyard rules");
-		enchantAndGrave();
-		System.out.println();
-		System.out.println("4. the maze");
-		maze();
-		System.out.println();
-		System.out.println("5. the ten mazes against the content's map");
-		mazesOnTheMap();
-		System.out.println();
-		System.out.println("6. through the plugin");
-		plugin();
-		System.out.println();
-		System.out.println("7. against the content");
-		content();
-		System.out.println();
+		section("1. the alchemy rules", MageTrainingArenaTest::alchemyRules);
+		section("2. the rotation clock", MageTrainingArenaTest::clock);
+		section("3. the enchantment and graveyard rules", MageTrainingArenaTest::enchantAndGrave);
+		section("4. the maze", MageTrainingArenaTest::maze);
+		section("5. the ten mazes against the content's map", MageTrainingArenaTest::mazesOnTheMap);
+		section("6. through the plugin", MageTrainingArenaTest::plugin);
+		section("7. against the content", MageTrainingArenaTest::content);
 		if (fails == 0) {
 			System.out.println("ALL PASS" + (skips > 0 ? " (" + skips + " skipped)" : ""));
 		} else {
@@ -606,6 +611,7 @@ public class MageTrainingArenaTest {
 		manager.onChatMessage("", "You find Emerald. It is worth 15 coins to the arena right now.", 0);
 		check(p.alchClock.seen && p.highlighted(2, 3360, 9640) == MageTrainingArenaPlugin.ALCH_ITEMS[4],
 			"the cupboard's line: an emerald at 15 is round 0, so the rune longsword is the one to alchemise");
+		manager.onGameTick();
 		check(box(p, "Alchemy") == null, "...but no timer until a swap has been seen, as RuneLite's");
 
 		// A pretend server, alchemising an item every five ticks: what it pays is the only reading.
