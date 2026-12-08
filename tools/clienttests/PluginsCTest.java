@@ -320,9 +320,14 @@ public class PluginsCTest {
 		c.objGrabThreshold = false;
 		px = sidebarOverlays();
 		check(ItemSlotTesting.count(px, 190, 0, 0, 190, 261, 0xFFFFFF) == 0, "nor before the cursor has gone five pixels");
+		// The worn tab open and an item dragged on it: its cells are found, so only the plugin's own
+		// choice of grids keeps the squares off it.
+		ItemSlotTesting.fill(ItemSlotTesting.WORN, new int[] { WHIP }, null);
+		c.tabInterfaceId[c.selectedTab] = ItemSlotTesting.WORN_TAB;
 		drag(ItemSlotTesting.WORN, 0, 10);
 		px = sidebarOverlays();
 		check(ItemSlotTesting.count(px, 190, 0, 0, 190, 261, 0xFFFFFF) == 0, "and not for a drag on the worn tab");
+		c.tabInterfaceId[c.selectedTab] = ItemSlotTesting.INV_TAB;
 		c.objDragArea = 0;
 		px = sidebarOverlays();
 		check(ItemSlotTesting.count(px, 190, 0, 0, 190, 261, 0xFFFFFF) == 0, "and gone once the item is put down");
