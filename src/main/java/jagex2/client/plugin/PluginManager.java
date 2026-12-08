@@ -170,7 +170,12 @@ public final class PluginManager {
 		"jagex2.client.plugin.builtin.InventoryGridPlugin",
 		"jagex2.client.plugin.builtin.InteractHighlightPlugin",
 		"jagex2.client.plugin.builtin.MetronomePlugin",
-		"jagex2.client.plugin.builtin.ScreenMarkersPlugin"
+		"jagex2.client.plugin.builtin.ScreenMarkersPlugin",
+		// Batch D round: RuneLite's NPC Aggression Timer, Special Attack Counter, Smelting and Quest List.
+		"jagex2.client.plugin.builtin.NpcAggroAreaPlugin",
+		"jagex2.client.plugin.builtin.SpecialCounterPlugin",
+		"jagex2.client.plugin.builtin.SmeltingPlugin",
+		"jagex2.client.plugin.builtin.QuestListPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */
@@ -2748,5 +2753,28 @@ public final class PluginManager {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * The rows the running plugins want on the menu at a point of the side panel (Quest list, API
+	 * 28): a {@link jagex2.client.plugin.event.SidebarMenuOpening} is posted and whatever was added
+	 * to it is handed back, top first. Asked by the client while it builds the menu.
+	 */
+	public List<String> sidebarMenuOptions(int interfaceId, int x, int y) {
+		if (this.idle()) {
+			return Collections.<String>emptyList();
+		}
+		jagex2.client.plugin.event.SidebarMenuOpening event = new jagex2.client.plugin.event.SidebarMenuOpening(
+			interfaceId, x, y);
+		this.bus.post(event);
+		return event.options();
+	}
+
+	/** One of those rows was chosen. */
+	public void onSidebarMenuOption(String option, int interfaceId, int x, int y) {
+		if (this.idle()) {
+			return;
+		}
+		this.bus.post(new jagex2.client.plugin.event.SidebarMenuOptionClicked(option, interfaceId, x, y));
 	}
 }

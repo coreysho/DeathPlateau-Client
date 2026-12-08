@@ -292,6 +292,7 @@ public abstract class Plugin {
 		this.textSuffixes = null; // Item prices: the bank title goes back to its own words
 		this.clearItemOverlays(); // Item identification, charges and tags
 		this.clearHiddenComponents(); // Attack Styles: the combat tab's buttons come back
+		this.clearComponentMoves(); // Quest list: the rows go back where the interface puts them
 		this.entityHider = null; // Entity hider: everyone it hid is drawn again
 		this.clearBankState(); // Bank tags: the tag tabs and the view go, and the bank is the server's again
 	}
@@ -463,6 +464,76 @@ public abstract class Plugin {
 	final boolean hidesComponent(int comId) {
 		int[] hidden = this.hiddenComponents;
 		return hidden != null && java.util.Arrays.binarySearch(hidden, comId) >= 0;
+	}
+
+	// ---- Quest list (API 28): components of the side panel laid out again, and a live search.
+
+	/** What a component held before this plugin first moved it: {object, dx, dy, scroll}. */
+	private java.util.Map<Integer, Object[]> moved;
+
+	/**
+	 * Draws a component of the side panel - and lets the mouse find it - dx, dy pixels from where
+	 * its interface puts it, as the server's if_setposition would: Quest list closing the gaps a
+	 * filter leaves. 0, 0 is where the interface put it. Only for the interface the side panel is
+	 * showing; returns false for anything else, and when it was already there.
+	 *
+	 * MOVING IS NOT PRESSING. Nothing is sent, the server's interface is untouched, and every row
+	 * still does what it did - only where it is drawn changes. A component the client reloads from
+	 * the cache (it does when a tab's interface is swapped) comes back in its own place, and a
+	 * plugin that wants it moved again moves it again; everything still moved goes back when the
+	 * plugin stops.
+	 */
+	protected final boolean moveComponent(int comId, int dx, int dy) {
+		return this.ctx != null && this.remember(comId) && this.ctx.moveComponent(comId, dx, dy);
+	}
+
+	/**
+	 * How far a scroll layer of the side panel scrolls - the height of what is inside it - so a
+	 * list with rows filtered out does not scroll on into empty space. Never less than the layer's
+	 * own height. Put back when the plugin stops, like a move.
+	 */
+	protected final boolean setScrollHeight(int comId, int height) {
+		return this.ctx != null && this.remember(comId) && this.ctx.setScrollHeight(comId, height);
+	}
+
+	/** Keeps the component's state from before this plugin touched it, once per loaded object. */
+	private boolean remember(int comId) {
+		Object live = PluginContext.liveComponent(comId);
+		if (live == null) {
+			return false; // no such component in this cache
+		}
+		if (this.moved == null) {
+			this.moved = new java.util.HashMap<Integer, Object[]>();
+		}
+		Object[] was = this.moved.get(comId);
+		if (was == null || was[0] != live) {
+			int[] state = PluginContext.componentState(live);
+			this.moved.put(comId, new Object[] { live, state[0], state[1], state[2] });
+		}
+		return true;
+	}
+
+	final void clearComponentMoves() {
+		java.util.Map<Integer, Object[]> was = this.moved;
+		this.moved = null;
+		if (was == null) {
+			return;
+		}
+		for (java.util.Map.Entry<Integer, Object[]> e : was.entrySet()) {
+			Object[] v = e.getValue();
+			PluginContext.restoreComponent(e.getKey(), v[0], (Integer) v[1], (Integer) v[2], (Integer) v[3]);
+		}
+		if (this.ctx != null) {
+			this.ctx.requestSidebarRedraw();
+		}
+	}
+
+	/**
+	 * What the player has typed so far into the box this plugin opened with {@link #openTextInput},
+	 * or null when it is not open - read every client tick, it is a search that narrows as they type.
+	 */
+	protected final String getOpenTextInput() {
+		return this.ctx == null ? null : this.ctx.getTextInput(this);
 	}
 
 	final void clearHiddenComponents() {

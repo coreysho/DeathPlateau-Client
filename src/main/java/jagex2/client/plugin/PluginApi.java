@@ -419,6 +419,28 @@ package jagex2.client.plugin;
  *         the window's coordinates, never cached; {@code Plugin.setMouseCapture} with
  *         {@link MouseCapture}, the mouse in those coordinates with the game kept from seeing it;
  *         {@code ctx.requestFrameRedraw}; and {@code OverlayGraphics.sprite} with an alpha.</li>
+ * <dt>28</dt><dd>RuneLite's Npc aggression timer, Special attack counter, Smelting and Quest list:
+ *     <ul>
+ *     <li>{@code ctx.getTeleportCount} and {@code ctx.isLastTeleportJump}: how many times the server
+ *         has placed your player rather than walked it, and whether the last placement carried the
+ *         telejump bit - the engine keeps its aggression tiles differently for a jump, and a jump of
+ *         one tile looks exactly like a step.</li>
+ *     <li>{@code ctx.getHitsplats} and {@code ctx.getClientCycle}: the splats over any npc or player
+ *         by its FACE_ENTITY number, as level 21's {@code getOwnHitsplats} gives your own - which
+ *         splat a special attack made.</li>
+ *     <li>{@code ctx.getSidebarChildren}, {@code ctx.getSidebarComponentPlace} and
+ *         {@code ctx.getSidebarComponentColour}: a side panel layer's rows, where the interface puts
+ *         each, and the colour the server drew one in (a quest's red, yellow or green).</li>
+ *     <li>{@code Plugin.moveComponent} and {@code Plugin.setScrollHeight}: a component of the side
+ *         panel drawn - and clicked - somewhere else, as the server's if_setposition would put it,
+ *         and a scroll layer's height; both put back when the plugin stops. Moving is not pressing:
+ *         nothing is sent and every row still does what it did.</li>
+ *     <li>{@link jagex2.client.plugin.event.SidebarMenuOpening} and
+ *         {@link jagex2.client.plugin.event.SidebarMenuOptionClicked}: rows of a plugin's own at a
+ *         point of the side panel - buttons a plugin draws there. Asked for before the tab's own
+ *         rows and sorted below them, so they are the left click only over empty panel.</li>
+ *     <li>{@code Plugin.getOpenTextInput}: what has been typed so far into the box a plugin opened
+ *         with {@code openTextInput}, for a search that narrows as you type.</li>
  *     </ul></dd>
  * </dl>
  */
@@ -428,7 +450,7 @@ public final class PluginApi {
 	 * The highest API level this client provides. Compared against
 	 * {@link PluginDescriptor#apiLevel()} before a plugin is constructed.
 	 */
-	public static final int LEVEL = 27;
+	public static final int LEVEL = 28;
 
 	private PluginApi() {
 	}

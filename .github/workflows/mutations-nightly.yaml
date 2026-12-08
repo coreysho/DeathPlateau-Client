@@ -179,6 +179,7 @@ jobs:
           - batcha
           - pluginsb
           - pluginsc
+          - aggrospecquest
     steps:
     - uses: actions/checkout@v7
       with:

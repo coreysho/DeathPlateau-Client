@@ -6807,6 +6807,7 @@ public class Client extends GameShell implements PixMap.Target {
 		this.pluginItemRows.clear(); // Inventory tags
 		this.pluginItemWords.clear();
 		this.pluginChatRows.clear(); // Chat history
+		this.pluginSidebarRows.clear(); // Quest list
 		// The overrides go with the rows they belonged to. Kept, they would colour whatever ends
 		// up at the same index in the next menu - which is a different thing entirely.
 		for (int row = 0; row < this.menuColour.length; row++) {
@@ -6854,6 +6855,9 @@ public class Client extends GameShell implements PixMap.Target {
 		this.lastHoveredInterfaceId = 0;
 		this.field611 = 0;
 		if (super.mouseX > SIDE_X && super.mouseY > 205 && super.mouseX < SIDE_X + 190 && super.mouseY < 466) {
+			// Quest list (API 28): a plugin's rows go in FIRST, so the tab's own rows are added over
+			// them and keep the left click; a plugin's row is the left click only over empty panel.
+			this.addPluginSidebarOptions(super.mouseX - SIDE_X, super.mouseY - 205);
 			if (this.sidebarInterfaceId != -1) {
 				this.handleInterfaceInput(205, Component.get(this.sidebarInterfaceId), 1, 0, SIDE_X, super.mouseX, super.mouseY);
 			} else if (this.tabInterfaceId[this.selectedTab] != -1) {
@@ -13632,6 +13636,15 @@ public class Client extends GameShell implements PixMap.Target {
 		}
 	}
 
+	/**
+	 * How many times the server has PLACED the local player (player info's teleport move) since the
+	 * client started, and whether the last one carried the telejump bit. Read by
+	 * PluginContext.getTeleportCount / isLastTeleportJump (API 28) - the Npc aggression timer needs
+	 * the bit because the engine resets its two remembered tiles differently for a jump.
+	 */
+	public int localTeleports;
+	public boolean localTelejump;
+
 	@ObfuscatedName("client.a(IZLMFMVIYHT;)V")
 	public void getPlayerLocal(int psize, Packet buf) {
 		buf.accessBits();
@@ -13675,6 +13688,9 @@ public class Client extends GameShell implements PixMap.Target {
 			}
 
 			localPlayer.move(z, telejump == 1, x);
+			// Npc aggression timer (API 28): the server placed us, and whether it called it a jump.
+			this.localTeleports++;
+			this.localTelejump = telejump == 1;
 		}
 	}
 
@@ -14352,6 +14368,10 @@ public class Client extends GameShell implements PixMap.Target {
 		}
 		if (var5 == PLUGIN_CHAT_ACTION) { // Chat history: a plugin's row on a chat line or button
 			this.usePluginChatRow(var6);
+			return;
+		}
+		if (var5 == PLUGIN_SIDEBAR_ACTION) { // Quest list: a plugin's row on the side panel
+			this.usePluginSidebarRow(var6);
 			return;
 		}
 		if (var5 == PLUGIN_ITEM_ACTION) { // Inventory tags: a plugin's row on an item, as Lookup is on a name
@@ -21608,5 +21628,46 @@ public class Client extends GameShell implements PixMap.Target {
 			}
 		}
 		return 0L;
+	}
+
+	/**
+	 * The menu action of a row a plugin put on the side panel (Quest list's "Search" and "Show").
+	 * Unused by the game, and over 1000 so sortMenu keeps it below the tab's own rows - which is
+	 * what stops a plugin's row from ever taking a left click the tab itself offers.
+	 */
+	public static final int PLUGIN_SIDEBAR_ACTION = 1786;
+
+	/** Each plugin sidebar row in the menu being built, {option, interface, x, y}; paramA indexes it. */
+	private final java.util.ArrayList<Object[]> pluginSidebarRows = new java.util.ArrayList<Object[]>();
+
+	/** The running plugins' rows at this point of the side panel, in its own coordinates. */
+	private void addPluginSidebarOptions(int x, int y) {
+		if (this.plugins == null || this.objSelected != 0 || this.spellSelected != 0) {
+			return;
+		}
+		int open = this.sidebarInterfaceId != -1 ? this.sidebarInterfaceId
+			: this.selectedTab >= 0 && this.selectedTab < this.tabInterfaceId.length ? this.tabInterfaceId[this.selectedTab] : -1;
+		if (open == -1) {
+			return;
+		}
+		java.util.List<String> options = this.plugins.sidebarMenuOptions(open, x, y);
+		// the menu is stored bottom-to-top, so the first row the plugin asked for goes in last
+		for (int i = options.size() - 1; i >= 0 && this.menuSize < 400; i--) {
+			this.menuOption[this.menuSize] = options.get(i);
+			this.menuAction[this.menuSize] = PLUGIN_SIDEBAR_ACTION;
+			this.menuParamA[this.menuSize] = this.pluginSidebarRows.size();
+			this.menuParamB[this.menuSize] = 0;
+			this.menuParamC[this.menuSize] = 0;
+			this.pluginSidebarRows.add(new Object[] { options.get(i), open, x, y });
+			this.menuSize++;
+		}
+	}
+
+	/** A plugin sidebar row was chosen: the plugins are told, and that is all it does. */
+	private void usePluginSidebarRow(int index) {
+		Object[] row = index >= 0 && index < this.pluginSidebarRows.size() ? this.pluginSidebarRows.get(index) : null;
+		if (row != null && this.plugins != null) {
+			this.plugins.onSidebarMenuOption((String) row[0], (Integer) row[1], (Integer) row[2], (Integer) row[3]);
+		}
 	}
 }
