@@ -1726,6 +1726,39 @@ public final class PluginContext {
 		return sceneTileX >= 0 && sceneTileX < 104 && sceneTileZ >= 0 && sceneTileZ < 104;
 	}
 
+	/**
+	 * Whether one step from a tile to its neighbour north, south, east or west is walkable on the
+	 * level you are on (API 29) - a wall on that side of either tile, a solid loc or a blocked floor
+	 * on the far one says no. RuneLite's {@code WorldArea.canTravelInDirection} for a one-tile area,
+	 * which the Mage Training Arena's maze solver slides its statue with.
+	 *
+	 * THE CLIENT'S OWN TEST, NOT A COPY OF ITS FLAGS. The masks are the ones Client's route finder
+	 * steps with (0x1280108 going west, 0x1280180 east, 0x1280102 south, 0x1280120 north): the
+	 * far tile's wall on the near side, its loc and floor bits, and the "not loaded" bit every
+	 * tile starts with. The map the server walks is built from the same locs, so a step this says
+	 * no to is one the server's line-of-walk refuses too.
+	 *
+	 * dx and dz are -1, 0 or 1 with exactly one of them non-zero; anything else, a tile outside the
+	 * scene or no map loaded is false. Scene tiles, as every projection method here takes.
+	 */
+	public boolean canStep(int sceneTileX, int sceneTileZ, int dx, int dz) {
+		if (Math.abs(dx) + Math.abs(dz) != 1 || dx < -1 || dx > 1 || dz < -1 || dz > 1) {
+			return false;
+		}
+		int toX = sceneTileX + dx;
+		int toZ = sceneTileZ + dz;
+		if (!this.isInScene(sceneTileX, sceneTileZ) || !this.isInScene(toX, toZ)) {
+			return false;
+		}
+		jagex2.dash3d.CollisionMap[] maps = this.client.levelCollisionMap;
+		int level = this.client.currentLevel;
+		if (maps == null || level < 0 || level >= maps.length || maps[level] == null || maps[level].field1585 == null) {
+			return false;
+		}
+		int mask = dx == -1 ? 0x1280108 : dx == 1 ? 0x1280180 : dz == -1 ? 0x1280102 : 0x1280120;
+		return (maps[level].field1585[toX][toZ] & mask) == 0;
+	}
+
 	// ------------------------------------------------------------------ Fairy rings (level 15)
 
 	/*

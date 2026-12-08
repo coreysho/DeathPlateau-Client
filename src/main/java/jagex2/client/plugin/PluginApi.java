@@ -442,6 +442,11 @@ package jagex2.client.plugin;
  *     <li>{@code Plugin.getOpenTextInput}: what has been typed so far into the box a plugin opened
  *         with {@code openTextInput}, for a search that narrows as you type.</li>
  *     </ul></dd>
+ * <dt>29</dt><dd>The Mage Training Arena's maze solver: {@code ctx.canStep}, whether one step north,
+ *     south, east or west from a scene tile is walkable on your level - the client's own route
+ *     finder's test against its collision map, so walls, solid locs and blocked floors say no.
+ *     RuneLite's {@code WorldArea.canTravelInDirection} for a one-tile area.
+ *     A plugin needing 28 or less runs here too.</dd>
  * </dl>
  */
 public final class PluginApi {
@@ -450,7 +455,7 @@ public final class PluginApi {
 	 * The highest API level this client provides. Compared against
 	 * {@link PluginDescriptor#apiLevel()} before a plugin is constructed.
 	 */
-	public static final int LEVEL = 28;
+	public static final int LEVEL = 29;
 
 	private PluginApi() {
 	}

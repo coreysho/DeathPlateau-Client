@@ -180,6 +180,7 @@ jobs:
           - pluginsb
           - pluginsc
           - aggrospecquest
+          - mta
     steps:
     - uses: actions/checkout@v7
       with:

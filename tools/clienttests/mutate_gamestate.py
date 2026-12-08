@@ -133,8 +133,8 @@ MUTS = [
 
     # ---- THE LEVEL. A level that does not move is a jar built for this client running on the
     # last one and throwing NoSuchMethodError mid-frame.
-    (API, 'the level left where it was, so a plugin built for 28 is refused here',
-     '\tpublic static final int LEVEL = 28;',
+    (API, 'the level left where it was, so a plugin built for 29 is refused here',
+     '\tpublic static final int LEVEL = 29;',
      '\tpublic static final int LEVEL = 10;'),
 ]
 

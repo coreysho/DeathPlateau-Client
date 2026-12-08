@@ -297,6 +297,7 @@ public class MyToolPlugin extends Plugin {
 | 26 | Batch B - Virtual levels, XP globes, Prayer, Rune pouch and Inventory viewer: `Plugin.skillTabValue` with `SKILL_TAB_LEVEL`, `SKILL_TAB_MAX_LEVEL` and `SKILL_TAB_TOTAL` (a say in a skill's level, its top level and the total as the skills tab shows them - RuneLite's skillTab script callbacks; only the interface on the skills tab is asked, so nothing gated on a level sees anything but the real one); `OverlayGraphics.fillCircle`, `arc` (Java2D's angles, stroked) and `spriteScaled`, and `Sprite.trimmed` (an XP globe, an 11-pixel rune); `ctx.setStatusOrbText` and `ctx.setStatusOrbMarker` (words in place of an orb's number, and the prayer flick line across its ball, drawn by the client with the orbs), `ctx.getHoveredStatusOrb` and `ctx.getMinimapMouseX/Y` (a tooltip on an orb from the minimap layer); and `ctx.getHealthBarPoint` (where the client draws an actor's health bar). |
 | 27 | Inventory grid, Interact highlight, Metronome and Screen markers: `ctx.getDraggedItem` and `ctx.getSidebarInvCellBounds` (the item being dragged, once the client calls it a drag, and where a side-panel grid's cell is); `ctx.drawOutline` (an npc, player, object or floor item ringed round its silhouette as drawn, with width and feather), `ctx.getHoveredMenuIndex`, `ctx.hasDestination`, `MenuOptionClicked.Target.GROUND` and `Target.index`; `ctx.playSound(id, volume)` (a sound at its own volume, now, with the game's sound effects on or off); `Overlay.LAYER_TOP` with `Overlay.active` (one layer over the whole game in window coordinates, never cached), `Plugin.setMouseCapture` with `MouseCapture`, `ctx.requestFrameRedraw`, and `OverlayGraphics.sprite` with an alpha. |
 | 28 | Npc aggression timer, Special attack counter, Smelting and Quest list: `ctx.getTeleportCount` / `isLastTeleportJump` (how often the server has placed your player, and whether the last was a jump), `ctx.getHitsplats` and `getClientCycle` (the splats over any npc or player by FACE_ENTITY number), `ctx.getSidebarChildren`, `getSidebarComponentPlace` and `getSidebarComponentColour` (a side panel layer's rows, where the interface puts each, and the colour the server drew one in), `Plugin.moveComponent` and `setScrollHeight` (a side panel component drawn and clicked somewhere else, as if_setposition would, and a scroll layer's height - both put back when the plugin stops; nothing is sent), `SidebarMenuOpening` / `SidebarMenuOptionClicked` (rows of your own at a point of the side panel, below the tab's own, so the left click only over empty panel), and `Plugin.getOpenTextInput` (what is typed so far into a box from `openTextInput`). |
+| 29 | The Mage Training Arena's maze solver: `ctx.canStep` (whether one step north, south, east or west from a scene tile is walkable on your level - the client's own route finder's test against its collision map, so walls, solid locs and blocked floors say no; RuneLite's `WorldArea.canTravelInDirection` for a one-tile area). A plugin needing 28 or less runs here too. |
 
 Note what did **not** move the level: Alt-drag arrived between 1 and 2 and a plugin calls nothing
 for it - overlays became movable underneath them. A level only goes up when there is something new
@@ -1205,6 +1206,38 @@ a click, the camera, the mouse moved over the game, a chat line sent - it logs y
 out of combat, and after thirty minutes even in combat. Typing without pressing Enter sends nothing
 and does not count. The client keeps the same clock from the packets it sends, so the warning comes
 when the server's time is really running out. Administrators are never idled out and never warned.
+### Mage Training Arena, in detail
+
+RuneLite's plugin of the same name, with its four settings (one per room, all on), ported to the
+arena this game actually has (the content's `area_mage_training_arena`), which is not Old School's.
+**No room here has an interface**: Old School draws the alchemy values, the bonus shape and the
+points on screen and RuneLite reads them off it; here the values are worked out on the server from
+its clock and never sent. So the plugin learns the two rotations from the game's own lines - a
+cupboard's "It is worth 15 coins to the arena right now", the coins an alchemy pays, the points an
+Enchant earns - and keeps time from there. One reading names the round; the first reading after a
+change says when it turns over, and from then on it is right to a few ticks until you log out.
+
+**Alchemists' Playground.** The cupboards never shuffle here (boots, kiteshield, med helm, emerald,
+longsword, then three empty), so every cupboard shows its item from the start; what moves is the
+value - 1, 5, 8, 15 and 30 coins dealt round the five items, one place a minute. Each cupboard's
+item carries its value under it and `(free)` on the one that costs no runes; the best cupboard is
+outlined (RuneLite points its hint arrow at it, which plugins here cannot set) and the best item is
+outlined in the pack. `Time until items swap` appears on the info box row once a swap has been seen.
+
+**Telekinetic Theatre.** RuneLite's solver: the fewest casts from where the statue is (or, while it
+slides, from where it will stop) to the exit, on the map's own walls (`ctx.canStep`, level 29). The
+statue's square is green when you stand on the side for the next cast, red when not and yellow while
+it moves, with where it will stop in orange; the place to stand for this cast is the same colour and
+the one after is cyan. The exit is outlined in white too - nothing on this map marks it.
+
+**Enchantment Chamber.** The shape worth two extra points (it changes every 24 seconds) on the info
+box row, its piles outlined and the shape outlined in the pack, learnt from what an Enchant cast
+earns. Dragonstones come out of the piles here, never onto the floor, so RuneLite's arrow to the
+nearest floor dragonstone has nothing to point at and is left out.
+
+**Creature Graveyard.** RuneLite's counter: the fruit the bones you hold will make (the piles always
+give bones worth 1, 2, 3 and 4). Red with none, orange, then green once the fruit will fill the
+pack - fruit that does not fit is lost here, which matters more than RuneLite's 16.
 
 ### Inventory grid, Interact highlight, Metronome and Screen markers, in detail
 
@@ -1528,6 +1561,7 @@ are small enough that a jar of their own would be more ceremony than code:
 | Special Attack Counter | no | RuneLite's: how many times your dragon warhammer special has hit the npc you are fighting, the damage from the Bandos godsword, bone dagger and Dorgeshuun crossbow specials, the defence the warhammer has drained, a threshold per weapon, and the number rising off you. |
 | Smelting | no | RuneLite's: a box with the bars smelted and cannonballs made this session, smithing actions an hour, and whether you are smelting. |
 | Quest List | no | RuneLite's: a filter on the quest tab (not started, in progress, completed, not completed or all), a search that narrows the list as you type, and the list closed up round what is left. Also an order that puts the quests you are on first. |
+| Mage Training Arena | no | RuneLite's, on this game's own arena: each cupboard's item and its value now in the Alchemists' Playground, the best one outlined there and in the pack, and the time until the values swap; the casts that get the Telekinetic Theatre's statue to its exit, where to stand for each and the exit itself; the bonus shape in the Enchantment Chamber; and how much fruit your bones will make in the Creature Graveyard. |
 
 The first five were client features and are on because turning them off would change what
 existing players see. The other six are additions and start off: an addition that turns itself
