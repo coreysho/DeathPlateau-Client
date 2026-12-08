@@ -319,7 +319,7 @@ public final class Icons {
 	 * client's furniture, and so the rail reads as one set of icons rather than as a row of
 	 * everybody's. Adding to the set is adding a case here.
 	 */
-	public static final String[] KNOWN = { "chart", "coins", "bag", "sprout", "skull", "scroll", "bell", "wrench", "download", "move", "refresh", "pin", "list", "trophy", "trend", "ring", "note", "marker" };
+	public static final String[] KNOWN = { "chart", "coins", "bag", "sprout", "skull", "scroll", "bell", "wrench", "download", "move", "refresh", "pin", "list", "trophy", "trend", "ring", "note", "marker", "calc" };
 
 	/**
 	 * Whether the set has an icon of this name, which is what stops two pages wearing the same
@@ -390,6 +390,9 @@ public final class Icons {
 		}
 		if ("marker".equals(name)) {
 			return marker(size, colour); // Screen markers (level 27)
+		}
+		if ("calc".equals(name)) {
+			return calc(size, colour); // Skill calculator (level 30)
 		}
 		return list(size, colour);
 	}
@@ -636,6 +639,32 @@ public final class Icons {
 	 * A sheet of paper with its corner turned down and lines written on it: the Notes page.
 	 * Distinct from scroll(), which is rolled at both ends, and from list(), which is bare lines.
 	 */
+	/** A pocket calculator - a display over a three-by-three keypad - as RuneLite marks its own. */
+	public static Icon calc(int size, Color colour) {
+		return new Vector(size, colour) {
+
+			void draw(Graphics2D g, int s) {
+				g.setStroke(new BasicStroke(Math.max(1.2f, s * 0.08f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+				double left = s * 0.22;
+				double top = s * 0.08;
+				double w = s * 0.56;
+				double h = s * 0.84;
+				g.draw(new java.awt.geom.RoundRectangle2D.Double(left, top, w, h, s * 0.12, s * 0.12));
+				// the display
+				g.fill(new java.awt.geom.Rectangle2D.Double(left + s * 0.10, top + s * 0.10, w - s * 0.20, s * 0.16));
+				// the keys
+				double key = s * 0.09;
+				for (int row = 0; row < 3; row++) {
+					for (int col = 0; col < 3; col++) {
+						double x = left + s * 0.10 + col * (w - s * 0.20 - key) / 2;
+						double y = top + s * 0.40 + row * s * 0.14;
+						g.fill(new java.awt.geom.Rectangle2D.Double(x, y, key, key));
+					}
+				}
+			}
+		};
+	}
+
 	public static Icon note(int size, Color colour) {
 		return new Vector(size, colour) {
 

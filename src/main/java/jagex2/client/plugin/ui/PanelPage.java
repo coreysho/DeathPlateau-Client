@@ -191,6 +191,7 @@ public final class PanelPage extends JPanel {
 		this.snapshot = snapshot;
 		this.applySearch();
 		this.applyTextArea(); // Notes (level 18)
+		this.applyFields(); // Skill calculator (level 30)
 		this.rebuild();
 	}
 
@@ -203,6 +204,9 @@ public final class PanelPage extends JPanel {
 			return;
 		}
 		this.builtFrom = from;
+		// Skill calculator (level 30): the boxes are kept across the rebuild, and so is the caret -
+		// taking a focused box out of the page hands the focus on, so it is asked back afterwards.
+		javax.swing.JTextField typing = this.focusedField();
 		this.rows.removeAll();
 
 		JPanel heading = new JPanel(new BorderLayout());
@@ -218,6 +222,10 @@ public final class PanelPage extends JPanel {
 			this.rows.add(this.buildTabs());
 		}
 
+		if (this.fieldBoxes.length > 0) {
+			this.rows.add(this.fieldsBox);
+		}
+
 		if (this.snapshot.rows.isEmpty() && !this.snapshot.textArea) { // Notes: the box says it, not this
 			this.rows.add(Sidebar.leftStrip(Sidebar.wrappedLabel(this.snapshot.emptyMessage,
 				Theme.TEXT_DIM, Theme.FONT_SMALL, Theme.WIDTH - 36), 10, 10, 10, 10));
@@ -228,6 +236,9 @@ public final class PanelPage extends JPanel {
 		}
 		this.rows.revalidate();
 		this.rows.repaint();
+		if (typing != null && typing.getParent() != null) {
+			typing.requestFocusInWindow();
+		}
 	}
 
 	private Component buildRow(final ConfigList.Row row) {
@@ -383,7 +394,8 @@ public final class PanelPage extends JPanel {
 		StringBuilder out = new StringBuilder(256);
 		out.append(snapshot.entry.key).append('/').append(snapshot.title).append('\t')
 			.append(snapshot.emptyMessage).append('\t').append(snapshot.selectedTab)
-			.append('\t').append(snapshot.textArea);
+			.append('\t').append(snapshot.textArea)
+			.append('\t').append(java.util.Arrays.toString(snapshot.fields)); // the boxes are kept, not rebuilt
 		for (int i = 0; i < snapshot.tabTips.length; i++) {
 			out.append("\ntab ").append(snapshot.tabTips[i]).append(' ').append(pixels(snapshot.tabs[i]));
 		}
@@ -870,5 +882,180 @@ public final class PanelPage extends JPanel {
 	/** Puts text in the box as if typed, for the previews and tests. */
 	void typeNotes(String text) {
 		this.notes.setText(text);
+	}
+
+	/*
+	 * Skill calculator (level 30): a block of labelled boxes under the tabs (ConfigList.fields) -
+	 * RuneLite's calculator input area, two to a line, label over box.
+	 *
+	 * BUILT ONCE PER PAGE AND KEPT, like the search box and the notes: the rows are thrown away
+	 * whenever the plugin's numbers move, and a box thrown away with them would lose what was being
+	 * typed. A box's text goes to the plugin on Enter and when the box loses focus, RuneLite's two
+	 * moments; the plugin's answer is written back only into a box nobody is typing in.
+	 */
+
+	private final JPanel fieldsBox = new JPanel(new java.awt.GridLayout(0, 2, 7, 7));
+	private javax.swing.JTextField[] fieldBoxes = new javax.swing.JTextField[0];
+
+	/** The page and labels the boxes were made for, and the text the plugin last gave each. */
+	private String fieldsPage;
+	private String[] pluginFieldTexts = new String[0];
+
+	/** Typed in since the text was last handed over, so the plugin's text must not overwrite it. */
+	private boolean[] fieldDirty = new boolean[0];
+
+	/** Set while a box is filled from the plugin, so that is not taken for typing. */
+	private boolean fieldFilling;
+
+	/** The box with the caret in it, or null. */
+	private javax.swing.JTextField focusedField() {
+		for (int i = 0; i < this.fieldBoxes.length; i++) {
+			if (this.fieldBoxes[i].isFocusOwner()) {
+				return this.fieldBoxes[i];
+			}
+		}
+		return null;
+	}
+
+	/** Makes the boxes for a page that has them, and fills each the plugin has changed. */
+	private void applyFields() {
+		PluginManager.PanelSnapshot shown = this.snapshot;
+		String[] labels = shown == null ? new String[0] : shown.fields;
+		String page = labels.length == 0 ? null
+			: shown.entry.key + "/" + shown.title + "/" + java.util.Arrays.toString(labels);
+		if (page == null ? this.fieldsPage != null : !page.equals(this.fieldsPage)) {
+			this.fieldsPage = page;
+			this.buildFields(labels);
+		}
+		for (int i = 0; i < this.fieldBoxes.length; i++) {
+			javax.swing.JTextField box = this.fieldBoxes[i];
+			String text = shown.fieldTexts[i];
+			box.setToolTipText(shown.fieldTips[i]);
+			if (text.equals(this.pluginFieldTexts[i])) {
+				continue;
+			}
+			this.pluginFieldTexts[i] = text;
+			// Never over typing: a box the player has changed and not yet handed over keeps what
+			// they typed. One just handed over takes the answer, focused or not - "1234" comes
+			// back as "1,234" the way RuneLite's does.
+			if (!this.fieldDirty[i] && !box.getText().equals(text)) {
+				this.fieldFilling = true;
+				try {
+					box.setText(text);
+				} finally {
+					this.fieldFilling = false;
+				}
+			}
+		}
+	}
+
+	private void buildFields(String[] labels) {
+		this.fieldsBox.removeAll();
+		this.fieldsBox.setBackground(Theme.BACKGROUND);
+		this.fieldsBox.setAlignmentX(LEFT_ALIGNMENT);
+		this.fieldsBox.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+		this.fieldBoxes = new javax.swing.JTextField[labels.length];
+		this.pluginFieldTexts = new String[labels.length];
+		this.fieldDirty = new boolean[labels.length];
+		for (int i = 0; i < labels.length; i++) {
+			final int which = i;
+			final javax.swing.JTextField box = new javax.swing.JTextField();
+			box.setBackground(Theme.ROW);
+			box.setForeground(Theme.TEXT);
+			box.setCaretColor(Theme.TEXT);
+			box.setFont(Theme.FONT);
+			box.setBorder(BorderFactory.createEmptyBorder(5, 7, 5, 7));
+			box.addActionListener(new ActionListener() {
+
+				public void actionPerformed(ActionEvent event) {
+					PanelPage.this.typeField(which, box.getText());
+				}
+			});
+			box.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+
+				public void insertUpdate(javax.swing.event.DocumentEvent event) {
+					this.typed();
+				}
+
+				public void removeUpdate(javax.swing.event.DocumentEvent event) {
+					this.typed();
+				}
+
+				public void changedUpdate(javax.swing.event.DocumentEvent event) {
+				}
+
+				private void typed() {
+					if (!PanelPage.this.fieldFilling) {
+						PanelPage.this.fieldDirty[which] = true;
+					}
+				}
+			});
+			box.addFocusListener(new java.awt.event.FocusAdapter() {
+
+				public void focusLost(java.awt.event.FocusEvent event) {
+					// A rebuild takes the box out of the page for a moment, which is a focus loss
+					// too; only a box the player actually changed has anything to say.
+					if (PanelPage.this.fieldDirty[which]) {
+						PanelPage.this.typeField(which, box.getText());
+					}
+				}
+			});
+			JPanel cell = new JPanel(new BorderLayout(0, 4));
+			cell.setOpaque(false);
+			cell.add(Sidebar.label(labels[i], Theme.TEXT, Theme.FONT_SMALL), BorderLayout.NORTH);
+			cell.add(box, BorderLayout.CENTER);
+			this.fieldsBox.add(cell);
+			this.fieldBoxes[i] = box;
+		}
+		this.fieldsBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, this.fieldsBox.getPreferredSize().height));
+		this.builtFrom = null; // the page's shape changed: build the rows around the new boxes
+	}
+
+	/** A box's text to the plugin, on the game thread. */
+	private void typeField(final int index, final String text) {
+		final PluginManager.PanelSnapshot acting = this.snapshot;
+		if (acting == null) {
+			return;
+		}
+		final String page = acting.entry.key + "/" + acting.title;
+		if (index < this.fieldDirty.length) {
+			// Handed over: the plugin's answer goes in even if it is the text it had before, so
+			// "abc" typed over a level comes back as the level.
+			this.fieldDirty[index] = false;
+			this.pluginFieldTexts[index] = null;
+		}
+		this.manager.invokeOnClientThread(new Runnable() {
+
+			public void run() {
+				try {
+					acting.field(index, text);
+				} catch (Throwable error) {
+					jagex2.client.DevLog.log("PLUGIN", "a panel's input box threw", error);
+					return;
+				}
+				// Read again at once rather than on the next 600ms tick: RuneLite answers a typed
+				// level with its experience, and the rows with their counts, as Enter is pressed.
+				java.util.List<PluginManager.PanelSnapshot> all = PanelPage.this.manager.snapshotPanels();
+				for (int i = 0; i < all.size(); i++) {
+					final PluginManager.PanelSnapshot fresh = all.get(i);
+					if (page.equals(fresh.entry.key + "/" + fresh.title)) {
+						javax.swing.SwingUtilities.invokeLater(new Runnable() {
+
+							public void run() {
+								PluginManager.PanelSnapshot now = PanelPage.this.snapshot;
+								if (now != null && page.equals(now.entry.key + "/" + now.title)) {
+									PanelPage.this.show(fresh);
+								}
+							}
+						});
+					}
+				}
+			}
+		});
+	}
+
+	/** The boxes, for the previews and tests. */
+	javax.swing.JTextField[] fieldBoxes() {
+		return this.fieldBoxes;
 	}
 }

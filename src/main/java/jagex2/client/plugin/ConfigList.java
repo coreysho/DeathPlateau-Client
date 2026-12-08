@@ -415,4 +415,35 @@ public abstract class ConfigList {
 	/** The box's text after the player changed it. ON THE GAME THREAD. */
 	public void onTextArea(String text) {
 	}
+
+	/*
+	 * Skill calculator (level 30): a block of labelled boxes under the tabs - RuneLite's Current
+	 * Level, Current Experience, Target Level and Target Experience - for a page whose rows are
+	 * worked out from numbers the player types.
+	 *
+	 * BUILT ONCE AND KEPT, like the search box: the rows are rebuilt whenever the plugin's numbers
+	 * move, and a box rebuilt with them would lose what was being typed. A box hands its text over
+	 * when Enter is pressed in it or it loses focus - RuneLite's own two moments - and the plugin's
+	 * text is written back into a box only while nobody is typing in it, so the plugin can tidy
+	 * "1234" into "1,234" or answer a level with its experience.
+	 */
+
+	/** The boxes' labels, two to a line, or null for a page with none. */
+	public String[] fields() {
+		return null;
+	}
+
+	/** What box {@code index} should hold. Read on the game thread with the rows. */
+	public String fieldText(int index) {
+		return "";
+	}
+
+	/** A box's tooltip, or null - RuneLite puts the experience still needed on Target Experience. */
+	public String fieldTip(int index) {
+		return null;
+	}
+
+	/** Enter pressed in box {@code index}, or it lost focus with {@code text} in it. ON THE GAME THREAD. */
+	public void onField(int index, String text) {
+	}
 }
