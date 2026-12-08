@@ -486,18 +486,21 @@ public class SettingsSyncTest {
 		be("laptop", LAPTOP);
 		// ...and the laptop, closing, has a change of its own.
 		edit(laptopPlugins, "xptracker.colour", "cccccc", System.currentTimeMillis());
+		// ...and has cleared Menu Swapper's swaps, a deletion for the way out to send.
+		check(new File(cache("laptop"), "qol_swaps.dat").delete(), "the laptop clears its swaps before closing");
 		String before = SettingsSync.read(laptopPlugins);
 		check(SettingsSync.sync(SettingsSync.direct(), SettingsSync.Mode.EXIT, 3000) == SettingsSync.SYNCED, "the sync on exit works");
 		check("cccccc".equals(get(LAPTOP).doc.get("default/plugins.dat#xptracker.colour").v), "the change made just before closing is up");
+		SettingsSync.Unit swaps = get(LAPTOP).doc.get("default/qol_swaps.dat");
+		check(swaps != null && swaps.v == null, "and so is clearing the swaps");
 		check(before.equals(SettingsSync.read(laptopPlugins)), "and the closing computer's files were not rewritten with the desktop's change");
-		sync();
-		check("0".equals(key(laptopPlugins, "groundmarkers.enabled")), "the desktop's change arrives at the laptop's next start instead");
-		// Nothing new is nothing sent: in particular not the profile the desktop deleted in section
-		// 7, again. Sent every time, each one would be a new version and push the real ones out of
-		// the five kept for undo.
+		// The next start has nothing new to send: in particular not the profile the desktop deleted
+		// in section 7, which the way out already sent. Sent every time, each one would be a new
+		// version and push the real ones out of the five kept for undo.
 		long revBefore = get(LAPTOP).rev;
 		int bodiesBefore = fake == null ? 0 : fake.bodies.size();
 		sync();
+		check("0".equals(key(laptopPlugins, "groundmarkers.enabled")), "the desktop's change arrives at the laptop's next start instead");
 		check(get(LAPTOP).rev == revBefore, "a sync with nothing new is not a new version");
 		check(fake == null || fake.bodies.get(bodiesBefore).length() == 0, "...and sends no changes at all, not even old deletions");
 
