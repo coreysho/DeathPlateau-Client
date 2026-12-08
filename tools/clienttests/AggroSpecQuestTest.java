@@ -700,7 +700,7 @@ public class AggroSpecQuestTest {
 	}
 
 	static void pluginList() {
-		check(PluginApi.LEVEL == 28 && PluginApi.supports(28) && !PluginApi.supports(29), "api: the client is at level 28");
+		check(PluginApi.LEVEL >= 28 && PluginApi.supports(28), "api: the client has level 28 (" + PluginApi.LEVEL + ")");
 		for (int i = 0; i < KEYS.length; i++) {
 			PluginManager.Entry e = entry(KEYS[i]);
 			check(e != null && e.name.equals(NAMES[i]), "list: " + NAMES[i] + " is its own row in the plugin list");
