@@ -62,6 +62,19 @@ public class AggroSpecQuestTest {
 		}
 	}
 
+	interface Section {
+		void run() throws Exception;
+	}
+
+	/** A section that throws fails by name, rather than ending the suite with nothing said. */
+	static void section(String name, Section section) {
+		try {
+			section.run();
+		} catch (Throwable error) {
+			check(false, name + " ran to the end (" + error + ")");
+		}
+	}
+
 	static void skip(String what) {
 		System.out.println("  SKIP  " + what);
 	}
@@ -78,31 +91,31 @@ public class AggroSpecQuestTest {
 			}
 		};
 		System.out.println("1. the aggression rule");
-		aggressionRule();
+		section("aggressionRule", () -> aggressionRule());
 		System.out.println();
 		System.out.println("2. the engine's rule, read");
-		engineRule();
+		section("engineRule", () -> engineRule());
 		System.out.println();
 		System.out.println("3. special attacks");
-		specRules();
+		section("specRules", () -> specRules());
 		System.out.println();
 		System.out.println("4. smelting");
-		smeltingRules();
+		section("smeltingRules", () -> smeltingRules());
 		System.out.println();
 		System.out.println("5. the quest list");
-		questRules();
+		section("questRules", () -> questRules());
 		System.out.println();
 		System.out.println("6. the content");
-		content();
+		section("content", () -> content());
 		System.out.println();
 		System.out.println("7. the plugins, in the client");
 		setUp();
-		pluginList();
-		api();
-		aggroPlugin();
-		specPlugin();
-		smeltingPlugin();
-		questPlugin();
+		section("pluginList", () -> pluginList());
+		section("api", () -> api());
+		section("aggroPlugin", () -> aggroPlugin());
+		section("specPlugin", () -> specPlugin());
+		section("smeltingPlugin", () -> smeltingPlugin());
+		section("questPlugin", () -> questPlugin());
 		System.out.println();
 		if (fails > 0) {
 			System.out.println(fails + " FAILED");
@@ -143,7 +156,7 @@ public class AggroSpecQuestTest {
 			"calibrate: the distance is past the furthest a remembered box can reach (54): " + AggressionArea.CALIBRATE_DISTANCE);
 		AggressionArea a = calibrated(3200, 3200);
 		check(a.calibrated() && a.states.size() == 1, "calibrate: one far jump and it knows");
-		AggressionArea.State s = a.states.get(0);
+		AggressionArea.State s = first(a.states);
 		check(s.x0 == 3200 && s.z0 == 3200 && s.known1 && s.x1 == 3200 && s.z1 == 3200 && s.ticks == 0,
 			"calibrate: both boxes on the landing tile, counter 0: " + s);
 
@@ -159,27 +172,27 @@ public class AggroSpecQuestTest {
 		a = calibrated(3200, 3200);
 		a.tick(3205, 3200, AggressionArea.WALK);
 		a.tick(3211, 3200, AggressionArea.WALK);
-		s = a.states.get(0);
+		s = first(a.states);
 		check(a.states.size() == 1 && s.ticks == 0 && s.x0 == 3211 && s.x1 == 3200,
 			"walk out: the counter resets, the new box is here and the old one is kept second: " + s);
 		a.tick(3195, 3200, AggressionArea.WALK);
-		s = a.states.get(0);
+		s = first(a.states);
 		check(s.ticks == 1 && s.x0 == 3211, "walk back: inside the old box is still inside - no reset: " + s);
 		a.tick(3180, 3200, AggressionArea.WALK);
-		s = a.states.get(0);
+		s = first(a.states);
 		check(s.ticks == 0 && s.x0 == 3180 && s.x1 == 3211, "walk out of both: the second box becomes the first: " + s);
 
 		a = calibrated(3200, 3200);
 		a.tick(3211, 3200, AggressionArea.WALK);
 		a.tick(3500, 3500, AggressionArea.JUMP);
-		s = a.states.get(0);
+		s = first(a.states);
 		check(s.x0 == 3500 && s.x1 == 3500 && s.ticks == 0, "jump out: both boxes move to the landing: " + s);
 		a.tick(3500, 3500, AggressionArea.WALK);
 		a.tick(3200, 3200, AggressionArea.JUMP);
-		s = a.states.get(0);
+		s = first(a.states);
 		check(s.ticks == 0 && s.x0 == 3200, "jump back: the old place is forgotten, so it resets: " + s);
 		a.tick(3201, 3200, AggressionArea.JUMP);
-		check(a.states.get(0).ticks == 1, "a jump inside the box is no reset (ladders up and down)");
+		check(first(a.states).ticks == 1, "a jump inside the box is no reset (ladders up and down)");
 
 		a = calibrated(3200, 3200);
 		a.tick(3201, 3200, AggressionArea.WALK);
@@ -199,7 +212,7 @@ public class AggroSpecQuestTest {
 		check(a.states.size() == 2 && a.fewestTicks() == 0 && a.mostTicks() == 6,
 			"ambiguous: a jump back to where it left is inside one answer's second box, not the other's: " + a.states);
 		a.tick(3600, 3600, AggressionArea.JUMP);
-		check(a.states.size() == 1 && a.states.get(0).ticks == 0, "ambiguous: a jump out of both settles it: " + a.states);
+		check(a.states.size() == 1 && first(a.states).ticks == 0, "ambiguous: a jump out of both settles it: " + a.states);
 		a.tick(3800, 3800, AggressionArea.AMBIGUOUS);
 		for (int i = 0; i < 3; i++) {
 			a.tick(3800, 3800, AggressionArea.WALK);
@@ -224,7 +237,7 @@ public class AggroSpecQuestTest {
 		u.tick(3200, 3200, AggressionArea.WALK);
 		u.tick(3400, 3200, AggressionArea.AMBIGUOUS);
 		u.tick(3800, 3200, AggressionArea.JUMP);
-		check(u.calibrated() && u.states.size() == 1 && u.states.get(0).known1,
+		check(u.calibrated() && u.states.size() == 1 && first(u.states).known1,
 			"unknown: far from the hint, a reset makes the second box known");
 
 		List<int[]> c = new ArrayList<int[]>();
@@ -250,7 +263,7 @@ public class AggroSpecQuestTest {
 		a.tick(3212, 3200, AggressionArea.WALK);
 		String saved = a.save();
 		AggressionArea b = new AggressionArea();
-		check(b.load(saved, 3212, 3200) && b.states.size() == 1 && b.states.get(0).same(a.states.get(0)),
+		check(b.load(saved, 3212, 3200) && b.states.size() == 1 && first(b.states).same(first(a.states)),
 			"save: read back on the same tile, it is the same state: " + saved);
 		check(!new AggressionArea().load(saved, 3213, 3200), "save: a save for another tile is not believed");
 		check(!new AggressionArea().load("1;3212;3200;3211,3200,1,3200,3200,1001", 3212, 3200),
@@ -354,6 +367,12 @@ public class AggroSpecQuestTest {
 			"cannonballs: the double mould's 8");
 		check(SmeltingPlugin.formed("The molten metal cools slowly to form some cannonballs.") == -1
 			&& SmeltingPlugin.formed("You remove the cannonballs from the mould.") == -1, "cannonballs: anything else is not a count");
+		StringBuilder same = new StringBuilder();
+		while (same.length() < SmeltingPlugin.FORM_PREFIX.length()) {
+			same.append('x');
+		}
+		check(SmeltingPlugin.formed(same + "4" + SmeltingPlugin.FORM_SUFFIX) == -1,
+			"cannonballs: another line ending the same way is not the mould's");
 		check(SmeltingPlugin.isSmelting(899, now, 0L) && SmeltingPlugin.isSmelting(827, now, 0L),
 			"smelting: the furnace and the pour");
 		check(SmeltingPlugin.isSmelting(-1, now, now - 6999) && !SmeltingPlugin.isSmelting(-1, now, now - 7000),
@@ -423,7 +442,8 @@ public class AggroSpecQuestTest {
 		place.clear();
 		hide.clear();
 		QuestListPlugin.layout(wide, QuestListPlugin.COMPLETE, "", false, place, hide);
-		check(yOf(place, 702) == 27 && yOf(place, 711) == 27 + 20 + 5 + 18,
+		int wideBottom = QuestListPlugin.layout(wide, QuestListPlugin.ALL, "", false, new ArrayList<int[]>(), new ArrayList<Integer>());
+		check(wideBottom == 190 && yOf(place, 702) == 27 && yOf(place, 711) == 27 + 20 + 5 + 18,
 			"layout: the spacing is measured from the rows, not written in: " + yOf(place, 711));
 	}
 
@@ -646,6 +666,20 @@ public class AggroSpecQuestTest {
 		return null;
 	}
 
+	static AggressionArea.State first(List<AggressionArea.State> states) {
+		return states.isEmpty() ? new AggressionArea.State(-1, -1, false, -1, -1, -1) : states.get(0);
+	}
+
+	static String txt(String label) {
+		InfoBox b = box("specialcounter", label);
+		return b == null ? "(no box)" : b.getText();
+	}
+
+	static String tip(String label) {
+		InfoBox b = box("specialcounter", label);
+		return b == null ? "(no box)" : b.getTooltip();
+	}
+
 	static void quietNotify() throws Exception {
 		Field f = PluginContext.class.getDeclaredField("lastNotify");
 		f.setAccessible(true);
@@ -802,12 +836,12 @@ public class AggroSpecQuestTest {
 		client.currentLevel = 0;
 		teleport(2800, 3200, true);
 		manager.onGameTick();
-		AggressionArea.State s = p.area.states.get(0);
+		AggressionArea.State s = first(p.area.states);
 		check(p.area.states.size() == 1 && s.ticks == 1 && s.x0 == 2800, "aggression: a ladder (another level, same tile) is no reset: " + s);
 		client.currentLevel = 1;
 		teleport(2800, 9600, true);
 		manager.onGameTick();
-		s = p.area.states.get(0);
+		s = first(p.area.states);
 		check(p.area.states.size() == 1 && s.ticks == 0 && s.x1 == 2800 && s.z1 == 9600,
 			"aggression: a level change far off is a jump - one answer, both boxes here: " + s);
 		for (int i = 0; i < 900; i++) {
@@ -855,7 +889,7 @@ public class AggroSpecQuestTest {
 		place(2811, 9600);
 		manager.onClientTick(tick++);
 		manager.onGameTick();
-		check(p.area.calibrated() && p.area.states.get(0).ticks == Integer.parseInt(saved.split(";")[3].split(",")[5]) + 1,
+		check(p.area.calibrated() && first(p.area.states).ticks == Integer.parseInt(saved.split(";")[3].split(",")[5]) + 1,
 			"aggression: logging out and in on the same tile picks up where it was");
 		client.ingame = false;
 		manager.onClientTick(tick++);
@@ -946,31 +980,36 @@ public class AggroSpecQuestTest {
 		check(p.drops.size() == 1 && p.drops.get(0)[1] == 1 && p.drops.get(0)[2] == 11380, "specs: a number rises off you");
 		spec(kq, 0, 0, 2);
 		b = box("specialcounter", "Spec");
-		check(b != null && b.getText().equals("1") && box("specialcounter", "Def").getText().equals("30%"),
+		check(b != null && b.getText().equals("1") && txt("Def").equals("30%"),
 			"specs: a missed special counts nothing and drains nothing");
 		check(p.drops.size() == 1, "specs: ...and no number rises for a miss, unless asked");
 		spec(kq, 1, 3, 1);
-		check(box("specialcounter", "Spec").getText().equals("1"), "specs: a splat a tick early is not the special's");
+		check(txt("Spec").equals("1"), "specs: a splat a tick early is not the special's");
 		spec(kq, 1, 3, 3);
-		check(box("specialcounter", "Spec").getText().equals("1"), "specs: nor one a tick late");
+		check(txt("Spec").equals("1"), "specs: nor one a tick late");
 		splat(kq, 1, 7);
 		gameTick();
 		spec(kq, 1, 0, 0);
-		check(box("specialcounter", "Spec").getText().equals("1"), "specs: a splat from before the special is not counted again");
+		check(txt("Spec").equals("1"), "specs: a splat from before the special is not counted again");
 		spec(kq, 2, 6, 2);
-		check(box("specialcounter", "Spec").getText().equals("1"), "specs: a poison splat is not the special");
+		check(txt("Spec").equals("1"), "specs: a poison splat is not the special");
 		spec(kq, 1, 15, 2);
-		check(box("specialcounter", "Spec").getText().equals("2") && box("specialcounter", "Spec").getTooltip().endsWith("2 times.")
-			&& box("specialcounter", "Def").getText().equals("51%"), "specs: two hits, 51% drained");
+		check(txt("Spec").equals("2") && tip("Spec").endsWith("2 times.")
+			&& txt("Def").equals("51%"), "specs: two hits, 51% drained");
 
 		set("specialcounter", "dragonWarhammerThreshold", "3");
-		set("specialcounter", "thresholdNotification", "true");
 		quietNotify();
 		clearChat();
 		spec(kq, 1, 15, 2);
 		b = box("specialcounter", "Spec");
-		check(b.getTextColour() == 0x00FF00 && chatSaid("Dragon warhammer special attack threshold reached!"),
-			"specs: the threshold turns it green and says so");
+		check(b != null && b.getTextColour() == 0x00FF00, "specs: reaching the threshold turns it green");
+		check(!chatSaid("Dragon warhammer special attack threshold reached!"), "specs: ...and says nothing unless asked");
+		set("specialcounter", "thresholdNotification", "true");
+		set("specialcounter", "dragonWarhammerThreshold", "4");
+		quietNotify();
+		clearChat();
+		spec(kq, 1, 15, 2);
+		check(chatSaid("Dragon warhammer special attack threshold reached!"), "specs: asked, it says so");
 
 		worn(8134);
 		spec(kq, 1, 20, 2);
@@ -985,18 +1024,19 @@ public class AggroSpecQuestTest {
 			"specs: the godsword's box adds up its damage");
 		worn(1305);
 		int count = boxes("specialcounter").size();
+		int dropped = p.drops.size();
 		spec(kq, 1, 20, 2);
-		check(boxes("specialcounter").size() == count && p.drops.size() == 5, "specs: another weapon's special is none of these");
+		check(boxes("specialcounter").size() == count && p.drops.size() == dropped, "specs: another weapon's special is none of these");
 		worn(11380);
 		Client.localPlayer.field1156 = PID + 32768 + 1;
 		spec(kq, 1, 20, 2);
-		check(box("specialcounter", "Spec").getText().equals("3"), "specs: a special on a player is not counted");
+		check(txt("Spec").equals("4"), "specs: a special on a player is not counted: " + txt("Spec"));
 
 		ClientNpc other = npc(8);
 		Client.localPlayer.field1156 = 8;
 		spec(other, 1, 9, 2);
 		b = box("specialcounter", "Spec");
-		check(b != null && b.getText().equals("1") && box("specialcounter", "Def").getText().equals("30%"),
+		check(b != null && b.getText().equals("1") && txt("Def").equals("30%"),
 			"specs: a new npc starts the count again");
 		manager.onNpcDespawned(1158, "Kalphite Queen", false, 0, 0, 8);
 		check(box("specialcounter", "Spec") != null, "specs: an npc walking off keeps the count");
