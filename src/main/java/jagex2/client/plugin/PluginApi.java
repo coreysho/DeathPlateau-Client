@@ -336,6 +336,32 @@ package jagex2.client.plugin;
  *         menu instead of doing its top row (RuneLite's {@code MenuShouldLeftClick}). Every row is
  *         still there; only the click that chooses without looking is gone.</li>
  *     </ul></dd>
+ * <dt>24</dt><dd>Bank tags - tag tabs down the Old School bank's left side, and a view of its grid.
+ *     Level 23 is the bank's quality-of-life round, which this one follows; a plugin that needs only
+ *     23 runs here too:
+ *     <ul>
+ *     <li>{@code Plugin.setBankTagTabs} with {@link BankTagTab}: buttons down the bank's left margin,
+ *         drawn by the client in the bank's own tab sprites in fixed and resizable mode, with a
+ *         new-tab button above them and arrows when there are more than fit; and
+ *         {@link jagex2.client.plugin.event.BankTagEvent}, which says what the player did to them -
+ *         a row chosen, an item dropped on a tab, a tab dropped on another, the tabs scrolled.</li>
+ *     <li>{@code Plugin.setBankView} with {@link BankView}: the bank grid showing one tag's items,
+ *         or a layout of them with gaps and faded missing items, instead of the tab the server sent.
+ *         A view moves nothing and sends nothing; every cell withdraws its own real slot. A layout's
+ *         drags come back as {@code BankTagEvent.LAYOUT_MOVED}, and a real tab clicked or the search
+ *         opened closes the view ({@code VIEW_CLOSED}).</li>
+ *     <li>{@code Plugin.bankSearchMatch}: a say in the bank search, item by item - how "tag:food"
+ *         works. Unlike 23's {@code matchesBankSearch} it can hide an item as well as show one; a
+ *         hide is final, and 23's widening is asked only about what is left.</li>
+ *     <li>{@code ItemMenuOpening.cell} and {@code ItemMenuOptionClicked.cell}: the bank grid's cell
+ *         a menu is on, since in a layout two cells can show one slot and a faded cell shows none
+ *         ({@code slot} -1).</li>
+ *     <li>{@code ctx.isOsrsBankOpen} and {@code ctx.getUnnotedObj}: whether the Old School bank is
+ *         on screen (23's {@code isBankOpen} with the switch on as well), and the item a note is a
+ *         note of.</li>
+ *     </ul>
+ *     Only while the Old School bank's switch (varp 2567) is on; with it off nothing is drawn and the
+ *     bank is the server's.</dd>
  * </dl>
  */
 public final class PluginApi {
@@ -344,7 +370,7 @@ public final class PluginApi {
 	 * The highest API level this client provides. Compared against
 	 * {@link PluginDescriptor#apiLevel()} before a plugin is constructed.
 	 */
-	public static final int LEVEL = 23;
+	public static final int LEVEL = 24;
 
 	private PluginApi() {
 	}

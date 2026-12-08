@@ -1893,8 +1893,12 @@ public final class PluginContext {
 			}
 		} else {
 			out = new int[map.length];
+			// once each: a Bank tags layout can show one slot in two cells, and a bank's value
+			// counted twice is wrong (every other map names a slot once, so this changes nothing there)
+			boolean[] seen = new boolean[com.invSlotObjId.length];
 			for (int cell = 0; cell < map.length; cell++) {
-				if (map[cell] >= 0 && map[cell] < com.invSlotObjId.length) {
+				if (map[cell] >= 0 && map[cell] < com.invSlotObjId.length && !seen[map[cell]]) {
+					seen[map[cell]] = true;
 					out[n++] = map[cell];
 				}
 			}
@@ -3294,5 +3298,35 @@ public final class PluginContext {
 			}
 		}
 		return null;
+	}
+
+	// ------------------------------------------------------------------ level 24: Bank tags
+
+	/**
+	 * Whether the Old School bank is open on screen: the bank window is the open main interface and
+	 * the server speaks the newer bank (varp 2567). What {@link Plugin#setBankTagTabs} and
+	 * {@link Plugin#setBankView} need to be true to show anything. The bank's items are
+	 * {@code getInvSlots(ItemSlot.BANK)}.
+	 */
+	public boolean isOsrsBankOpen() {
+		return this.client.bankTagsOpen();
+	}
+
+	/**
+	 * The item a noted obj is a note of, or the obj itself when it is not a note - RuneLite's
+	 * canonicalize, so a tag put on a noted item belongs to the item. A bank placeholder is already
+	 * the item's own obj (with a count of 0), so it needs nothing.
+	 */
+	public int getUnnotedObj(int objId) {
+		ObjType type = objType(objId);
+		if (type == null || type.field825 == -1 || type.field815 < 0) {
+			return objId;
+		}
+		return type.field815;
+	}
+
+	/** A plugin's bank view changed: rebuild the grid's map from what the running plugins want now. */
+	void bankViewChanged() {
+		this.client.applyBankSearch();
 	}
 }

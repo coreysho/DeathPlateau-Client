@@ -124,6 +124,155 @@ public class Component {
 	// have no room for nine tabs and the main block. Cells still map to REAL slots.
 	public int[] invTabCounts;
 
+	// Bank tags (plugin API level 24): a plugin's view of the bank grid, put here by
+	// Client.applyBankSearch and only while the OSRS bank's switch is on, so every other component and
+	// every bank without the switch builds its map exactly as before. A FILTER shows the items whose obj
+	// it accepts, in the All view's order (main tab first) and, with invViewRules, a rule between the
+	// items of different real tabs. A LAYOUT puts one obj in each cell, -1 for a gap, and a cell whose
+	// obj is not in the bank draws that obj faded (invCellGhost) instead of nothing. Either way a cell
+	// still maps to a REAL slot, so withdrawing from one sends the same packets the plain bank does.
+	// A text search wins over both; the client closes a view when the search box opens.
+	public java.util.function.IntPredicate invViewFilter;
+	public boolean invViewRules;
+	public int[] invViewLayout;
+
+	// cell -> an obj drawn faded where a layout names an item the bank does not hold, or -1. Null
+	// whenever no layout is shown, which is every component at every other moment.
+	public int[] invCellGhost;
+
+	// Bank tags: who else gets a say in a search. Asked once per occupied slot while a search is up;
+	// SEARCH_SHOW and SEARCH_HIDE decide, anything else leaves it to the name test below. Null asks
+	// nobody. Set by the client, from the running plugins, on every search it applies.
+	public SearchMatcher invSearchMatcher;
+
+	public interface SearchMatcher {
+
+		int match(int objId, String search);
+	}
+
+	public static final int SEARCH_HIDE = 0;
+	public static final int SEARCH_SHOW = 1;
+
+	// The last cell that shows anything - an item or a layout's faded one - or -1 for none. The scroll
+	// layer's re-fit is to this row; a layout also keeps a spare row under it to drag into.
+	public int lastShownCell() {
+		int last = -1;
+		if (this.invCellSlot != null) {
+			for (int i = 0; i < this.invCellSlot.length; i++) {
+				if (this.invCellSlot[i] >= 0) {
+					last = i;
+				}
+			}
+		}
+		if (this.invCellGhost != null) {
+			for (int i = last + 1; i < this.invCellGhost.length; i++) {
+				if (this.invCellGhost[i] >= 0) {
+					last = i;
+				}
+			}
+		}
+		return last;
+	}
+
+	// A filter's map: the slots whose obj it accepts, a block per real tab in the All view's order
+	// (main tab, then tabs 1..9) when the tab counts are known, and every slot in order when they are
+	// not. With invViewRules each block after the first starts a fresh row with a rule over it, and
+	// the blank cells padding the row before it aim drops at that block's last item shown.
+	private void rebuildFilterViewMap(int cells) {
+		int[] map = new int[cells];
+		boolean[] lines = new boolean[cells];
+		int[] target = new int[cells];
+		for (int i = 0; i < cells; i++) {
+			map[i] = -1;
+			target[i] = -1;
+		}
+		int slots = this.invSlotObjId.length;
+		int[][] blocks;
+		if (this.invTabCounts != null) {
+			int[] c = this.invTabCounts;
+			int[] begin = new int[c.length + 1];
+			for (int k = 0; k < c.length; k++) {
+				begin[k + 1] = Math.min(slots, begin[k] + Math.max(0, c[k]));
+			}
+			blocks = new int[c.length + 1][];
+			blocks[0] = new int[] { begin[c.length], slots };
+			for (int k = 0; k < c.length; k++) {
+				blocks[k + 1] = new int[] { begin[k], begin[k + 1] };
+			}
+		} else {
+			blocks = new int[][] { { 0, slots } };
+		}
+		int at = 0;
+		int lastShown = -1;
+		for (int b = 0; b < blocks.length && at < cells; b++) {
+			boolean opened = false;
+			for (int slot = blocks[b][0]; slot < blocks[b][1] && at < cells; slot++) {
+				int id = this.invSlotObjId[slot];
+				if (id <= 0 || !this.invViewFilter.test(id - 1)) {
+					continue;
+				}
+				if (!opened && lastShown >= 0 && this.invViewRules) {
+					while (at % this.width != 0 && at < cells) {
+						target[at++] = lastShown;
+					}
+					if (at < cells) {
+						lines[at] = true;
+					}
+				}
+				opened = true;
+				if (at < cells) {
+					map[at] = slot;
+					target[at] = slot;
+					at++;
+				}
+				lastShown = slot;
+			}
+		}
+		this.invCellSlot = map;
+		this.invCellBreak = lines;
+		this.invCellDrop = target;
+	}
+
+	// A layout's map: cell n shows the first slot holding the layout's nth obj, the same slot in every
+	// cell that names it (a duplicated item), and the obj faded where the bank holds none of it. A gap
+	// maps to nothing and is still a place to drop: the client tells the plugin, and sends nothing.
+	private void rebuildLayoutViewMap(int cells) {
+		int[] map = new int[cells];
+		int[] target = new int[cells];
+		int[] ghost = new int[cells];
+		java.util.HashMap<Integer, Integer> slotOf = new java.util.HashMap<Integer, Integer>();
+		for (int slot = this.invSlotObjId.length - 1; slot >= 0; slot--) {
+			if (this.invSlotObjId[slot] > 0) {
+				slotOf.put(this.invSlotObjId[slot] - 1, slot); // walked backwards, so the first slot wins
+			}
+		}
+		for (int i = 0; i < cells; i++) {
+			map[i] = -1;
+			target[i] = -1;
+			ghost[i] = -1;
+			int obj = i < this.invViewLayout.length ? this.invViewLayout[i] : -1;
+			if (obj < 0) {
+				continue;
+			}
+			Integer slot = slotOf.get(obj);
+			if (slot != null) {
+				map[i] = slot;
+				target[i] = slot;
+			} else {
+				ghost[i] = obj;
+			}
+		}
+		this.invCellSlot = map;
+		this.invCellBreak = new boolean[cells];
+		this.invCellDrop = target;
+		this.invCellGhost = ghost;
+	}
+
+	// Whether the bank grid is showing a plugin's view rather than what the server sent.
+	public boolean showsView() {
+		return this.invViewLayout != null || this.invViewFilter != null;
+	}
+
 	// Whether the window on show is the All view, judged from the window rather than from %banktab:
 	// a tab button writes %banktab on the client the moment it is clicked, a tick before the server
 	// sends that tab's window, and judging by the varp redrew the old window in the old order for
@@ -211,6 +360,7 @@ public class Component {
 			return;
 		}
 		int cells = this.width * this.height;
+		this.invCellGhost = null; // only a layout has faded cells, and it sets them below
 		if (this.invSearch != null && this.invSearch.length() > 0 && this.invSlotObjId != null) {
 			int[] map = new int[cells];
 			boolean[] rule = new boolean[cells];
@@ -226,9 +376,15 @@ public class Component {
 				if (id <= 0) {
 					continue;
 				}
+				// Bank tags: a plugin may decide first - "tag:food" shows only what is tagged food, and a
+				// plain search also finds an item by a tag - and the name decides whatever it leaves.
+				int says = this.invSearchMatcher == null ? -1 : this.invSearchMatcher.match(id - 1, this.invSearch);
+				if (says == SEARCH_HIDE) {
+					continue;
+				}
 				ObjType obj = ObjType.get(id - 1);
 				boolean named = obj != null && obj.field811 != null && obj.field811.toLowerCase().indexOf(this.invSearch) != -1;
-				if (!named && (totals == null || !this.invSearchMatch.matches(this.invSearch, id - 1, totals.get(id - 1)))) {
+				if (says != SEARCH_SHOW && !named && (totals == null || !this.invSearchMatch.matches(this.invSearch, id - 1, totals.get(id - 1)))) {
 					continue;
 				}
 				map[cell] = slot;
@@ -238,6 +394,14 @@ public class Component {
 			this.invCellSlot = map;
 			this.invCellBreak = rule;
 			this.invCellDrop = drop;
+			return;
+		}
+		if (this.invViewLayout != null && this.invSlotObjId != null) {
+			this.rebuildLayoutViewMap(cells);
+			return;
+		}
+		if (this.invViewFilter != null && this.invSlotObjId != null) {
+			this.rebuildFilterViewMap(cells);
 			return;
 		}
 		if (this.invAllView()) {

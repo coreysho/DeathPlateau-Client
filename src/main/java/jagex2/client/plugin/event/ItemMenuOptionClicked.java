@@ -23,7 +23,14 @@ public final class ItemMenuOptionClicked {
 	public final int quantity;
 	public final int where;
 
+	/** The bank grid's cell, as {@link ItemMenuOpening#cell} had it; -1 anywhere else. API level 24. */
+	public final int cell;
+
 	public ItemMenuOptionClicked(String option, String target, int componentId, int slot, int itemId, int quantity, int where) {
+		this(option, target, componentId, slot, itemId, quantity, where, -1);
+	}
+
+	public ItemMenuOptionClicked(String option, String target, int componentId, int slot, int itemId, int quantity, int where, int cell) {
 		this.option = option == null ? "" : option;
 		this.target = target == null ? "" : target;
 		this.componentId = componentId;
@@ -31,6 +38,7 @@ public final class ItemMenuOptionClicked {
 		this.itemId = itemId;
 		this.quantity = quantity;
 		this.where = where;
+		this.cell = cell;
 	}
 
 	/** The target with its colour tags taken out: "Group 1". */

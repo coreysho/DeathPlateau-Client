@@ -490,7 +490,9 @@ public class ResizableShots extends Client {
 			// the fixed viewport the whole player is sixty pixels tall.
 			|| mode.equals("weaponanim")
 			// and walkaway, because a bank only has scene around it in a window bigger than 512x334
-			|| mode.equals("walkaway");
+			|| mode.equals("walkaway")
+			// and Bank tags' taller bank, whose tag column grows with it
+			|| mode.equals("banktagsresizable");
 		// 383 is straight down and 128 is nearly level. The interface modes want the steep default,
 		// which keeps the scene out of the way; a boss wants to be looked AT, so the zulrah mode sits
 		// low enough to see the snake stand up out of the water and the clouds lie on the floor.
@@ -752,6 +754,10 @@ public class ResizableShots extends Client {
 			npcTag(prefix);
 			return;
 		}
+		if (mode.startsWith("banktags")) {
+			bankTags(prefix);
+			return;
+		}
 		if (mode.equals("worldmap")) {
 			worldmap(prefix);
 			return;
@@ -952,6 +958,271 @@ public class ResizableShots extends Client {
 	 * the same cows in again - with the same indices, the server's own npc numbers - and none of them
 	 * may come back marked.
 	 */
+	/**
+	 * Bank tags on the real bank: a stocked bank, tag tabs down its left side, one opened, a withdraw
+	 * from it, an item dragged onto a tab, a tab's menu and a layout with a faded item - fixed, or in a
+	 * resizable window with "banktagsresizable". Every gesture goes through the client's own mouse
+	 * listeners, and the withdraw and the drop are judged by what the server and the plugin did.
+	 */
+	static void bankTags(String prefix) throws Exception {
+		// Out of the tutorial for good, off its island and logged in again: the tutorial's own
+		// chatbox is up until then, and the bank takes no deposits under it.
+		command("::setvar tutorial 1000");
+		command("::tele 0,50,50,22,22");
+		waitFrames(40);
+		relog();
+		if (!enablePlugin("bank-tags")) {
+			say("FAIL there is no Bank tags plugin to turn on");
+			finish(1);
+		}
+		waitFrames(10);
+		Object plugin = pluginOf("bank-tags");
+		int fails = 0;
+
+		// A BANK WITH THINGS IN IT: the last run's emptied, then a pack of kit, food and tools put in.
+		// Given with the bank open: a throwaway account is still in the tutorial and has no inventory
+		// tab, so the bank's own inventory side is where the pack can be read and deposited from.
+		command("::wipebank confirm");
+		waitFrames(20);
+		openBank();
+		waitFrames(30);
+		depositPack(); // whatever leaving the tutorial handed out
+		command("::wipebank confirm"); // which closes the bank
+		waitFrames(20);
+		openBank();
+		waitFrames(30);
+		String[] stock = { "rune_scimitar", "rune_dagger", "rune_full_helm", "rune_platebody", "rune_platelegs",
+			"rune_kiteshield", "lobster", "swordfish", "shark", "cake", "bronze_pickaxe", "bronze_axe", "tinderbox",
+			"hammer", "knife", "chisel", "needle", "shears" };
+		for (String name : stock) {
+			// each waited for, and sent again if the world dropped it on a slow tick
+			final int before = packUsed();
+			for (int attempt = 0; attempt < 3 && packUsed() == before; attempt++) {
+				command("::give " + name);
+				try {
+					waitFor("the " + name, 4000, () -> packUsed() > before);
+				} catch (RuntimeException e) {
+					say("  no " + name + " yet (" + packUsed() + " in the pack)");
+				}
+			}
+		}
+		try {
+			waitFor("the pack", 10000, () -> packUsed() == stock.length);
+		} catch (RuntimeException e) {
+			say("  the pack holds " + packUsed() + ", not " + stock.length);
+			shot("banktags_nopack");
+			throw e;
+		}
+		depositPack();
+		Object grid = bankGrid();
+		int[] ids = (int[]) grid.getClass().getField("invSlotObjId").get(grid);
+		List<Integer> held = new ArrayList<Integer>();
+		for (int id : ids) {
+			if (id > 0 && !held.contains(Integer.valueOf(id - 1))) {
+				held.add(Integer.valueOf(id - 1));
+			}
+		}
+		int on = ((int[]) get("varps"))[2567];
+		say((on != 0 ? "ok   " : "FAIL ") + "the Old School bank is on (varp 2567 = " + on + "), and holds " + held.size() + " items");
+		if (on == 0 || held.size() < 16) {
+			finish(1);
+		}
+
+		// THE TABS, put in the plugin's model as a player's would be after a while of tagging.
+		Object data = pluginData(plugin);
+		String[] tabs = { "melee", "food", "skilling", "quest", "misc", "pvm" };
+		int[][] spans = { { 0, 6 }, { 6, 10 }, { 10, 14 }, { 14, 16 }, { 1, 3 }, { 3, 5 } };
+		for (int t = 0; t < tabs.length; t++) {
+			invoke(data, "addTab", tabs[t], held.get(spans[t][0]));
+			for (int i = spans[t][0]; i < spans[t][1]; i++) {
+				invoke(data, "addTag", held.get(i), tabs[t]);
+			}
+		}
+		invoke(plugin, "changed");
+		waitFrames(10);
+		shot(prefix + "_column");
+
+		// ---- OPEN ONE: a left click on the first tag tab.
+		int[] tab0 = rootPoint(17 + 20, 99 + 20);
+		click(tab0[0], tab0[1], false);
+		waitFrames(15);
+		boolean viewing = grid.getClass().getField("invViewFilter").get(grid) != null;
+		say((viewing && "melee".equals(dataField(data, "active")) ? "ok   " : "FAIL ") + "a click on the melee tab shows its items");
+		fails += viewing ? 0 : 1;
+		shot(prefix + "_open");
+
+		// ---- WITHDRAW FROM IT: the second cell is the melee tab's second item, wherever it really is.
+		int[] map = (int[]) grid.getClass().getField("invCellSlot").get(grid);
+		int realSlot = map[1];
+		int want = ids[realSlot] - 1;
+		int[] cell1 = cellPoint(grid, 1);
+		int invBefore = invUsed();
+		click(cell1[0], cell1[1], false);
+		waitFrames(40);
+		int[] pack = sideInv();
+		boolean got = invUsed() == invBefore + 1 && contains(pack, want);
+		say((got ? "ok   " : "FAIL ") + "Withdraw from the tag tab's second cell took obj " + want
+			+ " from real slot " + realSlot + " (" + invBefore + " -> " + invUsed() + " in the pack)");
+		fails += got ? 0 : 1;
+		depositPack();
+
+		// ---- DRAG AN ITEM ONTO A TAB: the melee tab's first item, onto "food".
+		map = (int[]) grid.getClass().getField("invCellSlot").get(grid);
+		ids = (int[]) grid.getClass().getField("invSlotObjId").get(grid);
+		int dragged = ids[map[0]] - 1;
+		int[] from = cellPoint(grid, 0);
+		int[] onto = rootPoint(17 + 20, 99 + 41 + 20);
+		drag(from, onto);
+		waitFrames(20);
+		boolean tagged = (Boolean) invoke(data, "hasTag", Integer.valueOf(dragged), "food");
+		say((tagged ? "ok   " : "FAIL ") + "an item dragged onto the food tab is tagged food");
+		fails += tagged ? 0 : 1;
+
+		// ---- A TAB'S MENU
+		click(tab0[0], tab0[1], true);
+		waitFrames(10);
+		String rows = String.valueOf(menu());
+		boolean menuOk = rows.indexOf("View tag tab") >= 0 && rows.indexOf("Enable layout") >= 0 && rows.indexOf("Export tag tab") >= 0;
+		say((menuOk ? "ok   " : "FAIL ") + "a tag tab's right-click: " + rows);
+		fails += menuOk ? 0 : 1;
+		shot(prefix + "_menu");
+		set("menuVisible", false); // not Escape, which closes the bank
+		waitFrames(5);
+
+		// ---- A LAYOUT, with a gap and an item the bank does not hold
+		int missing = 4151;
+		while (held.contains(Integer.valueOf(missing))) {
+			missing++;
+		}
+		invoke(data, "addTag", Integer.valueOf(missing), "food");
+		java.util.Map<String, int[]> layouts = (java.util.Map<String, int[]>) dataField(data, "layouts");
+		layouts.put("food", new int[] { held.get(6), -1, held.get(7), missing, -1, -1, -1, -1, held.get(8), -1, held.get(9) });
+		setDataField(data, "active", "food");
+		invoke(plugin, "changed");
+		waitFrames(15);
+		int[] ghost = (int[]) grid.getClass().getField("invCellGhost").get(grid);
+		boolean faded = ghost != null && ghost.length > 3 && ghost[3] == missing;
+		say((faded ? "ok   " : "FAIL ") + "the food tab's layout shows obj " + missing + ", which the bank does not hold, faded in its cell");
+		fails += faded ? 0 : 1;
+		shot(prefix + "_layout");
+
+		say(fails == 0 ? "ALL PASS" : fails + " FAILED");
+		finish(fails == 0 ? 0 : 1);
+	}
+
+	/**
+	 * A point of the open main interface's root, in window coordinates: the root is drawn at
+	 * mainInterfaceOrigin in the viewport, and the viewport is on screen at vpScreenX/Y (4,4 fixed,
+	 * 0,0 resizable - where vpY is a far-off sentinel, not a screen position).
+	 */
+	static int[] rootPoint(int x, int y) throws Exception {
+		int[] origin = (int[]) call("mainInterfaceOrigin");
+		return new int[] { origin[0] + ((Number) layoutField("vpScreenX")).intValue() + x,
+			origin[1] + ((Number) layoutField("vpScreenY")).intValue() + y };
+	}
+
+	/**
+	 * Everything in the pack into the bank, one left click (Deposit-1) on the bank's inventory side
+	 * at a time, each waited for - the way doubleActions banks an item.
+	 */
+	static void depositPack() throws Exception {
+		for (int left = packUsed(); left > 0; left = packUsed()) {
+			int[] at = invSlotAt();
+			hover(at[0], at[1]);
+			waitFrames(3);
+			List<String> rows = menu();
+			click(at[0], at[1], false);
+			final int was = left;
+			try {
+				waitFor("a deposit", 6000, () -> packUsed() < was);
+			} catch (RuntimeException e) {
+				say("  no deposit: a left click at " + at[0] + "," + at[1] + " under " + rows);
+				shot("banktags_nodeposit");
+				throw e;
+			}
+		}
+	}
+
+	/** The middle of a bank grid cell, in window coordinates, with the grid scrolled to its top. */
+	static int[] cellPoint(Object grid, int cell) throws Exception {
+		int mx = grid.getClass().getField("marginX").getInt(grid);
+		int my = grid.getClass().getField("marginY").getInt(grid);
+		int w = grid.getClass().getField("width").getInt(grid);
+		// com_92 at 58,78 and the grid 7 into it, in the bank root
+		return rootPoint(58 + 7 + (32 + mx) * (cell % w) + 16, 78 + (32 + my) * (cell / w) + 16);
+	}
+
+	static Object bankGrid() throws Exception {
+		Class<?> comp = Class.forName("jagex2.config.Component");
+		return comp.getMethod("get", int.class).invoke(null, Integer.valueOf(geti("bankGridCom")));
+	}
+
+	/** The pack beside the bank, obj ids (-1 empty). */
+	static int[] sideInv() throws Exception {
+		invSlotAt(0);
+		int[] ids = (int[]) invComponent.getClass().getField("invSlotObjId").get(invComponent);
+		int[] out = new int[ids.length];
+		for (int i = 0; i < ids.length; i++) {
+			out[i] = ids[i] - 1;
+		}
+		return out;
+	}
+
+	static boolean contains(int[] a, int v) {
+		for (int x : a) {
+			if (x == v) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** A press, a drag in steps the client sees frame by frame, and a release. */
+	static void drag(int[] from, int[] to) throws Exception {
+		hover(from[0], from[1]);
+		waitFrames(3);
+		app.mousePressed(new MouseEvent(app, MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(), 0, from[0], from[1], 1, false, MouseEvent.BUTTON1));
+		waitFrames(3);
+		for (int step = 1; step <= 12; step++) {
+			int x = from[0] + (to[0] - from[0]) * step / 12;
+			int y = from[1] + (to[1] - from[1]) * step / 12;
+			app.mouseDragged(new MouseEvent(app, MouseEvent.MOUSE_DRAGGED, System.currentTimeMillis(), MouseEvent.BUTTON1_DOWN_MASK, x, y, 0, false, MouseEvent.BUTTON1));
+			waitFrames(2);
+		}
+		waitFrames(5);
+		app.mouseReleased(new MouseEvent(app, MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), 0, to[0], to[1], 1, false, MouseEvent.BUTTON1));
+		waitFrames(5);
+	}
+
+	static Object pluginData(Object plugin) throws Exception {
+		Field f = plugin.getClass().getDeclaredField("data");
+		f.setAccessible(true);
+		return f.get(plugin);
+	}
+
+	static Object dataField(Object data, String name) throws Exception {
+		Field f = data.getClass().getDeclaredField(name);
+		f.setAccessible(true);
+		return f.get(data);
+	}
+
+	static void setDataField(Object data, String name, Object v) throws Exception {
+		Field f = data.getClass().getDeclaredField(name);
+		f.setAccessible(true);
+		f.set(data, v);
+	}
+
+	/** A package-private method of a plugin's, by name and number of arguments. */
+	static Object invoke(Object on, String name, Object... args) throws Exception {
+		for (Method m : on.getClass().getDeclaredMethods()) {
+			if (m.getName().equals(name) && m.getParameterTypes().length == args.length) {
+				m.setAccessible(true);
+				return m.invoke(on, args);
+			}
+		}
+		throw new RuntimeException("no method " + name + " on " + on.getClass().getSimpleName());
+	}
+
 	static void npcTag(String prefix) throws Exception {
 		command("::setvar tutorial 1000");
 		waitFrames(20);
@@ -3523,6 +3794,15 @@ public class ResizableShots extends Client {
 	}
 
 	/** The 28-slot inventory the bank's side panel shows. */
+	/** invUsed, for a waitFor: -1 while there is no pack to read. */
+	static int packUsed() {
+		try {
+			return invUsed();
+		} catch (Exception e) {
+			return -1;
+		}
+	}
+
 	static int invUsed() throws Exception {
 		Class<?> comp = Class.forName("jagex2.config.Component");
 		Method get = comp.getMethod("get", int.class);
