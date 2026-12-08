@@ -8,7 +8,7 @@ package jagex2.client.plugin.builtin;
  * regenerate instead. ItemStatsTest runs the generator again with --check when the content repo
  * is beside this one, so a food retuned there and not regenerated here is a failing test.
  *
- * 450 consumables (208 eaten, 242 drunk, 68 of them potions) and 2530 wearable objs, 1582 with a
+ * 450 consumables (208 eaten, 242 drunk, 68 of them potions) and 2530 wearable objs, 1584 with a
  * bonus.
  *
  * AN EFFECT is a list of steps, run in order against the player's levels, as
@@ -1967,8 +1967,8 @@ final class ItemStatTable {
 		"6737|12 -1 -1 0|0 0 0 0 0 0 0 0 0 0 4 0 0", // berzerker_ring
 		"6739|3 -1 -1 0|-2 38 32 0 0 0 1 0 0 0 42 0 0", // dragon_axe
 		"6741|3 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // macro_broken_dragon_hatchet
-		"6745|3 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // agrith_silverlight_dyed
-		"6746|3 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // darklight
+		"6745|3 -1 -1 0|9 14 -2 0 0 0 3 2 1 0 12 0 0", // agrith_silverlight_dyed
+		"6746|3 -1 -1 0|9 14 -2 0 0 0 3 2 1 0 12 0 0", // darklight
 		"6750|4 6 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // agrith_desert_shirt_dyed
 		"6752|7 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // agrith_desert_robe_dyed
 		"6760|3 5 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // makinghistory_guthix_polestaff
