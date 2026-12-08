@@ -177,7 +177,9 @@ public final class PluginManager {
 		"jagex2.client.plugin.builtin.SmeltingPlugin",
 		"jagex2.client.plugin.builtin.QuestListPlugin",
 		// Minigame round: RuneLite's Mage Training Arena, on this game's own arena.
-		"jagex2.client.plugin.builtin.MageTrainingArenaPlugin"
+		"jagex2.client.plugin.builtin.MageTrainingArenaPlugin",
+		// Skill calculator round: RuneLite's Skill Calculator, on the content's own actions.
+		"jagex2.client.plugin.builtin.SkillCalculatorPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */
@@ -1766,6 +1768,11 @@ public final class PluginManager {
 		public final boolean textArea;
 		public final String textAreaText;
 
+		/** Skill calculator (level 30): ConfigList.fields, each one's text and tooltip. Empty for none. */
+		public final String[] fields;
+		public final String[] fieldTexts;
+		public final String[] fieldTips;
+
 		private final ConfigList list;
 
 		PanelSnapshot(Entry entry, Plugin.Panel panel) {
@@ -1792,6 +1799,23 @@ public final class PluginManager {
 			this.textArea = panel.list.textArea();
 			String note = this.textArea ? panel.list.textAreaText() : null;
 			this.textAreaText = note == null ? "" : note;
+			String[] labels = panel.list.fields();
+			this.fields = labels == null ? new String[0] : labels.clone();
+			this.fieldTexts = new String[this.fields.length];
+			this.fieldTips = new String[this.fields.length];
+			for (int i = 0; i < this.fields.length; i++) {
+				if (this.fields[i] == null) {
+					this.fields[i] = "";
+				}
+				String typed = panel.list.fieldText(i);
+				this.fieldTexts[i] = typed == null ? "" : typed;
+				this.fieldTips[i] = panel.list.fieldTip(i);
+			}
+		}
+
+		/** Skill calculator (level 30): a box's text handed over. CALL ON THE GAME THREAD. */
+		public void field(int index, String text) {
+			this.list.onField(index, text == null ? "" : text);
 		}
 
 		/** Notes (level 18): the box's text after the player changed it. CALL ON THE GAME THREAD. */

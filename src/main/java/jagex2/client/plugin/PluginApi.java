@@ -447,6 +447,15 @@ package jagex2.client.plugin;
  *     finder's test against its collision map, so walls, solid locs and blocked floors say no.
  *     RuneLite's {@code WorldArea.canTravelInDirection} for a one-tile area.
  *     A plugin needing 28 or less runs here too.</dd>
+ * <dt>30</dt><dd>Skill calculator - a page that works its rows out from numbers the player types:
+ *     <ul>
+ *     <li>{@code ConfigList.fields}, {@code fieldText}, {@code fieldTip} and {@code onField}: a block
+ *         of labelled boxes under the page's tabs, two to a line - RuneLite's calculator input area.
+ *         Each hands its text to the plugin on Enter and when it loses focus, and takes the plugin's
+ *         answer back unless the player is part way through typing in it.</li>
+ *     <li>{@link Sprite#copy()}: an image the plugin keeps, which the cache can never draw over -
+ *         for a page of more item icons than the cache's hundred.</li>
+ *     </ul></dd>
  * </dl>
  */
 public final class PluginApi {
@@ -455,7 +464,7 @@ public final class PluginApi {
 	 * The highest API level this client provides. Compared against
 	 * {@link PluginDescriptor#apiLevel()} before a plugin is constructed.
 	 */
-	public static final int LEVEL = 29;
+	public static final int LEVEL = 30;
 
 	private PluginApi() {
 	}

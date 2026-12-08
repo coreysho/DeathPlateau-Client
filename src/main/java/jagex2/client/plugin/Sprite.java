@@ -100,4 +100,27 @@ public final class Sprite {
 		out.setRGB(0, 0, w, h, argb, 0, w);
 		return out;
 	}
+
+	/**
+	 * Skill calculator (level 30): this image as one of the plugin's own, that the cache can never
+	 * draw over.
+	 *
+	 * WHY A PLUGIN WOULD KEEP ONE. An item's icon is rendered from its model and kept in the cache's
+	 * round-robin of a hundred, so asking for the same icon every tick is free only while fewer
+	 * than a hundred are asked for. A page of three hundred items - Construction's furniture -
+	 * would push every one of them out and render it again each time the page is read. A copy
+	 * taken once is read for nothing after that.
+	 */
+	public Sprite copy() {
+		Pix32 out = new Pix32(this.image.wi, this.image.hi);
+		int[] from = this.image.pixels;
+		if (from != null) {
+			System.arraycopy(from, 0, out.pixels, 0, Math.min(from.length, out.pixels.length));
+		}
+		out.owi = this.image.owi;
+		out.ohi = this.image.ohi;
+		out.xof = this.image.xof;
+		out.yof = this.image.yof;
+		return new Sprite(out);
+	}
 }
