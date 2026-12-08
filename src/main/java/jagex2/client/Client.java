@@ -16273,7 +16273,7 @@ public class Client extends GameShell implements PixMap.Target {
 		}
 		for (int var3 = 0; var3 < arg0.scriptComparator.length; var3++) {
 			int var4 = this.executeClientScript(var3, arg0);
-			int var5 = arg0.scriptOperand[var3];
+			int var5 = this.shownMaxLevel(arg0, var3, arg0.scriptOperand[var3]); // Virtual levels (API 26)
 			if (arg0.scriptComparator[var3] == 2) {
 				if (var4 >= var5) {
 					return false;
@@ -16291,6 +16291,86 @@ public class Client extends GameShell implements PixMap.Target {
 			}
 		}
 		return true;
+	}
+
+	// ---- Virtual levels (API 26): the skills tab's numbers as a running plugin shows them.
+	//
+	// RuneLite's Virtual Levels plugin rewrites three values its skill tab scripts push - a skill's
+	// base level, the level a skill tops out at, and the total ("skillTabBaseLevel",
+	// "skillTabMaxLevel", "skillTabTotalLevel"). This tab is 377's, run by the client-script ops
+	// below, and the same three numbers are three of them: op 2 the base level, op 6 the experience
+	// the next level is at, op 9 the total, and the 99 in a skill's "lt,99" the top. So the plugin
+	// is asked at those four places and nowhere else, and only for a component of the interface on
+	// the skills tab - a quest journal or a level-up box reading op 2 still gets the real level.
+
+	/** Whether a component belongs to the interface the server put on the skills tab (tab 1). */
+	private boolean onSkillTab(Component com) {
+		int tab = this.tabInterfaceId[1];
+		if (tab < 0 || com == null) {
+			return false;
+		}
+		// 377 stores the interface's root as a component's layer, and the root's as itself.
+		int id = com.id;
+		int layer = com.layer;
+		for (int hops = 0; hops < 8 && id != tab && layer != id && layer >= 0; hops++) {
+			Component up = layer < Component.types.length ? Component.types[layer] : null;
+			id = layer;
+			layer = up == null ? layer : up.layer;
+		}
+		return id == tab || layer == tab;
+	}
+
+	private boolean skillTabHooked(Component com) {
+		return this.plugins != null && this.plugins.hasSkillTabHook() && this.onSkillTab(com);
+	}
+
+	private int shownBaseLevel(int skill, Component com) {
+		int base = this.skillBaseLevel[skill];
+		return this.skillTabHooked(com) ? this.plugins.skillTabValue(jagex2.client.plugin.Plugin.SKILL_TAB_LEVEL, skill, base) : base;
+	}
+
+	/** Op 6: the experience the level after the shown one starts at, past the table's 100 too. */
+	private int shownNextLevelExperience(int skill, Component com) {
+		int level = this.shownBaseLevel(skill, com);
+		return level <= levelExperience.length ? levelExperience[level - 1] : experienceForLevel(level + 1);
+	}
+
+	private int shownTotalLevel(int total, Component com) {
+		return this.skillTabHooked(com) ? this.plugins.skillTabValue(jagex2.client.plugin.Plugin.SKILL_TAB_TOTAL, -1, total) : total;
+	}
+
+	/**
+	 * A comparator's operand, which is the plugin's top level where it is the 99 of a script that is
+	 * a skill's base level and nothing else (the tab's "below 99: show the next level" test).
+	 */
+	private int shownMaxLevel(Component com, int script, int operand) {
+		if (operand != 99 || com.scripts == null || script >= com.scripts.length) {
+			return operand;
+		}
+		int[] ops = com.scripts[script];
+		if (ops == null || ops.length < 3 || ops[0] != 2 || ops[2] != 0 || !this.skillTabHooked(com)) {
+			return operand;
+		}
+		return this.plugins.skillTabValue(jagex2.client.plugin.Plugin.SKILL_TAB_MAX_LEVEL, ops[1], operand);
+	}
+
+	/**
+	 * The experience it takes to BE a level, for any level: the client's table up to 100, then the
+	 * same formula continued - sum floor(i + 300 * 2^(i/7)) for i below the level, quartered.
+	 */
+	public static int experienceForLevel(int level) {
+		if (level <= 1) {
+			return 0;
+		}
+		if (level - 2 < levelExperience.length && levelExperience[level - 2] > 0) {
+			return levelExperience[level - 2];
+		}
+		long points = 0;
+		for (int i = 1; i < level && i < 200; i++) {
+			points += (long) Math.floor(i + 300.0 * Math.pow(2.0, i / 7.0));
+		}
+		long xp = points / 4;
+		return xp > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) xp;
 	}
 
 	@ObfuscatedName("client.a(IILEWIXBTLV;)I")
@@ -16314,7 +16394,7 @@ public class Client extends GameShell implements PixMap.Target {
 						var9 = this.skillLevel[var4[var6++]];
 					}
 					if (var8 == 2) {
-						var9 = this.skillBaseLevel[var4[var6++]];
+						var9 = this.shownBaseLevel(var4[var6++], arg2); // Virtual levels (API 26)
 					}
 					if (var8 == 3) {
 						var9 = this.skillExperience[var4[var6++]];
@@ -16334,7 +16414,7 @@ public class Client extends GameShell implements PixMap.Target {
 						var9 = this.varps[var4[var6++]];
 					}
 					if (var8 == 6) {
-						var9 = levelExperience[this.skillBaseLevel[var4[var6++]] - 1];
+						var9 = this.shownNextLevelExperience(var4[var6++], arg2); // Virtual levels (API 26)
 					}
 					if (var8 == 7) {
 						var9 = this.varps[var4[var6++]] * 100 / 46875;
@@ -16348,6 +16428,7 @@ public class Client extends GameShell implements PixMap.Target {
 								var9 += this.skillBaseLevel[var14];
 							}
 						}
+						var9 = this.shownTotalLevel(var9, arg2); // Virtual levels (API 26)
 					}
 					if (var8 == 10) {
 						Component var15 = Component.get(var4[var6++]);

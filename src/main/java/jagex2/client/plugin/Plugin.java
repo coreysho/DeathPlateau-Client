@@ -780,4 +780,33 @@ public abstract class Plugin {
 	final String askReportButtonText() {
 		return this.reportButtonText();
 	}
+
+	// ---- Virtual levels (API 26): the skills tab's numbers.
+
+	/** {@link #skillTabValue}: a skill's level as the tab shows it - op 2, "stat_base_level". */
+	public static final int SKILL_TAB_LEVEL = 0;
+	/** {@link #skillTabValue}: the level a skill tops out at, the 99 in its "below 99" test. */
+	public static final int SKILL_TAB_MAX_LEVEL = 1;
+	/** {@link #skillTabValue}: the total level - op 9. {@code skill} is -1. */
+	public static final int SKILL_TAB_TOTAL = 2;
+
+	/**
+	 * A number the skills tab is about to show, and what to show instead - RuneLite's
+	 * "skillTabBaseLevel", "skillTabMaxLevel" and "skillTabTotalLevel" script callbacks. Return
+	 * {@code value} to leave it alone, which is the default.
+	 *
+	 * ONLY THE SKILLS TAB. The client asks while it runs the scripts of the interface the server put
+	 * on tab 1, and nowhere else: a quest journal, a level-up box or a skill guide reading a base level
+	 * still reads the real one, so nothing a player is gated by can disagree with the server. The
+	 * level asked about decides the "Next level at" line too, which the client works out past 99 by
+	 * the same formula as the table below it. Running plugins are asked in turn, each given the last
+	 * one's answer. On the game thread, while the tab is drawn; a number and nothing else.
+	 */
+	protected int skillTabValue(int what, int skill, int value) {
+		return value;
+	}
+
+	final int askSkillTabValue(int what, int skill, int value) {
+		return this.skillTabValue(what, skill, value);
+	}
 }

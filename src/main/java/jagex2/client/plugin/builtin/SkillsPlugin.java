@@ -19,7 +19,9 @@ import jagex2.client.plugin.event.GameTick;
  * becomes 104, the combat level appears in the corner of it. That needs drawing into the game's
  * own interfaces, which is not something PluginContext offers and not something it should offer
  * lightly. A sidebar page shows the same numbers without reaching into the interface at all, and
- * one page reads better than three plugins each contributing a line.
+ * one page reads better than three plugins each contributing a line. (Virtual levels has since
+ * come to the tab as a plugin of its own, VirtualLevelsPlugin, through Plugin.skillTabValue - a
+ * hook that answers the tab's own numbers rather than drawing over it. This page is unchanged.)
  *
  * THE LEVEL TABLE IS EXTENDED HERE, not in the client. ctx.getExperienceForLevel answers up to
  * level 100 and then clamps, because that is where the client's own table ends - 99 is as high as

@@ -354,6 +354,66 @@ public final class StatusOrbs {
 		}
 	}
 
+	// ------------------------------------------------------------------ Prayer (API 26)
+
+	/** Words in place of an orb's number (RuneLite's "Show time left"), or null for the number. */
+	private static final String[] textOverride = new String[COUNT];
+
+	/** The flick helper's line: where across the ball (0 to 1), how tall (0 to 1), and its colour; across < 0 for none. */
+	private static final double[] markerAcross = { -1, -1, -1, -1 };
+
+	private static final double[] markerTall = new double[COUNT];
+
+	private static final int[] markerColour = new int[COUNT];
+
+	/** What an orb says instead of its number, or null to put the number back. */
+	public static void setText(int orb, String text) {
+		if (orb >= 0 && orb < COUNT) {
+			textOverride[orb] = text;
+		}
+	}
+
+	public static String textOverride(int orb) {
+		return orb >= 0 && orb < COUNT ? textOverride[orb] : null;
+	}
+
+	/**
+	 * RuneLite's prayer flick helper on an orb's ball: a line one pixel wide, `across` of the way
+	 * from its left edge (0 to 1) and `tall` of its height (0 to 1), centred on the ball's middle
+	 * row, in the colour given. An `across` below 0 takes it away.
+	 */
+	public static void setMarker(int orb, double across, double tall, int colour) {
+		if (orb < 0 || orb >= COUNT) {
+			return;
+		}
+		markerAcross[orb] = across < 0 ? -1 : Math.min(1, across);
+		markerTall[orb] = Math.max(0, Math.min(1, tall));
+		markerColour[orb] = colour & 0xFFFFFF;
+	}
+
+	public static double markerAcross(int orb) {
+		return orb >= 0 && orb < COUNT ? markerAcross[orb] : -1;
+	}
+
+	/** The flick line into the layer: RuneLite's fillRect(innerX + xOffset, innerY + yOffset, 1, height). */
+	private static void marker(int[] layer, int orb) {
+		int h = (int) (markerTall[orb] * BALL);
+		if (h <= 0) {
+			return;
+		}
+		int x = ORB_X[orb] - LAYER_X + BALL_X + (int) (markerAcross[orb] * BALL);
+		if (x >= ORB_X[orb] - LAYER_X + BALL_X + BALL) {
+			x = ORB_X[orb] - LAYER_X + BALL_X + BALL - 1;
+		}
+		int y = ORB_Y[orb] - LAYER_Y + BALL_Y + BALL / 2 - h / 2;
+		for (int j = 0; j < h; j++) {
+			int ly = y + j;
+			if (x >= 0 && x < LAYER_W && ly >= 0 && ly < LAYER_H) {
+				layer[ly * LAYER_W + x] = 0xFF000000 | markerColour[orb];
+			}
+		}
+	}
+
 	// ------------------------------------------------------------------ drawing
 
 	/**
@@ -376,7 +436,8 @@ public final class StatusOrbs {
 			int s = Math.max(0, Math.min(FILL[orb].length - 1, state[orb]));
 			plot(layer, FRAME, ox, oy, 0, ORB_H);
 			if (font != null) {
-				number(layer, font, ox, oy, text(value[orb]), textColour(value[orb], max[orb]));
+				String words = textOverride[orb];
+				number(layer, font, ox, oy, words != null ? words : text(value[orb]), textColour(value[orb], max[orb]));
 			}
 			plot(layer, FILL[orb][s], ox + BALL_X, oy + BALL_Y, FILL_TRANS, BALL);
 			int poisoned = orb == HITPOINTS && s > 0 ? EMPTY_TRANS_POISONED : 0;
@@ -386,6 +447,9 @@ public final class StatusOrbs {
 		for (int orb = 0; orb < COUNT; orb++) {
 			if (arcPart[orb] > 0 && arcMask[orb] != null) {
 				arc(layer, orb, arcMask[orb], arcColour[orb]);
+			}
+			if (markerAcross[orb] >= 0) {
+				marker(layer, orb);
 			}
 		}
 		return true;

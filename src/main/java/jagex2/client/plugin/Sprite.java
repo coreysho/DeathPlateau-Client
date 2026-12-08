@@ -36,6 +36,43 @@ public final class Sprite {
 	}
 
 	/**
+	 * Rune pouch (API 26): the same picture cut down to its drawn pixels, or this sprite when it has
+	 * none to cut. An item's icon is a 32x32 canvas with the item somewhere in it, and shrinking the
+	 * whole canvas to RuneLite's 11-pixel rune leaves a rune of 7; cut first, the rune fills the 11.
+	 */
+	public Sprite trimmed() {
+		int w = this.image.wi;
+		int h = this.image.hi;
+		int[] px = this.image.pixels;
+		if (w <= 0 || h <= 0 || px == null) {
+			return this;
+		}
+		int left = w;
+		int top = h;
+		int right = -1;
+		int bottom = -1;
+		for (int y = 0; y < h; y++) {
+			for (int x = 0; x < w; x++) {
+				int at = y * w + x;
+				if (at < px.length && px[at] != 0) {
+					left = Math.min(left, x);
+					right = Math.max(right, x);
+					top = Math.min(top, y);
+					bottom = Math.max(bottom, y);
+				}
+			}
+		}
+		if (right < 0 || left == 0 && top == 0 && right == w - 1 && bottom == h - 1) {
+			return this;
+		}
+		Pix32 cut = new Pix32(right - left + 1, bottom - top + 1);
+		for (int y = top; y <= bottom; y++) {
+			System.arraycopy(px, y * w + left, cut.pixels, (y - top) * cut.wi, cut.wi);
+		}
+		return new Sprite(cut);
+	}
+
+	/**
 	 * The same image as something Swing can draw, for a sidebar page.
 	 *
 	 * WHY THIS IS HERE AND NOT IN THE UI. Pix32 holds its pixels with no alpha channel at all -
