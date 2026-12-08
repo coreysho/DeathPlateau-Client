@@ -169,7 +169,7 @@ public class ChatColorTest {
 			"trade requests are 800080, the game's 8388736");
 		check(draw.indexOf("this.chatColour(var7, 8270336)") >= 0 && PluginConfig.parseColour(p.opaqueDuelRequest) == 8270336,
 			"duel requests are 7E3200, the game's 8270336");
-		check(draw.indexOf("this.drawGameMessage(var5, var10, this.messageText[var7], this.chatColour(var7, 0))") >= 0
+		check(draw.indexOf("this.drawGameMessage(var5, 4 + ts, var10, this.messageText[var7], this.chatColour(var7, 0))") >= 0
 			&& PluginConfig.parseColour(p.opaqueGameMessage) == 0 && PluginConfig.parseColour(p.opaqueExamine) == 0,
 			"game messages and examines are black");
 		check(src.indexOf("return this.chatPartColour(line, jagex2.client.plugin.Plugin.CHAT_NAME, 0);") >= 0
