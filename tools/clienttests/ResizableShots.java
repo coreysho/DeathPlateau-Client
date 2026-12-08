@@ -3,7 +3,9 @@
 // the AWT event to the pixels on screen is the client's code. See run_resizableshots.py and, for the
 // "doll" mode (474's Equipment Stats window, weapon by weapon), run_dollshots.py, and the
 // "swaps" mode (the F10 left-click swaps panel with a list too long to fit), run_swapshots.py, and the
-// "npctag" mode (Npc indicators' Tag and Tag-All on a real npc), run_npctagshots.py.
+// "npctag" mode (Npc indicators' Tag and Tag-All on a real npc), run_npctagshots.py, and the "mta"
+// mode (the Mage Training Arena plugin in the Alchemists' Playground and a Telekinetic maze),
+// run_mtashots.py.
 //
 // The same class runs against an older client jar too (everything version-specific is reflection),
 // which is how the fixed screen is compared with the client from before resizable mode existed.
@@ -122,6 +124,12 @@ public class ResizableShots extends Client {
 	public void startThread(Runnable thread, int priority) {
 		if (thread == this && priority == 2 && Boolean.getBoolean("shots.noflames")) {
 			return;
+		}
+		// shots.normprio: the game thread at normal priority rather than the client's lowest. On a
+		// machine whose cores are all busy a lowest-priority thread is starved, and the title screen
+		// took over ten minutes to come up.
+		if (thread == this && Boolean.getBoolean("shots.normprio")) {
+			priority = Thread.NORM_PRIORITY;
 		}
 		super.startThread(thread, priority);
 	}
@@ -492,7 +500,9 @@ public class ResizableShots extends Client {
 			// and walkaway, because a bank only has scene around it in a window bigger than 512x334
 			|| mode.equals("walkaway")
 			// and Bank tags' taller bank, whose tag column grows with it
-			|| mode.equals("banktagsresizable");
+			|| mode.equals("banktagsresizable")
+			// and the arena: a cupboard row and a whole maze are more than 512x334 shows
+			|| mode.equals("mta");
 		// 383 is straight down and 128 is nearly level. The interface modes want the steep default,
 		// which keeps the scene out of the way; a boss wants to be looked AT, so the zulrah mode sits
 		// low enough to see the snake stand up out of the water and the clouds lie on the floor.
@@ -538,7 +548,10 @@ public class ResizableShots extends Client {
 			// Layout.CLASSIC is 1, Layout.MODERN 2
 			call("setDisplayMode", Integer.valueOf(modern ? 2 : 1));
 		}
-		waitFor("the title screen", 120000, () -> geti("titleScreenState") == 0 && frames > 20 && get("imageTitle4") != null);
+		// shots.titlewait (seconds): a first run against a new server fills an empty file store before
+		// the title screen, and on a busy machine that is longer than the two minutes allowed here
+		waitFor("the title screen", 1000L * Integer.getInteger("shots.titlewait", 120).intValue(),
+			() -> geti("titleScreenState") == 0 && frames > 20 && get("imageTitle4") != null);
 		waitFrames(10);
 		shot(prefix + "_title");
 		if (mode.equals("title")) {
@@ -754,6 +767,10 @@ public class ResizableShots extends Client {
 			npcTag(prefix);
 			return;
 		}
+		if (mode.equals("mta")) {
+			mta(prefix);
+			return;
+		}
 		if (mode.startsWith("banktags")) {
 			bankTags(prefix);
 			return;
@@ -943,6 +960,178 @@ public class ResizableShots extends Client {
 		say("done");
 		log.close();
 		System.exit(0);
+	}
+
+	// ------------------------------------------------------------------------------ mta
+
+	/**
+	 * THE MAGE TRAINING ARENA PLUGIN IN THE REAL ARENA. The arena sends the client nothing about its
+	 * rotations, so the plugin learns them from what the player sees: here the player searches a
+	 * cupboard in the Alchemists' Playground through the client's own right-click menu, again and
+	 * again, until the plugin has seen the values move round and pinned the clock - which is up to a
+	 * minute of searching, as it is for a player. Then he logs in again standing in a Telekinetic
+	 * maze, where the server puts the maze's statue back (mta_theatre_login), and the solver draws.
+	 */
+	static void mta(String prefix) throws Exception {
+		command("::setvar tutorial 1000");
+		command("::setstat magic 99");
+		command("::tele " + System.getProperty("shots.alch", "2,52,150,32,33"));
+		waitFrames(40);
+		relog();
+		if (!enablePlugin("mta")) {
+			say("FAIL there is no Mage Training Arena plugin to turn on");
+			finish(1);
+		}
+		waitFrames(10);
+		Object plugin = pluginOf("mta");
+		int fails = 0;
+		command("::clearinv inv");
+		waitFrames(20);
+
+		// ---- THE ALCHEMISTS' PLAYGROUND: one cupboard, searched until the clock is pinned. He stands
+		// on the square a search is made from (the boots' cupboard, forceapproach north), so a search
+		// costs no walk; each one is a reading.
+		Object clock = privateField(plugin, "alchClock");
+		int searches = 0;
+		long give = System.currentTimeMillis() + 420000L;
+		while (!mtaPinned(clock) && System.currentTimeMillis() < give && searches < 60) {
+			// each search puts its item in the pack; a full one is "You have no room" and no reading
+			if (searches > 0 && searches % 20 == 0) {
+				command("::clearinv inv");
+				waitFrames(10);
+			}
+			// the newest chat line, by identity: two searches in one round say the same words
+			final Object before = ((String[]) get("messageText"))[0];
+			if (!mtaSearch(plugin, 10783)) {
+				say("     (no Search on that cupboard from here)");
+				waitFrames(20);
+				searches++;
+				continue;
+			}
+			searches++;
+			try {
+				waitFor("the cupboard's line", 30000, () -> {
+					String line = ((String[]) get("messageText"))[0];
+					return line != before && line != null && line.startsWith("You find");
+				});
+			} catch (RuntimeException e) {
+				say("     (search " + searches + " said nothing)");
+			}
+			waitFrames(5);
+		}
+		boolean pinned = mtaPinned(clock);
+		say((pinned ? "ok   " : "FAIL ") + "the alchemy clock is pinned after " + searches + " searches");
+		fails += pinned ? 0 : 1;
+		// the last search's menu shut and the mouse off the scene, so the frame is the plugin's
+		clearOverlays();
+		hover(canvas.getWidth() - 20, canvas.getHeight() - 20);
+		waitFrames(20);
+		shot(prefix + "_alchemy");
+
+		// ---- A TELEKINETIC MAZE: logged in again on maze 1's south side, so the server puts the
+		// statue at the maze's start and the camera, centred on him, has the maze north of him.
+		command("::clearinv inv");
+		command("::tele " + System.getProperty("shots.maze", "0,52,151,15,10"));
+		waitFrames(40);
+		relog();
+		long until = System.currentTimeMillis() + 30000L;
+		while (System.currentTimeMillis() < until && ((Number) privateField(plugin, "statueX")).intValue() < 0) {
+			waitFrames(5);
+		}
+		int sx = ((Number) privateField(plugin, "statueX")).intValue();
+		int maze = ((Number) privateField(plugin, "mazeIndex")).intValue();
+		say((sx >= 0 && maze >= 0 ? "ok   " : "FAIL ") + "the plugin sees maze " + (maze + 1) + "'s statue (x " + sx + ")");
+		fails += sx >= 0 && maze >= 0 ? 0 : 1;
+		pinPitch = Integer.getInteger("shots.mazepitch", 383).intValue();
+		// out far enough for the whole maze: it lies south-west of the casting square, twelve tiles a side
+		System.setProperty("shots.zoom", String.valueOf(Integer.getInteger("shots.mazezoom", -600)));
+		hover(canvas.getWidth() - 20, canvas.getHeight() - 20);
+		waitFrames(30);
+		shot(prefix + "_telekinetic");
+
+		say(fails == 0 ? "ALL PASS" : fails + " FAILED");
+		finish(fails == 0 ? 0 : 1);
+	}
+
+	static Object privateField(Object o, String name) throws Exception {
+		for (Class<?> c = o.getClass(); c != null; c = c.getSuperclass()) {
+			try {
+				Field f = c.getDeclaredField(name);
+				f.setAccessible(true);
+				return f.get(o);
+			} catch (NoSuchFieldException ignored) {
+			}
+		}
+		throw new RuntimeException("no field " + name);
+	}
+
+	static boolean mtaPinned(Object clock) throws Exception {
+		Method m = clock.getClass().getDeclaredMethod("pinned");
+		m.setAccessible(true);
+		return ((Boolean) m.invoke(clock)).booleanValue();
+	}
+
+	/**
+	 * A right-click on this cupboard where the camera draws it, and its Search row chosen. Aimed with
+	 * the plugin's own context: the loc's tile from findLocs, projected a little above the floor.
+	 */
+	static int[] mtaHit;
+
+	static boolean mtaSearch(Object plugin, int locId) throws Exception {
+		Object ctx = privateField(plugin, "ctx");
+		List<?> locs = (List<?>) ctx.getClass().getMethod("findLocs", int[].class).invoke(ctx, new int[] { locId });
+		if (locs.isEmpty()) {
+			return false;
+		}
+		Object loc = locs.get(0);
+		int tx = loc.getClass().getField("sceneTileX").getInt(loc);
+		int tz = loc.getClass().getField("sceneTileZ").getInt(loc);
+		int px;
+		int py;
+		synchronized (LOCK) {
+			ctx.getClass().getMethod("projectTile", int.class, int.class, int.class)
+				.invoke(ctx, Integer.valueOf(tx), Integer.valueOf(tz), Integer.valueOf(80));
+			px = ((Number) ctx.getClass().getMethod("getProjectedX").invoke(ctx)).intValue();
+			py = ((Number) ctx.getClass().getMethod("getProjectedY").invoke(ctx)).intValue();
+		}
+		if (px < 0) {
+			return false;
+		}
+		int vx = ((Number) layoutField("vpScreenX")).intValue();
+		int vy = ((Number) layoutField("vpScreenY")).intValue();
+		// The loc's tile is its south-west corner and the cupboard stands on more than one, so the
+		// projected point can be the floor beside it: rings outward from it until a menu says Search.
+		List<int[]> nudges = new ArrayList<int[]>();
+		for (int r = 0; r <= 60; r += 12) {
+			for (int dy = -r; dy <= r; dy += 12) {
+				for (int dx = -r; dx <= r; dx += 12) {
+					if (Math.max(Math.abs(dx), Math.abs(dy)) == r) {
+						nudges.add(new int[] { dx, dy });
+					}
+				}
+			}
+		}
+		// where the last Search was found first: he does not move between searches
+		if (mtaHit != null) {
+			nudges.add(0, new int[] { mtaHit[0] - px, mtaHit[1] - py });
+		}
+		for (int[] d : nudges) {
+			clearOverlays();
+			click(vx + px + d[0], vy + py + d[1], true);
+			waitFrames(3);
+			Integer row = menuRowOf("Search");
+			if (row != null) {
+				mtaHit = new int[] { px + d[0], py + d[1] };
+				synchronized (LOCK) {
+					call("useMenuOption", row);
+				}
+				waitFrames(5);
+				return true;
+			}
+			key(KeyEvent.VK_ESCAPE, (char) 27);
+			waitFrames(2);
+		}
+		return false;
 	}
 
 	// ------------------------------------------------------------------------------ npctag
