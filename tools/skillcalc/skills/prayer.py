@@ -9,8 +9,8 @@ bones).
 THE ALTARS ARE OPTIONS, not rows, because each multiplies a bone's own bone_exp and nothing else:
 the Ectofuntus (ectofuntus.rs2, four times, for every bone that grinds into bonemeal), the
 Wilderness chaos altar (chaos_altar.rs2, ^chaos_altar_xp_num / ^chaos_altar_xp_den) and the house
-altar (poh_furn_ops.rs2, ^poh_altar_base plus ^poh_altar_step a tier above the first, plus
-^poh_altar_burner a lit burner). They are exclusive: a bone is offered at one of them.
+altar (poh_furn_ops.rs2, a percentage per altar tier in ~poh_furn_altar_bonus's switch, plus
+^poh_altar_burner a lit incense burner). They are exclusive: a bone is offered at one of them.
 """
 import os
 import re
@@ -106,16 +106,22 @@ def bonuses(ctx):
 
     # The house altar: the best tier any altar's [oplocu] offers at, unlit and with both burners.
     ctx.require(POH, '~prayer_xp(calc(oc_param($bone, bone_exp) * $pct / 100));', 'the altar pays a percentage')
-    ctx.require(POH, 'def_int $pct = calc(^poh_altar_base + calc(enum(int, int, poh_furn_tier, $item) - 1) * ^poh_altar_step);',
-                'the percentage rises with the altar tier')
+    body = ctx.section(POH, '[proc,poh_furn_altar_bonus]')
+    first = re.search(r'def_int \$pct = (\d+);\s*switch_int \(enum\(int, int, poh_furn_tier, \$item\)\) \{', body)
+    if not first:
+        fail('%s: ~poh_furn_altar_bonus no longer picks a percentage by altar tier' % POH)
+    pct = dict((int(t), int(p)) for t, p in re.findall(r'case (\d+) : \$pct = (\d+);', body))
+    pct[1] = int(first.group(1))
     ctx.require(POH, 'return(calc($pct + ~poh_furn_lit_in_room * ^poh_altar_burner));', 'each lit burner adds to it')
-    ctx.require(POH, 'the two burners', 'a chapel has two burners')
+    ctx.require(POH, 'the two incense burners', 'a chapel has two burners')
     items = [int(x) for x in re.findall(r'~poh_furn_offer\((\d+)\);', ctx.text(POH))]
     if not items:
         fail('%s offers bones at no altar' % POH)
     tiers = dict((int(k), int(v)) for k, v in ctx.enum('poh_furn_tier'))
     top = max(tiers[i] for i in items)
-    base = ctx.int_constant('poh_altar_base') + (top - 1) * ctx.int_constant('poh_altar_step')
+    if top not in pct:
+        fail('%s: no percentage for altar tier %d' % (POH, top))
+    base = pct[top]
     lit = base + 2 * ctx.int_constant('poh_altar_burner')
     out.append(Bonus('house', 'House altar', base, 100, 'altar', POH))
     out.append(Bonus('house_lit', 'House altar, 2 burners', lit, 100, 'altar', POH))

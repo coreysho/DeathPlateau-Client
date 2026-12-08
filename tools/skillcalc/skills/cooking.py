@@ -14,7 +14,7 @@ category gnome_cocktail, and a heating step on the way is a cooking_generic row 
 where all its xp is). None of it checks a Cooking level - our gnome cooking has no level gates.
 
 THE REST are literals in their scripts, each parsed and checked: churning, baked potato toppings,
-wine, sinew, wrapping oomlie, pizza toppings (pizza_topping_struct), ugthanki kebab, the brewery's
+wine, sinew, wrapping oomlie, the chocolate on a chocolate cake, pizza toppings (pizza_topping_struct), ugthanki kebab, the brewery's
 vats (the brewing dbtable - one batch per row), gutting leaping fish, and Rantz's spit after the quest.
 """
 import re
@@ -34,6 +34,7 @@ POTATOES = 'skill_cooking/scripts/cooking_inv/scripts/potatoes/potatoes.rs2'
 WINE = 'skill_cooking/scripts/cooking_inv/scripts/wine/wine.rs2'
 SINEW = 'skill_cooking/scripts/sinew.rs2'
 OOMLIE = 'skill_cooking/scripts/cooking_inv/scripts/oomlie_bird_meat/oomlie_bird_meat.rs2'
+CAKES = 'skill_cooking/scripts/cooking_inv/scripts/cakes/cakes.rs2'
 PIZZA = 'skill_cooking/scripts/cooking_inv/scripts/pizza/pizza.rs2'
 KEBAB = 'skill_cooking/scripts/cooking_inv/scripts/ugthanki_kebab/ugthanki_kebab.rs2'
 BREWING = 'skill_cooking/scripts/brewing/brewing.rs2'
@@ -41,7 +42,7 @@ GUTTING = 'skill_fishing/scripts/barbarian_gutting.rs2'
 CHOMPY = 'quests/quest_chompybird/scripts/raw_chompy.rs2'
 
 COVERS = [
-    COOKING, BATTAS, BOWLS, FOOD_FINISH, COCKTAIL_FINISH, CHURN, POTATOES, WINE, SINEW, OOMLIE, PIZZA,
+    COOKING, BATTAS, BOWLS, FOOD_FINISH, COCKTAIL_FINISH, CHURN, POTATOES, WINE, SINEW, OOMLIE, CAKES, PIZZA,
     KEBAB, BREWING, GUTTING, CHOMPY,
 ]
 
@@ -276,6 +277,15 @@ def _oomlie(ctx):
     return [_Row(ctx.obj_name(product), int(level.group(1)), int(xp.group(1)), product, OOMLIE)]
 
 
+def _chocolate_cake(ctx):
+    # The baked cake is a cooking_generic row; this is the chocolate added to it afterwards.
+    body = ctx.section(CAKES, '[label,make_chocolate_cake]')
+    level = _search(CAKES, r'if \(stat\(cooking\) < (\d+)\)', body, 'the level check')
+    xp = _search(CAKES, r'inv_add\(inv, chocolate_cake, 1\);.*?\s*stat_advance\(cooking, (\d+)\);', body, 'the xp')
+    return [_Row(ctx.obj_name('chocolate_cake'), int(level.group(1)), int(xp.group(1)), 'chocolate_cake',
+                 '%s [label,make_chocolate_cake]' % CAKES)]
+
+
 def _pizza(ctx):
     body = ctx.section(PIZZA, '[label,make_pizza_with_topping]')
     for snippet in ('def_struct $struct = oc_param($ingredient, pizza_topping_struct);',
@@ -357,7 +367,8 @@ def extract(ctx):
         qualifier = 'poor' if raw == 'tbwt_raw_karambwan' else ctx.obj_name(raw).lower()
         rows.append(_Row(ctx.obj_name(cooked), level, xp, cooked, '%s %s' % (src, row), qualifier))
     rows += _karambwan(ctx, generic) + gnome_food + cocktails
-    rows += _churn(ctx) + _potatoes(ctx) + _wine(ctx) + _sinew(ctx) + _oomlie(ctx) + _pizza(ctx)
+    rows += _churn(ctx) + _potatoes(ctx) + _wine(ctx) + _sinew(ctx) + _oomlie(ctx) + _chocolate_cake(ctx)
+    rows += _pizza(ctx)
     rows += _kebab(ctx) + _brewing(ctx) + _gutting(ctx) + _chompy(ctx)
 
     by_name = {}
