@@ -116,11 +116,41 @@ public abstract class Overlay {
 	public static final int LAYER_MINIMAP = 4;
 
 	/**
-	 * Which of the four the client draws this overlay at. There are four because the client has
-	 * four points in its frame where an overlay can go, and the difference is visible: one is
-	 * under the names and hitsplats, one over them, one is on the sidebar and one in the chatbox.
+	 * Over the WHOLE GAME (API 27, Screen markers): the viewport, the side panel and its tabs, the
+	 * chatbox and the minimap, in one set of coordinates - the game window's own. (0, 0) is the top
+	 * left of the 765x503 frame in fixed mode, and of the window in the resizable ones, and
+	 * {@link OverlayGraphics#width()} / {@link OverlayGraphics#height()} say how big that is.
+	 * RuneLite's ALWAYS_ON_TOP: a box drawn round an inventory slot or a prayer stays round it.
+	 *
+	 * Under an open right-click menu, which is the client's and is drawn last. Not dragged by
+	 * Alt-drag - that moves the viewport's own overlays, in the viewport's coordinates - and given
+	 * no clickable regions, for the same reason. {@link Plugin#setMouseCapture} reads the mouse in
+	 * these coordinates.
+	 *
+	 * NOT CACHED, whatever is under it. In fixed mode the side panel and the chatbox are drawn only
+	 * when they change, and this is laid over each of them as it is put on the screen and taken off
+	 * again afterwards, so the client's kept copy never holds a plugin's drawing. A change to what
+	 * is drawn here over one of those calls {@link PluginContext#requestFrameRedraw()}.
+	 */
+	public static final int LAYER_TOP = 5;
+
+	/**
+	 * Which of the layers the client draws this overlay at. There are several because the client
+	 * has several points in its frame where an overlay can go, and the difference is visible: one
+	 * is under the names and hitsplats, one over them, one is on the sidebar and one in the
+	 * chatbox.
 	 */
 	public int layer() {
 		return LAYER_SCREEN;
+	}
+
+	/**
+	 * Whether a {@link #LAYER_TOP} overlay has anything to draw this frame (API 27). False lets the
+	 * client skip the top layer's work altogether - in fixed mode that is a copy of every area as it
+	 * goes on the screen - so an overlay that is usually empty (Screen markers with no markers)
+	 * should say so. Not asked of the other layers.
+	 */
+	public boolean active() {
+		return true;
 	}
 }

@@ -165,7 +165,12 @@ public final class PluginManager {
 		"jagex2.client.plugin.builtin.XpGlobesPlugin",
 		"jagex2.client.plugin.builtin.PrayerPlugin",
 		"jagex2.client.plugin.builtin.RunePouchPlugin",
-		"jagex2.client.plugin.builtin.InventoryViewerPlugin"
+		"jagex2.client.plugin.builtin.InventoryViewerPlugin",
+		// Batch C round: RuneLite's Inventory Grid, Interact Highlight, Metronome and Screen Markers.
+		"jagex2.client.plugin.builtin.InventoryGridPlugin",
+		"jagex2.client.plugin.builtin.InteractHighlightPlugin",
+		"jagex2.client.plugin.builtin.MetronomePlugin",
+		"jagex2.client.plugin.builtin.ScreenMarkersPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */
@@ -1044,6 +1049,7 @@ public final class PluginManager {
 		entry.plugin.clearOverlays();
 		entry.plugin.clearInfoBoxes();
 		entry.plugin.clearComponentTexts(); // Friend list (API 25): its titles go back
+		entry.plugin.setMouseCapture(null); // Screen markers (API 27): the mouse goes back to the game
 		this.ctx.cancelTextInput(entry.plugin); // Friend Notes (API 18): its open question goes with it
 		this.rebuildOverlays();
 	}
@@ -1365,6 +1371,115 @@ public final class PluginManager {
 				this.regions.forget(overlay.owner);
 			}
 		}
+	}
+
+	// ------------------------------------------------------------------ the top layer (API 27)
+
+	/**
+	 * Whether any running plugin draws over the whole game (Overlay.LAYER_TOP). Asked by the client
+	 * before it goes to the trouble of laying that layer over an area it is putting on the screen.
+	 */
+	public boolean hasTopOverlays() {
+		if (this.idle()) {
+			return false;
+		}
+		for (int i = 0; i < this.overlays.size(); i++) {
+			Overlay overlay = this.overlays.get(i);
+			if (overlay.layer() == Overlay.LAYER_TOP && activeQuietly(overlay)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Draws the top layer into whatever raster is bound, which holds the part of the game window
+	 * whose top left is (originX, originY). The whole viewport raster in resizable mode, where the
+	 * panels have already been laid on it (origin 0, 0); in fixed mode each area as the client puts
+	 * it on the screen - the side panel's raster is the window from (553, 205), so an overlay's
+	 * window coordinates are shifted by that much and whatever falls outside the area is clipped.
+	 *
+	 * The overlay never knows: it draws in window coordinates and the graphics' offset, the same
+	 * one Alt-drag uses, moves it onto the area. No clickable regions - the mouse is not in these
+	 * coordinates for the regions' hit test, and MouseCapture is the top layer's input.
+	 */
+	private static boolean activeQuietly(Overlay overlay) {
+		try {
+			return overlay.active();
+		} catch (Throwable error) {
+			// Asked every frame: a throw counts as having something to draw, and render() says why.
+			return true;
+		}
+	}
+
+	public void renderTopLayer(int width, int height, int originX, int originY) {
+		if (this.idle()) {
+			return;
+		}
+		for (int i = 0; i < this.overlays.size(); i++) {
+			Overlay overlay = this.overlays.get(i);
+			if (overlay.layer() != Overlay.LAYER_TOP || !activeQuietly(overlay)) {
+				continue;
+			}
+			try {
+				this.graphics.reset(width, height, null, overlay.owner, -originX, -originY);
+				overlay.render(this.graphics);
+			} catch (Throwable error) {
+				Entry entry = this.entryOf(overlay.owner);
+				DevLog.log("PLUGIN", (entry == null ? "an overlay" : entry.name) + " threw while drawing", error);
+				if (entry != null && ++entry.renderErrors >= MAX_RENDER_ERRORS) {
+					this.disableFaulty(entry.plugin, "it kept throwing while drawing");
+					return;
+				}
+			}
+		}
+	}
+
+	/** Which button the capture saw pressed and is still waiting to see let go; 0 for none. */
+	private int captureHeld;
+	private int captureX;
+	private int captureY;
+
+	/**
+	 * One client cycle of the mouse, for a plugin holding it (Plugin.setMouseCapture). Returns true
+	 * when a plugin has it, in which case the client throws this cycle's press away. Called before
+	 * the game reads the mouse, so the press never walks or clicks anything.
+	 *
+	 * @param click the button pressed this cycle (1 left, 2 right, 0 none), as the client latched it
+	 * @param held the button held down now
+	 */
+	public boolean onMouseCapture(int x, int y, int click, int clickX, int clickY, int held) {
+		MouseCapture capture = null;
+		for (int i = 0; i < this.entries.size() && capture == null; i++) {
+			Entry entry = this.entries.get(i);
+			if (entry.enabled) {
+				capture = entry.plugin.getMouseCapture();
+			}
+		}
+		if (capture == null || this.idle()) {
+			this.captureHeld = 0;
+			return false;
+		}
+		try {
+			if (click == 1 || click == 2) {
+				this.captureHeld = click == 1 ? 1 : 0;
+				this.captureX = clickX;
+				this.captureY = clickY;
+				capture.pressed(clickX, clickY, click);
+			} else if (this.captureHeld == 1 && held == 1) {
+				if (x != this.captureX || y != this.captureY) {
+					this.captureX = x;
+					this.captureY = y;
+					capture.dragged(x, y);
+				}
+			} else if (this.captureHeld == 1 && held == 0) {
+				this.captureHeld = 0;
+				capture.released(x, y);
+			}
+		} catch (Throwable error) {
+			DevLog.log("PLUGIN", "a plugin threw while taking the mouse", error);
+		}
+		return true;
 	}
 
 	/**

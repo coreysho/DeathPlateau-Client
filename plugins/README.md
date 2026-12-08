@@ -295,6 +295,7 @@ public class MyToolPlugin extends Plugin {
 | 24 | Bank tags, after level 23's bank round: `Plugin.setBankTagTabs` with `BankTagTab` (buttons down the Old School bank's left margin, drawn by the client in the bank's own tab sprites, a new-tab button above them and arrows when there are more than fit) and `BankTagEvent` (a row chosen, an item dropped on a tab, a tab dropped on a tab, the tabs scrolled); `Plugin.setBankView` with `BankView` (the grid showing one tag's items, or a layout of them with gaps and faded missing items - a view moves nothing and sends nothing, every cell withdraws its own real slot; a layout's drags come back as `LAYOUT_MOVED`, and a real tab or the search closes it with `VIEW_CLOSED`); `Plugin.bankSearchMatch` (a say in the bank search, item by item); `ItemMenuOpening.cell` / `ItemMenuOptionClicked.cell` (the bank grid's cell); `ctx.isOsrsBankOpen` (level 23's `isBankOpen`, but only the Old School bank) and `ctx.getUnnotedObj`. Only while the Old School bank's switch is on. |
 | 25 | Batch A - Chat timestamps, Report button, Friend list, Examine and Logout timer: `Plugin.chatTimestamp` and `Plugin.chatTimestampColour` (words before a chat message's first line, given when it arrived, drawn by the client, which keeps each message's time and wraps the chatbox again when a stamp's width changes; `ctx.getChatMessageTime`, and a time on `ctx.restoreChatMessage` so Chat history's lines keep theirs); `Plugin.reportButtonText` (the Report button's words - it still opens the report screen); `Plugin.setComponentText` (other words on a text *label* such as a list's title, never on a button); `ctx.getWorld`, `ctx.getFriendCount` / `getIgnoreCount`, `ctx.getFriendListLimit` / `getIgnoreListLimit` (the server's 200 or 100, and 100) and `ctx.getFriendWorld`; and `ctx.getMillisSinceInput` (the clock the server's idle logout runs on) with `ctx.isAdministrator`. |
 | 26 | Batch B - Virtual levels, XP globes, Prayer, Rune pouch and Inventory viewer: `Plugin.skillTabValue` with `SKILL_TAB_LEVEL`, `SKILL_TAB_MAX_LEVEL` and `SKILL_TAB_TOTAL` (a say in a skill's level, its top level and the total as the skills tab shows them - RuneLite's skillTab script callbacks; only the interface on the skills tab is asked, so nothing gated on a level sees anything but the real one); `OverlayGraphics.fillCircle`, `arc` (Java2D's angles, stroked) and `spriteScaled`, and `Sprite.trimmed` (an XP globe, an 11-pixel rune); `ctx.setStatusOrbText` and `ctx.setStatusOrbMarker` (words in place of an orb's number, and the prayer flick line across its ball, drawn by the client with the orbs), `ctx.getHoveredStatusOrb` and `ctx.getMinimapMouseX/Y` (a tooltip on an orb from the minimap layer); and `ctx.getHealthBarPoint` (where the client draws an actor's health bar). |
+| 27 | Inventory grid, Interact highlight, Metronome and Screen markers: `ctx.getDraggedItem` and `ctx.getSidebarInvCellBounds` (the item being dragged, once the client calls it a drag, and where a side-panel grid's cell is); `ctx.drawOutline` (an npc, player, object or floor item ringed round its silhouette as drawn, with width and feather), `ctx.getHoveredMenuIndex`, `ctx.hasDestination`, `MenuOptionClicked.Target.GROUND` and `Target.index`; `ctx.playSound(id, volume)` (a sound at its own volume, now, with the game's sound effects on or off); `Overlay.LAYER_TOP` with `Overlay.active` (one layer over the whole game in window coordinates, never cached), `Plugin.setMouseCapture` with `MouseCapture`, `ctx.requestFrameRedraw`, and `OverlayGraphics.sprite` with an alpha. |
 
 Note what did **not** move the level: Alt-drag arrived between 1 and 2 and a plugin calls nothing
 for it - overlays became movable underneath them. A level only goes up when there is something new
@@ -1204,6 +1205,33 @@ out of combat, and after thirty minutes even in combat. Typing without pressing 
 and does not count. The client keeps the same clock from the packets it sends, so the warning comes
 when the server's time is really running out. Administrators are never idled out and never warned.
 
+### Inventory grid, Interact highlight, Metronome and Screen markers, in detail
+
+**Inventory grid** draws while an item is dragged round the bag or the bag beside the bank (the 2006
+bank's and the Old School bank's alike) - from the moment the client itself calls it a drag, so
+Anti-drag's longer hold delays it too. Not on the bank's own grid, as RuneLite's is not. Its two
+colours have an opacity setting each, since a colour setting here has no alpha.
+
+**Interact highlight** rings the npc, player, object or floor item under the cursor, and the one you
+clicked or are facing, round its silhouette as the scene draws it (`ctx.drawOutline`). A loc or floor
+item is let go of when you arrive at it, an npc when it despawns, and Walk here lets go of anything.
+One opacity setting stands in for the alpha RuneLite's twelve colours each carry.
+
+**Metronome** plays pop2 for the tick and pop1 for the tock (synth.pack 476 and 475; RuneLite's Grand
+Exchange plops are not in this game's cache), at its own volume whatever the game's sound effects are
+set to, straight away rather than in the server's sound queue.
+
+**Screen markers** has a page on the rail (the marker icon). Add, then drag a box anywhere on the game
+- over the scene, the side panel, the chatbox or the minimap - and Save; a right-click while drawing
+cancels. Each marker's row has Show/Hide, and its right-click menu Rename, Border colour, Border
+thickness, Fill colour, Fill opacity, Show/Hide label, Redraw and Delete. Saved in the plugin's
+`markers` setting as text, so it can be copied and pasted between clients.
+
+**Left out from RuneLite**: Screen markers' snapping a new box to the interface component under the
+cursor, resizing or moving a marker by dragging it (Redraw instead), RuneLite's colour picker
+(colours are typed, a name or six hex digits) and its delete confirmation; Inventory grid's worn
+items beside the bank (the 2006 bank has no such panel); and per-colour alpha in all three.
+
 ## Restyling the right-click menu
 
 Level 6. From a `MenuBuilt` handler, a plugin can draw one row in another colour and move one row
@@ -1491,6 +1519,10 @@ are small enough that a jar of their own would be more ceremony than code:
 | Friend list | no | RuneLite's: `Friends - W1 (12/200)` and `Ignores - W1 (3/100)` on the lists' titles, against this server's limits; a friend's world on their login message; and Hide notifications on a friend. |
 | Examine | no | RuneLite's: an item's store value and high alchemy value after its examine text, for the whole stack with the price of one beside it. |
 | Logout timer | no | A warning, and a countdown box, before the server logs you out for being idle (ten minutes without a click, a mouse move, the camera or an action). |
+| Inventory grid | no | RuneLite's: while an item is dragged round the inventory (or the inventory beside the bank), a faint square on every slot, the one it would land in in green, and a see-through preview of the swap. |
+| Interact highlight | no | RuneLite's: a ring round the npc, player, object or floor item under the cursor, and round what you are interacting with - red when attacking, with RuneLite's flash on the click. Colours, width and feather are settings. |
+| Metronome | no | RuneLite's: a tick on every game tick, or every few, with an optional alternating tock, at a volume of its own whether or not sound effects are on. |
+| Screen markers | yes | RuneLite's: draw boxes anywhere on the game screen - round a prayer, an inventory slot, the minimap - from its own panel on the rail, and name, colour, fill, label, hide or redraw them. Nothing is drawn until you make one. |
 
 The first five were client features and are on because turning them off would change what
 existing players see. The other six are additions and start off: an addition that turns itself

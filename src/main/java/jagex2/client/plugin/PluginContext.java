@@ -3493,4 +3493,239 @@ public final class PluginContext {
 	public long getChatMessageTime(int id) {
 		return this.client.messageTimeOf(id);
 	}
+
+	// ------------------------------------------------------------------ level 27: Inventory grid, Interact highlight, Metronome, Screen markers
+
+	/**
+	 * The item being dragged out of an inventory grid, as {component, slot, obj, count, layer}, or
+	 * null when nothing is - Inventory grid's RuneLite client.getDraggedWidget.
+	 *
+	 * ONLY ONCE IT IS A DRAG: the cursor has gone more than five pixels from the press and the press
+	 * has been held for as long as the client wants before letting go moves the item - five client
+	 * cycles, or what Anti-drag has asked for (setDragDelay). The same two tests the release makes,
+	 * so a grid drawn from this is up exactly when letting go would drop the item somewhere, and
+	 * not for an ordinary click. {@code layer} is where the grid is drawn, as getHoveredItem's is;
+	 * {@code slot} is -1 for a bank layout's faded item, which has no slot.
+	 */
+	public int[] getDraggedItem() {
+		if (this.client.objDragArea == 0 || !this.client.objGrabThreshold
+			|| this.client.objDragCycles < this.client.pluginDragCycles) {
+			return null;
+		}
+		Component com = component(this.client.objDragInterfaceId);
+		int slot = this.client.objDragSlot;
+		if (!Component.holdsInv(com)) {
+			return null;
+		}
+		int obj = slot >= 0 && slot < com.invSlotObjId.length ? decodeSlotObj(com.invSlotObjId[slot]) : -1;
+		int count = slot >= 0 && slot < com.invSlotObjCount.length ? com.invSlotObjCount[slot] : 0;
+		int area = this.client.objDragArea;
+		int layer = area == 2 ? Overlay.LAYER_SIDEBAR : area == 3 ? Overlay.LAYER_CHAT : Overlay.LAYER_SCREEN;
+		return new int[] { com.id, slot, obj, count, layer };
+	}
+
+	/**
+	 * Where one cell of any inventory grid on the side panel is, as {x, y, width, height} in the
+	 * sidebar's own coordinates, or null when that grid is not showing there. {@link
+	 * #getSidebarInvCellBounds(int)} for any grid rather than only the inventory tab's: the bag beside
+	 * an open bank is a different component (ItemSlot.BANK_SIDE) in the same place.
+	 */
+	public int[] getSidebarInvCellBounds(int comId, int cell) {
+		int root = this.client.sidebarInterfaceId != -1 ? this.client.sidebarInterfaceId
+			: this.client.selectedTab >= 0 && this.client.selectedTab < this.client.tabInterfaceId.length
+				? this.client.tabInterfaceId[this.client.selectedTab] : -1;
+		Component open = root == -1 ? null : component(root);
+		return open == null ? null : this.cellBounds(open, 0, 0, comId, cell);
+	}
+
+	/**
+	 * The menu row the cursor is on while the right-click menu is open, or the row a left click
+	 * would take while it is not, or -1 with no menu - for {@link #getMenuTarget}. What Interact
+	 * highlight outlines as "hovered": the thing a click now would act on.
+	 */
+	public int getHoveredMenuIndex() {
+		return this.client.hoveredMenuIndex();
+	}
+
+	/**
+	 * Whether the player has somewhere to walk to - the flag on the minimap is up. It comes down
+	 * when they arrive, which is how Interact highlight lets go of a loc once you are at it.
+	 */
+	public boolean hasDestination() {
+		return this.client.flagSceneTileX != 0;
+	}
+
+	/** The one outline buffer, reused: see ModelOutline. */
+	private final ModelOutline outline = new ModelOutline();
+
+	/**
+	 * Draws the outline of what a menu target is - an npc, a player, a loc or an obj on the floor -
+	 * round the model the scene drew this frame, RuneLite's ModelOutlineRenderer.drawOutline: the
+	 * silhouette's own edge, `width` pixels thick (1 to 16), in colour (0xRRGGBB) at alpha (0 to
+	 * 255), its outermost `feather` rings fading. Returns false when there was nothing to outline:
+	 * the thing is gone, hidden (Entity hider), or not on screen.
+	 *
+	 * WHICH ONE: an npc and a player by {@link jagex2.client.plugin.event.MenuOptionClicked.Target#index};
+	 * a loc by its id and the tile the menu row carries (its south-west corner, as getLocHull's);
+	 * an obj on the floor ({@code GROUND}) by its id and tile, and only while it is one of the three
+	 * the pile shows.
+	 *
+	 * From a {@link Overlay#LAYER_SCENE} overlay, after the scene is drawn: it projects what the
+	 * scene drew, the way the scene projects it, so the outline is where the click lands.
+	 */
+	public boolean drawOutline(OverlayGraphics g, jagex2.client.plugin.event.MenuOptionClicked.Target target,
+		int colour, int alpha, int width, int feather) {
+		if (g == null || target == null || this.client.scene == null || !this.isLoggedIn()) {
+			return false;
+		}
+		jagex2.dash3d.Square[][][] squares = this.client.scene.field1018;
+		int level = this.client.currentLevel;
+		if (level < 0 || level >= squares.length) {
+			return false;
+		}
+		this.outline.begin(jagex2.graphics.Pix2D.width2d, jagex2.graphics.Pix2D.height2d);
+		if (target.is(jagex2.client.plugin.event.MenuOptionClicked.Target.NPC)
+			|| target.is(jagex2.client.plugin.event.MenuOptionClicked.Target.PLAYER)) {
+			jagex2.dash3d.ClientEntity entity = null;
+			int i = target.index;
+			if (target.is(jagex2.client.plugin.event.MenuOptionClicked.Target.NPC)) {
+				entity = i >= 0 && i < this.client.npcs.length ? this.client.npcs[i] : null;
+			} else {
+				entity = i >= 0 && i < this.client.players.length ? this.client.players[i] : null;
+			}
+			if (entity == null) {
+				return false;
+			}
+			jagex2.dash3d.Square square = this.squareAt(squares, level, entity.field1157 >> 7, entity.field1158 >> 7);
+			for (int s = 0; square != null && s < square.field1390; s++) {
+				// The scene's own entry for it: not there at all when it is hidden, or when it shares
+				// a tile with another one the scene drew instead.
+				jagex2.dash3d.Sprite sprite = square.field1391[s];
+				if (sprite != null && sprite.field80 == entity) {
+					this.outlineSource(sprite.field80, sprite.field81, sprite.field78, sprite.field77, sprite.field79);
+					break;
+				}
+			}
+		} else if (target.is(jagex2.client.plugin.event.MenuOptionClicked.Target.LOC)) {
+			jagex2.dash3d.Square square = this.squareAt(squares, level, target.sceneTileX, target.sceneTileZ);
+			if (square == null) {
+				return false;
+			}
+			int id = target.id;
+			jagex2.dash3d.Wall wall = square.field1386;
+			if (wall != null && (wall.field1539 >> 14 & 0x7FFF) == id) {
+				this.outlineSource(wall.field1537, 0, wall.field1533, wall.field1532, wall.field1534);
+				this.outlineSource(wall.field1538, 0, wall.field1533, wall.field1532, wall.field1534);
+			}
+			jagex2.dash3d.Decor decor = square.field1387;
+			// A diagonal decoration is drawn at a corner offset of the scene's own; getLocHull leaves
+			// it out for the same reason, and so does this.
+			if (decor != null && (decor.field1412 >> 14 & 0x7FFF) == id && (decor.field1409 & 0x300) == 0) {
+				this.outlineSource(decor.field1411, decor.field1410, decor.field1407, decor.field1406, decor.field1408);
+			}
+			for (int s = 0; s < square.field1390; s++) {
+				jagex2.dash3d.Sprite sprite = square.field1391[s];
+				if (sprite != null && (sprite.field88 >> 29 & 0x3) == 2 && (sprite.field88 >> 14 & 0x7FFF) == id
+					&& sprite.field82 == target.sceneTileX && sprite.field84 == target.sceneTileZ) {
+					this.outlineSource(sprite.field80, sprite.field81, sprite.field78, sprite.field77, sprite.field79);
+					break;
+				}
+			}
+			jagex2.dash3d.GroundDecor ground = square.field1388;
+			if (ground != null && (ground.field1314 >> 14 & 0x7FFF) == id) {
+				this.outlineSource(ground.field1313, 0, ground.field1311, ground.field1310, ground.field1312);
+			}
+		} else if (target.is(jagex2.client.plugin.event.MenuOptionClicked.Target.GROUND)) {
+			jagex2.dash3d.Square square = this.squareAt(squares, level, target.sceneTileX, target.sceneTileZ);
+			jagex2.dash3d.GroundObject pile = square == null ? null : square.field1389;
+			if (pile == null) {
+				return false;
+			}
+			// The three the pile shows, each where the scene draws it - raised onto a table when the
+			// tile has one (field643).
+			jagex2.dash3d.ModelSource[] shown = { pile.field639, pile.field640, pile.field641 };
+			for (int s = 0; s < shown.length; s++) {
+				if (shown[s] instanceof ClientObj && ((ClientObj) shown[s]).field873 == target.id) {
+					this.outlineSource(shown[s], 0, pile.field637, pile.field636 - pile.field643, pile.field638);
+					break;
+				}
+			}
+		} else {
+			return false;
+		}
+		return this.outline.draw(g, colour & 0xFFFFFF, alpha, width, feather);
+	}
+
+	private jagex2.dash3d.Square squareAt(jagex2.dash3d.Square[][][] squares, int level, int x, int z) {
+		if (x < 0 || z < 0 || x >= squares[level].length || z >= squares[level][x].length) {
+			return null;
+		}
+		return squares[level][x][z];
+	}
+
+	/** One model of the thing, where the scene put it, into the outline's mask. */
+	private void outlineSource(jagex2.dash3d.ModelSource source, int yaw, int x, int y, int z) {
+		if (source == null) {
+			return;
+		}
+		jagex2.dash3d.Model model;
+		try {
+			model = source instanceof jagex2.dash3d.Model ? (jagex2.dash3d.Model) source : source.method239();
+		} catch (RuntimeException noModel) {
+			return;
+		}
+		this.outline.addModel(model, yaw, x - this.client.cameraX, y - this.client.cameraY, z - this.client.cameraZ,
+			jagex2.dash3d.Model.sinTable[this.client.cameraPitch & 0x7FF],
+			jagex2.dash3d.Model.cosTable[this.client.cameraPitch & 0x7FF],
+			jagex2.dash3d.Model.sinTable[this.client.cameraYaw & 0x7FF],
+			jagex2.dash3d.Model.cosTable[this.client.cameraYaw & 0x7FF],
+			jagex2.graphics.Pix3D.zoom, jagex2.graphics.Pix3D.centerX, jagex2.graphics.Pix3D.centerY);
+	}
+
+	/**
+	 * Plays one of the game's sound effects NOW, at a volume of the plugin's own, 0 (none) to 127 -
+	 * RuneLite's sound effect volume scale, where 96 is its "medium high" - whatever the Options
+	 * tab's sound effect volume is set to, and whether it is on at all. RuneLite's metronome does
+	 * exactly this by setting the game's volume around its call; here the volume goes with the
+	 * sound instead, so the game's own setting is never touched.
+	 *
+	 * NOT IN THE SERVER'S QUEUE. playSound puts its sound in the queue the server's sounds wait in;
+	 * this plays straight away beside them, on the client's voices, so a metronome is not held up
+	 * behind a fight's sounds and cannot take the place of one. Checked as playSound checks, so a
+	 * bad id is dropped and logged rather than reported to the server; rate limited to ten a second.
+	 */
+	public void playSound(int id, int volume) {
+		if (Client.lowMem || volume <= 0) {
+			return;
+		}
+		if (!this.hasSound(id)) {
+			DevLog.log("PLUGIN", "a plugin asked for sound " + id + ", which this cache has none of");
+			return;
+		}
+		long now = System.currentTimeMillis();
+		if (now - this.lastVolumeSound < 100L) {
+			return;
+		}
+		this.lastVolumeSound = now;
+		try {
+			jagex2.io.Packet wave = jagex2.sound.Wave.method479(1, (byte) 6, id);
+			if (wave != null) {
+				sign.signlink.pluginwave(wave.data, wave.pos, volume);
+			}
+		} catch (RuntimeException noSound) {
+			DevLog.log("PLUGIN", "sound " + id + " could not be built", noSound);
+		}
+	}
+
+	private long lastVolumeSound;
+
+	/**
+	 * Asks the client to put every part of the game window on the screen again next frame - for a
+	 * {@link Overlay#LAYER_TOP} overlay whose drawing has changed over the side panel, the chatbox or
+	 * the stone round them, which fixed mode draws only when they change. Resizable mode redraws the
+	 * whole window every frame and needs nothing.
+	 */
+	public void requestFrameRedraw() {
+		this.client.redrawFrame = true;
+	}
 }

@@ -178,6 +178,7 @@ jobs:
           - banktags
           - batcha
           - pluginsb
+          - pluginsc
     steps:
     - uses: actions/checkout@v7
       with:

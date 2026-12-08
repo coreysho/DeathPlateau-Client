@@ -1471,6 +1471,24 @@ public class Client extends GameShell implements PixMap.Target {
 		return -1;
 	}
 
+	/**
+	 * Interact highlight (API 27): the menu row the cursor is on while the menu is open, or the row a
+	 * left click would take when it is not - RuneLite's hoveredMenuEntry. -1 with no menu at all.
+	 * An open menu with the cursor off every row answers the left click's row, as RuneLite's does.
+	 */
+	public int hoveredMenuIndex() {
+		if (this.menuSize <= 0) {
+			return -1;
+		}
+		if (this.menuVisible) {
+			int p = this.menuRowAt(this.menuAreaX(super.mouseX), this.menuAreaY(super.mouseY));
+			if (p >= 0) {
+				return this.menuRowIndex(p);
+			}
+		}
+		return this.menuSize - 1;
+	}
+
 	/** A screen x in the open menu's own area coordinates. */
 	private int menuAreaX(int x) {
 		if (this.menuArea == 0) {
@@ -3952,6 +3970,14 @@ public class Client extends GameShell implements PixMap.Target {
 
 		loopCycle++;
 
+		// Screen markers (API 27): a plugin drawing a box has the mouse, and the press it takes
+		// must not also walk the player - so before updateGame, which is what reads it.
+		if (this.ingame && this.plugins != null && this.fullscreenInterfaceId0 == -1
+			&& this.plugins.onMouseCapture(this.topMouseX(), this.topMouseY(), super.mouseClickButton,
+				this.topClickX(), this.topClickY(), super.mouseButton)) {
+			super.mouseClickButton = 0;
+		}
+
 		if (this.ingame) {
 			this.updateGame();
 		} else {
@@ -4015,6 +4041,7 @@ public class Client extends GameShell implements PixMap.Target {
 		if (this.layout.resizable) {
 			this.prepareResizableFrame();
 		}
+		this.chooseFixedTarget();
 
 		this.beginFrameCapture();
 
@@ -7931,7 +7958,24 @@ public class Client extends GameShell implements PixMap.Target {
 			case 918:
 			case 596:
 				return new jagex2.client.plugin.event.MenuOptionClicked.Target(
-					jagex2.client.plugin.event.MenuOptionClicked.Target.PLAYER, paramA, 0, -1, -1);
+					jagex2.client.plugin.event.MenuOptionClicked.Target.PLAYER, paramA, 0, -1, -1, paramA);
+			// Interact highlight (API 27): an obj on the floor. paramA is the obj id and paramB/paramC
+			// the scene tile; 68/26/684/930/270 are ops 1-5, 100 "Use <item> with", 1564 Examine and
+			// 199 a spell.
+			case 68:
+				return groundTarget(paramA, 1, paramB, paramC);
+			case 26:
+				return groundTarget(paramA, 2, paramB, paramC);
+			case 684:
+				return groundTarget(paramA, 3, paramB, paramC);
+			case 930:
+				return groundTarget(paramA, 4, paramB, paramC);
+			case 270:
+				return groundTarget(paramA, 5, paramB, paramC);
+			case 100:
+			case 1564:
+			case 199:
+				return groundTarget(paramA, 0, paramB, paramC);
 			// An obj in the bag or on the body: paramA IS the obj id and paramB the slot, and
 			// neither is anywhere in the world.
 			case 891:
@@ -7969,7 +8013,12 @@ public class Client extends GameShell implements PixMap.Target {
 		}
 		return new jagex2.client.plugin.event.MenuOptionClicked.Target(
 			jagex2.client.plugin.event.MenuOptionClicked.Target.NPC, (int) npc.field1370.field1431, op,
-			npc.routeTileX[0], npc.routeTileZ[0]);
+			npc.routeTileX[0], npc.routeTileZ[0], index);
+	}
+
+	private static jagex2.client.plugin.event.MenuOptionClicked.Target groundTarget(int obj, int op, int tileX, int tileZ) {
+		return new jagex2.client.plugin.event.MenuOptionClicked.Target(
+			jagex2.client.plugin.event.MenuOptionClicked.Target.GROUND, obj, op, tileX, tileZ);
 	}
 
 	private static jagex2.client.plugin.event.MenuOptionClicked.Target locTarget(int paramA, int op, int tileX, int tileZ) {
@@ -9996,13 +10045,19 @@ public class Client extends GameShell implements PixMap.Target {
 			this.layout.resizable ? 0 : this.layout.vpX, this.layout.resizable ? 0 : this.layout.vpY, Pix2D.width2d, Pix2D.height2d)) {
 			java.util.Arrays.fill(Pix2D.data, 0, Pix2D.width2d * Pix2D.height2d, GpuHost.HOLE);
 		}
-		this.scene.clearLocChanges();
 		// Plugin overlays on the scene layer - ground item names among them. Here and not in
 		// draw3DEntityElements() so they sit under player names, hitsplats and headicons rather
 		// than over them. First of the two overlay passes in a frame.
-		if (this.plugins != null) {
-			this.plugins.renderOverlays(this.layout.openW, this.layout.openH,
-				jagex2.client.plugin.Overlay.LAYER_SCENE);
+		// BEFORE clearLocChanges, which takes this frame's players and npcs back out of the scene:
+		// Interact highlight's outline (PluginContext.drawOutline) finds an npc or a player by its
+		// entry in the scene, and after the clear there is none, so it outlined only locs and items.
+		try {
+			if (this.plugins != null) {
+				this.plugins.renderOverlays(this.layout.openW, this.layout.openH,
+					jagex2.client.plugin.Overlay.LAYER_SCENE);
+			}
+		} finally {
+			this.scene.clearLocChanges();
 		}
 		this.draw2DEntityElements();
 		this.drawTileHint();
@@ -19073,8 +19128,9 @@ public class Client extends GameShell implements PixMap.Target {
 	// Resizable mode (F9, "Resizable window"). Layout says where everything goes and why; this is the
 	// client's side of it.
 	//
-	// In fixed mode none of this runs: the layout is Layout.fixed(), PixMap.target is null, the mouse
-	// is AWT's, and every area goes on the screen where 377 put it.
+	// In fixed mode none of this runs: the layout is Layout.fixed(), PixMap.target is null (but while
+	// a plugin draws a top layer - chooseFixedTarget), the mouse is AWT's, and every area goes on the
+	// screen where 377 put it.
 	//
 	// In resizable mode the areas of the fixed frame (the stone, the sidebar, the chat, the tab rows,
 	// the minimap) are still drawn exactly as they always were, but PixMap.target (this) catches them
@@ -19147,6 +19203,9 @@ public class Client extends GameShell implements PixMap.Target {
 	 */
 	private int layoutMouseX;
 	private int layoutMouseY;
+	/** The same for the last press, for the top layer's mouse (topClickX). */
+	private int layoutClickX;
+	private int layoutClickY;
 	/** The HUD group being dragged with Alt, or -1, and where inside it the cursor took hold. */
 	private int hudDragGroup = -1;
 	private int hudGrabX;
@@ -19500,6 +19559,8 @@ public class Client extends GameShell implements PixMap.Target {
 		}
 		this.layoutMouseX = rx;
 		this.layoutMouseY = ry;
+		this.layoutClickX = cx;
+		this.layoutClickY = cy;
 		// BEFORE THE GAME READS THE CLICK, which is why this is here and not in draw(). A drag
 		// handled after the update acts a frame late, and the click it was meant to take has
 		// already walked the player or used an item.
@@ -19880,8 +19941,109 @@ public class Client extends GameShell implements PixMap.Target {
 		System.arraycopy(tmp, 0, px, 0, px.length);
 	}
 
-	/** PixMap.target: see the top of this section. */
+	/**
+	 * PixMap.target: see the top of this section.
+	 *
+	 * Screen markers (API 27): in fixed mode the plugins' top layer is drawn over each area here, as
+	 * it goes on the screen, and the area's own pixels are put back afterwards - the side panel and
+	 * the chatbox are kept between frames, and a box drawn into the kept copy would still be there
+	 * after the marker was deleted. Resizable mode draws the layer in presentGame instead, where the
+	 * window is one raster.
+	 */
 	public boolean draw(PixMap area, int x, int y, java.awt.Graphics g) {
+		int[] under = this.drawTopLayer(area, x, y);
+		if (under == null) {
+			return this.drawArea(area, x, y, g);
+		}
+		try {
+			if (!this.drawArea(area, x, y, g)) {
+				area.drawDirect(y, x, g);
+			}
+			return true;
+		} finally {
+			System.arraycopy(under, 0, area.data, 0, Math.min(under.length, area.data.length));
+		}
+	}
+
+	/**
+	 * PixMap.target for the frame about to be drawn, in the plain fixed frame (not resizable, not
+	 * scaled, where the layout leaves it null): this client while a plugin draws over the whole
+	 * game (Screen markers), so each area comes through draw() above and gets the layer laid over
+	 * it - and null again once none does, so a fixed frame with no markers goes on the screen
+	 * exactly as 377's did. Without it the top layer was only ever drawn in resizable and scaled
+	 * mode. Before beginFrameCapture, which borrows the target for its frame and gives it back.
+	 */
+	void chooseFixedTarget() {
+		if (!this.layout.resizable && !this.scaled) {
+			PixMap.target = this.ingame && this.plugins != null && this.plugins.hasTopOverlays() ? this : null;
+		}
+	}
+
+	/**
+	 * The top layer over one fixed-mode area, which is the window from (x, y): the area's pixels as
+	 * they were, to put back once it is on the screen, or null when there was nothing to draw.
+	 */
+	private int[] drawTopLayer(PixMap area, int x, int y) {
+		if (!this.ingame || this.layout.resizable || this.plugins == null || area == super.drawArea
+			|| area.data == null || this.fullscreenInterfaceId0 != -1 || !this.plugins.hasTopOverlays()) {
+			return null;
+		}
+		int[] under = area.data.clone();
+		int[] data = Pix2D.data;
+		int w = Pix2D.width2d;
+		int h = Pix2D.height2d;
+		int left = Pix2D.left;
+		int top = Pix2D.top;
+		int right = Pix2D.right;
+		int bottom = Pix2D.bottom;
+		int safe = Pix2D.safeWidth;
+		int cx = Pix2D.centerX2d;
+		int cy = Pix2D.centerY2d;
+		try {
+			area.bind();
+			this.plugins.renderTopLayer(Layout.FIXED_W, Layout.FIXED_H, x, y);
+		} finally {
+			// Put back exactly what was bound: draw() is reached from the middle of the client's own
+			// drawing, which carries on into whatever it had bound.
+			Pix2D.data = data;
+			Pix2D.width2d = w;
+			Pix2D.height2d = h;
+			Pix2D.left = left;
+			Pix2D.top = top;
+			Pix2D.right = right;
+			Pix2D.bottom = bottom;
+			Pix2D.safeWidth = safe;
+			Pix2D.centerX2d = cx;
+			Pix2D.centerY2d = cy;
+		}
+		return under;
+	}
+
+	/** The top layer's mouse (MouseCapture): the window's point, fixed frame or resizable window. */
+	private int topMouseX() {
+		if (!this.layout.resizable) {
+			return super.mouseX;
+		}
+		return this.layoutMouseX == -1 && this.layoutMouseY == -1 ? -1 : this.layoutMouseX - this.layout.vpScreenX;
+	}
+
+	private int topMouseY() {
+		if (!this.layout.resizable) {
+			return super.mouseY;
+		}
+		return this.layoutMouseX == -1 && this.layoutMouseY == -1 ? -1 : this.layoutMouseY - this.layout.vpScreenY;
+	}
+
+	private int topClickX() {
+		return this.layout.resizable ? this.layoutClickX - this.layout.vpScreenX : super.mouseClickX;
+	}
+
+	private int topClickY() {
+		return this.layout.resizable ? this.layoutClickY - this.layout.vpScreenY : super.mouseClickY;
+	}
+
+	/** What draw() did before the top layer, unchanged. */
+	private boolean drawArea(PixMap area, int x, int y, java.awt.Graphics g) {
 		if (this.captureFixed != null) {
 			// The Screenshot plugin's frame (beginFrameCapture): copied, and still drawn as usual.
 			copyRect(area.data, area.width, 0, 0, area.width, area.height, this.captureFixed, Layout.FIXED_W, Layout.FIXED_H, x, y);
@@ -19988,6 +20150,12 @@ public class Client extends GameShell implements PixMap.Target {
 			int oy = this.layout.panelScreenY(Layout.MINIMAP) - this.layout.vpScreenY
 				+ (StatusOrbs.ROOT_Y + StatusOrbs.LAYER_Y - this.layout.panelFixedY(Layout.MINIMAP)) * k;
 			StatusOrbs.composite(this.statusOrbLayer, dst, dw, 0, 0, dw, dh, ox, oy, k);
+		}
+		// Screen markers (API 27): over the panels and the scene, under an open menu. The raster is
+		// the window from vpScreenX/Y, which is where the top layer's (0, 0) is.
+		if (this.ingame && this.plugins != null && this.fullscreenInterfaceId0 == -1 && this.plugins.hasTopOverlays()) {
+			this.areaViewport.bind();
+			this.plugins.renderTopLayer(dw, dh, 0, 0);
 		}
 		if (menu && this.menuVisible && this.menuArea == 0) {
 			this.areaViewport.bind();

@@ -401,6 +401,25 @@ package jagex2.client.plugin;
  *         under it.</li>
  *     </ul>
  *     Display only, as everything here: nothing is sent, and the server's levels are untouched.</dd>
+ * <dt>27</dt><dd>Inventory grid, Interact highlight, Metronome and Screen markers (a plugin that
+ *     needs only 26 runs here too):
+ *     <ul>
+ *     <li>{@code ctx.getDraggedItem} and {@code ctx.getSidebarInvCellBounds}: the item being dragged
+ *         - its grid, slot, obj, count and layer - once the client itself calls it a drag, and where
+ *         a side-panel grid's cell is.</li>
+ *     <li>{@code ctx.drawOutline}: an npc, player, object or floor item ringed round its silhouette
+ *         as the scene draws it (RuneLite's ModelOutlineRenderer), with width and feather.
+ *         {@code ctx.getHoveredMenuIndex} is the menu row the cursor is on, or the left click's;
+ *         {@code ctx.hasDestination} whether the walk flag is down. A floor item's menu rows now
+ *         resolve to {@code MenuOptionClicked.Target.GROUND}, and every npc and player target
+ *         carries its {@code index}.</li>
+ *     <li>{@code ctx.playSound(id, volume)}: a sound effect at a volume of its own, 0 to 127,
+ *         played now and whether or not the game's sound effects are on.</li>
+ *     <li>{@link Overlay#LAYER_TOP} (with {@link Overlay#active}): one layer over the whole game in
+ *         the window's coordinates, never cached; {@code Plugin.setMouseCapture} with
+ *         {@link MouseCapture}, the mouse in those coordinates with the game kept from seeing it;
+ *         {@code ctx.requestFrameRedraw}; and {@code OverlayGraphics.sprite} with an alpha.</li>
+ *     </ul></dd>
  * </dl>
  */
 public final class PluginApi {
@@ -409,7 +428,7 @@ public final class PluginApi {
 	 * The highest API level this client provides. Compared against
 	 * {@link PluginDescriptor#apiLevel()} before a plugin is constructed.
 	 */
-	public static final int LEVEL = 26;
+	public static final int LEVEL = 27;
 
 	private PluginApi() {
 	}
