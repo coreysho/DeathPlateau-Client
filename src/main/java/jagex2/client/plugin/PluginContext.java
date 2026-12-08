@@ -3728,4 +3728,223 @@ public final class PluginContext {
 	public void requestFrameRedraw() {
 		this.client.redrawFrame = true;
 	}
+
+	// ------------------------------------------------------------------ level 28: aggression, specs, quest list
+
+	/**
+	 * How many times the server has PLACED your player since the client started - a teleport move
+	 * in player info, rather than a walked or run step - and {@link #isLastTeleportJump()} says
+	 * whether the last of them was a jump.
+	 *
+	 * A plugin keeps the count and compares it each game tick: one more means this tick's position
+	 * came by being put there, which a walk of a tile or two cannot be told apart from by position
+	 * alone (a ladder's telejump of one tile reads exactly like a step).
+	 *
+	 * Logging in counts too - the first placement of every session is one of these.
+	 */
+	public int getTeleportCount() {
+		return this.client.localTeleports;
+	}
+
+	/**
+	 * Whether the last placement carried player info's telejump bit. The engine sets it for a
+	 * p_telejump, any move to another level, a reconnect, and any same-level move of more than two
+	 * tiles in a tick (PathingEntity.validateDistanceWalked) - which is why the Npc aggression
+	 * timer still has to treat a long same-level jump as "one of two things".
+	 */
+	public boolean isLastTeleportJump() {
+		return this.client.localTelejump;
+	}
+
+	/**
+	 * The hitsplats showing on an npc or player right now, by its FACE_ENTITY number (see
+	 * {@link #getActor}), three ints to a splat as {@link #getOwnHitsplats()} gives them: type,
+	 * number, and the client cycle it appeared on. Empty for nobody in view.
+	 *
+	 * WHOSE HIT IT WAS IS NOT SAID: this client's hitsplats carry no "mine" flag, so on an npc
+	 * that others are hitting too a plugin can only narrow by WHEN a splat arrived. What is on
+	 * screen over every actor nearby, and a read.
+	 */
+	public int[] getHitsplats(int entity) {
+		jagex2.dash3d.ClientEntity e = this.liveEntity(entity);
+		if (e == null || e.field1179 == null || e.field1178 == null || e.field1177 == null) {
+			return new int[0];
+		}
+		int now = Client.loopCycle;
+		int n = 0;
+		int[] out = new int[e.field1179.length * 3];
+		for (int i = 0; i < e.field1179.length && i < e.field1178.length && i < e.field1177.length; i++) {
+			if (e.field1179[i] > now) {
+				out[n++] = e.field1178[i];
+				out[n++] = e.field1177[i];
+				out[n++] = e.field1179[i] - HITSPLAT_CYCLES;
+			}
+		}
+		return n == out.length ? out : java.util.Arrays.copyOf(out, n);
+	}
+
+	/** The client's clock, in the cycles {@link #getHitsplats} stamps a splat with. */
+	public int getClientCycle() {
+		return Client.loopCycle;
+	}
+
+	/** The interface the side panel shows: a side modal's, else the open tab's; -1 for none. */
+	private int sidebarRoot() {
+		if (this.client.sidebarInterfaceId != -1) {
+			return this.client.sidebarInterfaceId;
+		}
+		int[] tabs = this.client.tabInterfaceId;
+		int tab = this.client.selectedTab;
+		return tabs == null || tab < 0 || tab >= tabs.length ? -1 : tabs[tab];
+	}
+
+	/** A component of the interface the side panel shows now, or null for anything else. */
+	private Component onSidebar(int comId) {
+		int root = this.sidebarRoot();
+		Component com = root == -1 ? null : component(comId);
+		return com == null || com.layer != root ? null : com;
+	}
+
+	/**
+	 * The components inside a layer of the side panel, in the interface's own order, or null when
+	 * the layer is not a layer of what the panel shows now. A quest list's rows are the children of
+	 * its scroll layer.
+	 */
+	public int[] getSidebarChildren(int layerId) {
+		Component layer = this.onSidebar(layerId);
+		return layer == null || layer.type != 0 || layer.children == null ? null : layer.children.clone();
+	}
+
+	/**
+	 * Where the interface puts a component of the side panel inside its layer, as {x, y}: the
+	 * place the .if file gives it, before any scroll and before any move - by the server's
+	 * if_setposition or a plugin's {@link Plugin#moveComponent}. Null when it is not on the panel.
+	 */
+	public int[] getSidebarComponentPlace(int comId) {
+		Component com = this.onSidebar(comId);
+		Component parent = com == null ? null : parentOf(component(com.layer), comId, 0);
+		if (parent == null) {
+			return null;
+		}
+		for (int i = 0; i < parent.children.length; i++) {
+			if (parent.children[i] == comId) {
+				return new int[] { parent.childX[i], parent.childY[i] };
+			}
+		}
+		return null;
+	}
+
+	/** The layer holding a component, searched from the root down; null when it is not in it. */
+	private static Component parentOf(Component layer, int comId, int depth) {
+		if (layer == null || layer.type != 0 || layer.children == null || layer.childX == null
+			|| layer.childY == null || depth > 16) {
+			return null;
+		}
+		for (int i = 0; i < layer.children.length; i++) {
+			if (layer.children[i] == comId) {
+				return layer;
+			}
+			Component child = component(layer.children[i]);
+			Component found = child == null ? null : parentOf(child, comId, depth + 1);
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * The colour a text component of the side panel is drawn in now, 0xRRGGBB, or -1 when it is not
+	 * on the panel. What the server last set with if_setcolour, or the .if file's own colour when it
+	 * has set none.
+	 *
+	 * THE SERVER'S COLOURS ARRIVE IN FIFTEEN BITS. if_setcolour carries five bits a channel, and the
+	 * client rebuilds a colour from them with the low three bits of each channel zero - the quest
+	 * list's red, sent as 0xFF0000, reads 0xF80000 here, while a row the server never touched still
+	 * reads the .if file's exact 0xFF0000. Compare channels' top five bits, not exact values.
+	 */
+	public int getSidebarComponentColour(int comId) {
+		Component com = this.onSidebar(comId);
+		return com == null ? -1 : com.colour;
+	}
+
+	/**
+	 * A plugin's move of a component, done as the server's if_setposition does it - the offset the
+	 * client adds to the place the interface gives the component, for drawing and the mouse alike.
+	 * Remembered with what was there before, so it can be put back.
+	 */
+	boolean moveComponent(int comId, int dx, int dy) {
+		Component com = this.onSidebar(comId);
+		if (com == null || com.field710 == dx && com.field741 == dy) {
+			return false;
+		}
+		com.field710 = dx;
+		com.field741 = dy;
+		this.client.redrawSidebar = true;
+		return true;
+	}
+
+	/** The scroll height of a scroll layer of the side panel, clamping its scroll to fit. */
+	boolean setScrollHeight(int comId, int height) {
+		Component com = this.onSidebar(comId);
+		// Never shorter than the layer itself, and compared as set: a list asked to be shorter
+		// than its window would otherwise be "changed" - and the panel repainted - every frame.
+		int target = Math.max(height, com == null ? 0 : com.height);
+		if (com == null || com.type != 0 || com.scroll == target) {
+			return false;
+		}
+		com.scroll = target;
+		if (com.field713 > com.scroll - com.height) {
+			com.field713 = com.scroll - com.height;
+		}
+		if (com.field713 < 0) {
+			com.field713 = 0;
+		}
+		this.client.redrawSidebar = true;
+		return true;
+	}
+
+	/**
+	 * The component object the client holds for an id, decoded if it was not yet, so a plugin's
+	 * move is remembered against - and undone only on - the very object it changed.
+	 */
+	static Object liveComponent(int comId) {
+		return component(comId);
+	}
+
+	/** Puts a moved component's offset back, if the client still holds the object that was moved. */
+	static void restoreComponent(int comId, Object instance, int dx, int dy, int scroll) {
+		Component[] types = Component.types;
+		Component com = types == null || comId < 0 || comId >= types.length ? null : types[comId];
+		if (com == null || com != instance) {
+			return; // reloaded from the cache since: it is the interface's own again already
+		}
+		com.field710 = dx;
+		com.field741 = dy;
+		if (scroll >= 0 && com.type == 0) {
+			com.scroll = scroll;
+			if (com.field713 > com.scroll - com.height) {
+				com.field713 = Math.max(0, com.scroll - com.height);
+			}
+		}
+	}
+
+	/** Current offset and scroll height of a component object, for remembering before a move. */
+	static int[] componentState(Object instance) {
+		Component com = (Component) instance;
+		return com == null ? null : new int[] { com.field710, com.field741, com.scroll };
+	}
+
+	/**
+	 * What has been typed so far into the input box this plugin opened with
+	 * {@link Plugin#openTextInput}, or null when that box is not open - a search that narrows as
+	 * the player types, as RuneLite's quest search does.
+	 */
+	String getTextInput(Plugin owner) {
+		if (owner == null || owner != this.textInputOwner || !this.client.showSocialInput
+			|| this.client.socialInputType != Client.PLUGIN_INPUT) {
+			return null;
+		}
+		return this.client.socialInput == null ? "" : this.client.socialInput;
+	}
 }
