@@ -290,10 +290,78 @@ final class PohData {
 		0,
 	};
 
-	/** [proc,poh_furn_altar_bonus]: base + (tier - 1) * step + lit * each lit thing in the room, in %. */
-	static final int ALTAR_BASE = 250;
-	static final int ALTAR_STEP = 15;
-	static final int ALTAR_LIT = 25;
+	/** Whether it is a lit incense burner, the only light that adds to the altar (~poh_furn_lit_in_room). */
+	static final boolean[] BURNER = {
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		true,
+		true,
+		true,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+		false,
+	};
+
+	/** [proc,poh_furn_altar_bonus]: an altar's own share by tier, 1 to 7 (0 is unused), in %. */
+	static final int[] ALTAR_PERCENT = { 0, 100, 110, 125, 150, 175, 200, 250 };
+
+	/** What each lit incense burner in the altar's room adds (^poh_altar_burner), in %. */
+	static final int ALTAR_LIT = 50;
 
 	/** Where a loc id is in the table, or -1. */
 	static int indexOf(int locId) {

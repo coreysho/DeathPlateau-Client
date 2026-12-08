@@ -26,11 +26,12 @@ import jagex2.client.plugin.event.GameTick;
  * WHY THE BURNERS HAVE NO TIMER. RuneLite's burner timer counts down an Old School burner's two
  * minutes or so. Here a light never goes out: lighting one sets a bit in the furniture record and
  * it stays lit until the piece is removed (poh_furn_ops.rs2, "Lighting is REMEMBERED"). So the
- * useful thing to say is which ones are NOT lit - each lit thing in a room adds
+ * useful thing to say is which ones are NOT lit - each lit incense burner in a room adds
  * ^poh_altar_burner to what that room's altar pays - and the altar says what it pays.
  *
- * THE ALTAR'S NUMBER is [proc,poh_furn_altar_bonus]: the altar's own tier, plus a share for every
- * lit thing in its room, as a percentage of what burying the bones gives. A room is an 8x8 zone
+ * THE ALTAR'S NUMBER is [proc,poh_furn_altar_bonus]: a share for the altar's own tier, plus a share
+ * for every lit incense burner in its room, as a percentage of what burying the bones gives. Torches
+ * and candles light, and are labelled, but add nothing. A room is an 8x8 zone
  * of the house, which is an 8x8 block of world tiles (InstanceMap lays houses out in whole zones),
  * so the lights counted are the ones in the altar's own zone.
  *
@@ -128,21 +129,21 @@ public final class PohPlugin extends Plugin {
 	}
 
 	/**
-	 * What [proc,poh_furn_altar_bonus] pays at an altar of this tier with this many lit things in
-	 * its room, as a percentage of burying.
+	 * What [proc,poh_furn_altar_bonus] pays at an altar of this tier with this many lit incense
+	 * burners in its room, as a percentage of burying.
 	 */
 	static int altarPercent(int tier, int lit) {
-		return PohData.ALTAR_BASE + (tier - 1) * PohData.ALTAR_STEP + lit * PohData.ALTAR_LIT;
+		return PohData.ALTAR_PERCENT[tier] + lit * PohData.ALTAR_LIT;
 	}
 
-	/** How many of these locs are lit and stand in the same 8x8 room as the scene tile given. */
+	/** How many of these locs are lit incense burners in the same 8x8 room as the scene tile given. */
 	static int litInRoom(List<SceneLoc> locs, int sceneBaseX, int sceneBaseZ, int sceneTileX, int sceneTileZ) {
 		int roomX = (sceneTileX + sceneBaseX) >> 3;
 		int roomZ = (sceneTileZ + sceneBaseZ) >> 3;
 		int n = 0;
 		for (SceneLoc loc : locs) {
 			int i = PohData.indexOf(loc.id);
-			if (i >= 0 && PohData.KIND[i] == PohData.LIT && (loc.sceneTileX + sceneBaseX) >> 3 == roomX
+			if (i >= 0 && PohData.KIND[i] == PohData.LIT && PohData.BURNER[i] && (loc.sceneTileX + sceneBaseX) >> 3 == roomX
 				&& (loc.sceneTileZ + sceneBaseZ) >> 3 == roomZ) {
 				n++;
 			}
