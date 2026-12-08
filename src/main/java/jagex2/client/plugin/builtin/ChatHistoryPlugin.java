@@ -39,7 +39,7 @@ import jagex2.client.plugin.event.KeyPressed;
 	name = "Chat history",
 	description = "Keeps your chat across logouts and world hops, cycles private message targets with Tab, and adds Copy to clipboard and Clear history",
 	key = "chat-history",
-	apiLevel = 18
+	apiLevel = 25
 )
 public final class ChatHistoryPlugin extends Plugin {
 
@@ -108,18 +108,27 @@ public final class ChatHistoryPlugin extends Plugin {
 	static final int TAB_ALL = 0;
 	static final int TAB_PRIVATE = 3;
 
-	/** One message kept: who, what, its type, and a clan line's channel. */
+	/**
+	 * One message kept: who, what, its type, a clan line's channel, and when it arrived - so a line put
+	 * back after a login keeps its chat timestamp (API 25) rather than taking the time of the login.
+	 */
 	static final class Line {
 		final String sender;
 		final String text;
 		final int type;
 		final String channel;
+		final long time;
 
 		Line(String sender, String text, int type, String channel) {
+			this(sender, text, type, channel, 0L);
+		}
+
+		Line(String sender, String text, int type, String channel, long time) {
 			this.sender = sender;
 			this.text = text;
 			this.type = type;
 			this.channel = channel;
+			this.time = time;
 		}
 	}
 
@@ -167,13 +176,17 @@ public final class ChatHistoryPlugin extends Plugin {
 
 	/** Keeps one message, dropping the oldest past a hundred. */
 	void remember(String sender, String text, int type, String channel) {
+		this.remember(sender, text, type, channel, System.currentTimeMillis());
+	}
+
+	void remember(String sender, String text, int type, String channel, long time) {
 		if (!kept(type) || text == null) {
 			return;
 		}
 		if (this.queue.size() >= CAPACITY) {
 			this.queue.removeFirst();
 		}
-		this.queue.addLast(new Line(sender == null ? "" : sender, text, type, channel == null ? "" : channel));
+		this.queue.addLast(new Line(sender == null ? "" : sender, text, type, channel == null ? "" : channel, time));
 		if (type == PRIVATE_IN || type == PRIVATE_IN_STAFF || type == PRIVATE_OUT) {
 			this.rememberFriend(sender);
 		}
@@ -265,7 +278,7 @@ public final class ChatHistoryPlugin extends Plugin {
 				List<Line> lines = this.kept();
 				for (int i = 0; i < lines.size(); i++) {
 					Line line = lines.get(i);
-					this.ctx.restoreChatMessage(line.sender, line.text, line.type, line.channel);
+					this.ctx.restoreChatMessage(line.sender, line.text, line.type, line.channel, line.time);
 				}
 			}
 			return;
@@ -274,7 +287,9 @@ public final class ChatHistoryPlugin extends Plugin {
 			return;
 		}
 		String channel = event.type == CLAN && this.ctx != null ? this.ctx.getChatChannel(event.id) : "";
-		this.remember(event.sender, event.message, event.type, channel);
+		// when it arrived, as the chatbox has it, for a timestamp on the line put back
+		long time = this.ctx != null ? this.ctx.getChatMessageTime(event.id) : 0L;
+		this.remember(event.sender, event.message, event.type, channel, time > 0L ? time : System.currentTimeMillis());
 	}
 
 	@Subscribe

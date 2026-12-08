@@ -362,6 +362,28 @@ package jagex2.client.plugin;
  *     </ul>
  *     Only while the Old School bank's switch (varp 2567) is on; with it off nothing is drawn and the
  *     bank is the server's.</dd>
+ * <dt>25</dt><dd>Batch A - RuneLite's Chat Timestamps, Report Button, Friend List, Examine and Logout
+ *     Timer:
+ *     <ul>
+ *     <li>{@code Plugin.chatTimestamp} and {@code Plugin.chatTimestampColour}: words in front of a
+ *         chat message's first line, given when it arrived, drawn by the client in the line's colour
+ *         or the plugin's. The client keeps each message's time (and its whole text, so a change of
+ *         the stamp's width wraps the chatbox again); {@code ctx.getChatMessageTime} reads it, and
+ *         {@code ctx.restoreChatMessage} takes a time, so a line Chat history puts back keeps its own.</li>
+ *     <li>{@code Plugin.reportButtonText}: the words on the Report button under the chatbox - a clock,
+ *         a session timer. The button still opens the report screen.</li>
+ *     <li>{@code Plugin.setComponentText}: other words on a text LABEL - the friends list's title -
+ *         and never on a button: the client applies it only to a component with no button type, so
+ *         setTextSuffix's promise that a plugin cannot make a button say something else still holds.</li>
+ *     <li>{@code ctx.getWorld}, {@code ctx.getFriendCount} / {@code getIgnoreCount} (-1 while loading),
+ *         {@code ctx.getFriendListLimit} / {@code getIgnoreListLimit} (the server's 200 or 100, and
+ *         100) and {@code ctx.getFriendWorld}.</li>
+ *     <li>{@code ctx.getMillisSinceInput}: how long since the client last sent the server anything it
+ *         counts as the player being there - the clock the server's idle logout runs on - and
+ *         {@code ctx.isAdministrator}, the rank that logout leaves alone.</li>
+ *     </ul>
+ *     Reads and words on this screen, as everything here is: nothing is sent, and no stamp, label or
+ *     clock changes what a message says or what a button does.</dd>
  * </dl>
  */
 public final class PluginApi {
@@ -370,7 +392,7 @@ public final class PluginApi {
 	 * The highest API level this client provides. Compared against
 	 * {@link PluginDescriptor#apiLevel()} before a plugin is constructed.
 	 */
-	public static final int LEVEL = 24;
+	public static final int LEVEL = 25;
 
 	private PluginApi() {
 	}

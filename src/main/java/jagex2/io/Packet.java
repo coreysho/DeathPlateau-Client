@@ -87,8 +87,19 @@ public class Packet extends DoublyLinkable {
 		this.pos = 0;
 	}
 
+	/**
+	 * Told the opcode of every packet begun on this buffer with {@link #p1isaac}. Null on every
+	 * buffer but the client's outgoing one, where it is the idle clock (Client.outgoingWatch):
+	 * which packets the server counts as the player being there is decided by opcode, and this is
+	 * the one place every opcode passes.
+	 */
+	public java.util.function.IntConsumer opcodeSent;
+
 	@ObfuscatedName("MFMVIYHT.b(BI)V")
 	public void p1isaac(int arg1) {
+		if (this.opcodeSent != null) {
+			this.opcodeSent.accept(arg1);
+		}
 		this.data[this.pos++] = (byte) (arg1 + this.field1284.nextInt());
 	}
 

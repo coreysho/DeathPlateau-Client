@@ -153,7 +153,13 @@ public final class PluginManager {
 		// Bank round: RuneLite's Bank - value search, left-click guards and the search shortcut.
 		"jagex2.client.plugin.builtin.BankPlugin",
 		// Bank round: RuneLite's Bank Tags, with its tag tabs and layouts.
-		"jagex2.client.plugin.builtin.BankTagsPlugin"
+		"jagex2.client.plugin.builtin.BankTagsPlugin",
+		// Batch A: RuneLite's Chat Timestamps, Report Button, Friend List, Examine and Logout Timer.
+		"jagex2.client.plugin.builtin.ChatTimestampsPlugin",
+		"jagex2.client.plugin.builtin.ReportButtonPlugin",
+		"jagex2.client.plugin.builtin.FriendListPlugin",
+		"jagex2.client.plugin.builtin.ExaminePlugin",
+		"jagex2.client.plugin.builtin.LogoutTimerPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */
@@ -984,6 +990,7 @@ public final class PluginManager {
 		}
 		entry.plugin.clearOverlays();
 		entry.plugin.clearInfoBoxes();
+		entry.plugin.clearComponentTexts(); // Friend list (API 25): its titles go back
 		this.ctx.cancelTextInput(entry.plugin); // Friend Notes (API 18): its open question goes with it
 		this.rebuildOverlays();
 	}
@@ -1120,6 +1127,7 @@ public final class PluginManager {
 		// Drained before the idle check: the queue is how the sidebar turns the FIRST plugin on,
 		// and at that point nothing is running yet.
 		this.drainTasks();
+		this.watchChatTimestamps();
 		if (this.idle()) {
 			return;
 		}
@@ -1724,10 +1732,27 @@ public final class PluginManager {
 	 * draws, so it is a loop and a null check per plugin when nobody has set anything.
 	 */
 	public String componentText(int comId, String text) {
+		return this.componentText(comId, text, true);
+	}
+
+	/**
+	 * The same, and words a running plugin draws in place of the component's own
+	 * (Plugin.setComponentText, API 25) - the first plugin that set some wins - but only for a
+	 * component that is not a button: {@code button} is the component's buttonType != 0.
+	 */
+	public String componentText(int comId, String text, boolean button) {
 		if (this.running == 0 || text == null) {
 			return text;
 		}
 		String out = text;
+		for (int i = 0; i < this.entries.size() && !button; i++) {
+			Entry entry = this.entries.get(i);
+			String own = entry.enabled ? entry.plugin.getComponentText(comId) : null;
+			if (own != null) {
+				out = own;
+				break;
+			}
+		}
 		for (int i = 0; i < this.entries.size(); i++) {
 			Entry entry = this.entries.get(i);
 			if (!entry.enabled) {
@@ -2390,13 +2415,18 @@ public final class PluginManager {
 	 * or records it a second time. Chat history's restore after a login.
 	 */
 	void replayChatMessage(String sender, String message, int type, String channel) {
+		this.replayChatMessage(sender, message, type, channel, 0L);
+	}
+
+	/** The same, stamped with when it first arrived (Chat timestamps, API 25); 0 for now. */
+	void replayChatMessage(String sender, String message, int type, String channel, long time) {
 		if (this.client == null || message == null) {
 			return;
 		}
 		boolean was = this.replayingChat;
 		this.replayingChat = true;
 		try {
-			this.client.restoreMessage(sender == null ? "" : sender, message, type, channel);
+			this.client.restoreMessage(sender == null ? "" : sender, message, type, channel, time);
 		} finally {
 			this.replayingChat = was;
 		}
@@ -2428,5 +2458,98 @@ public final class PluginManager {
 			return;
 		}
 		this.bus.post(new jagex2.client.plugin.event.ChatMenuOptionClicked(option, tab, messageId, type, sender, text));
+	}
+
+	// ------------------------------------------------------------------ batch A (API 25)
+
+	/**
+	 * What goes in front of a chat message that arrived at {@code millis}, or null: the first running
+	 * plugin that answers (Plugin.chatTimestamp). One that throws is logged and skipped.
+	 */
+	public String chatTimestamp(long millis) {
+		if (this.idle()) {
+			return null;
+		}
+		for (int i = 0; i < this.entries.size(); i++) {
+			Entry entry = this.entries.get(i);
+			if (!entry.enabled) {
+				continue;
+			}
+			try {
+				String stamp = entry.plugin.askChatTimestamp(millis);
+				if (stamp != null && stamp.length() > 0) {
+					return stamp;
+				}
+			} catch (Throwable error) {
+				DevLog.log("PLUGIN", entry.name + " threw stamping a chat line", error);
+			}
+		}
+		return null;
+	}
+
+	/** The colour of the stamp: that same plugin's (Plugin.chatTimestampColour), or -1. */
+	public int chatTimestampColour() {
+		if (this.idle()) {
+			return -1;
+		}
+		for (int i = 0; i < this.entries.size(); i++) {
+			Entry entry = this.entries.get(i);
+			if (!entry.enabled) {
+				continue;
+			}
+			try {
+				String stamp = entry.plugin.askChatTimestamp(1L);
+				if (stamp != null && stamp.length() > 0) {
+					int colour = entry.plugin.askChatTimestampColour();
+					return colour < 0 ? -1 : colour & 0xFFFFFF;
+				}
+			} catch (Throwable error) {
+				DevLog.log("PLUGIN", entry.name + " threw colouring a chat timestamp", error);
+			}
+		}
+		return -1;
+	}
+
+	/** What the stamps looked like last frame: two sample times' stamps and the colour. */
+	private String chatStampsSeen = "";
+
+	/**
+	 * Once a frame: when what a stamp looks like has changed - a plugin started or stopped, another
+	 * format, another colour - every message is wrapped again for its new width and the chatbox drawn
+	 * again. Two sample times, an hour and a minute apart in the morning and the afternoon, so a
+	 * format that leaves the minutes or the hour out still shows a change of the other.
+	 */
+	private void watchChatTimestamps() {
+		if (this.client == null) {
+			return;
+		}
+		String now = this.chatTimestamp(1000L * (9 * 3600 + 8 * 60 + 7)) + "|" + this.chatTimestamp(1000L * (22 * 3600 + 51 * 60 + 33))
+			+ "|" + this.chatTimestampColour();
+		if (!now.equals(this.chatStampsSeen)) {
+			this.chatStampsSeen = now;
+			this.client.rewrapMessages();
+		}
+	}
+
+	/** The Report button's words from the first running plugin that has some, or null (Plugin.reportButtonText). */
+	public String reportButtonText() {
+		if (this.idle()) {
+			return null;
+		}
+		for (int i = 0; i < this.entries.size(); i++) {
+			Entry entry = this.entries.get(i);
+			if (!entry.enabled) {
+				continue;
+			}
+			try {
+				String text = entry.plugin.askReportButtonText();
+				if (text != null && text.length() > 0) {
+					return text;
+				}
+			} catch (Throwable error) {
+				DevLog.log("PLUGIN", entry.name + " threw labelling the Report button", error);
+			}
+		}
+		return null;
 	}
 }

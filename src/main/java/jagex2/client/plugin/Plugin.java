@@ -699,4 +699,85 @@ public abstract class Plugin {
 	final int askBankSearchMatch(int objId, String search) {
 		return this.bankSearchMatch(objId, search);
 	}
+
+	// ---- Batch A (API 25): Chat timestamps, Report button, Friend list.
+
+	/**
+	 * What to write in front of a chat message that arrived at {@code millis}
+	 * (System.currentTimeMillis()), or null for nothing - RuneLite's Chat Timestamps, "[12:34]".
+	 * Asked as the chatbox is drawn, and as a message is wrapped so its lines leave room for it; the
+	 * first running plugin to answer wins. The client draws it before the first line of the message,
+	 * in front of the name, and moves every line of the message right by its width. When the answer
+	 * for a given time changes - the format, the plugin turned off - the client wraps every message
+	 * again, so keep it a pure function of the time and the settings.
+	 *
+	 * ON THIS SCREEN ONLY, and never part of the message: nothing is sent, ChatMessage and Chat
+	 * history see the words as they arrived. No colour tags - they are drawn as letters.
+	 */
+	protected String chatTimestamp(long millis) {
+		return null;
+	}
+
+	/** The colour {@link #chatTimestamp} is drawn in, or -1 for the colour of the line it is on. */
+	protected int chatTimestampColour() {
+		return -1;
+	}
+
+	/**
+	 * The words on the Report button under the chatbox, or null to leave "Report abuse" - RuneLite's
+	 * Report Button, which puts a clock or a session timer there. Asked every frame, so keep it
+	 * cheap; the client redraws the button only when the words change. The button still does what it
+	 * did: it opens the report screen. Colour tags are taken out.
+	 */
+	protected String reportButtonText() {
+		return null;
+	}
+
+	/** Words in place of a text component's own, by component id. Null until a plugin sets one. */
+	private java.util.Map<Integer, String> componentTexts;
+
+	/**
+	 * Draws a TEXT LABEL with other words - RuneLite's Friend List putting "Friends - W1 (12/200)" on
+	 * the friends list's title. Null or "" puts the label's own words back; the words go when the
+	 * plugin stops, like overlays.
+	 *
+	 * NEVER A BUTTON. {@link #setTextSuffix} exists so a plugin can add a reading to a title but
+	 * cannot make a button say something else, and that still holds: the client applies this only to
+	 * a component that cannot be clicked (no button type), so a plugin can retitle a heading and
+	 * nothing a player presses. A suffix set by any plugin still goes after these words.
+	 */
+	protected final void setComponentText(int comId, String text) {
+		if (text == null || text.length() == 0) {
+			if (this.componentTexts != null) {
+				this.componentTexts.remove(comId);
+			}
+			return;
+		}
+		if (this.componentTexts == null) {
+			this.componentTexts = new java.util.HashMap<Integer, String>();
+		}
+		this.componentTexts.put(comId, text);
+	}
+
+	/** What this plugin draws in place of a label's words, or null. */
+	final String getComponentText(int comId) {
+		java.util.Map<Integer, String> texts = this.componentTexts;
+		return texts == null || texts.isEmpty() ? null : texts.get(comId);
+	}
+
+	final void clearComponentTexts() {
+		this.componentTexts = null;
+	}
+
+	final String askChatTimestamp(long millis) {
+		return this.chatTimestamp(millis);
+	}
+
+	final int askChatTimestampColour() {
+		return this.chatTimestampColour();
+	}
+
+	final String askReportButtonText() {
+		return this.reportButtonText();
+	}
 }
