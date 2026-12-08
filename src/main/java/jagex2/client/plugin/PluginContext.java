@@ -3793,9 +3793,7 @@ public final class PluginContext {
 		if (this.client.sidebarInterfaceId != -1) {
 			return this.client.sidebarInterfaceId;
 		}
-		int[] tabs = this.client.tabInterfaceId;
-		int tab = this.client.selectedTab;
-		return tabs == null || tab < 0 || tab >= tabs.length ? -1 : tabs[tab];
+		return this.getTabInterfaceId(this.client.selectedTab);
 	}
 
 	/** A component of the interface the side panel shows now, or null for anything else. */
