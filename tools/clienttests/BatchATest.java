@@ -687,7 +687,13 @@ public class BatchATest {
 		manager.onPlayerMenuOption(FriendListPlugin.SHOW_NOTIFICATIONS, "Alice");
 
 		manager.setEnabled(e, false);
+		client.friendCount = 13;
 		manager.setEnabled(e, true);
+		String stale = manager.componentText(FriendListPlugin.FRIENDS_TITLE, own, false);
+		check(own.equals(stale), "turned back on, no count left over from before it was off (" + stale + ")");
+		manager.onClientTick(204);
+		check("Friends - W2 (13/200)".equals(manager.componentText(FriendListPlugin.FRIENDS_TITLE, own, false)),
+			"and the next frame counts again");
 		manager.setEnabled(e, false);
 		check(own.equals(manager.componentText(FriendListPlugin.FRIENDS_TITLE, own, false)), "turned off, the title is the game's again");
 	}
