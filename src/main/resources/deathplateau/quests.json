@@ -54684,6 +54684,18 @@
        ]
       },
       {
+       "kind": "loc",
+       "text": "Close Door.",
+       "why": "Shut it behind you.",
+       "target": "viking_abode_door_open",
+       "id": 4248,
+       "label": "Door",
+       "at": [
+        2551,
+        3894
+       ]
+      },
+      {
        "kind": "talk",
        "text": "Talk to Derrik.",
        "why": "The giant nib.",
