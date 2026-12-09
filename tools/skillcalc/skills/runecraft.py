@@ -33,6 +33,8 @@ COVERS = [
 
 SKIPS = {
     'quests/*': 'a quest reward or a quest step (The Slug Menace\'s carved runes) is paid once',
+    'areas/area_ourania/scripts/ourania.rs2': 'the Ourania Altar binds a random rune per essence, so it has no one xp '
+                                              'per essence to list; each rune\'s own altar row already stands',
 }
 
 
