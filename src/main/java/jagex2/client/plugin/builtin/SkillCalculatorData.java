@@ -214,6 +214,7 @@ final class SkillCalculatorData {
 			"Iron warhammer",
 			"Iron battleaxe",
 			"Iron chainbody",
+			"Oil lantern frame",
 			"Iron kiteshield",
 			"Iron claws",
 			"Iron 2h sword",
@@ -596,6 +597,7 @@ final class SkillCalculatorData {
 			"Leather gloves",
 			"Molten glass",
 			"Opal",
+			"Opal ring",
 			"Pie dish (fired)",
 			"Pot (fired)",
 			"String an amulet",
@@ -604,6 +606,7 @@ final class SkillCalculatorData {
 			"Gold ring",
 			"Wolfbone arrowtips",
 			"Gold necklace",
+			"Gold bracelet",
 			"Leather boots",
 			"Unfired pie dish",
 			"Gold amulet",
@@ -617,6 +620,7 @@ final class SkillCalculatorData {
 			"Jade ring",
 			"Leather body",
 			"Xerician hat",
+			"Opal necklace",
 			"Red topaz",
 			"Topaz ring",
 			"Unstrung symbol",
@@ -627,37 +631,52 @@ final class SkillCalculatorData {
 			"Magic string",
 			"Sapphire",
 			"Sapphire ring",
+			"Empty sack",
+			"Opal bracelet",
 			"Sapphire necklace",
 			"Xerician top",
+			"Sapphire bracelet",
 			"Tiara",
 			"Sapphire amulet",
 			"Jade necklace",
 			"Emerald",
 			"Emerald ring",
+			"Opal amulet (u)",
 			"Hardleather body",
 			"Emerald necklace",
+			"Jade bracelet",
+			"Emerald bracelet",
 			"Emerald amulet",
 			"Topaz necklace",
 			"Vial",
 			"Jade amulet (u)",
 			"Ruby",
 			"Ruby ring",
+			"Basket",
 			"Coif",
+			"Topaz bracelet",
 			"Ruby necklace",
 			"Studded body",
 			"Fishbowl",
+			"Ruby bracelet",
 			"Diamond",
 			"Diamond ring",
 			"Studded chaps",
+			"Snakeskin boots",
 			"Topaz amulet (u)",
 			"Unpowered orb",
+			"Snakeskin v'brace",
+			"Snakeskin bandana",
 			"Lantern lens",
 			"Ruby amulet",
+			"Snakeskin chaps",
+			"Snakeskin body",
 			"Water battlestaff",
 			"Dragonstone",
 			"Dragonstone ring",
 			"Diamond necklace",
 			"Green d'hide vamb",
+			"Diamond bracelet",
 			"Earth battlestaff",
 			"Green d'hide chaps",
 			"Fire battlestaff",
@@ -671,6 +690,7 @@ final class SkillCalculatorData {
 			"Blue d'hide body",
 			"Dragon necklace",
 			"Red d'hide vamb",
+			"Dragonstone bracelet",
 			"Red d'hide chaps",
 			"Slayer ring (8)",
 			"Red d'hide body",
@@ -679,6 +699,7 @@ final class SkillCalculatorData {
 			"Black d'hide chaps",
 			"Onyx necklace",
 			"Black d'hide body",
+			"Onyx bracelet",
 			"Onyx amulet",
 		},
 		{ // firemaking
@@ -1605,6 +1626,7 @@ final class SkillCalculatorData {
 			24, // Iron warhammer
 			25, // Iron battleaxe
 			26, // Iron chainbody
+			26, // Oil lantern frame
 			27, // Iron kiteshield
 			28, // Iron claws
 			29, // Iron 2h sword
@@ -1987,6 +2009,7 @@ final class SkillCalculatorData {
 			1, // Leather gloves
 			1, // Molten glass
 			1, // Opal
+			1, // Opal ring
 			1, // Pie dish (fired)
 			1, // Pot (fired)
 			1, // String an amulet
@@ -1995,6 +2018,7 @@ final class SkillCalculatorData {
 			5, // Gold ring
 			5, // Wolfbone arrowtips
 			6, // Gold necklace
+			7, // Gold bracelet
 			7, // Leather boots
 			7, // Unfired pie dish
 			8, // Gold amulet
@@ -2008,6 +2032,7 @@ final class SkillCalculatorData {
 			13, // Jade ring
 			14, // Leather body
 			14, // Xerician hat
+			16, // Opal necklace
 			16, // Red topaz
 			16, // Topaz ring
 			16, // Unstrung symbol
@@ -2018,37 +2043,52 @@ final class SkillCalculatorData {
 			19, // Magic string
 			20, // Sapphire
 			20, // Sapphire ring
+			21, // Empty sack
+			22, // Opal bracelet
 			22, // Sapphire necklace
 			22, // Xerician top
+			23, // Sapphire bracelet
 			23, // Tiara
 			24, // Sapphire amulet
 			25, // Jade necklace
 			27, // Emerald
 			27, // Emerald ring
+			27, // Opal amulet (u)
 			28, // Hardleather body
 			29, // Emerald necklace
+			29, // Jade bracelet
+			30, // Emerald bracelet
 			31, // Emerald amulet
 			32, // Topaz necklace
 			33, // Vial
 			34, // Jade amulet (u)
 			34, // Ruby
 			34, // Ruby ring
+			36, // Basket
 			38, // Coif
+			38, // Topaz bracelet
 			40, // Ruby necklace
 			41, // Studded body
 			42, // Fishbowl
+			42, // Ruby bracelet
 			43, // Diamond
 			43, // Diamond ring
 			44, // Studded chaps
+			45, // Snakeskin boots
 			45, // Topaz amulet (u)
 			46, // Unpowered orb
+			47, // Snakeskin v'brace
+			48, // Snakeskin bandana
 			49, // Lantern lens
 			50, // Ruby amulet
+			51, // Snakeskin chaps
+			53, // Snakeskin body
 			54, // Water battlestaff
 			55, // Dragonstone
 			55, // Dragonstone ring
 			56, // Diamond necklace
 			57, // Green d'hide vamb
+			58, // Diamond bracelet
 			58, // Earth battlestaff
 			60, // Green d'hide chaps
 			62, // Fire battlestaff
@@ -2062,6 +2102,7 @@ final class SkillCalculatorData {
 			71, // Blue d'hide body
 			72, // Dragon necklace
 			73, // Red d'hide vamb
+			74, // Dragonstone bracelet
 			75, // Red d'hide chaps
 			75, // Slayer ring (8)
 			77, // Red d'hide body
@@ -2070,6 +2111,7 @@ final class SkillCalculatorData {
 			82, // Black d'hide chaps
 			82, // Onyx necklace
 			84, // Black d'hide body
+			84, // Onyx bracelet
 			90, // Onyx amulet
 		},
 		{ // firemaking
@@ -2996,6 +3038,7 @@ final class SkillCalculatorData {
 			750, // Iron warhammer - skill_smithing/configs/smithing/smithing.dbrow iron_warhammer
 			750, // Iron battleaxe - skill_smithing/configs/smithing/smithing.dbrow iron_battleaxe
 			750, // Iron chainbody - skill_smithing/configs/smithing/smithing.dbrow iron_chainbody
+			250, // Oil lantern frame - skill_smithing/configs/smithing/smithing.dbrow iron_lantern_frame
 			750, // Iron kiteshield - skill_smithing/configs/smithing/smithing.dbrow iron_kiteshield
 			500, // Iron claws - skill_smithing/configs/smithing/smithing.dbrow iron_claws
 			750, // Iron 2h sword - skill_smithing/configs/smithing/smithing.dbrow iron_2h_sword
@@ -3378,6 +3421,7 @@ final class SkillCalculatorData {
 			138, // Leather gloves - skill_crafting/configs/leather/leather.dbrow craft_leather_gloves
 			200, // Molten glass - skill_crafting/scripts/glass/glass.rs2 [label,smelt_glass]
 			150, // Opal - skill_crafting/configs/gem/gem.dbrow opal_cutting
+			100, // Opal ring - jewellery.struct opal_ring
 			100, // Pie dish (fired) - pottery.struct unfired_piedish productexp
 			63, // Pot (fired) - pottery.struct unfired_pot productexp
 			40, // String an amulet - skill_crafting/scripts/jewellery/stringing.rs2 [label,string_amulet]
@@ -3386,6 +3430,7 @@ final class SkillCalculatorData {
 			150, // Gold ring - jewellery.struct gold_ring
 			25, // Wolfbone arrowtips - skill_fletching/scripts/ogre_arrows.rs2 [label,make_wolf_bone_tips], per tip
 			200, // Gold necklace - jewellery.struct gold_necklace
+			250, // Gold bracelet - jewellery.struct gold_bracelet
 			163, // Leather boots - skill_crafting/configs/leather/leather.dbrow craft_leather_boots
 			150, // Unfired pie dish - pottery.struct unfired_piedish processexp
 			300, // Gold amulet - jewellery.struct unstrung_gold_amulet
@@ -3399,6 +3444,7 @@ final class SkillCalculatorData {
 			320, // Jade ring - jewellery.struct jade_ring
 			250, // Leather body - skill_crafting/configs/leather/leather.dbrow craft_leather_body
 			660, // Xerician hat - skill_crafting/scripts/xerician.rs2 ^xerician_hat_xp
+			350, // Opal necklace - jewellery.struct opal_necklace
 			250, // Red topaz - skill_crafting/configs/gem/gem.dbrow red_topaz_cutting
 			350, // Topaz ring - jewellery.struct topaz_ring
 			500, // Unstrung symbol - jewellery.struct unstrung_symbol
@@ -3409,37 +3455,52 @@ final class SkillCalculatorData {
 			300, // Magic string - spinning.struct magic_roots
 			500, // Sapphire - skill_crafting/configs/gem/gem.dbrow sapphire_cutting
 			400, // Sapphire ring - jewellery.struct sapphire_ring
+			380, // Empty sack - skill_crafting/scripts/weaving/weaving.rs2 ^weave_sack_xp
+			450, // Opal bracelet - jewellery.struct opal_bracelet
 			550, // Sapphire necklace - jewellery.struct sapphire_necklace
 			1100, // Xerician top - skill_crafting/scripts/xerician.rs2 ^xerician_top_xp
+			600, // Sapphire bracelet - jewellery.struct sapphire_bracelet
 			525, // Tiara - jewellery.struct tiara
 			650, // Sapphire amulet - jewellery.struct unstrung_sapphire_amulet
 			540, // Jade necklace - jewellery.struct jade_necklace
 			675, // Emerald - skill_crafting/configs/gem/gem.dbrow emerald_cutting
 			550, // Emerald ring - jewellery.struct emerald_ring
+			550, // Opal amulet (u) - jewellery.struct unstrung_opal_amulet
 			350, // Hardleather body - skill_crafting/configs/leather/leather.dbrow craft_hardleather_body
 			600, // Emerald necklace - jewellery.struct emerald_necklace
+			600, // Jade bracelet - jewellery.struct jade_bracelet
+			650, // Emerald bracelet - jewellery.struct emerald_bracelet
 			700, // Emerald amulet - jewellery.struct unstrung_emerald_amulet
 			700, // Topaz necklace - jewellery.struct topaz_necklace
 			350, // Vial - glass.struct vial_empty
 			700, // Jade amulet (u) - jewellery.struct unstrung_jade_amulet
 			850, // Ruby - skill_crafting/configs/gem/gem.dbrow ruby_cutting
 			700, // Ruby ring - jewellery.struct ruby_ring
+			560, // Basket - skill_crafting/scripts/weaving/weaving.rs2 ^weave_basket_xp
 			370, // Coif - skill_crafting/configs/leather/leather.dbrow craft_coif
+			750, // Topaz bracelet - jewellery.struct topaz_bracelet
 			750, // Ruby necklace - jewellery.struct ruby_necklace
 			400, // Studded body - crafting_studded_struct studded_body
 			425, // Fishbowl - glass.struct fishbowl_empty
+			800, // Ruby bracelet - jewellery.struct ruby_bracelet
 			1075, // Diamond - skill_crafting/configs/gem/gem.dbrow diamond_cutting
 			850, // Diamond ring - jewellery.struct diamond_ring
 			420, // Studded chaps - crafting_studded_struct studded_chaps
+			300, // Snakeskin boots - skill_crafting/scripts/snakeskin.rs2 ^snakeskin_boots_xp
 			800, // Topaz amulet (u) - jewellery.struct unstrung_topaz_amulet
 			525, // Unpowered orb - glass.struct stafforb
+			350, // Snakeskin v'brace - skill_crafting/scripts/snakeskin.rs2 ^snakeskin_vambraces_xp
+			450, // Snakeskin bandana - skill_crafting/scripts/snakeskin.rs2 ^snakeskin_bandana_xp
 			550, // Lantern lens - glass.struct bullseye_lantern_lens
 			850, // Ruby amulet - jewellery.struct unstrung_ruby_amulet
+			500, // Snakeskin chaps - skill_crafting/scripts/snakeskin.rs2 ^snakeskin_chaps_xp
+			550, // Snakeskin body - skill_crafting/scripts/snakeskin.rs2 ^snakeskin_body_xp
 			1000, // Water battlestaff - crafting_staff_struct water_orb
 			1375, // Dragonstone - skill_crafting/configs/gem/gem.dbrow dragonstone_cutting
 			1000, // Dragonstone ring - jewellery.struct dragonstone_ring
 			900, // Diamond necklace - jewellery.struct diamond_necklace
 			620, // Green d'hide vamb - skill_crafting/configs/leather/leather.dbrow craft_dragonhide_vamb
+			950, // Diamond bracelet - jewellery.struct diamond_bracelet
 			1125, // Earth battlestaff - crafting_staff_struct earth_orb
 			1240, // Green d'hide chaps - skill_crafting/configs/leather/leather.dbrow craft_dragonhide_chaps
 			1250, // Fire battlestaff - crafting_staff_struct fire_orb
@@ -3453,6 +3514,7 @@ final class SkillCalculatorData {
 			2100, // Blue d'hide body - skill_crafting/configs/leather/leather.dbrow craft_dragonhide_body_blue
 			1050, // Dragon necklace - jewellery.struct dragonstone_necklace
 			780, // Red d'hide vamb - skill_crafting/configs/leather/leather.dbrow craft_dragonhide_vamb_red
+			1100, // Dragonstone bracelet - jewellery.struct dragonstone_bracelet
 			1560, // Red d'hide chaps - skill_crafting/configs/leather/leather.dbrow craft_dragonhide_chaps_red
 			150, // Slayer ring (8) - skill_slayer/scripts/slayer_rewards.rs2 [label,slayer_craft_ring]
 			2340, // Red d'hide body - skill_crafting/configs/leather/leather.dbrow craft_dragonhide_body_red
@@ -3461,6 +3523,7 @@ final class SkillCalculatorData {
 			1720, // Black d'hide chaps - skill_crafting/configs/leather/leather.dbrow craft_dragonhide_chaps_black
 			1200, // Onyx necklace - jewellery.struct onyx_necklace
 			2580, // Black d'hide body - skill_crafting/configs/leather/leather.dbrow craft_dragonhide_body_black
+			1250, // Onyx bracelet - jewellery.struct onyx_bracelet
 			1650, // Onyx amulet - jewellery.struct unstrung_onyx_amulet
 		},
 		{ // firemaking
@@ -4387,6 +4450,7 @@ final class SkillCalculatorData {
 			1335, // iron_warhammer
 			1363, // iron_battleaxe
 			1101, // iron_chainbody
+			4540, // oil_lantern_frame
 			1191, // iron_kiteshield
 			3096, // iron_claws
 			1309, // iron_2h_sword
@@ -4769,6 +4833,7 @@ final class SkillCalculatorData {
 			1059, // leather_gloves
 			1775, // molten_glass
 			1609, // opal
+			11920, // opal_ring
 			2313, // piedish
 			1931, // pot_empty
 			1759, // ball_of_wool
@@ -4777,6 +4842,7 @@ final class SkillCalculatorData {
 			1635, // gold_ring
 			2861, // wolfbone_arrowheads
 			1654, // gold_necklace
+			11910, // gold_bracelet
 			1061, // leather_boots
 			1789, // piedish_unfired
 			1673, // unstrung_gold_amulet
@@ -4790,6 +4856,7 @@ final class SkillCalculatorData {
 			11241, // jade_ring
 			1129, // leather_armour
 			8418, // xerician_hat
+			11921, // opal_necklace
 			1613, // red_topaz
 			11245, // topaz_ring
 			1714, // nostringstar
@@ -4800,37 +4867,52 @@ final class SkillCalculatorData {
 			6038, // magic_string
 			1607, // sapphire
 			1637, // sapphire_ring
+			5418, // sack_empty
+			11919, // opal_bracelet
 			1656, // sapphire_necklace
 			8419, // xerician_top
+			11911, // sapphire_bracelet
 			5525, // tiara
 			1675, // unstrung_sapphire_amulet
 			11242, // jade_necklace
 			1605, // emerald
 			1639, // emerald_ring
+			11922, // unstrung_opal_amulet
 			1131, // hardleather_body
 			1658, // emerald_necklace
+			11917, // jade_bracelet
+			11912, // emerald_bracelet
 			1677, // unstrung_emerald_amulet
 			11246, // topaz_necklace
 			229, // vial_empty
 			11243, // unstrung_jade_amulet
 			1603, // ruby
 			1641, // ruby_ring
+			5376, // basket_empty
 			1169, // coif
+			11918, // topaz_bracelet
 			1660, // ruby_necklace
 			1133, // studded_body
 			6667, // fishbowl_empty
+			11913, // ruby_bracelet
 			1601, // diamond
 			1643, // diamond_ring
 			1097, // studded_chaps
+			6328, // snakeskin_boots
 			11247, // unstrung_topaz_amulet
 			567, // stafforb
+			6330, // snakeskin_vambraces
+			6326, // snakeskin_bandana
 			4542, // bullseye_lantern_lens
 			1679, // unstrung_ruby_amulet
+			6324, // snakeskin_chaps
+			6322, // snakeskin_body
 			1395, // water_battlestaff
 			1615, // dragonstone
 			1645, // dragonstone_ring
 			1662, // diamond_necklace
 			1065, // dragon_vambraces
+			11914, // diamond_bracelet
 			1399, // earth_battlestaff
 			1099, // dragonhide_chaps
 			1393, // fire_battlestaff
@@ -4844,6 +4926,7 @@ final class SkillCalculatorData {
 			2499, // blue_dragonhide_body
 			1664, // dragonstone_necklace
 			2489, // red_dragon_vambraces
+			11915, // dragonstone_bracelet
 			2495, // red_dragonhide_chaps
 			8179, // slayer_ring_8
 			2501, // red_dragonhide_body
@@ -4852,6 +4935,7 @@ final class SkillCalculatorData {
 			2497, // black_dragonhide_chaps
 			6577, // onyx_necklace
 			2503, // black_dragonhide_body
+			11916, // onyx_bracelet
 			6579, // unstrung_onyx_amulet
 		},
 		{ // firemaking
@@ -5803,6 +5887,7 @@ final class SkillCalculatorData {
 			2,
 			2,
 			2,
+			2,
 			0,
 			2,
 			2,
@@ -6153,6 +6238,26 @@ final class SkillCalculatorData {
 			0,
 		},
 		{ // crafting
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
 			0,
 			0,
 			0,
