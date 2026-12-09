@@ -2054,7 +2054,7 @@ final class NpcRespawns {
 		"2880 100 7 2 1847,4394,1 1848,4390,1 1849,4387,1 1849,4394,1 1851,4390,1", // jb_baby_dagganoth, default respawn
 		"2881 100 7 3 2906,4448,0", // dagcave_ranged_boss, default respawn
 		"2882 100 7 3 2911,4451,0", // dagcave_magic_boss, default respawn
-		"2883 100 7 3 2913,4445,0", // dagcave_melee_boss, default respawn
+		"2883 100 17 3 2913,4445,0", // dagcave_melee_boss, default respawn
 		"2884 100 7 1 1882,4370,0 1884,4386,0 1891,4369,0 1904,4374,0 1908,4365,0 1797,4377,1 1799,4371,1 1799,4376,1 1801,4372,1 1801,4391,1 1803,4372,1 1803,4393,1 1804,4392,1 1808,4393,1 1796,4383,2 1799,4403,3 1801,4408,3 1804,4403,3", // dungeon_dagganoth_magic_monster_deeper, default respawn
 		"2885 100 7 2 1879,4375,0 1889,4366,0 1905,4361,0", // giant_rockcrab_deeper, default respawn
 		"2886 100 2 2 1803,4365,2 1805,4370,2 1810,4363,2 1817,4362,2 1817,4367,2 1829,4407,3 1835,4396,3 1836,4403,3 1841,4399,3 1842,4405,3 1849,4406,3", // giant_rockcrab_hidden_deeper, default respawn
