@@ -10,11 +10,14 @@ one a script can actually reach:
                and checks no level at all (pottery.rs2 says so)
   spinning     crafting_spinning_struct of the objs that carry one
   jewellery    crafting_jewelry_struct of every obj the gold panel puts in its strips (the invis_*
-               stand-ins it sets and the gold items the invs stock), and of silver_casting.rs2's products
+               stand-ins it sets and the gold items the invs stock), of silver_casting.rs2's products,
+               and of the bracelets and opal pieces furnace_gems.rs2's menus offer
   leather      craft_leather_table, for every product leather.rs2 names or a dragonhide row offers
   studded      crafting_studded_struct of the two products studded.rs2 makes
   battlestaves crafting_staff_struct of the orbs battlestaves.rs2 takes
   xerician     the recipe constants xerician.rs2's ~xerician_recipe returns
+  snakeskin    the same for snakeskin.rs2's ~snakeskin_recipe
+  weaving      the same for weaving.rs2's ~weave_recipe (sacks and baskets on a loom)
 
 and the literals, each parsed out of its script: stringing an amulet (one flat amount for all), dyeing
 a cape, the Slayer ring, and the Crafting half of chiselling wolf bone arrowtips.
@@ -32,17 +35,20 @@ POTTERY = 'skill_crafting/scripts/pottery/pottery.rs2'
 SPINNING = 'skill_crafting/scripts/spinning/spinning.rs2'
 JEWELLERY = 'skill_crafting/scripts/jewellery/jewellery.rs2'
 SILVER = 'skill_crafting/scripts/jewellery/silver_casting.rs2'
+FURNACE_GEMS = 'skill_crafting/scripts/jewellery/furnace_gems.rs2'
 STRINGING = 'skill_crafting/scripts/jewellery/stringing.rs2'
 LEATHER = 'skill_crafting/scripts/leather/leather.rs2'
 STUDDED = 'skill_crafting/scripts/studded/studded.rs2'
 STAVES = 'skill_crafting/scripts/battlestaves/battlestaves.rs2'
 XERICIAN = 'skill_crafting/scripts/xerician.rs2'
+SNAKESKIN = 'skill_crafting/scripts/snakeskin.rs2'
+WEAVING = 'skill_crafting/scripts/weaving/weaving.rs2'
 DYE = 'skill_crafting/scripts/dye_cape/dye_cape.rs2'
 SLAYER = 'skill_slayer/scripts/slayer_rewards.rs2'
 OGRE = 'skill_fletching/scripts/ogre_arrows.rs2'
 
-COVERS = [GEM, GLASS, POTTERY, SPINNING, JEWELLERY, SILVER, STRINGING, LEATHER, STUDDED, STAVES, XERICIAN,
-          DYE, SLAYER, OGRE]
+COVERS = [GEM, GLASS, POTTERY, SPINNING, JEWELLERY, SILVER, FURNACE_GEMS, STRINGING, LEATHER, STUDDED, STAVES, XERICIAN,
+          SNAKESKIN, WEAVING, DYE, SLAYER, OGRE]
 
 SKIPS = {
     'quests/*': 'a quest reward or quest step is paid once, not trained',
@@ -192,6 +198,17 @@ def _jewellery(ctx):
         if s not in run:
             fail('%s: [queue,silver_casting_run] no longer says %r' % (SILVER, s))
     objs += re.findall(r'@silver_casting_go\((\w+), \w+, \d+\);', ctx.text(SILVER))
+    run = ctx.section(FURNACE_GEMS, '[queue,furnace_jewellery_run]')
+    for s in ('def_struct $struct = oc_param($product, crafting_jewelry_struct);',
+              'def_int $level = struct_param($struct, levelrequired);',
+              'stat_advance(crafting, struct_param($struct, productexp));'):
+        if s not in run:
+            fail('%s: [queue,furnace_jewellery_run] no longer says %r' % (FURNACE_GEMS, s))
+    gems = [g for g in re.findall(r'\$c\d = (\w+);', ctx.section(FURNACE_GEMS, '[proc,furnace_gem_open]')) if g != 'null']
+    gems += re.findall(r'~furnace_jewellery_pick\((\w+),', ctx.section(FURNACE_GEMS, '[proc,furnace_bracelet_mould_open]'))
+    if not gems:
+        fail('%s: the furnace menus offer nothing' % FURNACE_GEMS)
+    objs += gems
     out = []
     seen = set()
     for obj in objs:
@@ -258,17 +275,19 @@ def _struct_products(ctx, rel, label, call, param, level, xp):
     return out
 
 
-def _xerician(ctx):
-    body = ctx.section(XERICIAN, '[proc,sew_xerician]')
+def _recipes(ctx, rel, sew, recipe):
+    """A xerician.rs2-shaped script: ~<sew> checks $level and pays $xp, and ~<recipe> returns
+    (^level, ..., ^xp) per product: the level first and the xp last."""
+    body = ctx.section(rel, '[proc,%s]' % sew)
     if 'stat(crafting) < $level' not in body or 'stat_advance(crafting, $xp);' not in body:
-        fail('%s: ~sew_xerician no longer checks $level and pays $xp' % XERICIAN)
+        fail('%s: ~%s no longer checks $level and pays $xp' % (rel, sew))
     out = []
-    for product, level, xp in re.findall(r'case (\w+) : return\(\^(\w+), \^\w+, \^(\w+)\);',
-                                         ctx.section(XERICIAN, '[proc,xerician_recipe]')):
+    for product, level, xp in re.findall(r'case (\w+) : return\(\^(\w+), [^;]*?\^(\w+)\);',
+                                         ctx.section(rel, '[proc,%s]' % recipe)):
         out.append(Action(ctx.obj_name(product), ctx.int_constant(level), ctx.int_constant(xp), product,
-                          '%s ^%s' % (XERICIAN, xp)))
+                          '%s ^%s' % (rel, xp)))
     if not out:
-        fail('%s: no recipes in ~xerician_recipe' % XERICIAN)
+        fail('%s: no recipes in ~%s' % (rel, recipe))
     return out
 
 
@@ -306,5 +325,8 @@ def extract(ctx):
                             'crafting_studded_struct', 'levelrequired', 'productexp')
     out += _struct_products(ctx, STAVES, '[label,craft_staff]', r'case ([\w, ]+) : @craft_staff\(last_useslot\);',
                             'crafting_staff_struct', 'levelrequire', 'productexp')
-    out += _xerician(ctx) + _dye(ctx) + _slayer_ring(ctx) + _wolf_bone_tips(ctx)
+    out += _recipes(ctx, XERICIAN, 'sew_xerician', 'xerician_recipe')
+    out += _recipes(ctx, SNAKESKIN, 'sew_snakeskin', 'snakeskin_recipe')
+    out += _recipes(ctx, WEAVING, 'weave_one', 'weave_recipe')
+    out += _dye(ctx) + _slayer_ring(ctx) + _wolf_bone_tips(ctx)
     return out

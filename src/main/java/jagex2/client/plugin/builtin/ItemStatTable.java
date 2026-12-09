@@ -8,7 +8,7 @@ package jagex2.client.plugin.builtin;
  * regenerate instead. ItemStatsTest runs the generator again with --check when the content repo
  * is beside this one, so a food retuned there and not regenerated here is a failing test.
  *
- * 450 consumables (208 eaten, 242 drunk, 68 of them potions) and 2530 wearable objs, 1584 with a
+ * 450 consumables (208 eaten, 242 drunk, 68 of them potions) and 2543 wearable objs, 1584 with a
  * bonus.
  *
  * AN EFFECT is a list of steps, run in order against the player's levels, as
@@ -3137,5 +3137,18 @@ final class ItemStatTable {
 		"11542|4 6 -1 0|0 0 0 -30 -10 65 63 55 -6 63 0 8 0", // proselyte_hauberk
 		"11543|7 -1 -1 0|0 0 0 -21 -7 33 31 29 -4 31 0 6 0", // proselyte_cuisse
 		"11544|7 -1 -1 0|0 0 0 -21 -7 33 31 29 -4 31 0 6 0", // proselyte_tasset
+		"11910|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // gold_bracelet
+		"11911|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // sapphire_bracelet
+		"11912|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // emerald_bracelet
+		"11913|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // ruby_bracelet
+		"11914|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // diamond_bracelet
+		"11915|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // dragonstone_bracelet
+		"11916|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // onyx_bracelet
+		"11917|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // jade_bracelet
+		"11918|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // topaz_bracelet
+		"11919|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // opal_bracelet
+		"11920|12 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // opal_ring
+		"11921|2 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // opal_necklace
+		"11923|2 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // strung_opal_amulet
 	};
 }
