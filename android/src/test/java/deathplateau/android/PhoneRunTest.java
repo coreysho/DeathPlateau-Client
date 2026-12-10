@@ -24,8 +24,21 @@ import android.graphics.Rect;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.CompoundButton;
+import android.widget.EditText;
+import android.widget.TextView;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
+
+import org.robolectric.shadows.ShadowAlertDialog;
 
 import jagex2.client.Client;
+import jagex2.client.QolSettings;
+import jagex2.client.SettingsProfiles;
+import jagex2.client.plugin.PluginConfig;
+import jagex2.client.plugin.PluginManager;
 
 /**
  * THE APP, PLAYED. The real GameActivity on a pretend 2400x1080 phone, with the unchanged client
@@ -42,6 +55,9 @@ import jagex2.client.Client;
  *   - two fingers dragged sideways turn the camera; spread apart they zoom in
  *   - typed chat reaches the chat line and backspace takes it away again
  *   - the resizable layout takes the phone's shape (1118x503 here), and fixed comes back to 765x503
+ *   - the plugin panel (the desktop's plugin sidebar): its button opens it with every plugin listed;
+ *     a plugin's switch, a plugin's own setting, a DP setting, the layout buttons and the profiles
+ *     (new, use, delete) all work by touch; the pages tab lists the plugins' pages; Back closes it
  *
  * Screenshots of what the phone shows go to build/reports/phone. Skipped without an engine; see
  * android/build.gradle for how to point it at one.
@@ -189,8 +205,215 @@ public class PhoneRunTest {
 		this.waitFor("the fixed layout", 10000, () -> !c.isResizable() && this.game.screen.width() == 765);
 		this.check("fixed comes back at 765x503", this.game.screen.width() == 765 && c.getWidth() == 765);
 
+		this.pluginPanel(activity, c);
+
 		System.out.println(this.failures == 0 ? "ALL PASS" : this.failures + " FAILED");
 		assertEquals("checks failed; see the lines above", 0, this.failures);
+	}
+
+	// ------------------------------------------------------------------ the plugin panel
+
+	/** The desktop's plugin sidebar as the phone has it: opened, used and closed by touch. */
+	private void pluginPanel(GameActivity activity, Client c) throws Exception {
+		final PluginPanel panel = activity.panel;
+		final PluginManager m = c.plugins;
+		this.check("the game has its plugins on a phone (" + m.getPlugins().size() + ")", !m.getPlugins().isEmpty());
+
+		activity.getWindow().getDecorView().findViewWithTag("panel:open").performClick();
+		this.waitFor("the panel", 5000, () -> panel.isOpen() && panel.findViewWithTag("plugin:" + m.getPlugins().get(0).key) != null);
+		int rows = 0;
+		for (PluginManager.Entry e : m.getPlugins()) {
+			if (panel.findViewWithTag("plugin:" + e.key) != null) {
+				rows++;
+			}
+		}
+		this.check("the plugins button opened the panel with a row for each plugin (" + rows + " of " + m.getPlugins().size() + ")",
+			rows == m.getPlugins().size());
+		this.panelShot("panel_plugins", panel);
+
+		// A plugin's switch turns it off and on.
+		final PluginManager.Entry first = m.getPlugins().get(0);
+		final boolean was = first.isEnabled();
+		((View) panel.findViewWithTag("plugin-switch:" + first.key)).performClick();
+		this.waitFor("the plugin to switch", 5000, () -> first.isEnabled() != was);
+		this.check("a plugin's switch turned " + first.name + (was ? " off" : " on"), first.isEnabled() != was);
+		this.waitFor("the list to catch up", 5000, () -> {
+			View sw = panel.findViewWithTag("plugin-switch:" + first.key);
+			return sw instanceof CompoundButton && ((CompoundButton) sw).isChecked() == first.isEnabled();
+		});
+		((View) panel.findViewWithTag("plugin-switch:" + first.key)).performClick();
+		this.waitFor("the plugin to switch back", 5000, () -> first.isEnabled() == was);
+		this.check("and back" + (was ? " on" : " off"), first.isEnabled() == was);
+
+		// A plugin's own settings: flip a yes/no setting, then put it back.
+		PluginManager.Entry withSwitch = null;
+		PluginConfig.Item flag = null;
+		for (PluginManager.Entry e : m.getPlugins()) {
+			if (!e.isEnabled()) {
+				continue;
+			}
+			for (PluginConfig.Item item : e.getConfig().getItems()) {
+				if (item.isBoolean()) {
+					withSwitch = e;
+					flag = item;
+					break;
+				}
+			}
+			if (flag != null) {
+				break;
+			}
+		}
+		this.check("some plugin has a yes/no setting to try", flag != null);
+		if (flag != null) {
+			final PluginConfig.Item item = flag;
+			final boolean before = item.booleanValue();
+			panel.plugins.openSettings(withSwitch.key);
+			this.waitFor("the settings page", 5000, () -> panel.findViewWithTag("item:" + item.key) != null);
+			this.panelShot("panel_settings", panel);
+			((View) panel.findViewWithTag("item:" + item.key)).performClick();
+			this.waitFor("the setting to change", 5000, () -> item.booleanValue() != before);
+			this.check("tapping \"" + item.name + "\" in " + withSwitch.name + "'s settings changed it", item.booleanValue() != before);
+			this.waitFor("the page to catch up", 5000, () -> {
+				View r = panel.findViewWithTag("item:" + item.key);
+				return r != null && ((CompoundButton) findIn(r, CompoundButton.class)).isChecked() == item.booleanValue();
+			});
+			((View) panel.findViewWithTag("item:" + item.key)).performClick();
+			this.waitFor("the setting to change back", 5000, () -> item.booleanValue() == before);
+			this.check("and tapping it again put it back", item.booleanValue() == before);
+			this.check("Back left the settings page for the list", panel.back() && panel.findViewWithTag("settings:back") == null && panel.isOpen());
+		}
+
+		// The DP settings (F9 in game).
+		panel.findViewWithTag("tab:" + PluginPanel.SETTINGS).performClick();
+		this.waitFor("the DP settings", 5000, () -> panel.findViewWithTag("qol:" + QolSettings.ROOFS_OFF) != null);
+		final boolean roofs = QolSettings.on(QolSettings.ROOFS_OFF);
+		((View) panel.findViewWithTag("qol:" + QolSettings.ROOFS_OFF)).performClick();
+		this.waitFor("the setting", 5000, () -> QolSettings.on(QolSettings.ROOFS_OFF) != roofs);
+		this.check("the DP settings tab switched \"" + QolSettings.label(QolSettings.ROOFS_OFF) + "\"", QolSettings.on(QolSettings.ROOFS_OFF) != roofs);
+		this.panelShot("panel_dp_settings", panel);
+		this.waitFor("the tab to catch up", 5000, () -> {
+			View r = panel.findViewWithTag("qol:" + QolSettings.ROOFS_OFF);
+			return r != null && ((CompoundButton) findIn(r, CompoundButton.class)).isChecked() == QolSettings.on(QolSettings.ROOFS_OFF);
+		});
+		((View) panel.findViewWithTag("qol:" + QolSettings.ROOFS_OFF)).performClick();
+		this.waitFor("the setting back", 5000, () -> QolSettings.on(QolSettings.ROOFS_OFF) == roofs);
+		this.check("and back", QolSettings.on(QolSettings.ROOFS_OFF) == roofs);
+
+		// The pages the plugins add (the XP tracker, notes and the rest).
+		panel.findViewWithTag("tab:" + PluginPanel.PAGES).performClick();
+		this.waitFor("the pages", 8000, () -> !panel.pages.titles().isEmpty() && panel.findViewWithTag("page-rows") != null);
+		this.check("the pages tab lists the plugins' pages " + panel.pages.titles(), !panel.pages.titles().isEmpty());
+		this.panelShot("panel_pages", panel);
+
+		// Display: the layout buttons.
+		panel.findViewWithTag("tab:" + PluginPanel.DISPLAY).performClick();
+		this.waitFor("the display tab", 5000, () -> panel.findViewWithTag("display-mode:1") != null);
+		panel.findViewWithTag("display-mode:1").performClick();
+		this.waitFor("the resizable layout", 10000, () -> c.isResizable() && this.game.screen.width() > 765);
+		this.check("the display tab's Resizable button made the game resizable", c.isResizable());
+		this.pause(2000);
+		this.panelShot("panel_display", panel);
+		this.waitFor("the display tab to catch up", 5000, () -> panel.findViewWithTag("display-mode:0") != null);
+		panel.findViewWithTag("display-mode:0").performClick();
+		this.waitFor("the fixed layout", 10000, () -> !c.isResizable() && this.game.screen.width() == 765);
+		this.check("and Fixed brought it back", !c.isResizable());
+
+		// Profiles: make one, switch to it, switch back and delete it.
+		panel.findViewWithTag("tab:" + PluginPanel.PROFILES).performClick();
+		final String home = SettingsProfiles.activeId();
+		this.waitFor("the profiles", 5000, () -> panel.findViewWithTag("profile:" + home) != null);
+		java.util.Set<String> had = new java.util.HashSet<String>();
+		for (SettingsProfiles.Profile p : SettingsProfiles.list()) {
+			had.add(p.id);
+		}
+		panel.findViewWithTag("profile-new").performClick();
+		this.pause(300);
+		AlertDialog ask = ShadowAlertDialog.getLatestAlertDialog();
+		this.check("New profile asked for a name", ask != null && ask.isShowing());
+		String made = null;
+		if (ask != null) {
+			((EditText) findIn(ask.getWindow().getDecorView(), EditText.class)).setText("Phone test");
+			ask.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+			this.pause(500);
+			for (SettingsProfiles.Profile p : SettingsProfiles.list()) {
+				if (!had.contains(p.id)) {
+					made = p.id;
+				}
+			}
+		}
+		this.check("and made the profile (" + made + ")", made != null);
+		if (made != null) {
+			final String id = made;
+			this.waitFor("its row", 5000, () -> panel.findViewWithTag("profile-use:" + id) != null);
+			this.panelShot("panel_profiles", panel);
+			TextView label = (TextView) findIn(panel.findViewWithTag("profile:" + id), TextView.class);
+			this.check("the new profile shows its name (" + (label == null ? null : label.getText() + ", " + label.getWidth() + "px wide") + ")",
+				label != null && "Phone test".contentEquals(label.getText()) && label.getWidth() > 0);
+			panel.findViewWithTag("profile-use:" + id).performClick();
+			this.waitFor("the switch", 5000, () -> id.equals(SettingsProfiles.activeId()));
+			this.check("Use switched to it", id.equals(SettingsProfiles.activeId()));
+			this.waitFor("the tab to catch up", 5000, () -> panel.findViewWithTag("profile-use:" + home) != null);
+			panel.findViewWithTag("profile-use:" + home).performClick();
+			this.waitFor("the switch back", 5000, () -> home.equals(SettingsProfiles.activeId()));
+			this.check("and back", home.equals(SettingsProfiles.activeId()));
+			this.waitFor("its delete button", 5000, () -> panel.findViewWithTag("profile-delete:" + id) != null);
+			panel.findViewWithTag("profile-delete:" + id).performClick();
+			this.pause(300);
+			AlertDialog sure = ShadowAlertDialog.getLatestAlertDialog();
+			if (sure != null && sure != ask) {
+				sure.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+			}
+			this.pause(500);
+			boolean gone = true;
+			for (SettingsProfiles.Profile p : SettingsProfiles.list()) {
+				gone &= !p.id.equals(id);
+			}
+			this.check("Delete, once confirmed, removed it", gone);
+		}
+
+		// Back closes the panel and the game has its touches again.
+		activity.onBackPressed();
+		this.pause(500);
+		this.check("Back closed the panel", !panel.isOpen());
+	}
+
+	/** The phone with the panel open on the right, as wide as it is on a 420dpi phone (half size). */
+	private void panelShot(String name, View panel) throws Exception {
+		this.pause(400);
+		Bitmap phone = this.phone();
+		float density = panel.getResources().getDisplayMetrics().density;
+		float real = 2.625f;
+		int hDp = Math.round(PHONE_H / real);
+		int wDp = Math.min(440, Math.round(PHONE_W / real / 2));
+		int w = Math.round(wDp * density);
+		int h = Math.round(hDp * density);
+		panel.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+		panel.layout(0, 0, w, h);
+		Bitmap drawn = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+		panel.draw(new Canvas(drawn));
+		int pw = Math.round(wDp * real / 2);
+		Canvas g = new Canvas(phone);
+		g.drawBitmap(drawn, new Rect(0, 0, w, h), new Rect(PHONE_W / 2 - pw, 0, PHONE_W / 2, PHONE_H / 2), new Paint(Paint.FILTER_BITMAP_FLAG));
+		save(phone, new File(this.out, name + "_phone.png"));
+		// Put it back as the activity lays it out.
+		panel.requestLayout();
+		System.out.println("     shot " + name);
+	}
+
+	private static View findIn(View v, Class<?> type) {
+		if (type.isInstance(v)) {
+			return v;
+		}
+		if (v instanceof ViewGroup) {
+			ViewGroup g = (ViewGroup) v;
+			for (int i = 0; i < g.getChildCount(); i++) {
+				View f = findIn(g.getChildAt(i), type);
+				if (f != null) {
+					return f;
+				}
+			}
+		}
+		return null;
 	}
 
 	// ------------------------------------------------------------------ fingers
@@ -317,6 +540,12 @@ public class PhoneRunTest {
 
 	/** What the phone shows: the game's frame scaled onto the screen, bars and all (half size). */
 	private void shot(String name) throws Exception {
+		save(this.frame(), new File(this.out, name + "_frame.png"));
+		save(this.phone(), new File(this.out, name + "_phone.png"));
+		System.out.println("     shot " + name);
+	}
+
+	private Bitmap frame() {
 		Screen s = this.game.screen;
 		int w;
 		int h;
@@ -329,8 +558,14 @@ public class PhoneRunTest {
 		for (int i = 0; i < px.length; i++) {
 			px[i] |= 0xFF000000;
 		}
-		Bitmap frame = Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888);
-		save(frame, new File(this.out, name + "_frame.png"));
+		return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888);
+	}
+
+	private Bitmap phone() {
+		Screen s = this.game.screen;
+		Bitmap frame = this.frame();
+		int w = frame.getWidth();
+		int h = frame.getHeight();
 		Bitmap phone = Bitmap.createBitmap(PHONE_W / 2, PHONE_H / 2, Bitmap.Config.ARGB_8888);
 		Canvas g = new Canvas(phone);
 		g.drawColor(0xFF000000);
@@ -338,8 +573,7 @@ public class PhoneRunTest {
 		int ox = Math.round(this.offset(true) / 2f);
 		int oy = Math.round(this.offset(false) / 2f);
 		g.drawBitmap(frame, new Rect(0, 0, w, h), new Rect(ox, oy, ox + Math.round(w * sc), oy + Math.round(h * sc)), new Paint(Paint.FILTER_BITMAP_FLAG));
-		save(phone, new File(this.out, name + "_phone.png"));
-		System.out.println("     shot " + name);
+		return phone;
 	}
 
 	private static void save(Bitmap b, File f) throws Exception {

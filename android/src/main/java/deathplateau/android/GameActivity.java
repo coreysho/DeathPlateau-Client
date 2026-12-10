@@ -8,6 +8,9 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.ContextThemeWrapper;
 import android.view.DisplayCutout;
 import android.view.Gravity;
 import android.view.View;
@@ -26,8 +29,10 @@ import shim.java.awt.event.FocusEvent;
 import shim.java.awt.event.KeyEvent;
 
 /**
- * The app's one screen: the game, full screen and sideways, with a button for the phone's keyboard.
- * Back is the Escape key, which closes whatever the game has open, as it does on a desktop.
+ * The app's one screen: the game, full screen and sideways, with a button for the phone's keyboard
+ * and one for the plugin panel (the desktop's plugin sidebar, see PluginPanel). Back closes the
+ * panel when it is open; otherwise it is the Escape key, which closes whatever the game has open,
+ * as it does on a desktop.
  */
 public class GameActivity extends Activity {
 
@@ -35,6 +40,19 @@ public class GameActivity extends Activity {
 	private GameView view;
 	private boolean keyboard;
 	private OnBackInvokedCallback back;
+	PluginPanel panel;
+	private final Handler main = new Handler(Looper.getMainLooper());
+
+	/** Hands the panel the plugin manager's callbacks as soon as the game has one. */
+	private final Runnable attach = new Runnable() {
+
+		public void run() {
+			GameActivity.this.panel.attach();
+			if (GameActivity.this.panel.manager() == null) {
+				GameActivity.this.main.postDelayed(this, 1000);
+			}
+		}
+	};
 
 	@Override
 	protected void onCreate(Bundle state) {
@@ -64,6 +82,42 @@ public class GameActivity extends Activity {
 			}
 		});
 		root.addView(button, at);
+
+		FrameLayout.LayoutParams pat = new FrameLayout.LayoutParams(size, size, Gravity.START | Gravity.CENTER_VERTICAL);
+		pat.topMargin = size + Math.round(12 * this.getResources().getDisplayMetrics().density);
+		PluginsButton plugins = new PluginsButton(this);
+		plugins.setContentDescription("Plugins");
+		plugins.setTag("panel:open");
+		plugins.setOnClickListener(new View.OnClickListener() {
+
+			public void onClick(View v) {
+				if (GameActivity.this.panel.isOpen()) {
+					GameActivity.this.panel.close();
+				} else {
+					GameActivity.this.panel.open(GameActivity.this.panel.current());
+				}
+			}
+		});
+		root.addView(plugins, pat);
+
+		// The panel: Material widgets (the game's own theme is the plain black one), on the right,
+		// half the screen wide within reason, so the game stays playable beside it.
+		this.panel = new PluginPanel(new ContextThemeWrapper(this, android.R.style.Theme_Material), this.game);
+		final float density = this.getResources().getDisplayMetrics().density;
+		final FrameLayout.LayoutParams panelAt = new FrameLayout.LayoutParams(Math.round(420 * density), FrameLayout.LayoutParams.MATCH_PARENT, Gravity.END);
+		root.addView(this.panel, panelAt);
+		root.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+
+			public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+				int w = r - l;
+				int want = Math.max(Math.round(320 * density), Math.min(Math.round(440 * density), w / 2));
+				want = Math.min(want, w - Math.round(64 * density));
+				if (want > 0 && want != panelAt.width) {
+					panelAt.width = want;
+					GameActivity.this.panel.setLayoutParams(panelAt);
+				}
+			}
+		});
 
 		// Keep the game clear of a camera cut into the screen: the whole picture moves in by the
 		// cut's depth, the same on every side the phone reports one.
@@ -114,6 +168,9 @@ public class GameActivity extends Activity {
 	}
 
 	private void escape() {
+		if (this.panel.back()) {
+			return;
+		}
 		this.view.key(KeyEvent.VK_ESCAPE, KeyEvent.CHAR_UNDEFINED);
 	}
 
@@ -150,10 +207,13 @@ public class GameActivity extends Activity {
 		MediaMidi.resume();
 		this.focus(FocusEvent.FOCUS_GAINED);
 		this.view.requestFocus();
+		this.main.removeCallbacks(this.attach);
+		this.main.post(this.attach);
 	}
 
 	@Override
 	protected void onPause() {
+		this.main.removeCallbacks(this.attach);
 		this.focus(FocusEvent.FOCUS_LOST);
 		MediaMidi.pause();
 		TrackLine.setMuted(true);
@@ -178,6 +238,46 @@ public class GameActivity extends Activity {
 		Component c = this.game.client();
 		if (c != null) {
 			c.shimDispatch(new FocusEvent(c, id));
+		}
+	}
+
+	/** The plugin panel's button: the same rounded box, with a cog. */
+	private static final class PluginsButton extends View {
+
+		private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final RectF box = new RectF();
+
+		PluginsButton(Context c) {
+			super(c);
+			this.fill.setColor(0x99000000);
+			this.line.setColor(0xDDFFFFFF);
+			this.line.setStyle(Paint.Style.STROKE);
+			this.line.setStrokeWidth(2 * c.getResources().getDisplayMetrics().density);
+			this.setClickable(true);
+			this.setFocusable(false);
+		}
+
+		@Override
+		protected void onDraw(Canvas c) {
+			float w = this.getWidth();
+			float h = this.getHeight();
+			float r = w * 0.18f;
+			this.box.set(2, 2, w - 2, h - 2);
+			c.drawRoundRect(this.box, r, r, this.fill);
+			float cx = w / 2f;
+			float cy = h / 2f;
+			float ring = w * 0.17f;
+			c.drawCircle(cx, cy, ring, this.line);
+			c.drawCircle(cx, cy, w * 0.06f, this.line);
+			for (int i = 0; i < 8; i++) {
+				double a = Math.PI * i / 4;
+				float x0 = cx + (float) Math.cos(a) * ring;
+				float y0 = cy + (float) Math.sin(a) * ring;
+				float x1 = cx + (float) Math.cos(a) * w * 0.27f;
+				float y1 = cy + (float) Math.sin(a) * w * 0.27f;
+				c.drawLine(x0, y0, x1, y1, this.line);
+			}
 		}
 	}
 
