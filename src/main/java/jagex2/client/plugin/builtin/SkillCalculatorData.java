@@ -130,6 +130,7 @@ final class SkillCalculatorData {
 			"Rune essence",
 			"Tin ore",
 			"Blurite ore",
+			"Limestone",
 			"Iron ore",
 			"Silver ore",
 			"Coal",
@@ -1544,6 +1545,7 @@ final class SkillCalculatorData {
 			1, // Rune essence
 			1, // Tin ore
 			10, // Blurite ore
+			10, // Limestone
 			15, // Iron ore
 			20, // Silver ore
 			30, // Coal
@@ -2958,6 +2960,7 @@ final class SkillCalculatorData {
 			50, // Rune essence - skill_mining/configs/mine.dbrow rune_essence_table
 			175, // Tin ore - skill_mining/configs/mine.dbrow tin_rock_table
 			175, // Blurite ore - skill_mining/configs/mine.dbrow blurite_rock
+			265, // Limestone - skill_mining/configs/mine.dbrow limestone_rock
 			350, // Iron ore - skill_mining/configs/mine.dbrow iron_rock_table
 			400, // Silver ore - skill_mining/configs/mine.dbrow silver_rock_table
 			500, // Coal - skill_mining/configs/mine.dbrow coal_rock_table
@@ -4372,6 +4375,7 @@ final class SkillCalculatorData {
 			1436, // blankrune
 			438, // tin_ore
 			668, // blurite_ore
+			3211, // limestone
 			440, // iron_ore
 			442, // silver_ore
 			453, // coal
@@ -5781,6 +5785,7 @@ final class SkillCalculatorData {
 	/** The options an action does not get, one bit per option. */
 	static final int[][] EXCLUDED = {
 		{ // mining
+			0,
 			0,
 			0,
 			0,

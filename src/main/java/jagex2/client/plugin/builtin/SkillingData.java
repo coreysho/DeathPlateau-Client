@@ -82,6 +82,7 @@ final class SkillingData {
 		"You manage to mine some gems.",
 		"You manage to mine some gold.",
 		"You manage to mine some iron.",
+		"You manage to mine some limestone.",
 		"You manage to mine some mithril.",
 		"You manage to mine some rock.",
 		"You manage to mine some rune stones.",
@@ -249,6 +250,7 @@ final class SkillingData {
 		2110, // bluriterock
 		2111, // gemrock
 		2704, // punishrocks
+		4027, // loc_4027
 		6943, // loc_6943
 		6944, // loc_6944
 		6945, // loc_6945
@@ -351,6 +353,7 @@ final class SkillingData {
 		10587, // bluriterock -> loc_10587
 		452, // gemrock -> rocks2
 		450, // punishrocks -> rocks1
+		9723, // loc_4027 -> loc_9723
 		6947, // loc_6943 -> loc_6947
 		6948, // loc_6944 -> loc_6948
 		6947, // loc_6945 -> loc_6947
@@ -454,6 +457,7 @@ final class SkillingData {
 		80, // bluriterock
 		200, // gemrock
 		30, // punishrocks
+		9, // loc_4027
 		9, // loc_6943
 		9, // loc_6944
 		100, // loc_6945
