@@ -632,6 +632,7 @@ final class SkillCalculatorData {
 			"Sapphire",
 			"Sapphire ring",
 			"Empty sack",
+			"Silver bolts (unf)",
 			"Opal bracelet",
 			"Sapphire necklace",
 			"Xerician top",
@@ -907,6 +908,7 @@ final class SkillCalculatorData {
 			"Pearl bolts",
 			"Pearl bolttips (Oyster pearl)",
 			"Pearl bolttips (Oyster pearls)",
+			"Silver bolts",
 			"Arrow shafts (Maple)",
 			"Mithril arrow",
 			"Steel bolts",
@@ -2044,6 +2046,7 @@ final class SkillCalculatorData {
 			20, // Sapphire
 			20, // Sapphire ring
 			21, // Empty sack
+			21, // Silver bolts (unf)
 			22, // Opal bracelet
 			22, // Sapphire necklace
 			22, // Xerician top
@@ -2319,6 +2322,7 @@ final class SkillCalculatorData {
 			41, // Pearl bolts
 			41, // Pearl bolttips (Oyster pearl)
 			41, // Pearl bolttips (Oyster pearls)
+			43, // Silver bolts
 			45, // Arrow shafts (Maple)
 			45, // Mithril arrow
 			46, // Steel bolts
@@ -3456,6 +3460,7 @@ final class SkillCalculatorData {
 			500, // Sapphire - skill_crafting/configs/gem/gem.dbrow sapphire_cutting
 			400, // Sapphire ring - jewellery.struct sapphire_ring
 			380, // Empty sack - skill_crafting/scripts/weaving/weaving.rs2 ^weave_sack_xp
+			500, // Silver bolts (unf) - jewellery.struct silver_bolts_unf
 			450, // Opal bracelet - jewellery.struct opal_bracelet
 			550, // Sapphire necklace - jewellery.struct sapphire_necklace
 			1100, // Xerician top - skill_crafting/scripts/xerician.rs2 ^xerician_top_xp
@@ -3731,6 +3736,7 @@ final class SkillCalculatorData {
 			32, // Pearl bolts - skill_fletching/configs/bolts/bolts.dbrow fletching_pearl_bolts, per bolt
 			32, // Pearl bolttips (Oyster pearl) - skill_fletching/configs/bolts/bolts.dbrow fletching_oyster_pearl_tips, per cut
 			32, // Pearl bolttips (Oyster pearls) - skill_fletching/configs/bolts/bolts.dbrow fletching_oyster_pearls_tips, per cut
+			25, // Silver bolts - skill_fletching/configs/crossbows/crossbows.dbrow fletching_silver_bolts_feathered, per bolt
 			200, // Arrow shafts (Maple) - skill_fletching/configs/cut_logs/cut_logs.dbrow fletching_maple shaftxp
 			75, // Mithril arrow - skill_fletching/configs/arrows/arrows.dbrow fletching_mithril_arrow, per arrow
 			35, // Steel bolts - skill_fletching/configs/crossbows/crossbows.dbrow fletching_steel_bolts_feathered, per bolt
@@ -4868,6 +4874,7 @@ final class SkillCalculatorData {
 			1607, // sapphire
 			1637, // sapphire_ring
 			5418, // sack_empty
+			12401, // silver_bolts_unf
 			11919, // opal_bracelet
 			1656, // sapphire_necklace
 			8419, // xerician_top
@@ -5143,6 +5150,7 @@ final class SkillCalculatorData {
 			880, // pearl_bolt
 			46, // pearl_bolttips
 			46, // pearl_bolttips
+			12402, // silver_bolts
 			52, // arrow_shaft
 			888, // mithril_arrow
 			8496, // steel_bolts
@@ -6349,6 +6357,7 @@ final class SkillCalculatorData {
 			0,
 			0,
 			0,
+			0,
 		},
 		{ // firemaking
 			0,
@@ -6504,6 +6513,7 @@ final class SkillCalculatorData {
 			0,
 		},
 		{ // fletching
+			0,
 			0,
 			0,
 			0,
