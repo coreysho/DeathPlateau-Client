@@ -19,7 +19,7 @@ public final class SlayerTasks {
 	}
 
 	/** Indexed by slayer_target; "" for a number no task uses. */
-	static final String[] NAME = new String[88];
+	static final String[] NAME = new String[112];
 
 	static {
 		for (int i = 0; i < NAME.length; i++) {
@@ -92,7 +92,7 @@ public final class SlayerTasks {
 		NAME[65] = "Crocodiles";
 		NAME[66] = "Dark Beasts";
 		NAME[67] = "Mogres";
-		NAME[68] = "	Lizards";
+		NAME[68] = "Lizards";
 		NAME[69] = "Fever Spiders";
 		NAME[70] = "Harpie Bug Swarms";
 		NAME[71] = "Sea Snakes";
@@ -112,6 +112,25 @@ public final class SlayerTasks {
 		NAME[85] = "Pirates";
 		NAME[86] = "Rogues";
 		NAME[87] = "Black Knights";
+		NAME[88] = "Metal Dragons";
+		NAME[89] = "Crabs";
+		NAME[90] = "Spiritual Creatures";
+		NAME[91] = "Suqahs";
+		NAME[92] = "TzHaar";
+		NAME[93] = "Bosses";
+		NAME[94] = "TzTok-Jad";
+		NAME[100] = "Barrows Brothers";
+		NAME[101] = "Chaos Elemental";
+		NAME[102] = "Dagannoth Kings";
+		NAME[103] = "General Graardor";
+		NAME[104] = "K'ril Tsutsaroth";
+		NAME[105] = "Kree'arra";
+		NAME[106] = "Commander Zilyana";
+		NAME[107] = "Giant Mole";
+		NAME[108] = "Kalphite Queen";
+		NAME[109] = "King Black Dragon";
+		NAME[110] = "Kraken";
+		NAME[111] = "Zulrah";
 	}
 
 	/** How many tasks the content defines. */
