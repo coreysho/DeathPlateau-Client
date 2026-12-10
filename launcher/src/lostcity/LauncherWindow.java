@@ -16,7 +16,12 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
+import java.awt.event.MouseWheelEvent;
+import java.awt.event.MouseWheelListener;
 import java.awt.geom.RoundRectangle2D;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -48,6 +53,11 @@ import javax.swing.Timer;
  * TWO STATES, and only the right-hand column changes between them: the Play button while it is
  * waiting to be pressed, and a bar in its place while something is happening. Failure is a dialog
  * over the top and not this class's business.
+ *
+ * WHAT'S NEW. When there are patch notes ({@link News}), the two lines of caption under Play give
+ * way to the newest one's date and title and a "What's new" link, and the link opens a panel over
+ * the right-hand column with all of them. The launcher opens that panel by itself once, the first
+ * time it starts after notes the player has not seen; see Launcher.showNews.
  */
 final class LauncherWindow {
 
@@ -82,6 +92,22 @@ final class LauncherWindow {
 	/** How fast the indeterminate block crosses the bar, in pixels a frame at 40ms. */
 	private static final int SWEEP_SPEED = 5;
 	private static final int SWEEP_BLOCK = 120;
+
+	/** The strip that stands in for the caption: the newest note, and the link to the rest. */
+	private static final int NEWS_TITLE_BASELINE = CAPTION_BASELINE - 2;
+	private static final int NEWS_LINK_BASELINE = CAPTION_BASELINE + 16;
+	/** The What's new panel, over the right-hand column and a little wider than it. */
+	private static final int PANEL_X = COL_X - 16, PANEL_Y = 36;
+	private static final int PANEL_W = W - 12 - PANEL_X, PANEL_H = FOOTER_RULE - 6 - PANEL_Y;
+	/** Where an entry's text starts, past its date. */
+	private static final int PANEL_DATE_W = 44;
+	private static final int PANEL_LINE = 14;
+	/** Pixels the list moves per notch of the wheel: three lines, as a text box would. */
+	private static final int PANEL_WHEEL = 3 * PANEL_LINE;
+	private static final Color LINK = new Color(0x9A, 0x86, 0x84);
+	private static final Color NEWS_DATE = new Color(0x8A, 0x76, 0x74);
+	private static final Color NEWS_BODY = new Color(0xA8, 0x98, 0x96);
+	private static final Color PANEL_BG = new Color(0x17, 0x10, 0x0F);
 
 	interface Actions {
 
@@ -137,6 +163,19 @@ final class LauncherWindow {
 	private Rectangle discordActionBox = new Rectangle();
 	private boolean discordHot, discordActionHot;
 
+	/** The patch notes, newest first; empty while there are none, and then nothing about them shows. */
+	private List<News.Entry> news = Collections.emptyList();
+	/** How many of the first entries are new to this player, counted when the notes arrived. */
+	private int newsFresh;
+	/** Told every time the panel opens, so the launcher can note the entries as seen. */
+	private Runnable newsSeen;
+	private boolean newsOpen;
+	/** How far the panel's list is scrolled, and how tall it was when last painted. */
+	private int newsScroll, newsHeight;
+	private Rectangle newsLinkBox = new Rectangle();
+	private Rectangle newsCloseBox = new Rectangle();
+	private boolean newsLinkHot, newsCloseHot;
+
 	LauncherWindow(String title, String version, Actions actions) {
 		this.actions = actions;
 		this.version = version;
@@ -174,6 +213,15 @@ final class LauncherWindow {
 				if (LauncherWindow.this.choosable && !LauncherWindow.this.busy) {
 					LauncherWindow.this.actions.onPlay();
 				}
+			}
+		});
+		// Escape closes the What's new panel, as it closes any panel that opened by itself.
+		this.frame.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
+			.put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "closeNews");
+		this.frame.getRootPane().getActionMap().put("closeNews", new AbstractAction() {
+
+			public void actionPerformed(ActionEvent event) {
+				LauncherWindow.this.closeNews();
 			}
 		});
 
@@ -264,6 +312,53 @@ final class LauncherWindow {
 		this.face.repaint();
 	}
 
+	/**
+	 * The patch notes to show, newest first, and how many of the first ones are new to this
+	 * player. `seen` is run each time the panel opens. An empty list takes the strip away again.
+	 */
+	void setNews(List<News.Entry> entries, int fresh, Runnable seen) {
+		this.news = entries == null ? Collections.<News.Entry>emptyList() : new ArrayList<News.Entry>(entries);
+		this.newsFresh = Math.max(0, Math.min(fresh, this.news.size()));
+		this.newsSeen = seen;
+		if (this.news.isEmpty()) {
+			this.newsOpen = false;
+		}
+		this.face.repaint();
+	}
+
+	/** Opens the What's new panel at the top of its list. Does nothing while there are no notes. */
+	void openNews() {
+		if (this.news.isEmpty()) {
+			return;
+		}
+		this.newsOpen = true;
+		this.newsScroll = 0;
+		this.playHot = false;
+		this.devHot = false;
+		this.discordHot = false;
+		this.discordActionHot = false;
+		this.newsLinkHot = false;
+		this.face.setCursor(Cursor.getDefaultCursor());
+		if (this.newsSeen != null) {
+			this.newsSeen.run();
+		}
+		this.face.repaint();
+	}
+
+	void closeNews() {
+		if (!this.newsOpen) {
+			return;
+		}
+		this.newsOpen = false;
+		this.newsCloseHot = false;
+		this.face.setCursor(Cursor.getDefaultCursor());
+		this.face.repaint();
+	}
+
+	boolean newsOpen() {
+		return this.newsOpen;
+	}
+
 	void dispose() {
 		this.sweep.stop();
 		this.frame.setVisible(false);
@@ -295,7 +390,18 @@ final class LauncherWindow {
 				public void mouseExited(MouseEvent event) {
 					LauncherWindow.this.playHot = false;
 					LauncherWindow.this.devHot = false;
+					LauncherWindow.this.newsLinkHot = false;
+					LauncherWindow.this.newsCloseHot = false;
 					Face.this.repaint();
+				}
+			});
+			this.addMouseWheelListener(new MouseWheelListener() {
+
+				public void mouseWheelMoved(MouseWheelEvent event) {
+					if (LauncherWindow.this.newsOpen) {
+						LauncherWindow.this.newsScroll += event.getWheelRotation() * PANEL_WHEEL;
+						Face.this.repaint();
+					}
 				}
 			});
 			this.addMouseMotionListener(new MouseMotionAdapter() {
@@ -311,24 +417,52 @@ final class LauncherWindow {
 		}
 
 		private void hover(MouseEvent event) {
+			// WITH THE PANEL OPEN, ONLY THE PANEL ANSWERS. What it covers cannot be seen, so it
+			// must not light up or take a click either.
+			if (LauncherWindow.this.newsOpen) {
+				boolean close = LauncherWindow.this.newsCloseBox.contains(event.getPoint());
+				if (close != LauncherWindow.this.newsCloseHot) {
+					LauncherWindow.this.newsCloseHot = close;
+					this.setCursor(Cursor.getPredefinedCursor(close ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+					this.repaint();
+				}
+				return;
+			}
+			boolean link = LauncherWindow.this.newsLinkBox.contains(event.getPoint());
+			if (link != LauncherWindow.this.newsLinkHot) {
+				LauncherWindow.this.newsLinkHot = link;
+				this.repaint();
+			}
 			boolean play = this.live() && LauncherWindow.this.playBox.contains(event.getPoint());
 			boolean dev = LauncherWindow.this.choosable && LauncherWindow.this.devBox.contains(event.getPoint());
 			boolean discord = LauncherWindow.this.discordBox.contains(event.getPoint());
 			boolean discordAction = LauncherWindow.this.discordActionBox.contains(event.getPoint());
 			if (play == LauncherWindow.this.playHot && dev == LauncherWindow.this.devHot
 				&& discord == LauncherWindow.this.discordHot && discordAction == LauncherWindow.this.discordActionHot) {
+				this.setCursor(Cursor.getPredefinedCursor(play || dev || discord || discordAction || link
+					? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
 				return;
 			}
 			LauncherWindow.this.playHot = play;
 			LauncherWindow.this.devHot = dev;
 			LauncherWindow.this.discordHot = discord;
 			LauncherWindow.this.discordActionHot = discordAction;
-			this.setCursor(Cursor.getPredefinedCursor(play || dev || discord || discordAction
+			this.setCursor(Cursor.getPredefinedCursor(play || dev || discord || discordAction || link
 				? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
 			this.repaint();
 		}
 
 		private void click(MouseEvent event) {
+			if (LauncherWindow.this.newsOpen) {
+				if (LauncherWindow.this.newsCloseBox.contains(event.getPoint())) {
+					LauncherWindow.this.closeNews();
+				}
+				return;
+			}
+			if (LauncherWindow.this.newsLinkBox.contains(event.getPoint())) {
+				LauncherWindow.this.openNews();
+				return;
+			}
 			if (this.live() && LauncherWindow.this.playBox.contains(event.getPoint())) {
 				LauncherWindow.this.actions.onPlay();
 			} else if (LauncherWindow.this.choosable && LauncherWindow.this.devBox.contains(event.getPoint())) {
@@ -365,6 +499,9 @@ final class LauncherWindow {
 			this.divider(g2);
 			this.column(g2);
 			this.footer(g2, w, h);
+			if (LauncherWindow.this.newsOpen) {
+				this.panel(g2);
+			}
 			g2.dispose();
 		}
 
@@ -593,11 +730,196 @@ final class LauncherWindow {
 			g2.setColor(Theme.TEXT_DIM);
 			boolean waiting = !LauncherWindow.this.busy && LauncherWindow.this.status != null;
 			if (waiting) {
+				LauncherWindow.this.newsLinkBox = new Rectangle();
 				g2.drawString(LauncherWindow.this.status, COL_X, CAPTION_BASELINE);
+			} else if (!LauncherWindow.this.news.isEmpty()) {
+				this.strip(g2);
 			} else {
+				LauncherWindow.this.newsLinkBox = new Rectangle();
 				g2.drawString("Keeps the client and the cache up to date,", COL_X, CAPTION_BASELINE);
 				g2.drawString("then starts the game.", COL_X, CAPTION_BASELINE + 16);
 			}
+		}
+
+		/**
+		 * THE NEWEST NOTE IN THE CAPTION'S PLACE: a NEW tag if it is new to this player, its date
+		 * and its title, and under it the link to the rest with how many are new.
+		 *
+		 * The caption it replaces said what the launcher does, which nobody needs telling twice;
+		 * what changed in the game since they last played is worth the same two lines.
+		 */
+		private void strip(Graphics2D g2) {
+			News.Entry top = LauncherWindow.this.news.get(0);
+			int x = COL_X;
+			if (LauncherWindow.this.newsFresh > 0) {
+				x = tag(g2, x, NEWS_TITLE_BASELINE) + 8;
+			}
+			g2.setFont(Theme.FONT_SMALL);
+			g2.setColor(NEWS_DATE);
+			String date = top.shortDate();
+			g2.drawString(date, x, NEWS_TITLE_BASELINE);
+			x += g2.getFontMetrics().stringWidth(date) + 8;
+			g2.setFont(Theme.FONT_BOLD);
+			g2.setColor(Color.WHITE);
+			g2.drawString(ellipsis(g2.getFontMetrics(), top.title, COL_RIGHT - x), x, NEWS_TITLE_BASELINE);
+
+			g2.setFont(Theme.FONT_SMALL);
+			FontMetrics fm = g2.getFontMetrics();
+			String more = "What's new \u203a";
+			int width = fm.stringWidth(more);
+			LauncherWindow.this.newsLinkBox = new Rectangle(COL_X - 4, NEWS_LINK_BASELINE - fm.getAscent() - 3,
+				width + 8, fm.getHeight() + 6);
+			boolean hot = LauncherWindow.this.newsLinkHot;
+			g2.setColor(hot ? Theme.ACCENT_BRIGHT : LINK);
+			g2.drawString(more, COL_X, NEWS_LINK_BASELINE);
+			if (hot) {
+				g2.drawLine(COL_X, NEWS_LINK_BASELINE + 2, COL_X + width, NEWS_LINK_BASELINE + 2);
+			}
+			int fresh = LauncherWindow.this.newsFresh;
+			if (fresh > 0) {
+				g2.setColor(new Color(0x6A, 0x5A, 0x58));
+				String count = fresh == 1 ? "1 new since last time" : fresh + " new since last time";
+				g2.drawString(ellipsis(fm, count, COL_RIGHT - COL_X - width - 10), COL_X + width + 10, NEWS_LINK_BASELINE);
+			}
+		}
+
+		/**
+		 * THE WHAT'S NEW PANEL, over the right-hand column: every note, newest first, scrolled with
+		 * the wheel and closed with Close or Escape.
+		 *
+		 * While the launcher is busy behind it - an update downloading, the game starting - the
+		 * panel's last line says what is happening, because the bar that would say it is under the
+		 * panel.
+		 */
+		private void panel(Graphics2D g2) {
+			int px = PANEL_X, py = PANEL_Y, pw = PANEL_W, ph = PANEL_H;
+			g2.setColor(new Color(0, 0, 0, 120));
+			g2.fillRect(px + 3, py + 4, pw, ph);
+			g2.setColor(PANEL_BG);
+			g2.fillRect(px, py, pw, ph);
+			g2.setColor(new Color(0x3A, 0x26, 0x24));
+			g2.drawRect(px, py, pw - 1, ph - 1);
+			// The Play button's lit top edge, so the panel reads as the same family of thing.
+			g2.setColor(new Color(0xE4, 0x74, 0x64));
+			g2.drawLine(px, py, px + pw - 1, py);
+
+			int x = px + 16, right = px + pw - 22;
+			g2.setFont(Theme.FONT_BOLD.deriveFont(14f));
+			g2.setColor(Color.WHITE);
+			g2.drawString("What's new", x, py + 28);
+
+			g2.setFont(Theme.FONT_SMALL);
+			FontMetrics small = g2.getFontMetrics();
+			String close = "Close \u00d7";
+			int cw = small.stringWidth(close);
+			int cx = px + pw - 16 - cw;
+			LauncherWindow.this.newsCloseBox = new Rectangle(cx - 4, py + 28 - small.getAscent() - 3, cw + 8, small.getHeight() + 6);
+			g2.setColor(LauncherWindow.this.newsCloseHot ? Theme.ACCENT_BRIGHT : LINK);
+			g2.drawString(close, cx, py + 28);
+			g2.setColor(new Color(0x33, 0x22, 0x20));
+			g2.drawLine(x, py + 40, px + pw - 16, py + 40);
+
+			int listTop = py + 46, listBottom = py + ph - 26, view = listBottom - listTop;
+			int textX = x + PANEL_DATE_W, textW = right - textX;
+
+			// Laid out first and drawn second: the scroll has to be clamped against the height
+			// before anything is placed by it.
+			FontMetrics bold = g2.getFontMetrics(Theme.FONT_BOLD);
+			List<List<String>> bodies = new ArrayList<List<String>>();
+			int height = 16;
+			for (News.Entry e : LauncherWindow.this.news) {
+				List<String> lines = lines(small, e.body, textW);
+				bodies.add(lines);
+				height += 16 + lines.size() * PANEL_LINE + 12;
+			}
+			LauncherWindow.this.newsHeight = height;
+			int max = Math.max(0, height - view);
+			LauncherWindow.this.newsScroll = Math.max(0, Math.min(LauncherWindow.this.newsScroll, max));
+			int scroll = LauncherWindow.this.newsScroll;
+
+			Graphics2D list = (Graphics2D) g2.create();
+			list.clipRect(px + 1, listTop, pw - 2, view);
+			int y = listTop + 16 - scroll;
+			for (int i = 0; i < LauncherWindow.this.news.size(); i++) {
+				News.Entry e = LauncherWindow.this.news.get(i);
+				list.setFont(Theme.FONT_SMALL);
+				list.setColor(i < LauncherWindow.this.newsFresh ? Theme.ACCENT_BRIGHT : NEWS_DATE);
+				list.drawString(e.shortDate(), x, y);
+				list.setFont(Theme.FONT_BOLD);
+				list.setColor(Color.WHITE);
+				list.drawString(ellipsis(bold, e.title, textW), textX, y);
+				list.setFont(Theme.FONT_SMALL);
+				list.setColor(NEWS_BODY);
+				int ly = y + 16;
+				for (String line : bodies.get(i)) {
+					list.drawString(line, textX, ly);
+					ly += PANEL_LINE;
+				}
+				y = ly + 12;
+			}
+			// More below: fade the list out rather than cut it dead, so it reads as scrollable.
+			if (scroll < max) {
+				list.setPaint(new GradientPaint(0, listBottom - 30, new Color(0x17, 0x10, 0x0F, 0), 0, listBottom, PANEL_BG));
+				list.fillRect(px + 1, listBottom - 30, pw - 2, 30);
+			}
+			list.dispose();
+
+			if (max > 0) {
+				int sx = px + pw - 10, track = view - 8;
+				int thumb = Math.max(20, track * view / height);
+				int at = (track - thumb) * scroll / max;
+				g2.setColor(new Color(0x24, 0x1A, 0x19));
+				g2.fillRect(sx, listTop + 4, 3, track);
+				g2.setColor(new Color(0x5A, 0x3C, 0x38));
+				g2.fillRect(sx, listTop + 4 + at, 3, thumb);
+			}
+
+			if (LauncherWindow.this.busy && LauncherWindow.this.status != null) {
+				String doing = LauncherWindow.this.status;
+				if (LauncherWindow.this.permille >= 0) {
+					doing += "  " + (LauncherWindow.this.permille / 10) + "%";
+				}
+				g2.setFont(Theme.FONT_SMALL);
+				g2.setColor(Theme.TEXT_DIM);
+				g2.drawString(ellipsis(small, doing, pw - 32), x, py + ph - 9);
+			}
+		}
+
+		/** A small red NEW tag with its left edge at x. Returns its right edge. */
+		private int tag(Graphics2D g2, int x, int baseline) {
+			g2.setFont(Theme.FONT_BOLD.deriveFont(Font.BOLD, 9f));
+			FontMetrics fm = g2.getFontMetrics();
+			String text = "NEW";
+			int tw = fm.stringWidth(text) + 8, th = fm.getAscent() + 3;
+			g2.setColor(Theme.ACCENT);
+			g2.fillRect(x, baseline - th + 2, tw, th);
+			g2.setColor(Color.WHITE);
+			g2.drawString(text, x + 4, baseline);
+			return x + tw;
+		}
+
+		/** `text` broken into lines of at most `width`, at spaces where it can be. */
+		private List<String> lines(FontMetrics fm, String text, int width) {
+			List<String> out = new ArrayList<String>();
+			String rest = text.trim();
+			while (rest.length() > 0) {
+				int cut = fit(fm, rest, width);
+				out.add(rest.substring(0, cut).trim());
+				rest = rest.substring(cut).trim();
+			}
+			return out;
+		}
+
+		/** `text` cut to `width` with an ellipsis, or whole if it fits. */
+		private String ellipsis(FontMetrics fm, String text, int width) {
+			if (fm.stringWidth(text) <= width) {
+				return text;
+			}
+			String s = text;
+			while (s.length() > 0 && fm.stringWidth(s + "\u2026") > width) {
+				s = s.substring(0, s.length() - 1);
+			}
+			return s.trim() + "\u2026";
 		}
 
 		/**

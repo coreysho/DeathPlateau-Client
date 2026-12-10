@@ -121,6 +121,8 @@ public final class Launcher {
      *  12  Sign in with Discord, so the login screen offers the characters linked to that
      *      Discord account on a computer that has never seen them - names only, and the password
      *      is still typed once per machine. The bump is what carries it, as ever.
+     *  14  What's new: the newest patch note under Play, and a panel of them that opens by itself
+     *      the first time the launcher starts after notes the player has not seen (News)
      *   6  the Death Plateau badge on the launcher's own window, instead of the default Java cup.
      *      The bump is what carries it: a player who downloaded their launcher months ago runs
      *      that jar, and only a higher version in client.jar makes it step aside for one that has
@@ -141,7 +143,7 @@ public final class Launcher {
      * would leave every launcher already out there - all of them 6 and 7 - permanently convinced
      * that it is the newer one.
      */
-    private static final int VERSION = 13;
+    private static final int VERSION = 14;
 
     /**
      * The first launcher version whose client writes the window marker (see awaitClientWindow).
@@ -170,6 +172,12 @@ public final class Launcher {
      */
     private final File ready = new File(dir, "client.ready");
     private final File version = new File(dir, "client.version");
+    /** The last patch notes read, for a start with no network; and which of them this player has seen. */
+    private final File newsCache = new File(dir, "news.txt");
+    private final File newsSeen = new File(dir, "news.seen");
+    /** The What's new panel opens by itself at most once a start. Swing thread only. */
+    private boolean newsOpened;
+    private final Object newsSeenLock = new Object();
 
     private LauncherWindow ui;
     /** Up from the first instruction of main() until the real window has something to show. */
@@ -216,6 +224,9 @@ public final class Launcher {
             return;
         }
         migrate();
+        // Asked now, before the update check can download a client: a player who already had
+        // one has played before, and is owed the notes for what changed since.
+        boolean returning = version.isFile();
 
         // HAND OVER BEFORE PUTTING ANYTHING ON SCREEN, if the client we already have carries a
         // newer launcher than this one.
@@ -240,6 +251,7 @@ public final class Launcher {
             // After the window, so its answer has somewhere to go, and before the update check,
             // so the two network calls overlap rather than queueing.
             refreshDiscord();
+            showNews(returning);
         }
 
         if (System.getProperty(CHECKED) != null) {
@@ -1020,6 +1032,90 @@ public final class Launcher {
                 ui.setChoosing(text);
             }
         });
+    }
+
+    // ---- the patch notes (News): the What's new strip, and the panel that opens once ----
+
+    /**
+     * Fills in the window's What's new, on a thread of its own: the cached notes at once, then
+     * whatever GitHub has, and only then - with the real notes in hand - the panel opens by itself
+     * if any of them are new to this player.
+     *
+     * A PLAYER WHO HAS NEVER PLAYED is not shown a pile of notes about changes to a game they have
+     * not seen yet. With no news.seen and no client on disk at the start, everything there is
+     * counted as seen, so the first panel they get is for the first update after they started.
+     * Everyone with a client already - every player who updates onto this launcher - gets the
+     * panel on their first start with it.
+     */
+    private void showNews(boolean returning) {
+        Thread worker = new Thread(new Runnable() {
+
+            public void run() {
+                String cached = News.cached(newsCache);
+                if (cached != null) {
+                    presentNews(News.parse(cached), returning, false);
+                }
+                String fetched = News.fetch(News.URL_);
+                if (fetched != null) {
+                    try {
+                        AtomicFile.write(newsCache, fetched.getBytes(StandardCharsets.UTF_8), false);
+                    } catch (IOException e) {
+                        log("could not keep the patch notes: " + e.getMessage());
+                    }
+                } else {
+                    log("patch notes: none fetched" + (cached != null ? ", showing the last copy" : ""));
+                }
+                String text = fetched != null ? fetched : cached;
+                if (text != null) {
+                    presentNews(News.parse(text), returning, true);
+                }
+            }
+        }, "news");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    /** Hands the notes to the window, and opens the panel if `mayOpen` and something is new. */
+    private void presentNews(List<News.Entry> entries, boolean returning, boolean mayOpen) {
+        boolean firstTime = !newsSeen.isFile();
+        int fresh = News.fresh(entries, !firstTime, returning, News.readSeen(newsSeen));
+        if (mayOpen && firstTime && !returning && !entries.isEmpty()) {
+            markNewsSeen(entries);
+        }
+        run(() -> {
+            if (ui == null) {
+                return;
+            }
+            ui.setNews(entries, fresh, () -> markNewsSeenLater(entries));
+            boolean chosen;
+            synchronized (choiceLock) {
+                chosen = choice != null;
+            }
+            // Not over a game that is already starting: --dev and --world= choose before the
+            // window has anything to show, and a click on Play is a player who is not reading.
+            if (mayOpen && fresh > 0 && !newsOpened && !chosen) {
+                newsOpened = true;
+                log("patch notes: " + fresh + " new, opening What's new");
+                ui.openNews();
+            }
+        });
+    }
+
+    /** From the Swing thread, where the panel opens: the file is written on a thread of its own. */
+    private void markNewsSeenLater(List<News.Entry> entries) {
+        Thread worker = new Thread(() -> markNewsSeen(entries), "news-seen");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private void markNewsSeen(List<News.Entry> entries) {
+        synchronized (newsSeenLock) {
+            try {
+                News.writeSeen(newsSeen, News.markSeen(News.readSeen(newsSeen), entries));
+            } catch (IOException e) {
+                log("could not note the patch notes as seen: " + e.getMessage());
+            }
+        }
     }
 
     private void progress(long done, long size) {
