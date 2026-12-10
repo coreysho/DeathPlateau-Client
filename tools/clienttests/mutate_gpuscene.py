@@ -115,6 +115,14 @@ MUTS = [
     (SCENE, "a model's faces given their opacity without asking which alphas are opaque",
      'float opacity = model.field1208 == null ? 1f : opacity(model.field1208[f]);',
      'float opacity = model.field1208 == null ? 1f : (256 - (model.field1208[f] & 0xFF)) / 256f;'),
+    # ALPHA 255 SHOWS NOTHING: the TzHaar city's steam plumes, 9 million see-through floats a frame.
+    (SCENE, 'an invisible face built after all, so it is sorted and sent every frame',
+     'if (model.field1208 != null && (model.field1208[f] & 0xFF) == INVISIBLE_ALPHA) {',
+     'if (false && model.field1208 != null && (model.field1208[f] & 0xFF) == INVISIBLE_ALPHA) {'),
+    (SCENE, 'alpha 254 skipped too, though it still shows a step of what it covers',
+     'static final int INVISIBLE_ALPHA = 255;', 'static final int INVISIBLE_ALPHA = 254;'),
+    (SCENE, 'only alpha 255 and no other skipped is lost: nothing skipped at all',
+     'static final int INVISIBLE_ALPHA = 255;', 'static final int INVISIBLE_ALPHA = 256;'),
 ]
 
 

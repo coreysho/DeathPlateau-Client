@@ -1260,6 +1260,17 @@ final class GpuScene {
 	 */
 	static final int OPAQUE_ALPHA = 1;
 
+	/**
+	 * THE ALPHA AT WHICH A FACE SHOWS NOTHING AT ALL, so it is not built. At 255 Pix3D's blend gives
+	 * (behind * 255 >> 8) + (colour * 1 >> 8): the second part is 0 for every 8-bit channel, and the first
+	 * is the background less one colour step at most. The face is invisible, and a see-through face is
+	 * the expensive kind - copied out of every chunk, sorted and uploaded every frame. The TzHaar
+	 * city's Sulphur vents are 450-face steam plumes of faces fading from alpha 32 to 255, and the
+	 * city sent 9.0 million floats a frame down that path against Varrock's 0.34 million (the owner,
+	 * 10 Dec 2026: "the hd and gpu plugin lag the players client in the tzhaar area").
+	 */
+	static final int INVISIBLE_ALPHA = 255;
+
 	/** A face's opacity on the GPU, from its Model alpha: 1 (solid) for any alpha that hides what is behind. */
 	static float opacity(int alpha) {
 		alpha &= 0xFF;
@@ -1329,6 +1340,9 @@ final class GpuScene {
 			int info = model.field1206 == null ? 0 : model.field1206[f];
 			if (info == -1) {
 				continue;                                   // Model.method382 skips these
+			}
+			if (model.field1208 != null && (model.field1208[f] & 0xFF) == INVISIBLE_ALPHA) {
+				continue;                                   // shows nothing: not worth sorting and sending every frame
 			}
 			int ia = model.field1200[f], ib = model.field1201[f], ic = model.field1202[f];
 			if ((info & 1) == 1) {

@@ -485,8 +485,8 @@ public class GpuSceneTest {
 		check("the game's own blend at alpha 1 shows nothing of what is behind it (" + at + " pixels differ)", at == 0, "");
 		check("and at alpha 2 it does (" + past + " pixels differ), so only alpha 1 and under are opaque", past > 0, "");
 
-		// ONE MODEL, FOUR FACES: alpha 0 (none), 1 (the stalactites'), 2, and 128.
-		int[] alphas = { 0, 1, 2, 128 };
+		// ONE MODEL, FIVE FACES: alpha 0 (none), 1 (the stalactites'), 2, 128, and 255 (the steam's faintest).
+		int[] alphas = { 0, 1, 2, 128, 255 };
 		jagex2.dash3d.Model m = new jagex2.dash3d.Model(0);
 		m.field1195 = alphas.length * 3;
 		m.field1196 = new int[m.field1195];
@@ -530,6 +530,42 @@ public class GpuSceneTest {
 		check("faces of alpha 2 and 128 stay see-through, at the game's own opacity (" + seeThrough.size() / 3 + " faces, opacities "
 			+ new java.util.TreeSet<Float>(seeThrough) + ")", seeThrough.size() == 6 && seeThrough.contains(254f / 256f)
 				&& seeThrough.contains(128f / 256f), "");
+
+		// ALPHA 255 SHOWS NOTHING (the owner, 10 Dec 2026: the TzHaar city's steam plumes lag the GPU and
+		// HD plugins). The premise again from the game's own rasteriser: a span at 255 leaves the
+		// background within one colour step of what it was, and at 254 it does not - so 255 is the
+		// invisible one. Then the model: the 255 face must not be built at all, solid or see-through.
+		int step255 = largestStep(255), step254 = largestStep(254);
+		check("the game's own blend at alpha 255 moves the background by at most one colour step (" + step255 + ")", step255 <= 1, "");
+		check("and at alpha 254 it moves it by more (" + step254 + "), so 255 is the invisible one", step254 > 1, "");
+		check("the alpha 255 face is built nowhere: " + (solid.size() + seeThrough.size()) / 3 + " faces from five, none of them the invisible one",
+			solid.size() + seeThrough.size() == 12, "");
+	}
+
+	/** The most any 8-bit channel of any background changes when Pix3D's flat span at this alpha is drawn over it. */
+	static int largestStep(int alpha) {
+		int was = jagex2.graphics.Pix3D.field1593;
+		boolean clip = jagex2.graphics.Pix3D.hclip;
+		jagex2.graphics.Pix3D.hclip = false;
+		jagex2.graphics.Pix3D.field1593 = alpha;
+		int most = 0;
+		try {
+			for (int c = 0; c < 256; c++) {
+				int[] over = new int[257];
+				for (int i = 0; i < 257; i++) {
+					over[i] = (i & 0xFF) * 0x010101;
+				}
+				jagex2.graphics.Pix3D.flatRaster(over, 0, c * 0x010101, 0, 0, 256);
+				for (int i = 0; i < 256; i++) {
+					// the rasteriser blends over the pixel one ahead of the one it writes (see showsThrough)
+					most = Math.max(most, Math.abs((over[i] & 0xFF) - ((i + 1) & 0xFF)));
+				}
+			}
+		} finally {
+			jagex2.graphics.Pix3D.field1593 = was;
+			jagex2.graphics.Pix3D.hclip = clip;
+		}
+		return most;
 	}
 
 	/** How many pixels of Pix3D's flat span at this alpha change with what was behind them. */
