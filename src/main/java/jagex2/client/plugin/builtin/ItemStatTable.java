@@ -8,7 +8,7 @@ package jagex2.client.plugin.builtin;
  * regenerate instead. ItemStatsTest runs the generator again with --check when the content repo
  * is beside this one, so a food retuned there and not regenerated here is a failing test.
  *
- * 450 consumables (208 eaten, 242 drunk, 68 of them potions) and 2543 wearable objs, 1584 with a
+ * 450 consumables (208 eaten, 242 drunk, 68 of them potions) and 2542 wearable objs, 1585 with a
  * bonus.
  *
  * AN EFFECT is a list of steps, run in order against the player's levels, as
@@ -3035,8 +3035,6 @@ final class ItemStatTable {
 		"11264|2 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // burning_amulet_3
 		"11265|2 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // burning_amulet_2
 		"11266|2 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // burning_amulet_1
-		"11268|3 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // invis_necklace7
-		"11271|3 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // invis_necklace8
 		"11273|0 8 11 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // graceful_hood_draynor
 		"11274|4 6 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // graceful_top_draynor
 		"11275|7 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // graceful_legs_draynor
@@ -3150,5 +3148,6 @@ final class ItemStatTable {
 		"11920|12 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // opal_ring
 		"11921|2 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // opal_necklace
 		"11923|2 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // strung_opal_amulet
+		"12402|13 -1 -1 1|0 0 0 0 0 0 0 0 0 0 0 0 36", // silver_bolts
 	};
 }
