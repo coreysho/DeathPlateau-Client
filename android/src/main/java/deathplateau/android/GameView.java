@@ -23,14 +23,18 @@ import shim.java.awt.event.MouseWheelEvent;
 
 /**
  * The surface the game is shown on, and where touches and keys become the mouse and keyboard
- * events the client already understands. The mapping is the website's on a phone, so players who
- * already play there find nothing new:
+ * events the client already understands. The controls are Old School mobile's:
  *
  *   tap                      left click where the finger touched
  *   hold still (450 ms)      right click there: the menu of options
- *   drag with one finger     left button held and dragged (moving items, scroll bars)
- *   drag with two fingers    the middle button: turns the camera
+ *   swipe on the game world  turns the camera (the middle button, dragged)
+ *   swipe anywhere else      left button held and dragged (moving items, scroll bars)
+ *   drag with two fingers    also turns the camera
  *   pinch                    the mouse wheel: zooms
+ *
+ * "The game world" is decided where the finger comes down (Client.sceneAt): the scene, with no
+ * panel, open window or menu over that spot. So dragging an item in the inventory or the bank
+ * still moves it, and only a swipe that starts on open ground turns the view.
  *
  * Keys come from the phone's keyboard (the keyboard button) or a real keyboard if one is plugged in.
  */
@@ -54,12 +58,15 @@ final class GameView extends SurfaceView implements SurfaceHolder.Callback {
 	private static final int HELD = 3; // the hold fired; the rest of the gesture is ignored
 	private static final int CAMERA = 4; // two fingers
 	private static final int DONE = 5; // ignore until every finger is up
+	private static final int SWIPE = 6; // one finger turning the camera
 	private int state = IDLE;
 	private float downX;
 	private float downY;
 	private int lastX;
 	private int lastY;
 	private float pinchFrom;
+	/** Whether the finger came down on open game world, so a swipe turns the camera. */
+	private boolean onScene;
 	/** When the pointer last moved to where a finger came down (SystemClock.uptimeMillis). */
 	private long movedAt;
 	/** A tap's click waiting for the game to see the pointer first; see {@link #settle()}. */
@@ -124,6 +131,8 @@ final class GameView extends SurfaceView implements SurfaceHolder.Callback {
 			// press then both see the same spot, as with a mouse.
 			this.mouse(MouseEvent.MOUSE_MOVED, this.lastX, this.lastY, MouseEvent.NOBUTTON, 0);
 			this.movedAt = SystemClock.uptimeMillis();
+			jagex2.client.Client c = this.game.client();
+			this.onScene = c != null && c.sceneAt(this.lastX, this.lastY);
 			this.main.postDelayed(this.hold, HOLD_MS);
 			return true;
 		}
@@ -131,8 +140,10 @@ final class GameView extends SurfaceView implements SurfaceHolder.Callback {
 			this.main.removeCallbacks(this.hold);
 			if (this.state == DRAG) {
 				this.mouse(MouseEvent.MOUSE_RELEASED, this.lastX, this.lastY, MouseEvent.BUTTON1, 0);
+			} else if (this.state == SWIPE) {
+				this.endCamera();
 			}
-			if (e.getPointerCount() == 2 && (this.state == PENDING || this.state == DRAG)) {
+			if (e.getPointerCount() == 2 && (this.state == PENDING || this.state == DRAG || this.state == SWIPE)) {
 				this.state = CAMERA;
 				this.lastX = s.toLogicalX(mid(e, true));
 				this.lastY = s.toLogicalY(mid(e, false));
@@ -153,13 +164,23 @@ final class GameView extends SurfaceView implements SurfaceHolder.Callback {
 				if (dx * dx + dy * dy <= this.slop * this.slop) {
 					return true;
 				}
-				// Moved too far to be a tap or a hold: the left button goes down where the finger
-				// first touched, and the rest is a drag.
+				// Moved too far to be a tap or a hold. On open world the middle button goes down
+				// where the finger first touched and the camera turns with it; anywhere else it is
+				// the left button, and the rest is a drag.
 				this.main.removeCallbacks(this.hold);
-				this.state = DRAG;
-				this.mouse(MouseEvent.MOUSE_PRESSED, this.lastX, this.lastY, MouseEvent.BUTTON1, InputEvent.BUTTON1_DOWN_MASK);
+				if (this.onScene) {
+					this.state = SWIPE;
+					this.mouse(MouseEvent.MOUSE_PRESSED, this.lastX, this.lastY, MouseEvent.BUTTON2, InputEvent.BUTTON2_DOWN_MASK);
+				} else {
+					this.state = DRAG;
+					this.mouse(MouseEvent.MOUSE_PRESSED, this.lastX, this.lastY, MouseEvent.BUTTON1, InputEvent.BUTTON1_DOWN_MASK);
+				}
 			}
-			if (this.state == DRAG) {
+			if (this.state == SWIPE) {
+				this.lastX = s.toLogicalX(e.getX());
+				this.lastY = s.toLogicalY(e.getY());
+				this.mouse(MouseEvent.MOUSE_DRAGGED, this.lastX, this.lastY, MouseEvent.NOBUTTON, InputEvent.BUTTON2_DOWN_MASK);
+			} else if (this.state == DRAG) {
 				this.lastX = s.toLogicalX(e.getX());
 				this.lastY = s.toLogicalY(e.getY());
 				this.mouse(MouseEvent.MOUSE_DRAGGED, this.lastX, this.lastY, MouseEvent.NOBUTTON, InputEvent.BUTTON1_DOWN_MASK);
@@ -209,7 +230,9 @@ final class GameView extends SurfaceView implements SurfaceHolder.Callback {
 				}
 			} else if (this.state == DRAG) {
 				this.mouse(MouseEvent.MOUSE_RELEASED, s.toLogicalX(e.getX()), s.toLogicalY(e.getY()), MouseEvent.BUTTON1, 0);
-			} else if (this.state == CAMERA) {
+			} else if (this.state == CAMERA || this.state == SWIPE) {
+				this.lastX = s.toLogicalX(e.getX());
+				this.lastY = s.toLogicalY(e.getY());
 				this.endCamera();
 			}
 			this.state = IDLE;
@@ -219,7 +242,7 @@ final class GameView extends SurfaceView implements SurfaceHolder.Callback {
 			this.main.removeCallbacks(this.hold);
 			if (this.state == DRAG) {
 				this.mouse(MouseEvent.MOUSE_RELEASED, this.lastX, this.lastY, MouseEvent.BUTTON1, 0);
-			} else if (this.state == CAMERA) {
+			} else if (this.state == CAMERA || this.state == SWIPE) {
 				this.endCamera();
 			}
 			this.state = IDLE;

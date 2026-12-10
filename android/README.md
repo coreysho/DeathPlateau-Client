@@ -11,13 +11,16 @@ a phone. Tracker: DeathPlateau-Bugs#220.
 |---|---|
 | Tap | Left click |
 | Hold a finger still (about half a second) | Right click: the menu of options |
-| Drag one finger | Left button held (moving items, scroll bars) |
-| Drag two fingers | Turn the camera (the middle mouse button) |
+| Swipe on the game world | Turn the camera (the middle mouse button), as on Old School mobile |
+| Swipe anywhere else (inventory, bank, scroll bars) | Left button held (moving items, scrolling) |
+| Drag two fingers | Also turns the camera |
 | Pinch | Zoom (the mouse wheel) |
 | Keyboard button (left edge) | Shows or hides the phone's keyboard |
 | Back | Escape |
 
-These are the website's touch controls, so players who already play there on a phone find nothing new.
+These follow Old School mobile. Whether a swipe turns the camera is decided where the finger comes
+down: on open game world it does; on a panel, an open window or the menu it drags instead
+(`Client.sceneAt`, the one method the client gained for the app).
 
 ## How it fits together
 

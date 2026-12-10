@@ -37,6 +37,8 @@ import jagex2.client.Client;
  *   - the title screen draws, and a typed name and password reach the login box
  *   - a tap on the ENTER button logs in
  *   - holding a finger still opens the right-click menu, and a tap elsewhere closes it
+ *   - one finger swiped across the game world turns the camera (Old School mobile's control),
+ *     and the same swipe over the inventory does not
  *   - two fingers dragged sideways turn the camera; spread apart they zoom in
  *   - typed chat reaches the chat line and backspace takes it away again
  *   - the resizable layout takes the phone's shape (1118x503 here), and fixed comes back to 765x503
@@ -128,8 +130,20 @@ public class PhoneRunTest {
 		this.waitFor("the menu to close", 3000, () -> !c.menuVisible);
 		this.check("a tap elsewhere closed it", !c.menuVisible);
 
-		// Two fingers: sideways turns the camera, apart zooms in.
+		// One finger swiped across the world turns the camera, as on Old School mobile.
 		int yaw = c.orbitCameraYaw;
+		this.swipe(150, 170, 350, 170, 8);
+		this.pause(1000);
+		this.check("one finger swiped across the world turned the camera (" + yaw + " -> " + c.orbitCameraYaw + ")", c.orbitCameraYaw != yaw);
+		this.check("and opened no menu", !c.menuVisible);
+		// The same swipe over the inventory is the left button dragged, as it always was.
+		yaw = c.orbitCameraYaw;
+		this.swipe(590, 300, 700, 300, 8);
+		this.pause(1000);
+		this.check("the same swipe over the inventory left the camera alone (" + yaw + " -> " + c.orbitCameraYaw + ")", c.orbitCameraYaw == yaw);
+
+		// Two fingers: sideways turns the camera, apart zooms in.
+		yaw = c.orbitCameraYaw;
 		this.twoFingers(200, 170, 300, 170, 330, 170, 430, 170, 8);
 		this.pause(1000);
 		this.check("two fingers dragged sideways turned the camera (" + yaw + " -> " + c.orbitCameraYaw + ")", c.orbitCameraYaw != yaw);
@@ -166,6 +180,10 @@ public class PhoneRunTest {
 		this.shot("resizable_menu");
 		this.tap(want / 2 - 200, 120);
 		this.waitFor("the menu to close", 3000, () -> !c.menuVisible);
+		yaw = c.orbitCameraYaw;
+		this.swipe(want / 2 - 150, 200, want / 2 + 50, 200, 8);
+		this.pause(1000);
+		this.check("a swipe on the world turns the camera in resizable too (" + yaw + " -> " + c.orbitCameraYaw + ")", c.orbitCameraYaw != yaw);
 
 		c.setDisplayMode(0);
 		this.waitFor("the fixed layout", 10000, () -> !c.isResizable() && this.game.screen.width() == 765);
@@ -207,6 +225,18 @@ public class PhoneRunTest {
 		this.pause(300);
 		this.touch(MotionEvent.obtain(t, t + 800, MotionEvent.ACTION_UP, this.px(x), this.py(y), 0));
 		this.pause(300);
+	}
+
+	/** One finger from (ax,ay) to (bx,by), in steps. Logical coordinates. */
+	private void swipe(int ax, int ay, int bx, int by, int steps) {
+		long t = SystemClock.uptimeMillis();
+		this.touch(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, this.px(ax), this.py(ay), 0));
+		for (int i = 1; i <= steps; i++) {
+			this.pause(40);
+			this.touch(MotionEvent.obtain(t, SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE,
+				this.px(ax + (bx - ax) * i / steps), this.py(ay + (by - ay) * i / steps), 0));
+		}
+		this.touch(MotionEvent.obtain(t, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, this.px(bx), this.py(by), 0));
 	}
 
 	/** Two fingers from (ax,ay),(bx,by) to (cx,cy),(dx,dy), in steps. Logical coordinates. */
