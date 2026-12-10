@@ -1,0 +1,11 @@
+// The two build steps that make the desktop client's classes run on Android: ClientJar moves its
+// java.awt/javax.swing/... references onto the shim in src/main/java/shim, and LinkCheck refuses
+// an APK in which any reference would not resolve on a phone. See android/README.md.
+plugins {
+    id 'java'
+}
+
+dependencies {
+    implementation 'org.ow2.asm:asm:9.8'
+    implementation 'org.ow2.asm:asm-commons:9.8'
+}

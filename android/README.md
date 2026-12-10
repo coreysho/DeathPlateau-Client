@@ -1,0 +1,101 @@
+# Death Plateau for Android
+
+The desktop client, running on a phone. It is the same game code: the build takes the client's
+classes unchanged and points their desktop calls (AWT, Swing, Java Sound, the applet) at a small
+stand-in written for Android (`src/main/java/shim/`). Nothing in `../src/main/java` knows it is on
+a phone. Tracker: DeathPlateau-Bugs#220.
+
+## Controls
+
+| On the phone | In the game |
+|---|---|
+| Tap | Left click |
+| Hold a finger still (about half a second) | Right click: the menu of options |
+| Drag one finger | Left button held (moving items, scroll bars) |
+| Drag two fingers | Turn the camera (the middle mouse button) |
+| Pinch | Zoom (the mouse wheel) |
+| Keyboard button (left edge) | Shows or hides the phone's keyboard |
+| Back | Escape |
+
+These are the website's touch controls, so players who already play there on a phone find nothing new.
+
+## How it fits together
+
+- `build.gradle` compiles the client (`../src/main/java` and `../launcher/src`) for Java 8, then
+  `buildSrc/.../ClientJar.java` rewrites every reference to `java.awt`, `java.applet`,
+  `javax.swing`, `javax.sound` and `javax.imageio` to the same names under `shim/`.
+- The desktop-only windows (the launcher, the plugin sidebar, the world map window and a few
+  others) are left out. Every place the client still names one of them is listed with its reason in
+  `desktop-only.txt`; all of them sit behind a check that there is a desktop window, which there
+  never is on a phone.
+- `checkLinkage` (`buildSrc/.../LinkCheck.java`) runs before every APK build and fails it if any
+  class, method or field the client uses does not exist on Android or in the shim. Its report is
+  `build/reports/linkage.txt`.
+- `src/main/java/deathplateau/android/` is the app: `GameActivity` (full screen, sideways),
+  `Game` (starts the client the way a browser started the applet), `Screen` (the game's pixels,
+  scaled onto the phone) and `GameView` (touch and keyboard).
+
+The game is 503 pixels high on every phone and scaled up to fill it. In the fixed layout it is
+765x503 with black bars at the sides; in the resizable layouts it takes the phone's shape (on a
+20:9 phone, 1118x503) so the panels spread to the edges.
+
+## Building
+
+Needs JDK 17 or newer and the Android SDK (platform 36, build tools 36.0.0). Point at the SDK in
+`android/local.properties` (not committed):
+
+```
+sdk.dir=/path/to/android-sdk
+```
+
+then, from the repository root:
+
+```bash
+./gradlew -p android assembleDebug
+```
+
+The APK is `android/build/outputs/apk/debug/deathplateau-android-debug.apk`.
+
+## Testing
+
+`src/test/.../PhoneRunTest.java` plays the app on a pretend 2400x1080 phone under Robolectric
+(Android's classes on the JVM, with real drawing), logged in to a local engine, the same way the
+suites in `tools/clienttests` do. Start an engine on its own ports as those suites describe, write
+its login key's modulus to a file, then:
+
+```bash
+./gradlew -p android testDebugUnitTest -PdpEnginePort=43694 -PdpWebPort=8694 -PdpRsan=rsan.txt
+```
+
+It prints ok/FAIL for each check and saves what the phone showed to `android/build/reports/phone/`.
+Without `-PdpEnginePort` it is skipped. CI (`build.yaml`, the `android` job) starts an engine and
+runs it on every push, and a skip there fails the job.
+
+## Releases and the signing key
+
+A phone only installs an update signed with the same key as the copy it already has, so the key
+must stay the same for the app's whole life and must never be committed. `release.yml` attaches
+`Death-Plateau.apk` to a release only when these repository secrets are set:
+
+| Secret | What it holds |
+|---|---|
+| `DP_ANDROID_KEYSTORE_B64` | The keystore file, base64-encoded |
+| `DP_ANDROID_KEYSTORE_PASSWORD` | The keystore's password |
+| `DP_ANDROID_KEY_ALIAS` | The key's alias inside it |
+| `DP_ANDROID_KEY_PASSWORD` | The key's password |
+
+To make a key once, on your own computer:
+
+```bash
+keytool -genkeypair -v -keystore deathplateau-release.keystore -alias deathplateau -keyalg RSA -keysize 4096 -validity 36500
+```
+
+```bash
+base64 -w0 deathplateau-release.keystore
+```
+
+Paste that output as `DP_ANDROID_KEYSTORE_B64` and the passwords and alias into the other three, in
+the repository's Settings, Secrets and variables, Actions. Keep a backup of the keystore somewhere
+safe: if it is lost, players have to uninstall the app before they can install the next version.
+
+Until the secrets are set, releases go out as before with no APK, and the release log says so.

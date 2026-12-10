@@ -1,0 +1,152 @@
+// THE ANDROID APP. The game is the desktop client's own code, unchanged: compileClient builds it
+// from ../src/main/java and ../launcher/src, clientJar moves its desktop calls onto the shim in
+// src/main/java/shim, and checkLinkage refuses an APK in which any of them would not resolve on a
+// phone. The rest of src/main/java is the Android side: the activity, the screen, touch and keys.
+// See README.md.
+import deathplateau.tooling.ClientJar
+import deathplateau.tooling.LinkCheck
+
+plugins {
+    id 'com.android.application' version '8.13.0'
+}
+
+// Swing windows that only exist on a desktop. ClientJar leaves them out of the APK; the client's
+// references to them are listed, with why a phone never reaches them, in desktop-only.txt.
+def desktopOnly = [
+    'jagex2/client/ViewBox',
+    'jagex2/client/WindowResizer',
+    'jagex2/client/plugin/ui/',
+    'jagex2/client/worldmap/MapWindow',
+    'lostcity/Art',
+    'lostcity/DiscordSignIn',
+    'lostcity/Launcher',
+    'lostcity/LauncherWindow',
+    'lostcity/News',
+    'lostcity/Splash',
+    'lostcity/TitleBar',
+]
+
+def clientSources = files('../src/main/java', '../launcher/src')
+
+// The client compiled as the desktop compiles it (Java 8, against the desktop JDK, which has the
+// java.awt it is written for). The GPU plugin's source set is not included: it is OpenGL through
+// LWJGL, which has no Android build, and the client only names it in a string.
+def compileClientTask = tasks.register('compileClient', JavaCompile) {
+    source = clientSources
+    include '**/*.java'
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('client/classes')
+    options.release = 8
+    options.encoding = 'UTF-8'
+    options.compilerArgs += ['-nowarn', '-Xlint:none']
+}
+
+def clientJarTask = tasks.register('clientJar', ClientJar) {
+    classes = compileClientTask.flatMap { it.destinationDirectory }
+    resources.from('../src/main/resources')
+    excluded = desktopOnly
+    // The HD texture pack is for the desktop GPU plugin, which the phone does not have.
+    excludedResources = ['deathplateau/hd/']
+    jar = layout.buildDirectory.file('client/client-android.jar')
+}
+
+android {
+    namespace 'deathplateau.android'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'deathplateau.android'
+        // java.nio.file, which the client's settings use, is API 26.
+        minSdk 26
+        targetSdk 36
+        // CI sets these from the release number, so an installed app can be updated in place.
+        versionCode((project.findProperty('dpVersionCode') ?: '1') as int)
+        versionName(project.findProperty('dpVersionName') ?: 'dev')
+    }
+
+    // Signed only when CI hands over the key (GitHub secrets). A local build is a debug build.
+    def keystore = System.getenv('DP_ANDROID_KEYSTORE')
+    if (keystore) {
+        signingConfigs {
+            release {
+                storeFile file(keystore)
+                storePassword System.getenv('DP_ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('DP_ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('DP_ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            // No shrinking: the client loads its plugins by name, and a shrinker would remove them.
+            minifyEnabled false
+            if (keystore) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    packaging {
+        resources {
+            excludes += ['META-INF/MANIFEST.MF']
+        }
+    }
+
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            all {
+                // PhoneRunTest plays the game against a local engine, as tools/clienttests does:
+                //   ../gradlew -p android testDebugUnitTest -PdpEnginePort=43694 -PdpWebPort=8694 -PdpRsan=rsan.txt
+                // Without -PdpEnginePort it is skipped.
+                if (project.hasProperty('dpEnginePort')) {
+                    systemProperty 'lostcity.host', '127.0.0.1'
+                    systemProperty 'lostcity.port', project.property('dpEnginePort')
+                    systemProperty 'lostcity.webport', project.property('dpWebPort')
+                    systemProperty 'dp.rsan', file(project.property('dpRsan')).text.trim()
+                    systemProperty 'dp.out', layout.buildDirectory.dir('reports/phone').get().asFile.absolutePath
+                }
+                maxHeapSize = '3g'
+                testLogging {
+                    events 'passed', 'skipped', 'failed'
+                    exceptionFormat 'full'
+                    showStandardStreams = true
+                }
+            }
+        }
+    }
+
+    lint {
+        // The client jar is the desktop client's bytecode; lint's API checks are for code written
+        // for Android, and checkLinkage does the job that matters for it.
+        abortOnError false
+    }
+}
+
+dependencies {
+    implementation files(clientJarTask.flatMap { it.jar })
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.18.1'
+}
+
+def checkLinkage = tasks.register('checkLinkage', LinkCheck) {
+    clientJar = clientJarTask.flatMap { it.jar }
+    appClasses.from(layout.buildDirectory.dir('intermediates/javac/debug/compileDebugJavaWithJavac/classes'))
+    platform.from(androidComponents.sdkComponents.bootClasspath)
+    excluded = desktopOnly
+    allowed = file('desktop-only.txt')
+    report = layout.buildDirectory.file('reports/linkage.txt')
+    dependsOn 'compileDebugJavaWithJavac'
+}
+
+tasks.configureEach {
+    if (name == 'assembleDebug' || name == 'assembleRelease' || name == 'check') {
+        dependsOn checkLinkage
+    }
+}
