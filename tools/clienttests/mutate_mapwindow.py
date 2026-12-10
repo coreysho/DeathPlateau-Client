@@ -26,6 +26,8 @@ from mutate_guard import read_source, workspace  # noqa: E402  (after the sys.pa
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 WINDOW = os.path.join(ROOT, 'src/main/java/jagex2/client/worldmap/MapWindow.java')
+# The placement arithmetic, moved out of the window so the phone's map draws by the same.
+GEOMETRY = os.path.join(ROOT, 'src/main/java/jagex2/client/worldmap/MapGeometry.java')
 SUPPLY = os.path.join(ROOT, 'src/main/java/jagex2/client/worldmap/WorldMap.java')
 ICONS = os.path.join(ROOT, 'src/main/java/jagex2/client/worldmap/MapIcons.java')
 ORB = os.path.join(ROOT, 'src/main/java/jagex2/client/worldmap/MapOrb.java')
@@ -34,36 +36,36 @@ RUNNER = os.path.join(HERE, 'run_mapwindowtest.py')
 
 MUTS = [
     # ---- WHERE THINGS LAND. Each of these draws a map of somewhere else.
-    (WINDOW, 'the centre added across rather than taken off, so the map runs the wrong way',
+    (GEOMETRY, 'the centre added across rather than taken off, so the map runs the wrong way',
      '\t\treturn wide / 2 - centreX * zoom;',
      '\t\treturn wide / 2 + centreX * zoom;'),
-    (WINDOW, 'the centre taken off downward too, which turns the world upside down',
+    (GEOMETRY, 'the centre taken off downward too, which turns the world upside down',
      '\t\treturn high / 2 + centreZ * zoom;',
      '\t\treturn high / 2 - centreZ * zoom;'),
-    (WINDOW, 'the zoom left out of the origin, so only the middle tile is ever right',
+    (GEOMETRY, 'the zoom left out of the origin, so only the middle tile is ever right',
      '\t\treturn wide / 2 - centreX * zoom;',
      '\t\treturn wide / 2 - centreX;'),
-    (WINDOW, 'the window not halved, so the centre sits in the corner',
+    (GEOMETRY, 'the window not halved, so the centre sits in the corner',
      '\t\treturn wide / 2 - centreX * zoom;',
      '\t\treturn wide - centreX * zoom;'),
-    (WINDOW, 'a tile placed by its bottom edge, so everything is a tile too low',
+    (GEOMETRY, 'a tile placed by its bottom edge, so everything is a tile too low',
      '\t\treturn originZ - (z + 1) * step;',
      '\t\treturn originZ - z * step;'),
-    (WINDOW, 'down measured downward, which mirrors the map north for south',
+    (GEOMETRY, 'down measured downward, which mirrors the map north for south',
      '\t\treturn originZ - (z + 1) * step;',
      '\t\treturn originZ + (z + 1) * step;'),
-    (WINDOW, 'across measured backwards, which mirrors it east for west',
+    (GEOMETRY, 'across measured backwards, which mirrors it east for west',
      '\t\treturn originX + x * step;',
      '\t\treturn originX - x * step;'),
 
     # ---- PANNING.
-    (WINDOW, 'the map dragged away from the cursor across',
+    (GEOMETRY, 'the map dragged away from the cursor across',
      '\t\treturn fromX - byPixels / zoom;',
      '\t\treturn fromX + byPixels / zoom;'),
-    (WINDOW, 'and down, so the map runs away upward',
+    (GEOMETRY, 'and down, so the map runs away upward',
      '\t\treturn fromZ + byPixels / zoom;',
      '\t\treturn fromZ - byPixels / zoom;'),
-    (WINDOW, 'the zoom left out of the drag, so a zoomed-out map barely moves',
+    (GEOMETRY, 'the zoom left out of the drag, so a zoomed-out map barely moves',
      '\t\treturn fromX - byPixels / zoom;',
      '\t\treturn fromX - byPixels;'),
 
@@ -283,13 +285,13 @@ MUTS = [
 
     # ---- WHICH ZOOM SHOWS WHICH. Both of these are a map that reads as a list, or a map with
     # most of its places missing - neither throws and neither looks broken.
-    (WINDOW, 'every label shown at every zoom, so four hundred squares carry a hundred names',
+    (GEOMETRY, 'every label shown at every zoom, so four hundred squares carry a hundred names',
      '\t\treturn rank > MapLabels.RANK_PLACE || zoom > 1;',
      '\t\treturn true;'),
-    (WINDOW, 'only kingdoms and towns ever named, so no guild or mine is labelled at any zoom',
+    (GEOMETRY, 'only kingdoms and towns ever named, so no guild or mine is labelled at any zoom',
      '\t\treturn rank > MapLabels.RANK_PLACE || zoom > 1;',
      '\t\treturn rank > MapLabels.RANK_PLACE;'),
-    (WINDOW, 'towns dropped from the far zoom along with the mines',
+    (GEOMETRY, 'towns dropped from the far zoom along with the mines',
      '\t\treturn rank > MapLabels.RANK_PLACE || zoom > 1;',
      '\t\treturn rank > MapLabels.RANK_TOWN || zoom > 1;'),
 
@@ -307,22 +309,22 @@ MUTS = [
     (WINDOW, 'no name ever given room, so the map is drawn with nothing named at all',
      '\t\t\tif (((Rectangle) taken.get(i)).intersects(box)) {\n\t\t\t\treturn false;',
      '\t\t\tif (true) {\n\t\t\t\treturn false;'),
-    (WINDOW, 'the boundary a row out, which puts the last surface row underground',
+    (GEOMETRY, 'the boundary a row out, which puts the last surface row underground',
      '\t\treturn tileZ >= UNDER_FROM;',
      '\t\treturn tileZ > UNDER_FROM;'),
-    (WINDOW, 'the band read upside down, so Varrock is a dungeon',
+    (GEOMETRY, 'the band read upside down, so Varrock is a dungeon',
      '\t\treturn tileZ >= UNDER_FROM;',
      '\t\treturn tileZ < UNDER_FROM;'),
-    (WINDOW, 'the step taken the same way from both bands, so underground never comes back up',
+    (GEOMETRY, 'the step taken the same way from both bands, so underground never comes back up',
      '\t\treturn isUnderground(tileZ) ? tileZ - UNDER_STEP : tileZ + UNDER_STEP;',
      '\t\treturn tileZ + UNDER_STEP;'),
-    (WINDOW, 'the step off by a row, so the jump lands one square north of the place',
-     '\tprivate static final int UNDER_STEP = 100 * MapSquare.SQUARE;',
-     '\tprivate static final int UNDER_STEP = 101 * MapSquare.SQUARE;'),
-    (WINDOW, 'a jump that never admits it cannot leave the band, so the button lies',
+    (GEOMETRY, 'the step off by a row, so the jump lands one square north of the place',
+     '\tpublic static final int UNDER_STEP = 100 * MapSquare.SQUARE;',
+     '\tpublic static final int UNDER_STEP = 101 * MapSquare.SQUARE;'),
+    (GEOMETRY, 'a jump that never admits it cannot leave the band, so the button lies',
      '\t\treturn isUnderground(to) == isUnderground(fromZ) ? -1 : to;',
      '\t\treturn to;'),
-    (WINDOW, 'a jump that always refuses, so the button never does anything at all',
+    (GEOMETRY, 'a jump that always refuses, so the button never does anything at all',
      '\t\treturn isUnderground(to) == isUnderground(fromZ) ? -1 : to;',
      '\t\treturn -1;'),
 ]
@@ -331,7 +333,7 @@ MUTS = [
 def main():
     only = sys.argv[1] if len(sys.argv) > 1 else None
     orig = {}
-    for path in (WINDOW, SUPPLY, ICONS, ORB, LABELS):
+    for path in (WINDOW, GEOMETRY, SUPPLY, ICONS, ORB, LABELS):
         orig[path] = read_source(path)
     _work, inside = workspace('mapwindow')
     muts = [m for m in MUTS if not only or only in m[1]]

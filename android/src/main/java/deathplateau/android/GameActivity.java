@@ -41,14 +41,37 @@ public class GameActivity extends Activity {
 	private boolean keyboard;
 	private OnBackInvokedCallback back;
 	PluginPanel panel;
+	MapScreen map;
 	private final Handler main = new Handler(Looper.getMainLooper());
 
-	/** Hands the panel the plugin manager's callbacks as soon as the game has one. */
+	/**
+	 * Hands the panel the plugin manager's callbacks, and the client the way to open the map, as
+	 * soon as the game has them.
+	 */
 	private final Runnable attach = new Runnable() {
 
 		public void run() {
 			GameActivity.this.panel.attach();
-			if (GameActivity.this.panel.manager() == null) {
+			jagex2.client.Client c = GameActivity.this.game.client();
+			if (c != null && c.worldMapOpener == null) {
+				// The minimap's orb and F7: on the game thread, so over to this one.
+				c.worldMapOpener = new Runnable() {
+
+					public void run() {
+						GameActivity.this.main.post(new Runnable() {
+
+							public void run() {
+								if (GameActivity.this.map.isOpen()) {
+									GameActivity.this.map.close();
+								} else {
+									GameActivity.this.map.open();
+								}
+							}
+						});
+					}
+				};
+			}
+			if (GameActivity.this.panel.manager() == null || c == null || c.worldMapOpener == null) {
 				GameActivity.this.main.postDelayed(this, 1000);
 			}
 		}
@@ -105,6 +128,9 @@ public class GameActivity extends Activity {
 		this.panel = new PluginPanel(new ContextThemeWrapper(this, android.R.style.Theme_Material), this.game);
 		final float density = this.getResources().getDisplayMetrics().density;
 		final FrameLayout.LayoutParams panelAt = new FrameLayout.LayoutParams(Math.round(420 * density), FrameLayout.LayoutParams.MATCH_PARENT, Gravity.END);
+		// The world map, full screen over the game and its buttons; the panel can still open over it.
+		this.map = new MapScreen(new ContextThemeWrapper(this, android.R.style.Theme_Material), this.game);
+		root.addView(this.map, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 		root.addView(this.panel, panelAt);
 		root.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
 
@@ -169,6 +195,10 @@ public class GameActivity extends Activity {
 
 	private void escape() {
 		if (this.panel.back()) {
+			return;
+		}
+		if (this.map.isOpen()) {
+			this.map.close();
 			return;
 		}
 		this.view.key(KeyEvent.VK_ESCAPE, KeyEvent.CHAR_UNDEFINED);

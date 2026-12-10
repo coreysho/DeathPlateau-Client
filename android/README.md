@@ -17,7 +17,8 @@ a phone. Tracker: DeathPlateau-Bugs#220.
 | Pinch | Zoom (the mouse wheel) |
 | Keyboard button (left edge) | Shows or hides the phone's keyboard |
 | Cog button (left edge, under the keyboard button) | Opens or closes the plugin panel |
-| Back | Closes the plugin panel if it is open; otherwise Escape |
+| The world map orb (bottom right of the minimap) | Opens the world map, as on Old School mobile |
+| Back | Closes the plugin panel or the world map if one is open; otherwise Escape |
 
 These follow Old School mobile. Whether a swipe turns the camera is decided where the finger comes
 down: on open game world it does; on a panel, an open window or the menu it drags instead
@@ -38,7 +39,27 @@ playable beside it. The game's plugins themselves are the same ones the desktop 
 | Profiles | Make, use, rename and delete settings profiles, and tie one to the logged-in account. No cloud sync on a phone yet |
 
 The panel only reads and changes plugin state on the game thread (`PluginManager.invokeOnClientThread`),
-as the desktop sidebar does. Not on the phone yet: the world map window and plugins from the hub.
+as the desktop sidebar does. Not on the phone yet: plugins from the hub.
+
+## The world map
+
+`MapScreen` is the desktop's world map window for a phone. The minimap's world map orb opens it
+(and F7 on a keyboard), through `Client.worldMapOpener`, which the app sets. It is the same map:
+the squares are `WorldMap`'s, drawn by the game thread as for the desktop, and where everything
+lands is `MapGeometry`'s, the arithmetic the desktop window uses too. Icons, place names, the
+clue mark and the plugins' layers (quests, teleports, shortcuts and the rest) are drawn as the
+desktop draws them.
+
+| On the map | Does |
+|---|---|
+| Drag | Moves the map |
+| Pinch | Zooms (2 to 16 phone pixels a tile) |
+| Tap a dot or an icon | Says what it is, in the strip under the bar |
+| Search | Places by name first, then icons, nearest first; the same search again steps on |
+| Me | Back to the player |
+| − / + | The floor below or above |
+| Underground / Surface | The same place in the other band |
+| ✕ or Back | Closes it |
 
 ## How it fits together
 
