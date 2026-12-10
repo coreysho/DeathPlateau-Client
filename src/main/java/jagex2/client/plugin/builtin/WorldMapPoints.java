@@ -17,7 +17,7 @@ package jagex2.client.plugin.builtin;
  * fairy rings  30
  * farming      30
  * rare trees   66
- * mining       105
+ * mining       107
  *
  * LEFT OUT:
  * - shortcuts castlecrumbly: gated at Agility 5 in scripts/skill_agility/scripts/shortcuts.rs2, but no loc it binds is placed
@@ -365,6 +365,7 @@ final class WorldMapPoints {
 		"2279,3159,0|70|Mining site|Adamantite 70 x4",
 		"2311,4954,0|40|Mining site|Gold 40 x4",
 		"2323,4952,0|40|Mining site|Gold 40 x2",
+		"2325,3271,0|10|Mining site|Limestone 10 x7",
 		"2327,4938,0|40|Mining site|Gold 40 x6",
 		"2327,4975,0|40|Mining site|Gold 40 x4",
 		"2338,3642,0|1|Mining site|Clay 1 x2, Copper 1 x2, Tin 1 x2, Iron 15 x3",
@@ -462,6 +463,7 @@ final class WorldMapPoints {
 		"3324,2874,0|40|Mining site|Gold 40 x5",
 		"3367,9751,0|20|Mining site|Silver 20 x3",
 		"3367,9815,0|20|Mining site|Silver 20 x3",
+		"3373,3499,0|10|Mining site|Limestone 10 x8",
 		"3385,9750,0|20|Mining site|Silver 20 x2",
 		"3385,9814,0|20|Mining site|Silver 20 x2",
 		"3400,3155,0|1|Mining site|Clay 1 x3",

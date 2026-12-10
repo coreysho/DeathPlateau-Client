@@ -77,12 +77,12 @@ final class BossRespawns {
 		100, // scripts/bosses/godwars/configs/zilyana.npc:37
 		100, // scripts/bosses/godwars/configs/kreearra.npc:35
 		100, // scripts/areas/area_kalphite/configs/kalphite.npc:229 (no respawnrate: the engine default)
-		42, // scripts/_unpack/377/all.npc:72266
+		42, // scripts/_unpack/377/all.npc:72264
 		100, // scripts/areas/area_waterbirth/configs/dagannoth_kings.npc:41 (no respawnrate: the engine default)
 		100, // scripts/areas/area_waterbirth/configs/dagannoth_kings.npc:154 (no respawnrate: the engine default)
 		100, // scripts/areas/area_waterbirth/configs/dagannoth_kings.npc:100 (no respawnrate: the engine default)
 		150, // scripts/npc/configs/dragons.npc:65
-		50, // scripts/_unpack/377/all.npc:76311
+		50, // scripts/_unpack/377/all.npc:76309
 		14, // scripts/areas/area_kraken_cove/configs/kraken.npc:82
 	};
 
