@@ -485,8 +485,8 @@ public class GpuSceneTest {
 		check("the game's own blend at alpha 1 shows nothing of what is behind it (" + at + " pixels differ)", at == 0, "");
 		check("and at alpha 2 it does (" + past + " pixels differ), so only alpha 1 and under are opaque", past > 0, "");
 
-		// ONE MODEL, FIVE FACES: alpha 0 (none), 1 (the stalactites'), 2, 128, and 255 (the steam's faintest).
-		int[] alphas = { 0, 1, 2, 128, 255 };
+		// ONE MODEL, SIX FACES: alpha 0 (none), 1 (the stalactites'), 2, 128, 254 (nearly the steam's faintest), and 255.
+		int[] alphas = { 0, 1, 2, 128, 254, 255 };
 		jagex2.dash3d.Model m = new jagex2.dash3d.Model(0);
 		m.field1195 = alphas.length * 3;
 		m.field1196 = new int[m.field1195];
@@ -528,8 +528,9 @@ public class GpuSceneTest {
 		check("faces of alpha 0 and 1 are built solid, at full opacity (" + solid.size() / 3 + " solid faces, opacities "
 			+ new java.util.TreeSet<Float>(solid) + ")", solidOpaque, "");
 		check("faces of alpha 2 and 128 stay see-through, at the game's own opacity (" + seeThrough.size() / 3 + " faces, opacities "
-			+ new java.util.TreeSet<Float>(seeThrough) + ")", seeThrough.size() == 6 && seeThrough.contains(254f / 256f)
+			+ new java.util.TreeSet<Float>(seeThrough) + ")", seeThrough.size() == 9 && seeThrough.contains(254f / 256f)
 				&& seeThrough.contains(128f / 256f), "");
+		check("and so does alpha 254, at 2/256: it still shows a step of what it covers", seeThrough.contains(2f / 256f), "");
 
 		// ALPHA 255 SHOWS NOTHING (the owner, 10 Dec 2026: the TzHaar city's steam plumes lag the GPU and
 		// HD plugins). The premise again from the game's own rasteriser: a span at 255 leaves the
@@ -538,8 +539,8 @@ public class GpuSceneTest {
 		int step255 = largestStep(255), step254 = largestStep(254);
 		check("the game's own blend at alpha 255 moves the background by at most one colour step (" + step255 + ")", step255 <= 1, "");
 		check("and at alpha 254 it moves it by more (" + step254 + "), so 255 is the invisible one", step254 > 1, "");
-		check("the alpha 255 face is built nowhere: " + (solid.size() + seeThrough.size()) / 3 + " faces from five, none of them the invisible one",
-			solid.size() + seeThrough.size() == 12, "");
+		check("the alpha 255 face is built nowhere: " + (solid.size() + seeThrough.size()) / 3 + " faces from six, none of them the invisible one",
+			solid.size() + seeThrough.size() == 15, "");
 	}
 
 	/** The most any 8-bit channel of any background changes when Pix3D's flat span at this alpha is drawn over it. */
