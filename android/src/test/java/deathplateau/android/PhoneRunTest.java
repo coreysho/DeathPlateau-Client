@@ -103,14 +103,16 @@ public class PhoneRunTest {
 
 		// A new account starts in the character designer, which holds the camera still: Accept it.
 		if (c.viewportInterfaceId != -1) {
-			for (int i = 0; i < 3 && c.viewportInterfaceId != -1; i++) {
-				this.tap(260, 286);
-				try {
-					this.waitFor("the designer to close", 8000, () -> c.viewportInterfaceId == -1);
-				} catch (AssertionError e) {
-					System.out.println("   designer still open after a tap on Accept");
-				}
+			// The tutorial's "To talk, start each line... Click to continue" box takes the first
+			// left click anywhere, as it does on a desktop (Client: modalMessage), so it goes first.
+			if (c.modalMessage != null) {
+				this.tap(260, 420);
+				this.waitFor("the message box to go", 3000, () -> c.modalMessage == null);
+				this.check("a tap dismissed \"Click to continue\"", c.modalMessage == null);
 			}
+			// Then one tap on Accept, not one of several.
+			this.tap(260, 286);
+			this.waitFor("the designer to close", 8000, () -> c.viewportInterfaceId == -1);
 			this.check("a tap on Accept closed the character designer", c.viewportInterfaceId == -1);
 			this.pause(1500);
 			this.shot("designed");
@@ -193,7 +195,7 @@ public class PhoneRunTest {
 	private void tap(int x, int y) {
 		long t = SystemClock.uptimeMillis();
 		this.touch(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, this.px(x), this.py(y), 0));
-		this.pause(80);
+		// A quick tap: the finger is up again in less time than the game takes to draw twice here.
 		this.touch(MotionEvent.obtain(t, t + 80, MotionEvent.ACTION_UP, this.px(x), this.py(y), 0));
 		this.pause(300);
 	}
@@ -262,7 +264,9 @@ public class PhoneRunTest {
 	private void pause(long ms) {
 		long until = System.currentTimeMillis() + ms;
 		while (System.currentTimeMillis() < until) {
-			shadowOf(Looper.getMainLooper()).idle();
+			// Robolectric's clock only moves when told to: keep it with the real one, so what the
+			// app posts for later (a held finger, a tap waiting on a frame) happens when it would.
+			shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20));
 			try {
 				Thread.sleep(20);
 			} catch (InterruptedException e) {

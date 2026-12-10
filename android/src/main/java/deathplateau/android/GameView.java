@@ -3,6 +3,7 @@ package deathplateau.android;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.InputType;
 import android.view.HapticFeedbackConstants;
 import android.view.KeyCharacterMap;
@@ -59,6 +60,10 @@ final class GameView extends SurfaceView implements SurfaceHolder.Callback {
 	private int lastX;
 	private int lastY;
 	private float pinchFrom;
+	/** When the pointer last moved to where a finger came down (SystemClock.uptimeMillis). */
+	private long movedAt;
+	/** A tap's click waiting for the game to see the pointer first; see {@link #settle()}. */
+	private Runnable pendingClick;
 	/** Wheel notches sent so far, for PhoneRunTest. */
 	int wheelNotches;
 
@@ -108,6 +113,8 @@ final class GameView extends SurfaceView implements SurfaceHolder.Callback {
 		Screen s = this.game.screen;
 		switch (e.getActionMasked()) {
 		case MotionEvent.ACTION_DOWN: {
+			// A click still waiting from the last tap goes now, before the pointer leaves it.
+			this.flushClick();
 			this.state = PENDING;
 			this.downX = e.getX();
 			this.downY = e.getY();
@@ -116,6 +123,7 @@ final class GameView extends SurfaceView implements SurfaceHolder.Callback {
 			// The pointer is where the finger is, before anything is pressed: hover text and the
 			// press then both see the same spot, as with a mouse.
 			this.mouse(MouseEvent.MOUSE_MOVED, this.lastX, this.lastY, MouseEvent.NOBUTTON, 0);
+			this.movedAt = SystemClock.uptimeMillis();
 			this.main.postDelayed(this.hold, HOLD_MS);
 			return true;
 		}
@@ -179,9 +187,26 @@ final class GameView extends SurfaceView implements SurfaceHolder.Callback {
 		case MotionEvent.ACTION_UP: {
 			this.main.removeCallbacks(this.hold);
 			if (this.state == PENDING) {
-				this.mouse(MouseEvent.MOUSE_PRESSED, this.lastX, this.lastY, MouseEvent.BUTTON1, InputEvent.BUTTON1_DOWN_MASK);
-				this.mouse(MouseEvent.MOUSE_RELEASED, this.lastX, this.lastY, MouseEvent.BUTTON1, 0);
-				this.mouse(MouseEvent.MOUSE_CLICKED, this.lastX, this.lastY, MouseEvent.BUTTON1, 0);
+				final int x = this.lastX;
+				final int y = this.lastY;
+				this.pendingClick = new Runnable() {
+
+					public void run() {
+						if (GameView.this.pendingClick != this) {
+							return;
+						}
+						GameView.this.pendingClick = null;
+						GameView.this.mouse(MouseEvent.MOUSE_PRESSED, x, y, MouseEvent.BUTTON1, InputEvent.BUTTON1_DOWN_MASK);
+						GameView.this.mouse(MouseEvent.MOUSE_RELEASED, x, y, MouseEvent.BUTTON1, 0);
+						GameView.this.mouse(MouseEvent.MOUSE_CLICKED, x, y, MouseEvent.BUTTON1, 0);
+					}
+				};
+				long wait = this.settle() - (SystemClock.uptimeMillis() - this.movedAt);
+				if (wait > 0) {
+					this.main.postDelayed(this.pendingClick, wait);
+				} else {
+					this.pendingClick.run();
+				}
 			} else if (this.state == DRAG) {
 				this.mouse(MouseEvent.MOUSE_RELEASED, s.toLogicalX(e.getX()), s.toLogicalY(e.getY()), MouseEvent.BUTTON1, 0);
 			} else if (this.state == CAMERA) {
@@ -202,6 +227,33 @@ final class GameView extends SurfaceView implements SurfaceHolder.Callback {
 		}
 		default:
 			return true;
+		}
+	}
+
+	/**
+	 * How long the game needs to have seen the pointer before a press there means what is under it.
+	 *
+	 * A left click does whatever the top row of the menu says, and the game builds that menu from
+	 * where the pointer was when it last drew. A mouse is always over a thing before it clicks it;
+	 * a finger arrives and presses at once, and a quick tap's move and press can reach the game
+	 * between the same two frames. The click then does what was under the PREVIOUS tap, so a quick
+	 * tap on a button misses it (PhoneRunTest's instant tap on Accept did, every time). So a tap's
+	 * press waits until two
+	 * frames have been drawn since the pointer moved: 40 ms at the game's 50 frames a second,
+	 * shorter than almost any tap, so it is only ever felt on a phone that is drawing slowly.
+	 */
+	private long settle() {
+		jagex2.client.Client c = this.game.client();
+		int fps = c == null ? 50 : Math.max(5, c.fps);
+		return Math.min(400, 2 * 1000 / fps + 5);
+	}
+
+	/** Sends a tap's waiting click now. */
+	private void flushClick() {
+		Runnable r = this.pendingClick;
+		if (r != null) {
+			this.main.removeCallbacks(r);
+			r.run();
 		}
 	}
 
