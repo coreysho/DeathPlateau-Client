@@ -922,11 +922,13 @@ final class SkillCalculatorData {
 			"Maple shortbow",
 			"Maple shortbow (u)",
 			"Barbed bolts",
+			"Broad arrows",
 			"Mithril dart",
 			"Maple stock",
 			"Mith c'bow",
 			"Mithril bolts",
 			"Mithril c'bow (u)",
+			"Broad bolts",
 			"Maple longbow",
 			"Maple longbow (u)",
 			"Sapphire bolt tips",
@@ -2337,11 +2339,13 @@ final class SkillCalculatorData {
 			50, // Maple shortbow
 			50, // Maple shortbow (u)
 			51, // Barbed bolts
+			52, // Broad arrows
 			52, // Mithril dart
 			54, // Maple stock
 			54, // Mith c'bow
 			54, // Mithril bolts
 			54, // Mithril c'bow (u)
+			55, // Broad bolts
 			55, // Maple longbow
 			55, // Maple longbow (u)
 			56, // Sapphire bolt tips
@@ -3752,11 +3756,13 @@ final class SkillCalculatorData {
 			500, // Maple shortbow - skill_fletching/configs/stringing/bows.dbrow stringing_maple_shortbow
 			500, // Maple shortbow (u) - skill_fletching/configs/cut_logs/cut_logs.dbrow fletching_maple shortbow
 			95, // Barbed bolts - skill_fletching/configs/bolts/bolts.dbrow fletching_barb_bolts, per bolt
+			100, // Broad arrows - skill_fletching/configs/arrows/arrows.dbrow fletching_broad_arrow, per arrow
 			112, // Mithril dart - skill_fletching/configs/darts/darts.dbrow fletching_mithril_dart, per dart
 			320, // Maple stock - skill_fletching/configs/cut_logs/cut_logs.dbrow fletching_maple stock
 			320, // Mith c'bow - skill_fletching/configs/crossbows/crossbows.dbrow fletching_mithril_crossbow string_experience
 			50, // Mithril bolts - skill_fletching/configs/crossbows/crossbows.dbrow fletching_mithril_bolts_feathered, per bolt
 			640, // Mithril c'bow (u) - skill_fletching/configs/crossbows/crossbows.dbrow fletching_mithril_crossbow limbs_experience
+			30, // Broad bolts - skill_fletching/configs/crossbows/crossbows.dbrow fletching_broad_bolts_feathered, per bolt
 			582, // Maple longbow - skill_fletching/configs/stringing/bows.dbrow stringing_maple_longbow
 			583, // Maple longbow (u) - skill_fletching/configs/cut_logs/cut_logs.dbrow fletching_maple longbow
 			40, // Sapphire bolt tips - skill_fletching/configs/crossbows/crossbows.dbrow fletching_sapphire_tips, per cut
@@ -5167,11 +5173,13 @@ final class SkillCalculatorData {
 			853, // maple_shortbow
 			64, // unstrung_maple_shortbow
 			881, // barbed_bolt
+			4160, // slayer_broad_arrows
 			809, // mithril_dart
 			8543, // maple_stock
 			8491, // mithril_crossbow
 			8497, // mithril_bolts
 			8550, // mithril_crossbow_u
+			12501, // broad_bolts
 			851, // maple_longbow
 			62, // unstrung_maple_longbow
 			8555, // sapphire_bolttips
@@ -6518,6 +6526,8 @@ final class SkillCalculatorData {
 			0,
 		},
 		{ // fletching
+			0,
+			0,
 			0,
 			0,
 			0,

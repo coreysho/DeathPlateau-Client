@@ -9,7 +9,7 @@ package jagex2.client.plugin.builtin;
  * ItemIdentificationTest runs the generator again with --check when the content repo is beside
  * this one. Notes carry the label of the item they are a note of, as RuneLite's do.
  *
- * 838 objs.
+ * 841 objs.
  */
 final class ItemIdentifications {
 
@@ -122,7 +122,8 @@ final class ItemIdentifications {
 		10664, 10665, 10666, 10667, 11230, 11231, 11232, 11233, 11234, 11235, 11236, 11237,
 		11238, 11239, 11241, 11242, 11243, 11244, 11245, 11246, 11247, 11248, 11249, 11250,
 		11251, 11252, 11253, 11254, 11255, 11256, 11257, 11258, 11259, 11261, 11262, 11263,
-		11264, 11265, 11266, 11917, 11918, 11919, 11920, 11921, 11922, 11923,
+		11264, 11265, 11266, 11917, 11918, 11919, 11920, 11921, 11922, 11923, 12505, 12506,
+		12507,
 	};
 
 	/** Each obj's category, as an index into TYPES. */
@@ -161,7 +162,8 @@ final class ItemIdentifications {
 		29, 29, 29, 29, 14, 14, 14, 26, 26, 26, 26, 26, 26, 26, 17, 17, 26, 29, 21, 21, 24, 25, 25, 25,
 		25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 27, 11, 23, 23, 23, 23,
 		23, 23, 23, 23, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 28, 28, 28, 28, 28, 28, 28, 28, 29, 29,
-		29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 28, 28, 28, 28, 28, 28, 28,
+		29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 28, 28, 28, 28, 28, 28, 28, 29, 29,
+		29,
 	};
 
 	/** RuneLite's short names ("Identification type: Short"), one per obj, with the obj named. */
@@ -1004,6 +1006,9 @@ final class ItemIdentifications {
 		"OP", // 11921 opal_necklace
 		"OP", // 11922 unstrung_opal_amulet
 		"OP", // 11923 strung_opal_amulet
+		"SLA", // 12505 slayer_ring_eternal
+		"EXP", // 12506 expeditious_bracelet
+		"SLA", // 12507 bracelet_of_slaughter
 	};
 
 	/** RuneLite's medium names ("Identification type: Medium"). */
@@ -1112,7 +1117,8 @@ final class ItemIdentifications {
 		"Jade", "Jade", "Topaz", "Topaz", "Topaz", "Topaz", "Return", "Return",
 		"Return", "Return", "Return", "Passage", "Passage", "Passage", "Passage", "Passage",
 		"Chem", "Faith", "Burning", "Burning", "Burning", "Burning", "Burning", "Jade",
-		"Topaz", "Opal", "Opal", "Opal", "Opal", "Opal",
+		"Topaz", "Opal", "Opal", "Opal", "Opal", "Opal", "Slayer", "Exped",
+		"Slaught",
 	};
 
 	/** Where an obj is in the table, or -1 for one RuneLite does not identify. */
