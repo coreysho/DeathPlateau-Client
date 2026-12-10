@@ -54,6 +54,11 @@ client sees the update the next time it opens the hub.
 Give every entry a `clientApi` - see [Client API levels](#client-api-levels). It is what stops a
 player on an older client installing a jar that cannot run there.
 
+The Android app installs an entry's `androidUrl` (checked against `androidSha256`) instead of its
+`url`: the plugin converted for phones by `plugin-dexer.jar`, which every client release attaches.
+The plugin repository's CI makes and publishes it; an entry without one is listed on phones as
+having no phone version. See [android/README.md](../android/README.md#plugins-from-the-hub).
+
 ### What the hub checks, and what it does not
 
 Before a downloaded jar is moved into the plugins folder:

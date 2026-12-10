@@ -32,14 +32,41 @@ playable beside it. The game's plugins themselves are the same ones the desktop 
 
 | Tab | What it has |
 |---|---|
-| Plugins | Every plugin with its on/off switch, a search box, Reload and Reset overlay positions. "Settings" opens a plugin's own settings: switches, numbers, text, colours (a palette and a hex box), choices, and its lists (markers, notes and the like) |
+| Plugins | Every plugin with its on/off switch, a search box, Reload and Reset overlay positions. "Settings" opens a plugin's own settings: switches, numbers, text, colours (a palette and a hex box), choices, and its lists (markers, notes and the like). "Plugin hub" at the top installs, updates and removes plugins from the hub |
 | Pages | The pages plugins add to the sidebar (loot tracker, hiscores, skill calculator, screen markers and the rest), with their tabs, search, rows, pictures and buttons. Hold a row or picture for its menu |
 | Settings | Death Plateau's own switches (F9 in game) |
 | Display | Fixed or resizable, and the draw distance |
 | Profiles | Make, use, rename and delete settings profiles, and tie one to the logged-in account. No cloud sync on a phone yet |
 
 The panel only reads and changes plugin state on the game thread (`PluginManager.invokeOnClientThread`),
-as the desktop sidebar does. Not on the phone yet: plugins from the hub.
+as the desktop sidebar does.
+
+## Plugins from the hub
+
+A hub plugin is published as a desktop jar: Java class files, compiled against the desktop
+client. A phone cannot load class files at all (Android runs dex), and the plugin's `java.awt`
+calls would name classes a phone does not have. So each plugin also gets a **phone build**, made
+when it is published:
+
+1. Every client release attaches `plugin-dexer.jar` (`../gradlew -p android pluginDexer`), the
+   converter in `buildSrc/.../PluginDexer.java`. It carries that release's phone: the client as the
+   APK has it, the app's own classes (the shim) and the list of desktop-only classes.
+2. The plugin repository's CI runs it over each plugin it builds. The converter moves the plugin
+   onto the shim with the same rule as the client (`Relocation`), looks up every class, method and
+   field it uses the way a phone will (`Linkage`, the same check as `checkLinkage`), compiles it to
+   `classes.dex` with D8, and writes a jar with the same bytes every time. A plugin that needs
+   something a phone lacks (a Swing window, a desktop-only part of the client) is refused, with
+   what it needs, and is then offered to desktops only.
+3. The index gives the phone build as `androidUrl` and `androidSha256`, beside the desktop jar's
+   `url` and `sha256`. A desktop client never reads them; the app reads nothing else
+   (`HubEntry.downloadUrl`). A plugin without one is listed on the phone as having no phone version
+   yet, with nothing to press.
+4. On the phone, `PluginLoader` hands each jar to Android's `dalvik.system.DexClassLoader`, after
+   making the file read-only, which Android 14 requires before it loads code from a file.
+
+The hub page itself is the desktop's: the same index, the same checksums, size limits and file
+names, the same order for an install (the old jar stopped on the game thread, the download checked,
+the folder rescanned).
 
 ## The world map
 
@@ -70,9 +97,9 @@ desktop draws them.
   others) are left out. Every place the client still names one of them is listed with its reason in
   `desktop-only.txt`; all of them sit behind a check that there is a desktop window, which there
   never is on a phone.
-- `checkLinkage` (`buildSrc/.../LinkCheck.java`) runs before every APK build and fails it if any
-  class, method or field the client uses does not exist on Android or in the shim. Its report is
-  `build/reports/linkage.txt`.
+- `checkLinkage` (`buildSrc/.../LinkCheck.java`, its lookup in `Linkage.java`) runs before every
+  APK build and fails it if any class, method or field the client uses does not exist on Android or
+  in the shim. Its report is `build/reports/linkage.txt`.
 - `src/main/java/deathplateau/android/` is the app: `GameActivity` (full screen, sideways),
   `Game` (starts the client the way a browser started the applet), `Screen` (the game's pixels,
   scaled onto the phone), `GameView` (touch and keyboard) and `PluginPanel` with its tabs
@@ -112,7 +139,15 @@ its login key's modulus to a file, then:
 
 It prints ok/FAIL for each check and saves what the phone showed to `android/build/reports/phone/`.
 Without `-PdpEnginePort` it is skipped. CI (`build.yaml`, the `android` job) starts an engine and
-runs it on every push, and a skip there fails the job.
+runs it on every push, and a skip there fails the job. Its hub checks install the example
+Coordinates plugin from an index the test serves itself; Robolectric runs class files, not dex, so
+the jar it installs there is the class-file one.
+
+The converter has its own suite, which needs the SDK but no engine:
+
+```bash
+python3 tools/clienttests/run_plugindexertest.py
+```
 
 ## Releases and the signing key
 

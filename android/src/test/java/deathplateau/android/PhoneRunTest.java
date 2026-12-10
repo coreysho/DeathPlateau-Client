@@ -7,7 +7,15 @@ import static org.robolectric.Shadows.shadowOf;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.OutputStream;
 import java.math.BigInteger;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.time.Duration;
 import java.util.function.BooleanSupplier;
 
@@ -64,6 +72,9 @@ import jagex2.client.worldmap.MapOrb;
  *   - the world map: the minimap's orb opens it on the player with the ground drawn; a finger
  *     drags it, two pinch it, search finds a place, the floor and underground buttons move it,
  *     Me comes back, and Back and the close button shut it
+ *   - the plugin hub, from an index served here: a plugin with a phone build installs (the phone
+ *     build is what is fetched), loads, turns on and is removed again; one without is listed with
+ *     nothing to press
  *
  * Screenshots of what the phone shows go to build/reports/phone. Skipped without an engine; see
  * android/build.gradle for how to point it at one.
@@ -87,6 +98,8 @@ public class PhoneRunTest {
 		Client.LOGIN_RSAN = new BigInteger(rsan);
 		this.out = new File(System.getProperty("dp.out"));
 		this.out.mkdirs();
+		// The hub reads this index rather than the real one: it serves a plugin of the test's own.
+		ServerSocket hubServer = this.serveHub();
 
 		GameActivity activity = Robolectric.buildActivity(GameActivity.class).setup().get();
 		this.game = Game.get(activity);
@@ -212,7 +225,9 @@ public class PhoneRunTest {
 		this.check("fixed comes back at 765x503", this.game.screen.width() == 765 && c.getWidth() == 765);
 
 		this.pluginPanel(activity, c);
+		this.hubPlugins(activity, c);
 		this.worldMap(activity, c);
+		hubServer.close();
 
 		System.out.println(this.failures == 0 ? "ALL PASS" : this.failures + " FAILED");
 		assertEquals("checks failed; see the lines above", 0, this.failures);
@@ -553,6 +568,162 @@ public class PhoneRunTest {
 		activity.onBackPressed();
 		this.pause(500);
 		this.check("Back closed the panel", !panel.isOpen());
+	}
+
+	// ------------------------------------------------------------------ the plugin hub
+
+	private final List<String> hubFetched = Collections.synchronizedList(new ArrayList<String>());
+	private byte[] hubJar;
+
+	/**
+	 * A hub index of the test's own, on localhost: the example Coordinates plugin with a phone
+	 * build, and a plugin with none. Robolectric runs class files, so the "phone build" here is the
+	 * class-file jar (android/build.gradle, hubTestPlugin) - served under its own path, so the test
+	 * can see that the phone build is what the hub fetched.
+	 */
+	private ServerSocket serveHub() throws Exception {
+		this.hubJar = Files.readAllBytes(new File(System.getProperty("dp.hubjar")).toPath());
+		final byte[] jar = this.hubJar;
+		// A plain socket: the unit tests compile against android.jar, which has no HTTP server.
+		final ServerSocket server = new ServerSocket(0, 16, InetAddress.getByName("127.0.0.1"));
+		String base = "http://127.0.0.1:" + server.getLocalPort();
+		String sha = sha256(jar);
+		final byte[] index = ("{\"plugins\":["
+			+ "{\"id\":\"coordinates\",\"name\":\"Coordinates\",\"description\":\"Shows your world position\","
+			+ "\"author\":\"Corey\",\"version\":\"1.0\",\"url\":\"" + base + "/desktop.jar\",\"sha256\":\"" + sha + "\","
+			+ "\"androidUrl\":\"" + base + "/phone.jar\",\"androidSha256\":\"" + sha + "\"},"
+			+ "{\"id\":\"deskonly\",\"name\":\"Desk only\",\"description\":\"Needs a desktop\","
+			+ "\"author\":\"Test\",\"version\":\"2.0\",\"url\":\"" + base + "/desktop.jar\"}"
+			+ "]}").getBytes("UTF-8");
+		Thread t = new Thread(() -> {
+			while (!server.isClosed()) {
+				try (Socket s = server.accept()) {
+					java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(s.getInputStream(), "ISO-8859-1"));
+					String request = in.readLine();
+					for (String h = in.readLine(); h != null && h.length() > 0; h = in.readLine()) {
+						// the headers, unread
+					}
+					String path = request == null ? "" : request.split(" ")[1];
+					this.hubFetched.add(path);
+					byte[] body = path.equals("/index.json") ? index : path.endsWith(".jar") ? jar : null;
+					OutputStream o = s.getOutputStream();
+					if (body == null) {
+						o.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes("ISO-8859-1"));
+					} else {
+						o.write(("HTTP/1.1 200 OK\r\nContent-Length: " + body.length + "\r\nConnection: close\r\n\r\n").getBytes("ISO-8859-1"));
+						o.write(body);
+					}
+					o.flush();
+				} catch (Exception closed) {
+					// the test is over, or a client went away
+				}
+			}
+		}, "hub-index");
+		t.setDaemon(true);
+		t.start();
+		System.setProperty("lostcity.pluginindex", base + "/index.json");
+		return server;
+	}
+
+	private static String sha256(byte[] data) throws Exception {
+		StringBuilder s = new StringBuilder();
+		for (byte b : java.security.MessageDigest.getInstance("SHA-256").digest(data)) {
+			s.append(String.format("%02x", b & 0xFF));
+		}
+		return s.toString();
+	}
+
+	private void hubPlugins(GameActivity activity, Client c) throws Exception {
+		final PluginPanel panel = activity.panel;
+		final PluginManager m = c.plugins;
+		activity.getWindow().getDecorView().findViewWithTag("panel:open").performClick();
+		this.waitFor("the panel", 5000, () -> panel.isOpen());
+		// It opens on the tab it was left on.
+		panel.findViewWithTag("tab:" + PluginPanel.PLUGINS).performClick();
+		this.waitFor("the plugin list", 5000, () -> panel.findViewWithTag("plugins:hub") != null);
+		this.check("the plugin list starts with the hub", panel.findViewWithTag("plugins:hub") != null);
+		((View) panel.findViewWithTag("plugins:hub")).performClick();
+		this.waitFor("the hub's list", 15000, () -> panel.findViewWithTag("hub:coordinates") != null);
+		this.check("the hub read the index and lists its plugins",
+			panel.findViewWithTag("hub:coordinates") != null && panel.findViewWithTag("hub:deskonly") != null);
+		View deskOnly = panel.findViewWithTag("hub:deskonly");
+		this.check("a plugin with no phone build is listed with nothing to install",
+			panel.findViewWithTag("hub-install:deskonly") == null && deskOnly != null && text(deskOnly).contains("no phone version yet"));
+		this.check("a plugin with a phone build can be installed", panel.findViewWithTag("hub-install:coordinates") != null);
+		this.panelShot("panel_hub", panel);
+
+		final File jar = new File(m.getPluginDirectory(), "coordinates.jar");
+		jar.delete();
+		this.hubFetched.clear();
+		((View) panel.findViewWithTag("hub-install:coordinates")).performClick();
+		this.waitFor("the install", 20000, () -> statusOf(panel).startsWith("Installed") || statusOf(panel).startsWith("Failed"));
+		this.check("Install said so (" + statusOf(panel) + ")", statusOf(panel).equals("Installed Coordinates."));
+		this.check("the phone build is what was fetched " + this.hubFetched,
+			this.hubFetched.contains("/phone.jar") && !this.hubFetched.contains("/desktop.jar"));
+		this.check("the jar is in the plugins folder, as served",
+			jar.isFile() && java.util.Arrays.equals(Files.readAllBytes(jar.toPath()), this.hubJar));
+		this.waitFor("the plugin to load", 10000, () -> entry(m, "coordinates") != null);
+		this.check("the plugins folder was rescanned and Coordinates loaded", entry(m, "coordinates") != null);
+		this.waitFor("the row to catch up", 5000, () -> panel.findViewWithTag("hub-remove:coordinates") != null);
+		this.check("its row now offers Remove", panel.findViewWithTag("hub-remove:coordinates") != null);
+		this.panelShot("panel_hub_installed", panel);
+
+		// It is a plugin like any other: on in the list, off again.
+		this.check("Back went from the hub to the list", panel.back() && panel.findViewWithTag("hub:back") == null);
+		this.waitFor("its row in the list", 5000, () -> panel.findViewWithTag("plugin-switch:coordinates") != null);
+		final PluginManager.Entry e = entry(m, "coordinates");
+		final boolean was = e.isEnabled();
+		((View) panel.findViewWithTag("plugin-switch:coordinates")).performClick();
+		this.waitFor("it to switch", 5000, () -> e.isEnabled() != was);
+		this.check("the installed plugin turns " + (was ? "off" : "on") + " from the list", e.isEnabled() != was);
+		if (e.isEnabled()) {
+			this.pause(600);
+			this.shot("hub_plugin_on");
+		}
+
+		((View) panel.findViewWithTag("plugins:hub")).performClick();
+		this.waitFor("the hub", 5000, () -> panel.findViewWithTag("hub-remove:coordinates") != null);
+		((View) panel.findViewWithTag("hub-remove:coordinates")).performClick();
+		this.waitFor("the removal", 20000, () -> statusOf(panel).startsWith("Removed") || statusOf(panel).startsWith("Failed"));
+		this.check("Remove said so (" + statusOf(panel) + ")", statusOf(panel).equals("Removed Coordinates."));
+		this.check("the jar is gone", !jar.exists());
+		this.waitFor("the plugin to go", 10000, () -> entry(m, "coordinates") == null);
+		this.check("and so is the plugin", entry(m, "coordinates") == null);
+
+		activity.onBackPressed();
+		this.pause(300);
+		activity.onBackPressed();
+		this.pause(500);
+		this.check("Back twice left the hub and closed the panel", !panel.isOpen());
+	}
+
+	private static String statusOf(View panel) {
+		View v = panel.findViewWithTag("hub:status");
+		return v instanceof TextView ? ((TextView) v).getText().toString() : "";
+	}
+
+	private static PluginManager.Entry entry(PluginManager m, String key) {
+		for (PluginManager.Entry e : new ArrayList<PluginManager.Entry>(m.getPlugins())) {
+			if (e.key.equals(key)) {
+				return e;
+			}
+		}
+		return null;
+	}
+
+	/** Every piece of text in a view, joined. */
+	private static String text(View v) {
+		StringBuilder s = new StringBuilder();
+		if (v instanceof TextView) {
+			s.append(((TextView) v).getText()).append('\n');
+		}
+		if (v instanceof ViewGroup) {
+			ViewGroup g = (ViewGroup) v;
+			for (int i = 0; i < g.getChildCount(); i++) {
+				s.append(text(g.getChildAt(i)));
+			}
+		}
+		return s.toString();
 	}
 
 	/** The phone with the panel open on the right, as wide as it is on a 420dpi phone (half size). */

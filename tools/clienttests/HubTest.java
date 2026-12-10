@@ -61,6 +61,9 @@ public class HubTest {
 			System.out.println();
 			System.out.println("4. the client API level an entry asks for");
 			apiLevelTests(base);
+			System.out.println();
+			System.out.println("5. phones: the phone build, and loading it as dex");
+			phoneTests(server, base, new File(dir, "phone"));
 		} catch (Throwable error) {
 			// Printed as a FAIL so a mutation run sees a named check rather than a bare exit
 			// code, which it is right to distrust.
@@ -299,6 +302,196 @@ public class HubTest {
 			+ base + "/plugin.jar\",\"clientApi\":\"two\"}]");
 		check(texty.getEntries().size() == 1 && texty.getEntries().get(0).clientApi == 0,
 			"a clientApi that is not a number reads as 0 and keeps the entry");
+	}
+
+	// ---------------------------------------------------------------- 5
+
+	/**
+	 * The Android app (DeathPlateau-Bugs#220). There the hub downloads an entry's PHONE BUILD -
+	 * androidUrl, checked against androidSha256 - and the loader hands each jar to Android's dex
+	 * class loader, after making the file read-only as Android 14 demands. This JVM has no dex
+	 * loader, so FakeDexLoader stands in for it: it records how it was called and reads the class
+	 * files a test "phone build" carries beside its placeholder classes.dex.
+	 */
+	static void phoneTests(HttpServer server, String base, File dir) throws Exception {
+		dir.mkdirs();
+		byte[] phoneJar = withDex(goodJar);
+		String phoneSha = sha256(phoneJar);
+		serve(server, "/phone.jar", "application/java-archive", phoneJar);
+		HubState state = new HubState(dir);
+		String both = "{\"id\":\"good\",\"name\":\"Good\",\"version\":\"1.0\",\"url\":\"" + base
+			+ "/broken.jar\",\"sha256\":\"" + goodSha + "\",\"androidUrl\":\"" + base
+			+ "/phone.jar\",\"androidSha256\":\"" + phoneSha.toUpperCase() + "\"}";
+		try {
+			System.setProperty(jagex2.client.plugin.PluginLoader.PHONE_PROPERTY, "false");
+			HubEntry desktop = one(both);
+			check(desktop.downloadUrl().equals(base + "/broken.jar") && desktop.downloadSha256().equals(goodSha),
+				"a desktop client downloads the desktop jar even where a phone build is offered");
+			check(!desktop.notOnPhones(), "...and never reads an entry as phone-less");
+			check(!one(entry("good", base + "/plugin.jar", goodSha)).notOnPhones(),
+				"an entry with no phone build is offered to desktops as before");
+
+			System.setProperty(jagex2.client.plugin.PluginLoader.PHONE_PROPERTY, "true");
+			check(jagex2.client.plugin.PluginLoader.onPhone(), "the app's property makes this a phone");
+			HubEntry phone = one(both);
+			check(phone.downloadUrl().equals(base + "/phone.jar"), "a phone downloads the phone build");
+			check(phone.downloadSha256().equals(phoneSha), "...checked against its own checksum, lower-cased");
+
+			HubIndex plain = HubIndex.parse("[" + entry("good", base + "/plugin.jar", goodSha) + "]");
+			check(plain.getEntries().size() == 1 && plain.getEntries().get(0).notOnPhones(),
+				"an entry with no phone build is still LISTED on a phone, marked as not for phones");
+			boolean refused = false;
+			try {
+				HubClient.install(plain.getEntries().get(0), dir, state, null);
+			} catch (IOException expected) {
+				refused = expected.getMessage().indexOf("phone") >= 0;
+			}
+			check(refused && !new File(dir, "good.jar").exists(),
+				"...and installing it is refused rather than fetching a desktop jar a phone cannot load");
+
+			HubIndex local = HubIndex.parse("[{\"id\":\"good\",\"name\":\"Good\",\"url\":\"" + base
+				+ "/plugin.jar\",\"androidUrl\":\"file:///etc/passwd\"}]");
+			check(local.getEntries().isEmpty(), "a phone build url that is not http or https drops the entry");
+
+			HubClient.install(phone, dir, state, null);
+			File jar = new File(dir, "good.jar");
+			check(jar.isFile() && java.util.Arrays.equals(java.nio.file.Files.readAllBytes(jar.toPath()), phoneJar),
+				"installing on a phone puts the phone build in the folder");
+
+			String wrong = both.replace(phoneSha.toUpperCase(), goodSha);
+			refused = false;
+			try {
+				HubClient.install(one(wrong), dir, state, null);
+			} catch (IOException expected) {
+				refused = expected.getMessage().indexOf("checksum") >= 0;
+			}
+			check(refused, "a phone build that does not match androidSha256 is refused");
+			check(java.util.Arrays.equals(java.nio.file.Files.readAllBytes(jar.toPath()), phoneJar),
+				"...and the one installed before is untouched");
+
+			// ---- loading as dex
+			setLoader("dexOverride", Boolean.TRUE);
+			setLoader("dexLoaderClass", FakeDexLoader.class.getName());
+			FakeDexLoader.paths.clear();
+			List<jagex2.client.plugin.PluginLoader.Found> found = jagex2.client.plugin.PluginLoader.scan(dir);
+			check(found.size() == 1, "a phone build loads as a plugin through the dex loader (" + found.size() + " found)");
+			check(FakeDexLoader.paths.size() == 1 && FakeDexLoader.paths.get(0).equals(jar.getPath()),
+				"...which was handed the jar's path");
+			check(FakeDexLoader.readOnly, "...after the jar was made read-only, as Android 14 requires");
+			check(found.size() == 1 && found.get(0).type.getClassLoader() instanceof FakeDexLoader,
+				"...and the plugin class came out of that loader");
+			boolean closed = true;
+			try {
+				jagex2.client.plugin.PluginLoader.close(found.get(0));
+			} catch (Throwable error) {
+				closed = false;
+			}
+			check(closed, "closing a dex loader, which has no close, is quietly nothing");
+
+			HubClient.install(phone, dir, state, null);
+			check(jar.isFile() && jar.canWrite(), "an update installs over the read-only jar");
+
+			// A desktop jar dropped in by hand: class files a phone cannot load.
+			java.nio.file.Files.write(new File(dir, "desktop.jar").toPath(), goodJar);
+			FakeDexLoader.paths.clear();
+			found = jagex2.client.plugin.PluginLoader.scan(dir);
+			check(found.size() == 1 && !FakeDexLoader.paths.contains(new File(dir, "desktop.jar").getPath()),
+				"a desktop jar in a phone's folder is skipped, not handed to the dex loader");
+			new File(dir, "desktop.jar").delete();
+
+			String desktopAsPhone = both.replace(base + "/phone.jar", base + "/plugin.jar")
+				.replace(phoneSha.toUpperCase(), goodSha);
+			refused = false;
+			try {
+				HubClient.install(one(desktopAsPhone), dir, state, null);
+			} catch (IOException expected) {
+				refused = expected.getMessage().indexOf("phone build") >= 0;
+			}
+			check(refused, "an index whose phone build is really a desktop jar is refused on a phone");
+
+			jar.setReadOnly();
+			HubClient.remove("good", dir, state);
+			check(!jar.exists(), "removing deletes a read-only phone build");
+		} finally {
+			System.clearProperty(jagex2.client.plugin.PluginLoader.PHONE_PROPERTY);
+			setLoader("dexOverride", null);
+			setLoader("dexLoaderClass", "dalvik.system.DexClassLoader");
+		}
+	}
+
+	/** The same jar with a placeholder classes.dex added: what marks a phone build. */
+	static byte[] withDex(byte[] jar) throws Exception {
+		java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+		java.util.zip.ZipInputStream in = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(jar));
+		java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(bytes);
+		for (java.util.zip.ZipEntry e = in.getNextEntry(); e != null; e = in.getNextEntry()) {
+			out.putNextEntry(new java.util.zip.ZipEntry(e.getName()));
+			byte[] buffer = new byte[8192];
+			for (int n; (n = in.read(buffer)) > 0; ) {
+				out.write(buffer, 0, n);
+			}
+			out.closeEntry();
+		}
+		out.putNextEntry(new java.util.zip.ZipEntry("classes.dex"));
+		out.write("dex\n035\0".getBytes("ISO-8859-1"));
+		out.closeEntry();
+		out.close();
+		return bytes.toByteArray();
+	}
+
+	static void setLoader(String field, Object value) throws Exception {
+		java.lang.reflect.Field f = jagex2.client.plugin.PluginLoader.class.getDeclaredField(field);
+		f.setAccessible(true);
+		f.set(null, value);
+	}
+
+	/**
+	 * Stands in for dalvik.system.DexClassLoader: the same constructor, and like it no close().
+	 * Reads the class files the test's phone build carries, since this JVM cannot run dex.
+	 */
+	public static final class FakeDexLoader extends ClassLoader {
+
+		static final java.util.List<String> paths = new java.util.ArrayList<String>();
+		static boolean readOnly;
+
+		private final String path;
+
+		public FakeDexLoader(String dexPath, String optimizedDirectory, String librarySearchPath, ClassLoader parent) {
+			super(parent);
+			this.path = dexPath;
+			paths.add(dexPath);
+			// The permission bits, not canWrite(): a test run as root can write anything.
+			try {
+				readOnly = !java.nio.file.Files.getPosixFilePermissions(new File(dexPath).toPath())
+					.contains(java.nio.file.attribute.PosixFilePermission.OWNER_WRITE);
+			} catch (Exception error) {
+				readOnly = !new File(dexPath).canWrite();
+			}
+		}
+
+		protected Class<?> findClass(String name) throws ClassNotFoundException {
+			try {
+				java.util.jar.JarFile jar = new java.util.jar.JarFile(this.path);
+				try {
+					java.util.jar.JarEntry e = jar.getJarEntry(name.replace('.', '/') + ".class");
+					if (e == null) {
+						throw new ClassNotFoundException(name);
+					}
+					java.io.InputStream in = jar.getInputStream(e);
+					java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+					byte[] buffer = new byte[8192];
+					for (int n; (n = in.read(buffer)) > 0; ) {
+						out.write(buffer, 0, n);
+					}
+					byte[] data = out.toByteArray();
+					return defineClass(name, data, 0, data.length);
+				} finally {
+					jar.close();
+				}
+			} catch (IOException error) {
+				throw new ClassNotFoundException(name, error);
+			}
+		}
 	}
 
 	static void serve(HttpServer server, String path, final String type, final byte[] body) {

@@ -180,9 +180,9 @@ public final class Hub {
 						continue;
 					}
 					// What the hub page would not offer, sync does not install either: a build this
-					// client cannot run (it installs once the client is updated), or a plugin a
-					// built-in has replaced.
-					if (entry.needsNewerClient() || PluginManager.replacedByBuiltIn(id) != null) {
+					// client cannot run (it installs once the client is updated), a plugin with no
+					// phone build on a phone, or a plugin a built-in has replaced.
+					if (entry.needsNewerClient() || entry.notOnPhones() || PluginManager.replacedByBuiltIn(id) != null) {
 						DevLog.log("HUB", "sync: " + id + " is not one this client can install");
 						continue;
 					}
