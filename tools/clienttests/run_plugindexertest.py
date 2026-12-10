@@ -75,11 +75,18 @@ def find_sdk():
 
 
 def newest(path_glob_dir, prefix):
+    """The highest released version under path_glob_dir: prefix then dotted numbers only.
+
+    Previews and extension levels (android-Baklava, android-36-ext19, 36.0.0-rc1) are passed
+    over, not compared: an SDK, like the CI runner's, can hold several, and a name with letters
+    in it cannot be ordered against plain numbers.
+    """
     if not os.path.isdir(path_glob_dir):
         return None
-    names = sorted((n for n in os.listdir(path_glob_dir) if n.startswith(prefix)),
-                   key=lambda n: [int(x) if x.isdigit() else x for x in re.split(r'[.-]', n)])
-    return os.path.join(path_glob_dir, names[-1]) if names else None
+    plain = re.compile(re.escape(prefix) + r'(\d+(?:\.\d+)*)$')
+    found = [(tuple(int(x) for x in m.group(1).split('.')), n)
+             for n in os.listdir(path_glob_dir) for m in [plain.match(n)] if m]
+    return os.path.join(path_glob_dir, max(found)[1]) if found else None
 
 
 def find_dexer_jar(sdk):
