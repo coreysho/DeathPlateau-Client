@@ -1,0 +1,21 @@
+# Death Plateau patch notes, shown in the launcher. Newest first.
+# Each entry: a line "YYYY-MM-DD | Title", then its text on the lines below, then a blank line.
+# Lines starting with # are comments and are not shown.
+
+2026-12-09 | The Ourania Altar
+A new altar under the ruins of the Zamorak Magical Institute binds pure essence into random runes, for extra Runecraft experience. Eniola keeps a free bank in the cave.
+
+2026-12-09 | Snakeskin, sacks and bracelets
+Sew snakeskin armour from level 45 Crafting, weave sacks and baskets on a loom, and make bracelets and opal jewellery from a furnace menu.
+
+2026-12-09 | Fixes
+You now enter the Champions' Challenge pit through the statue trapdoor and leave by the arena ladder. The first log goes on a bonfire at the right moment, and the end of the Falador rooftop course lands you on the street, not the crates.
+
+2026-12-08 | The Champions' Challenge
+Larxus is taking challengers: ten champions, each fought under their own rules, and a death in the arena is safe.
+
+2026-12-08 | New plugins
+Skill Calculator, Mage Training Arena, NPC Aggression Timer, Special Attack Counter, Smelting and Quest List are in the plugin hub, and the plugins you install now follow you to every computer.
+
+2026-12-08 | Fixes
+Shadow of the Storm no longer gets stuck when the black shirt is worn, the dyed Silverlight and Darklight are swords again, and six skills now pay the right experience.
