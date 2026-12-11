@@ -46,11 +46,76 @@ public class KeyDiagnosticsTest {
 		System.out.println("2. in a client, through its own key listener");
 		inAClient();
 		System.out.println();
+		System.out.println("3. keys typed while a tick runs");
+		keysDuringATick();
+		System.out.println();
 		if (fails > 0) {
 			System.out.println(fails + " FAILED");
 			System.exit(1);
 		}
 		System.out.println("all passed" + (skips > 0 ? " (" + skips + " skipped)" : ""));
+	}
+
+	/** One key into the shell's queue, as keyPressed puts it there (from another thread, in the game). */
+	static void put(GameShell shell, int ch) {
+		shell.keyQueue[shell.keyQueueWritePos] = ch;
+		shell.keyQueueWritePos = shell.keyQueueWritePos + 1 & 0x7F;
+	}
+
+	/**
+	 * GameShell.dropUnreadKeys, called by the game loop after every update(). A letter typed while
+	 * update() ran was dropped with the unread ones, so a phone's keyboard lost letters now and then
+	 * (the Android phone test typed "and929284" and the login box got "ad929284").
+	 */
+	static void keysDuringATick() {
+		if (java.awt.GraphicsEnvironment.isHeadless()) {
+			skip("no display, so a Client cannot be constructed");
+			return;
+		}
+		Client shell = new Client();
+
+		shell.keyQueueReadPos = shell.keyQueueWritePos = 0;
+		put(shell, 'a');
+		int from = shell.keyQueueReadPos;
+		int to = shell.keyQueueWritePos;
+		shell.dropUnreadKeys(from, to);
+		check(shell.pollKey() == -1, "a key that was waiting and nothing read is dropped after the tick, as in 2006");
+
+		from = shell.keyQueueReadPos;
+		to = shell.keyQueueWritePos;
+		put(shell, 'n');
+		shell.dropUnreadKeys(from, to);
+		int next = shell.pollKey();
+		check(next == 'n', "a key typed while the tick ran is kept for the next tick (" + next + ")");
+
+		put(shell, 'a');
+		put(shell, 'b');
+		from = shell.keyQueueReadPos;
+		to = shell.keyQueueWritePos;
+		shell.pollKey();
+		put(shell, 'c');
+		shell.dropUnreadKeys(from, to);
+		next = shell.pollKey();
+		check(next == 'c' && shell.pollKey() == -1, "the tick read a, b was left and c came in: b is dropped and c kept (" + next + ")");
+
+		from = shell.keyQueueReadPos;
+		to = shell.keyQueueWritePos;
+		put(shell, 'x');
+		put(shell, 'y');
+		shell.pollKey();
+		shell.pollKey();
+		shell.dropUnreadKeys(from, to);
+		check(shell.pollKey() == -1, "keys the tick read, newcomers included, are not given back");
+
+		shell.keyQueueReadPos = shell.keyQueueWritePos = 126;
+		put(shell, '1');
+		put(shell, '2');
+		from = shell.keyQueueReadPos;
+		to = shell.keyQueueWritePos;
+		put(shell, '3');
+		shell.dropUnreadKeys(from, to);
+		next = shell.pollKey();
+		check(next == '3' && shell.pollKey() == -1, "the same across the end of the queue, where it wraps to 0 (" + next + ")");
 	}
 
 	/** A key as the shell sees it: its AWT code and character, and the client's code (before and after Key Remapping). */

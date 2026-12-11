@@ -16,11 +16,29 @@ a phone. Tracker: DeathPlateau-Bugs#220.
 | Drag two fingers | Also turns the camera |
 | Pinch | Zoom (the mouse wheel) |
 | Keyboard button (left edge) | Shows or hides the phone's keyboard |
-| Back | Escape |
+| Cog button (left edge, under the keyboard button) | Opens or closes the plugin panel |
+| Back | Closes the plugin panel if it is open; otherwise Escape |
 
 These follow Old School mobile. Whether a swipe turns the camera is decided where the finger comes
 down: on open game world it does; on a panel, an open window or the menu it drags instead
 (`Client.sceneAt`, the one method the client gained for the app).
+
+## The plugin panel
+
+The desktop's plugin sidebar, rebuilt from ordinary Android widgets because the Swing sidebar
+cannot run on a phone. It slides in from the right, half the screen wide, so the game stays
+playable beside it. The game's plugins themselves are the same ones the desktop runs.
+
+| Tab | What it has |
+|---|---|
+| Plugins | Every plugin with its on/off switch, a search box, Reload and Reset overlay positions. "Settings" opens a plugin's own settings: switches, numbers, text, colours (a palette and a hex box), choices, and its lists (markers, notes and the like) |
+| Pages | The pages plugins add to the sidebar (loot tracker, hiscores, skill calculator, screen markers and the rest), with their tabs, search, rows, pictures and buttons. Hold a row or picture for its menu |
+| Settings | Death Plateau's own switches (F9 in game) |
+| Display | Fixed or resizable, and the draw distance |
+| Profiles | Make, use, rename and delete settings profiles, and tie one to the logged-in account. No cloud sync on a phone yet |
+
+The panel only reads and changes plugin state on the game thread (`PluginManager.invokeOnClientThread`),
+as the desktop sidebar does. Not on the phone yet: the world map window and plugins from the hub.
 
 ## How it fits together
 
@@ -36,7 +54,8 @@ down: on open game world it does; on a panel, an open window or the menu it drag
   `build/reports/linkage.txt`.
 - `src/main/java/deathplateau/android/` is the app: `GameActivity` (full screen, sideways),
   `Game` (starts the client the way a browser started the applet), `Screen` (the game's pixels,
-  scaled onto the phone) and `GameView` (touch and keyboard).
+  scaled onto the phone), `GameView` (touch and keyboard) and `PluginPanel` with its tabs
+  (`PluginsTab`, `PagesTab`, `QolTab`, `DisplayTab`, `ProfilesTab`, drawn with `PanelUi`).
 
 The game is 503 pixels high on every phone and scaled up to fill it. In the fixed layout it is
 765x503 with black bars at the sides; in the resizable layouts it takes the phone's shape (on a
