@@ -249,7 +249,8 @@ public class ChatNotificationsTest {
 				news++;
 			}
 		}
-		check(news == 3 && other == 0,
+		// news, milestone, the announcement and ~broadcast_event (a shooting star landing)
+		check(news == 4 && other == 0,
 			"broadcast.rs2's news, milestone and announcement lines all open with @sh1@ and a colour (" + news + ", " + other + " other)");
 		check(yells == 1, "and ::yell is the one with [Yell] after it");
 	}
