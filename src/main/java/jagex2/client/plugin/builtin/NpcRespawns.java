@@ -14,7 +14,7 @@ package jagex2.client.plugin.builtin;
  * (maxrange, or wanderrange + 2, wanderrange being 5 where the config does not say). Size is
  * the npc's own, so a big one's timer covers the tiles it will stand on.
  *
- * 2793 npcs, 12899 spawns.
+ * 2794 npcs, 12900 spawns.
  *
  * LEFT OUT:
  * - mmsnailround_red+black (1228): placed on the map, but no npc config or pack name
@@ -2826,6 +2826,7 @@ final class NpcRespawns {
 		"5705 50 10 1 3017,5577,0", // zmi_mage2
 		"5706 50 8 1 3010,5574,0 3010,5604,0 3013,5574,0 3014,5592,0 3015,5572,0 3028,5571,0 3032,5570,0 3033,5573,0 3045,5579,0", // zmi_cave_lizard
 		"5707 100 2 1 3013,5625,0", // eniola, default respawn
+		"5801 100 2 1 3026,3337,0", // dusuri, default respawn
 	};
 
 	/**

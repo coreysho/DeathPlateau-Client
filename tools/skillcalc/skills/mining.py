@@ -18,6 +18,7 @@ SKILL = 'mining'
 COVERS = [
     'skill_mining/scripts/mining.rs2',
     'skilling_outfits/scripts/outfit_xp.rs2',
+    'shooting_stars/scripts/shooting_stars.rs2',
 ]
 
 SKIPS = {
@@ -26,6 +27,8 @@ SKIPS = {
     'minigames/game_tbw_cleanup/*': 'Tai Bwo Wannai repairs are a minigame with its own favour',
     'general/scripts/diary_rewards/diary_passives.rs2':
         "Varrock armour's chance of a second ore - a perk on top of a row, not a row",
+    'shooting_stars/scripts/celestial_ring.rs2':
+        "the celestial ring's chance of a second ore - a perk on top of a row, not a row",
 }
 
 # Rows of mining_table that are not a way to train, and why.
@@ -34,6 +37,7 @@ NOT_TRAINING = {
 }
 
 MINE = 'skill_mining/scripts/mining.rs2'
+STAR = 'shooting_stars/scripts/shooting_stars.rs2'
 
 
 def placed_locs(ctx):
@@ -84,4 +88,9 @@ def extract(ctx):
             pure = m.group(2)
             out.append(Action(ctx.obj_name(pure), int(m.group(1)), xp, pure,
                               '%s (%s get_ore_essence)' % (where, MINE)))
+    # A shooting star pays ^star_xp a stardust (on a members world, as this calculator assumes)
+    # from the level of its last layer: each size needs ten times itself, and size 1 is the last.
+    ctx.require(STAR, '~mining_xp(^star_xp);', 'the xp a stardust pays')
+    out.append(Action('Stardust (shooting star)', 10, ctx.int_constant('star_xp'), 'stardust',
+                      'shooting_stars.constant ^star_xp'))
     return out
