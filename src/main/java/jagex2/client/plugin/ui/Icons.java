@@ -319,7 +319,7 @@ public final class Icons {
 	 * client's furniture, and so the rail reads as one set of icons rather than as a row of
 	 * everybody's. Adding to the set is adding a case here.
 	 */
-	public static final String[] KNOWN = { "chart", "coins", "bag", "sprout", "skull", "scroll", "bell", "wrench", "download", "move", "refresh", "pin", "list", "trophy", "trend", "ring", "note", "marker", "calc" };
+	public static final String[] KNOWN = { "chart", "coins", "bag", "sprout", "skull", "scroll", "bell", "wrench", "download", "move", "refresh", "pin", "list", "trophy", "trend", "ring", "note", "marker", "calc", "star" };
 
 	/**
 	 * Whether the set has an icon of this name, which is what stops two pages wearing the same
@@ -394,7 +394,40 @@ public final class Icons {
 		if ("calc".equals(name)) {
 			return calc(size, colour); // Skill calculator (level 30)
 		}
+		if ("star".equals(name)) {
+			return star(size, colour); // Shooting Stars
+		}
 		return list(size, colour);
+	}
+
+	/** A five-pointed star with a short tail behind it: Shooting Stars. */
+	public static Icon star(int size, Color colour) {
+		return new Vector(size, colour) {
+
+			void draw(Graphics2D g, int s) {
+				double cx = s * 0.58;
+				double cy = s * 0.42;
+				double outer = s * 0.38;
+				double inner = outer * 0.42;
+				Path2D body = new Path2D.Double();
+				for (int i = 0; i < 10; i++) {
+					double r = i % 2 == 0 ? outer : inner;
+					double a = -Math.PI / 2 + i * Math.PI / 5;
+					double x = cx + r * Math.cos(a);
+					double y = cy + r * Math.sin(a);
+					if (i == 0) {
+						body.moveTo(x, y);
+					} else {
+						body.lineTo(x, y);
+					}
+				}
+				body.closePath();
+				g.fill(body);
+				// The tail, down to the lower left, so it reads as falling rather than as a rating.
+				g.setStroke(new BasicStroke(Math.max(1.2f, s * 0.08f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+				g.draw(new java.awt.geom.Line2D.Double(s * 0.10, s * 0.90, s * 0.34, s * 0.66));
+			}
+		};
 	}
 
 	/** A box drawn round something, its corners marked: Screen markers. */

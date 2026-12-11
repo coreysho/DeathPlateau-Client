@@ -184,6 +184,7 @@ jobs:
           - skillcalculator
           - hubphone
           - plugindexer
+          - shootingstars
     steps:
     - uses: actions/checkout@v7
       with:

@@ -437,6 +437,33 @@ public class SidebarPreview {
 				Thread.sleep(700);
 			}
 		}
+		// Shooting Stars: a size 7 star 42% through its layer at the Karamja jungle mine, seen by a
+		// player with Mining 65, so the page says what they lack - the feed packed as the content
+		// packs it (shooting_stars.varp).
+		if (args.length > 1 && args[1].equals("shootingstars")) {
+			client.ingame = true;
+			Client.localPlayer = new jagex2.dash3d.ClientPlayer();
+			client.varps[3000] = 8 + 7 * 32 + 42 * 512;
+			client.varpSent[3000] = true;
+			for (int skill = 0; skill < jagex2.client.Stats.field1504.length; skill++) {
+				if ("mining".equalsIgnoreCase(jagex2.client.Stats.field1504[skill])) {
+					client.skillLevel[skill] = 65;
+				}
+			}
+			for (PluginManager.Entry entry : manager.getPlugins()) {
+				if (!entry.key.equals("shooting-stars")) {
+					continue;
+				}
+				manager.setEnabled(entry, true);
+				manager.onClientTick(0);
+				Thread.sleep(250);
+				if (!sidebar.openPanel(entry.key)) {
+					throw new IllegalStateException("no rail tab for shooting-stars");
+				}
+				manager.onClientTick(0);
+				Thread.sleep(700);
+			}
+		}
 		// Screenshot and Chat commands: settings pages, one a long list of switches with the
 		// folder's row under them, the other a short one.
 		if (args.length > 1 && (args[1].equals("screenshot") || args[1].equals("chatcommands"))) {

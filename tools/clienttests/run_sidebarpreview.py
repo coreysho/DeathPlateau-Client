@@ -42,6 +42,7 @@ PAGES = [('list', []), ('config', ['config']), ('ground', ['ground']),
          ('hub', ['hub']), ('empty', []),
          ('xptracker', ['xptracker']),
          ('fairyrings', ['fairyrings']),
+         ('shootingstars', ['shootingstars']),
          ('screenshot', ['screenshot']), ('chatcommands', ['chatcommands']),
          ('keyremapping', ['keyremapping']),
          ('notes', ['notes']), ('friendnotes', ['friendnotes'])]
