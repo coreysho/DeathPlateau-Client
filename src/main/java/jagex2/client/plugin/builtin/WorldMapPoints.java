@@ -13,7 +13,7 @@ package jagex2.client.plugin.builtin;
  *
  * quests       106
  * shortcuts    40
- * teleports    43
+ * teleports    47
  * fairy rings  30
  * farming      30
  * rare trees   66
@@ -191,10 +191,12 @@ final class WorldMapPoints {
 		"2546,3755,0|72|Waterbirth Teleport|Magic 72",
 		"2611,3393,0|85|Fishing Guild Teleport|Magic 85|Skills necklace|Fishing Guild",
 		"2636,3167,0|78|Khazard Teleport|Magic 78",
+		"2657,3439,0|0|Combat bracelet|Ranging Guild",
 		"2661,3301,0|51|Ardougne Teleport|Magic 51",
 		"2757,3478,0|45|Camelot Teleport|Magic 45",
 		"2802,2705,0|64|Ape Atoll Teleport|Magic 64",
 		"2804,3433,0|87|Catherby Teleport|Magic 87",
+		"2865,3546,0|0|Combat bracelet|Warriors' Guild",
 		"2891,3671,0|61|Trollheim Teleport|Magic 61",
 		"2918,3176,0|0|Amulet of glory|Karamja",
 		"2933,3284,0|0|Skills necklace|Crafting Guild",
@@ -206,6 +208,7 @@ final class WorldMapPoints {
 		"3006,3471,0|72|Lassar Teleport|Magic 72",
 		"3038,3698,0|0|Burning amulet|Bandit Camp",
 		"3046,9756,0|0|Skills necklace|Mining Guild",
+		"3052,3488,0|0|Combat bracelet|Monastery",
 		"3069,3860,0|0|Burning amulet|Lava Maze",
 		"3087,3496,0|0|Amulet of glory|Edgeville",
 		"3098,9882,0|54|Paddewwa Teleport|Magic 54",
@@ -213,6 +216,7 @@ final class WorldMapPoints {
 		"3113,3163,0|0|Necklace of passage|Wizards' Tower",
 		"3143,3443,0|0|Skills necklace|Cooking Guild",
 		"3157,3666,0|84|Carrallanger Teleport|Magic 84",
+		"3191,3367,0|0|Combat bracelet|Champions' Guild",
 		"3213,3424,0|25|Varrock Teleport|Magic 25",
 		"3221,3218,0|31|Lumbridge Teleport|Magic 31|Ring of life",
 		"3284,3881,0|90|Annakarl Teleport|Magic 90",

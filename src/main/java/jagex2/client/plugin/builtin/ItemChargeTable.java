@@ -9,7 +9,7 @@ package jagex2.client.plugin.builtin;
  * the "(N)" in the content's own name for the obj where it has one. ItemChargesTest runs the
  * generator again with --check when the content repo is beside this one.
  *
- * 263 objs.
+ * 272 objs.
  */
 final class ItemChargeTable {
 
@@ -54,7 +54,8 @@ final class ItemChargeTable {
 		7428, 7429, 7430, 7431, 7660, 7662, 7664, 7666, 8179, 8180, 8181, 8182,
 		8183, 8184, 8185, 8186, 9305, 9306, 10660, 10662, 10664, 10666, 10937, 11230,
 		11231, 11232, 11233, 11234, 11235, 11236, 11237, 11238, 11249, 11250, 11251, 11252,
-		11253, 11254, 11255, 11256, 11257, 11258, 11262, 11263, 11264, 11265, 11266,
+		11253, 11254, 11255, 11256, 11257, 11258, 11262, 11263, 11264, 11265, 11266, 12709,
+		12710, 12711, 12712, 12713, 12714, 12715, 12716, 12717,
 	};
 
 	/** Each obj's charge type, as an index into TYPES. */
@@ -69,7 +70,8 @@ final class ItemChargeTable {
 		8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 7, 7, 7, 7, 7, 7, 7, 3, 3, 3,
 		3, 3, 0, 0, 0, 0, 0, 0, 0, 7, 7, 7, 7, 7, 7, 7, 7, 4, 4, 4, 4, 4, 4, 4,
 		4, 4, 4, 4, 7, 7, 7, 7, 0, 0, 0, 0, 0, 0, 0, 0, 6, 6, 7, 7, 7, 7, 0, 0,
-		0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+		1, 1, 1, 1, 0, 0, 0, 0,
 	};
 
 	/** The charges, one per obj, with the obj named. */
@@ -337,6 +339,15 @@ final class ItemChargeTable {
 		3, // 11264 burning_amulet_3
 		2, // 11265 burning_amulet_2
 		1, // 11266 burning_amulet_1
+		5, // 12709 abyssal_bracelet_5
+		4, // 12710 abyssal_bracelet_4
+		3, // 12711 abyssal_bracelet_3
+		2, // 12712 abyssal_bracelet_2
+		1, // 12713 abyssal_bracelet_1
+		4, // 12714 combat_bracelet_4
+		3, // 12715 combat_bracelet_3
+		2, // 12716 combat_bracelet_2
+		1, // 12717 combat_bracelet_1
 	};
 
 	/** Where an obj is in the table, or -1 for one with no charges in its id. */

@@ -9,7 +9,7 @@ package jagex2.client.plugin.builtin;
  * ItemIdentificationTest runs the generator again with --check when the content repo is beside
  * this one. Notes carry the label of the item they are a note of, as RuneLite's do.
  *
- * 841 objs.
+ * 860 objs.
  */
 final class ItemIdentifications {
 
@@ -123,7 +123,8 @@ final class ItemIdentifications {
 		11238, 11239, 11241, 11242, 11243, 11244, 11245, 11246, 11247, 11248, 11249, 11250,
 		11251, 11252, 11253, 11254, 11255, 11256, 11257, 11258, 11259, 11261, 11262, 11263,
 		11264, 11265, 11266, 11917, 11918, 11919, 11920, 11921, 11922, 11923, 12505, 12506,
-		12507,
+		12507, 12700, 12701, 12702, 12703, 12704, 12705, 12706, 12707, 12708, 12709, 12710,
+		12711, 12712, 12713, 12714, 12715, 12716, 12717, 12718,
 	};
 
 	/** Each obj's category, as an index into TYPES. */
@@ -163,7 +164,7 @@ final class ItemIdentifications {
 		25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 27, 11, 23, 23, 23, 23,
 		23, 23, 23, 23, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 28, 28, 28, 28, 28, 28, 28, 28, 29, 29,
 		29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 28, 28, 28, 28, 28, 28, 28, 29, 29,
-		29,
+		29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29,
 	};
 
 	/** RuneLite's short names ("Identification type: Short"), one per obj, with the obj named. */
@@ -1009,6 +1010,25 @@ final class ItemIdentifications {
 		"SLA", // 12505 slayer_ring_eternal
 		"EXP", // 12506 expeditious_bracelet
 		"SLA", // 12507 bracelet_of_slaughter
+		"PUR", // 12700 ring_of_pursuit
+		"DOD", // 12701 dodgy_necklace
+		"BOU", // 12702 amulet_of_bounty
+		"CLA", // 12703 bracelet_of_clay
+		"CAS", // 12704 castle_wars_bracelet_3
+		"CAS", // 12705 castle_wars_bracelet_2
+		"CAS", // 12706 castle_wars_bracelet_1
+		"FLA", // 12707 flamtaer_bracelet
+		"INO", // 12708 inoculation_bracelet
+		"ABY", // 12709 abyssal_bracelet_5
+		"ABY", // 12710 abyssal_bracelet_4
+		"ABY", // 12711 abyssal_bracelet_3
+		"ABY", // 12712 abyssal_bracelet_2
+		"ABY", // 12713 abyssal_bracelet_1
+		"COM", // 12714 combat_bracelet_4
+		"COM", // 12715 combat_bracelet_3
+		"COM", // 12716 combat_bracelet_2
+		"COM", // 12717 combat_bracelet_1
+		"COM", // 12718 combat_bracelet
 	};
 
 	/** RuneLite's medium names ("Identification type: Medium"). */
@@ -1118,7 +1138,9 @@ final class ItemIdentifications {
 		"Return", "Return", "Return", "Passage", "Passage", "Passage", "Passage", "Passage",
 		"Chem", "Faith", "Burning", "Burning", "Burning", "Burning", "Burning", "Jade",
 		"Topaz", "Opal", "Opal", "Opal", "Opal", "Opal", "Slayer", "Exped",
-		"Slaught",
+		"Slaught", "Pursuit", "Dodgy", "Bounty", "Clay", "Castle", "Castle", "Castle",
+		"Flamta", "Inocul", "Abyss", "Abyss", "Abyss", "Abyss", "Abyss", "Combat",
+		"Combat", "Combat", "Combat", "Combat",
 	};
 
 	/** Where an obj is in the table, or -1 for one RuneLite does not identify. */

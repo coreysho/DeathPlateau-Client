@@ -8,7 +8,7 @@ package jagex2.client.plugin.builtin;
  * regenerate instead. ItemStatsTest runs the generator again with --check when the content repo
  * is beside this one, so a food retuned there and not regenerated here is a failing test.
  *
- * 450 consumables (208 eaten, 242 drunk, 68 of them potions) and 2548 wearable objs, 1586 with a
+ * 450 consumables (208 eaten, 242 drunk, 68 of them potions) and 2568 wearable objs, 1586 with a
  * bonus.
  *
  * AN EFFECT is a list of steps, run in order against the player's levels, as
@@ -3155,5 +3155,25 @@ final class ItemStatTable {
 		"12507|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // bracelet_of_slaughter
 		"12601|12 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // celestial_ring_uncharged
 		"12602|12 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // celestial_ring
+		"12700|12 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // ring_of_pursuit
+		"12701|2 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // dodgy_necklace
+		"12702|2 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // amulet_of_bounty
+		"12703|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // bracelet_of_clay
+		"12704|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // castle_wars_bracelet_3
+		"12705|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // castle_wars_bracelet_2
+		"12706|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // castle_wars_bracelet_1
+		"12707|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // flamtaer_bracelet
+		"12708|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // inoculation_bracelet
+		"12709|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // abyssal_bracelet_5
+		"12710|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // abyssal_bracelet_4
+		"12711|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // abyssal_bracelet_3
+		"12712|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // abyssal_bracelet_2
+		"12713|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // abyssal_bracelet_1
+		"12714|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // combat_bracelet_4
+		"12715|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // combat_bracelet_3
+		"12716|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // combat_bracelet_2
+		"12717|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // combat_bracelet_1
+		"12718|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // combat_bracelet
+		"12719|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // regen_bracelet
 	};
 }
