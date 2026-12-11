@@ -2,6 +2,12 @@
 # Each entry: a line "YYYY-MM-DD | Title", then its text on the lines below, then a blank line.
 # Lines starting with # are comments and are not shown.
 
+2026-12-11 | Death Plateau on Android
+The game now has an Android app (Android 8.0 or newer). Tap "Download the Android app" on the website, open the file when it finishes, allow installs from your browser when your phone asks, then tap Install. If Play Protect warns about an unknown developer, choose More details, then Install anyway. The app does not update itself: when a new version is out, download it the same way and install over the old one. Your settings are kept.
+
+2026-12-11 | Playing on iPhone
+There is no iPhone app, but you can play on the website in Safari. Turn your phone sideways so the game fills the screen. Tap to walk and click, press and hold for the right-click menu, and use the Keyboard button under the game to type. To open it like an app, tap Share, then Add to Home Screen.
+
 2026-12-09 | The Ourania Altar
 A new altar under the ruins of the Zamorak Magical Institute binds pure essence into random runes, for extra Runecraft experience. Eniola keeps a free bank in the cave.
 
