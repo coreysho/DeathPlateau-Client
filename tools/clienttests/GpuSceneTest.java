@@ -170,6 +170,7 @@ public class GpuSceneTest {
 		distance();
 		locAnim();
 		nearlyOpaque();
+		chunkAlpha();
 
 		System.out.println(ok + " ok, " + bad + " FAIL");
 		System.exit(bad == 0 ? 0 : 1);
@@ -530,6 +531,47 @@ public class GpuSceneTest {
 		check("faces of alpha 2 and 128 stay see-through, at the game's own opacity (" + seeThrough.size() / 3 + " faces, opacities "
 			+ new java.util.TreeSet<Float>(seeThrough) + ")", seeThrough.size() == 6 && seeThrough.contains(254f / 256f)
 				&& seeThrough.contains(128f / 256f), "");
+	}
+
+	/**
+	 * A CHUNK'S SEE-THROUGH FACES STAY ON THE CARD (DeathPlateau-Bugs#223). The TzHaar city's 71 Sulphur
+	 * vents put 8 to 10 million floats a frame through the copy-sort-upload of every chunk's see-through
+	 * faces, though a chunk does not change between rebuilds. They are kept in a buffer a chunk, sorted
+	 * for the camera that drew the chunk, and drawn chunk by chunk farthest first with the frame's own
+	 * moving see-through triangles slotted in by depth. The rules of that, which need no graphics card:
+	 * when a sort has gone stale, which chunk is farther, and where a moving triangle falls among them.
+	 */
+	static void chunkAlpha() throws Exception {
+		Class<?> gs = Class.forName("jagex2.client.plugin.builtin.GpuScene");
+		Method stale = gs.getDeclaredMethod("alphaStale", int.class, int.class, int.class, int.class, int.class, int.class, int.class, int.class);
+		stale.setAccessible(true);
+		// sorted at x 1000, z 2000, yaw 500, pitch 200 - then the camera:
+		check("a camera that has not moved leaves the order alone", !(Boolean) stale.invoke(null, 1000, 2000, 500, 200, 1000, 2000, 500, 200), "");
+		check("a nudge of a few degrees and a step leaves it alone", !(Boolean) stale.invoke(null, 1000, 2000, 500, 200, 1100, 2050, 540, 210), "");
+		check("a long turn makes it stale", (Boolean) stale.invoke(null, 1000, 2000, 500, 200, 1000, 2000, 700, 200), "");
+		check("so does a long turn the other way, across the top of the circle", (Boolean) stale.invoke(null, 1000, 2000, 2000, 200, 1000, 2000, 100, 200), "");
+		check("a long tilt does", (Boolean) stale.invoke(null, 1000, 2000, 500, 200, 1000, 2000, 500, 330), "");
+		check("a long walk does", (Boolean) stale.invoke(null, 1000, 2000, 500, 200, 1600, 2000, 500, 200), "");
+		check("and a turn the short way round is short, not nearly a whole circle", !(Boolean) stale.invoke(null, 1000, 2000, 2040, 200, 1000, 2000, 30, 200), "");
+
+		Method far = gs.getDeclaredMethod("farToNear", int[].class, int.class, float[].class);
+		far.setAccessible(true);
+		float[] depth = new float[6];
+		depth[1] = 40f;
+		depth[3] = 900f;
+		depth[4] = -20f;
+		int[] order = (int[]) far.invoke(null, new int[] { 1, 3, 4, 0, 0, 0 }, 3, depth);
+		check("chunks are drawn farthest first (" + java.util.Arrays.toString(order) + ")", order.length == 3 && order[0] == 3 && order[1] == 1 && order[2] == 4, "");
+
+		Method before = gs.getDeclaredMethod("movingBefore", float[].class, int.class, int[].class, float[].class);
+		before.setAccessible(true);
+		// moving triangles, farthest first: 1000, 950, 500, 300, 10, -50. Chunks, farthest first: slot 3 (900), slot 1 (40), slot 4 (-20).
+		int[] at = (int[]) before.invoke(null, new float[] { 1000f, 950f, 500f, 300f, 10f, -50f }, 6, order, depth);
+		check("two moving triangles are farther than the farthest chunk and go before it (" + java.util.Arrays.toString(at) + ")",
+			at[0] == 2, "");
+		check("two more are farther than the next, one more than the nearest, and the last is nearer than every chunk and comes after them", at[1] == 4 && at[2] == 5, "");
+		int[] none = (int[]) before.invoke(null, new float[0], 0, order, depth);
+		check("with no moving triangles nothing goes before any chunk", none[0] == 0 && none[1] == 0 && none[2] == 0, "");
 	}
 
 	/** How many pixels of Pix3D's flat span at this alpha change with what was behind them. */
