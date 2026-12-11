@@ -24,6 +24,7 @@ so merge only finished, green work.
 
 - `src/main/java/jagex2/` is the client; the plugin API is `jagex2/client/plugin/`, the hub is `plugin/hub/`.
 - `launcher/` is the launcher (also compiled into the client jar).
+- `android/` is the Android app: the client's classes moved onto an Android shim (see `android/README.md`).
 - `plugins/` has example plugins and the plugin API docs (`plugins/README.md`).
 - `tools/clienttests/` holds the test suites; `tools/worldmap|clues|slayer/` generators read `../DeathPlateau-Content`.
 

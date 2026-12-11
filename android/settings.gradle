@@ -1,0 +1,25 @@
+// The Android app is a build of its own, so the desktop build never needs Google's repository or
+// the Android plugin. Run it with the repository's wrapper: ../gradlew -p android assembleDebug
+pluginManagement {
+    // MAVEN CENTRAL THROUGH GOOGLE'S MIRROR OF IT FIRST. Central answers 429 Too Many Requests to
+    // busy shared addresses - CI runners among them - and Gradle treats that as a failure rather
+    // than trying the next repository, so it failed the build outright (PR #114). The mirror holds
+    // the same artifacts; Central stays listed for anything the mirror has not caught up with.
+    repositories {
+        google()
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
+    repositories {
+        google()
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'deathplateau-android'

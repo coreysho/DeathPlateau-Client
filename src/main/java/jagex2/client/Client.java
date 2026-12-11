@@ -7070,6 +7070,26 @@ public class Client extends GameShell implements PixMap.Target {
 		return x >= 0 && y >= 0 && x < this.layout.openW && y < this.layout.openH;
 	}
 
+	/**
+	 * Whether a point on the canvas, as a mouse event gives it, is open game world: in game, over
+	 * the scene, and not under a panel, an open main or fullscreen interface or the right-click
+	 * menu. The Android app asks it where a finger comes down, because a one-finger swipe on the
+	 * world turns the camera there (as on Old School mobile) while a swipe that starts anywhere
+	 * else is the left button dragged (items, scroll bars). Read-only and safe from another thread;
+	 * a desktop client never calls it.
+	 */
+	public boolean sceneAt(int x, int y) {
+		if (!this.ingame || this.menuVisible || this.viewportInterfaceId != -1 || this.fullscreenInterfaceId0 != -1) {
+			return false;
+		}
+		Layout l = this.layout;
+		if (!l.resizable) {
+			return l.inViewport(x, y);
+		}
+		int area = l.areaAt(x, y);
+		return area == Layout.VIEWPORT && l.inViewport(l.mapX(x, y, area), l.mapY(x, y, area));
+	}
+
 	// ---- CLICKING AWAY FROM A MAIN INTERFACE (Old School behaviour) ------------------------------------
 	// 377 handed the WHOLE viewport to a main interface: with a bank, a shop or a trade open, the
 	// scene around it took no hover and no click, so the only ways out were the close button and the

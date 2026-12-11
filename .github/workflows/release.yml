@@ -109,14 +109,60 @@ jobs:
     # stranger, that reads as "this is a virus", which is a worse first impression than a generic
     # Java icon. It needs a code-signing certificate to be worth doing; until there is one, the
     # jar is what ships. See the commit that added it for the launch4j config and its test.
+    # THE ANDROID APP (DeathPlateau-Bugs#220), signed with the key kept in the repository's
+    # secrets and never anywhere else - see android/README.md for making one and adding it. A phone
+    # only installs an update signed with the same key as the copy it has, so a release with no key
+    # set publishes no APK rather than one signed with a throwaway key that every later update
+    # would then fail to replace. build.yaml has already built and played this commit's app.
+    #
+    # NOT ALLOWED TO HOLD UP THE CLIENT. Every desktop player's update goes out in this job; a
+    # problem with the phone build is said as a warning and the release goes ahead without it.
+    - uses: actions/setup-java@v6
+      with:
+        distribution: 'temurin'
+        java-version: 21
+
+    - name: Build the Android app
+      id: apk
+      continue-on-error: true
+      env:
+        KEYSTORE_B64: ${{ secrets.DP_ANDROID_KEYSTORE_B64 }}
+        DP_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.DP_ANDROID_KEYSTORE_PASSWORD }}
+        DP_ANDROID_KEY_ALIAS: ${{ secrets.DP_ANDROID_KEY_ALIAS }}
+        DP_ANDROID_KEY_PASSWORD: ${{ secrets.DP_ANDROID_KEY_PASSWORD }}
+      run: |
+        if [ -z "$KEYSTORE_B64" ]; then
+          echo "::warning title=android::no signing key in the repository secrets, so this release has no APK (android/README.md says how to add one)"
+          exit 0
+        fi
+        sdk="$RUNNER_TEMP/android-sdk"
+        mkdir -p "$sdk/cmdline-tools"
+        curl -sSfL -o "$RUNNER_TEMP/clt.zip" https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip
+        echo "c71a5ad028f8cd0ed744b0876beb0007f93d082a7ba3e215685bb2b6420da9d3  $RUNNER_TEMP/clt.zip" | sha256sum -c -
+        unzip -q "$RUNNER_TEMP/clt.zip" -d "$RUNNER_TEMP/clt"
+        mv "$RUNNER_TEMP/clt/cmdline-tools" "$sdk/cmdline-tools/latest"
+        yes | "$sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk" --licenses > /dev/null
+        "$sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+        echo "sdk.dir=$sdk" > android/local.properties
+        # The key goes to a file in the runner's temp directory, which is thrown away with it.
+        echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+        export DP_ANDROID_KEYSTORE="$RUNNER_TEMP/release.keystore"
+        ./gradlew -p android assembleRelease -PdpVersionCode=${{ github.run_number }} -PdpVersionName="client-${{ github.run_number }}"
+        rm -f "$RUNNER_TEMP/release.keystore"
+        cp android/build/outputs/apk/release/deathplateau-android-release.apk Death-Plateau.apk
+
     - name: Publish
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
         TAG="client-${{ github.run_number }}"
+        apk=""
+        if [ -f Death-Plateau.apk ]; then
+          apk="Death-Plateau.apk#Death Plateau for Android"
+        fi
         # GitHub turns spaces in an asset's file name into dots, so the name players see on the
         # release page is the label after the #
-        gh release create "$TAG" client.jar "Death-Plateau-Launcher.jar#Death Plateau Launcher" \
+        gh release create "$TAG" client.jar "Death-Plateau-Launcher.jar#Death Plateau Launcher" ${apk:+"$apk"} \
           --target "${{ github.event.workflow_run.head_sha || github.sha }}" \
           --title "Client $TAG" \
           --notes "$(git log -1 --format=%s)" \
