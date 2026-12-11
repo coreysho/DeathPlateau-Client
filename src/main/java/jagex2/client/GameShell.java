@@ -328,6 +328,8 @@ public class GameShell extends Applet implements Runnable, MouseListener, MouseM
 
 				this.mapInput();
 
+				int keysFrom = this.keyQueueReadPos;
+				int keysTo = this.keyQueueWritePos;
 				long updateAt = System.nanoTime();
 				try {
 					this.update();
@@ -349,7 +351,7 @@ public class GameShell extends Applet implements Runnable, MouseListener, MouseM
 					this.heldRawClickY = this.rawClickY;
 				}
 
-				this.keyQueueReadPos = this.keyQueueWritePos;
+				this.dropUnreadKeys(keysFrom, keysTo);
 				count += ratio;
 			}
 
@@ -828,6 +830,21 @@ public class GameShell extends Applet implements Runnable, MouseListener, MouseM
 	}
 
 	public void keyTyped(KeyEvent e) {
+	}
+
+	/**
+	 * After a tick: the keys that were already waiting when update() began, and that it did not
+	 * read, are dropped, as the 2006 loop drops them, so nothing typed piles up while no screen
+	 * reads keys. A key that arrived while update() ran is kept for the next tick. The 2006 loop
+	 * dropped those too, which lost a letter now and then when one was typed while a tick ran: on
+	 * the desktop rarely, on a phone (whose keyboard types on another thread) more often.
+	 */
+	void dropUnreadKeys(int readFrom, int waitingTo) {
+		int read = this.keyQueueReadPos - readFrom & 0x7F;
+		int waiting = waitingTo - readFrom & 0x7F;
+		if (read < waiting) {
+			this.keyQueueReadPos = waitingTo;
+		}
 	}
 
 	@ObfuscatedName("JWWAIQPI.a(I)I")

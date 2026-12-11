@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+	<uses-permission android:name="android.permission.INTERNET" />
+	<uses-permission android:name="android.permission.VIBRATE" />
+
+	<!-- usesCleartextTraffic: the game's cache comes over plain HTTP, as it does for the desktop client. -->
+	<application
+		android:label="Death Plateau"
+		android:icon="@mipmap/ic_launcher"
+		android:allowBackup="false"
+		android:usesCleartextTraffic="true"
+		android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+
+		<activity
+			android:name=".GameActivity"
+			android:exported="true"
+			android:screenOrientation="sensorLandscape"
+			android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|layoutDirection|fontScale"
+			android:launchMode="singleTask"
+			android:resizeableActivity="false"
+			android:windowSoftInputMode="adjustNothing">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity>
+	</application>
+</manifest>

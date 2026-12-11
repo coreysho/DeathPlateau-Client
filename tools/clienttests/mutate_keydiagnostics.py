@@ -40,6 +40,11 @@ MUTS = [
      '\t\tif (actionKey) {\n\t\t\treturn false;\n\t\t}\n', ''),
     (DIAG, 'the same key written every time it is pressed',
      '\t\t\tif (seen.add("char/" + code + "/" + (int) keyChar + "/" + language)) {', '\t\t\tif (true) {'),
+    (SHELL, 'the 2006 drop: a key typed while a tick ran is lost with the unread ones',
+     '\t\tif (read < waiting) {\n\t\t\tthis.keyQueueReadPos = waitingTo;\n\t\t}\n',
+     '\t\tthis.keyQueueReadPos = this.keyQueueWritePos;\n'),
+    (SHELL, 'unread keys never dropped, so typing piles up while no screen reads keys',
+     '\t\tif (read < waiting) {\n\t\t\tthis.keyQueueReadPos = waitingTo;\n\t\t}\n', ''),
     (DIAG, 'no cap, so a stuck key fills the log',
      '\t\tif (lines >= MAX_LINES) {\n\t\t\treturn;\n\t\t}\n', ''),
 ]

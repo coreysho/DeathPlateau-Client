@@ -1,0 +1,15 @@
+# DESKTOP-ONLY CLASSES THE CLIENT STILL NAMES, AND WHY A PHONE NEVER GETS THERE.
+#
+# build.gradle's desktopOnly list leaves these Swing windows out of the APK. The client's own code
+# still refers to them, so checkLinkage stops the build on any reference that is not listed here.
+# Each line is "referring class -> left-out class  # why the phone never reaches it". A reference
+# that disappears from the client has to come off this list too, or the build stops.
+#
+# The reason is nearly always the same one: on a phone the client is started as an applet
+# (GameActivity calls Client.init, never Client.main), so GameShell.frame - the desktop window -
+# is null for the whole session, and every window feature checks it first.
+
+jagex2/client/GameShell -> jagex2/client/ViewBox  # created only in initApplication (Client.main); run() checks frame != null
+jagex2/client/Client -> jagex2/client/ViewBox  # every use is behind super.frame != null, or a local copy of it checked for null
+jagex2/client/Client -> jagex2/client/plugin/ui/Sidebar  # attachPluginSidebar and the sidebar toggles return when super.frame == null
+jagex2/client/Client -> jagex2/client/worldmap/MapWindow  # toggleWorldMap returns when super.frame == null, so worldMapWindow stays null and every other use checks it

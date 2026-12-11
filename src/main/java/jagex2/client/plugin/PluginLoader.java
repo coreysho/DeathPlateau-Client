@@ -1,5 +1,6 @@
 package jagex2.client.plugin;
 
+import java.io.Closeable;
 import java.io.File;
 import java.lang.reflect.Modifier;
 import java.net.URL;
@@ -29,11 +30,51 @@ import jagex2.client.DevLog;
  *
  * NOTHING HERE THROWS. A jar that is corrupt, compiled against a different client, or not a plugin
  * jar at all is logged and skipped; the others still load.
+ *
+ * ON A PHONE (the Android app, DeathPlateau-Bugs#220) the same folder holds the hub's PHONE BUILDS
+ * of plugins: the desktop jar converted by android/buildSrc's PluginDexer, its classes moved onto
+ * the app's shim and compiled to classes.dex. Android cannot define a class from a .class file, so
+ * there a jar is loaded with Android's own dalvik.system.DexClassLoader, reached by name because
+ * the desktop client has no such class to compile against. Everything else - the manifest, one
+ * loader per jar parented to the client's, nothing throwing - is the same.
  */
 public final class PluginLoader {
 
 	/** Manifest attribute naming a jar's plugin classes, comma separated. */
 	public static final String MANIFEST_ATTRIBUTE = "Plugin-Class";
+
+	/** Set by the Android app before the client starts: the hub offers phone builds. */
+	public static final String PHONE_PROPERTY = "deathplateau.phone";
+
+	/** What a phone build carries in place of class files. */
+	static final String DEX_ENTRY = "classes.dex";
+
+	/**
+	 * The class that loads dex. A field, not a constant, so the headless test can stand a class of
+	 * its own in for it - the desktop JVM the tests run on has no dalvik.system package.
+	 */
+	static String dexLoaderClass = "dalvik.system.DexClassLoader";
+
+	/** For the headless test: null means ask the runtime. */
+	static Boolean dexOverride;
+
+	/**
+	 * Whether this client runs in the Android app, and so wants the hub's phone builds. Separate
+	 * from {@link #loadsDex()}: the app's own tests run it on a desktop JVM (Robolectric), which is
+	 * a phone as far as the hub is concerned but still loads class files.
+	 */
+	public static boolean onPhone() {
+		return Boolean.getBoolean(PHONE_PROPERTY) || loadsDex();
+	}
+
+	/** Whether this runtime loads dex rather than class files: Android's, which calls itself Dalvik. */
+	public static boolean loadsDex() {
+		if (dexOverride != null) {
+			return dexOverride.booleanValue();
+		}
+		String vm = System.getProperty("java.vm.name");
+		return vm != null && vm.toLowerCase().indexOf("dalvik") >= 0;
+	}
 
 	/** A plugin class and the jar it came out of. */
 	public static final class Found {
@@ -42,9 +83,9 @@ public final class PluginLoader {
 		public final String source;
 
 		/** The jar's loader, so it can be closed when the plugin is dropped. */
-		final URLClassLoader loader;
+		final ClassLoader loader;
 
-		Found(Class<?> type, String source, URLClassLoader loader) {
+		Found(Class<?> type, String source, ClassLoader loader) {
 			this.type = type;
 			this.source = source;
 			this.loader = loader;
@@ -62,15 +103,22 @@ public final class PluginLoader {
 	 *
 	 * Closing does NOT unload the classes already loaded from it; those live as long as something
 	 * references them, which is why the manager shuts the plugin down before closing its loader.
+	 *
+	 * A phone's dex loader has no close, and needs none: on Linux a file that is open can still be
+	 * replaced or deleted.
 	 */
 	public static void close(Found found) {
-		if (found == null || found.loader == null) {
+		close(found == null ? null : found.loader, found == null ? null : found.source);
+	}
+
+	private static void close(ClassLoader loader, String source) {
+		if (!(loader instanceof Closeable)) {
 			return;
 		}
 		try {
-			found.loader.close();
+			((Closeable) loader).close();
 		} catch (Throwable error) {
-			DevLog.log("PLUGIN", "could not close the loader for " + found.source + ": " + error);
+			DevLog.log("PLUGIN", "could not close the loader for " + source + ": " + error);
 		}
 	}
 
@@ -115,8 +163,15 @@ public final class PluginLoader {
 				DevLog.log("PLUGIN", file.getName() + " has no classes in it");
 				return;
 			}
-			URLClassLoader loader = new URLClassLoader(new URL[] { file.toURI().toURL() },
-				PluginLoader.class.getClassLoader());
+			ClassLoader loader;
+			if (loadsDex()) {
+				loader = dexLoader(file, jar);
+				if (loader == null) {
+					return;
+				}
+			} else {
+				loader = new URLClassLoader(new URL[] { file.toURI().toURL() }, PluginLoader.class.getClassLoader());
+			}
 			int before = found.size();
 			for (int i = 0; i < classNames.size(); i++) {
 				// Loaded WITHOUT initialising: a class that turns out not to be a plugin must not
@@ -133,10 +188,7 @@ public final class PluginLoader {
 			}
 			if (found.size() == before) {
 				DevLog.log("PLUGIN", file.getName() + " has no plugin classes in it");
-				try {
-					loader.close();      // nothing came of it, so do not hold the file open
-				} catch (Throwable ignored) {
-				}
+				close(loader, file.getName());      // nothing came of it, so do not hold the file open
 			}
 		} catch (Throwable error) {
 			DevLog.log("PLUGIN", "could not read " + file.getName() + ": " + error);
@@ -148,6 +200,29 @@ public final class PluginLoader {
 			} catch (Exception ignored) {
 			}
 		}
+	}
+
+	/**
+	 * A phone's loader for one jar, or null (said in the log) when the jar is not a phone build.
+	 *
+	 * READ-ONLY FIRST. Android 14 refuses to load dex from a file the app could still write - a
+	 * guard against code being swapped under a loader - and throws SecurityException for it, so a
+	 * jar installed by the hub is made read-only before it is handed over. Replacing or removing
+	 * it later still works: on Linux that is a property of the folder, not of the file.
+	 */
+	private static ClassLoader dexLoader(File file, JarFile jar) throws Exception {
+		if (jar.getEntry(DEX_ENTRY) == null) {
+			// A desktop jar copied over by hand: its class files cannot be loaded here.
+			DevLog.log("PLUGIN", file.getName() + " is a desktop plugin jar - a phone needs the hub's phone build of it");
+			return null;
+		}
+		if (!file.setReadOnly()) {
+			DevLog.log("PLUGIN", "could not make " + file.getName() + " read-only, which Android needs before it loads it");
+		}
+		return (ClassLoader) Class.forName(dexLoaderClass)
+			.getConstructor(String.class, String.class, String.class, ClassLoader.class)
+			// The optimized-output folder is ignored from Android 8 (API 26), the app's lowest.
+			.newInstance(file.getPath(), null, null, PluginLoader.class.getClassLoader());
 	}
 
 	private static boolean isPlugin(Class<?> type) {

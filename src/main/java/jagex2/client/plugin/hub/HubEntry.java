@@ -30,6 +30,17 @@ public final class HubEntry {
 	public final String sha256;
 
 	/**
+	 * The PHONE BUILD of the same plugin (DeathPlateau-Bugs#220): the desktop jar converted for
+	 * Android by the plugin repository's CI, with the client release's plugin-dexer. "" when there
+	 * is none - the plugin needs something a phone does not have, or was published before phones
+	 * were. A desktop client never reads these; the Android app reads nothing else.
+	 */
+	public final String androidUrl;
+
+	/** Lower case SHA-256 of the phone build, or "". */
+	public final String androidSha256;
+
+	/**
 	 * The lowest {@link jagex2.client.plugin.PluginApi#LEVEL} this jar needs, or 0 for "does not
 	 * say".
 	 *
@@ -49,6 +60,8 @@ public final class HubEntry {
 		this.version = Json.string(object, "version", "").trim();
 		this.url = Json.string(object, "url", "").trim();
 		this.sha256 = Json.string(object, "sha256", "").trim().toLowerCase();
+		this.androidUrl = Json.string(object, "androidUrl", "").trim();
+		this.androidSha256 = Json.string(object, "androidSha256", "").trim().toLowerCase();
 		// Negative is nonsense from a hand-edited index; read it as "does not say" rather than
 		// as something that would make every client support it.
 		int api = Json.integer(object, "clientApi", 0);
@@ -61,7 +74,23 @@ public final class HubEntry {
 	 * acted on later: a name used as a path, or a url handed to a downloader.
 	 */
 	public boolean isUsable() {
-		return isSafeId(this.id) && this.name.length() > 0 && isHttpUrl(this.url);
+		return isSafeId(this.id) && this.name.length() > 0 && isHttpUrl(this.url)
+			&& (this.androidUrl.length() == 0 || isHttpUrl(this.androidUrl));
+	}
+
+	/** True on a phone when this plugin has no phone build: listed, with no Install button. */
+	public boolean notOnPhones() {
+		return jagex2.client.plugin.PluginLoader.onPhone() && this.androidUrl.length() == 0;
+	}
+
+	/** What this client downloads: the phone build on a phone, the jar everywhere else. */
+	public String downloadUrl() {
+		return jagex2.client.plugin.PluginLoader.onPhone() ? this.androidUrl : this.url;
+	}
+
+	/** The checksum the download must match, for the same choice as {@link #downloadUrl()}. */
+	public String downloadSha256() {
+		return jagex2.client.plugin.PluginLoader.onPhone() ? this.androidSha256 : this.sha256;
 	}
 
 	/** The file this plugin installs to, inside the plugins folder. */
@@ -104,7 +133,7 @@ public final class HubEntry {
 
 	/** True when this entry is served over plain http, which the panel says out loud. */
 	public boolean isInsecure() {
-		return this.url.toLowerCase().startsWith("http://");
+		return this.downloadUrl().toLowerCase().startsWith("http://");
 	}
 
 	/**

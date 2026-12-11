@@ -1145,7 +1145,7 @@ public class Client extends GameShell implements PixMap.Target {
 	 * meant to take away.
 	 */
 	private void drawWorldMapOrb() {
-		if (this.worldMap == null || super.frame == null) {
+		if (!this.worldMapAvailable()) {
 			return;
 		}
 		jagex2.client.worldmap.MapOrb.draw(
@@ -1234,13 +1234,25 @@ public class Client extends GameShell implements PixMap.Target {
 		return QolSettings.on(QolSettings.STATUS_ORBS);
 	}
 
+	/**
+	 * Opens the world map where there is no desktop window to put MapWindow in: the Android app
+	 * sets it to show its own map screen. Called on the game thread, by the minimap's orb and F7.
+	 * Null on the desktop, where the map is MapWindow.
+	 */
+	public volatile Runnable worldMapOpener;
+
+	/** Whether there is a world map to open: MapWindow on the desktop, or the phone's screen. */
+	private boolean worldMapAvailable() {
+		return this.worldMap != null && (super.frame != null || this.worldMapOpener != null);
+	}
+
 	/** The player's tile in world coordinates, or -1 when they are not standing anywhere. */
-	private int playerTileX() {
+	public int playerTileX() {
 		return this.ingame && localPlayer != null && this.sceneState == 2
 			? this.sceneBaseTileX + (localPlayer.field1157 >> 7) : -1;
 	}
 
-	private int playerTileZ() {
+	public int playerTileZ() {
 		return this.ingame && localPlayer != null && this.sceneState == 2
 			? this.sceneBaseTileZ + (localPlayer.field1158 >> 7) : -1;
 	}
@@ -1253,6 +1265,10 @@ public class Client extends GameShell implements PixMap.Target {
 	 * never opens the map has no reason to be downloading squares they will not look at.
 	 */
 	private void toggleWorldMap() {
+		if (this.worldMap != null && super.frame == null && this.worldMapOpener != null) {
+			this.worldMapOpener.run();
+			return;
+		}
 		if (this.worldMap == null || super.frame == null) {
 			return;
 		}
@@ -7070,6 +7086,26 @@ public class Client extends GameShell implements PixMap.Target {
 		return x >= 0 && y >= 0 && x < this.layout.openW && y < this.layout.openH;
 	}
 
+	/**
+	 * Whether a point on the canvas, as a mouse event gives it, is open game world: in game, over
+	 * the scene, and not under a panel, an open main or fullscreen interface or the right-click
+	 * menu. The Android app asks it where a finger comes down, because a one-finger swipe on the
+	 * world turns the camera there (as on Old School mobile) while a swipe that starts anywhere
+	 * else is the left button dragged (items, scroll bars). Read-only and safe from another thread;
+	 * a desktop client never calls it.
+	 */
+	public boolean sceneAt(int x, int y) {
+		if (!this.ingame || this.menuVisible || this.viewportInterfaceId != -1 || this.fullscreenInterfaceId0 != -1) {
+			return false;
+		}
+		Layout l = this.layout;
+		if (!l.resizable) {
+			return l.inViewport(x, y);
+		}
+		int area = l.areaAt(x, y);
+		return area == Layout.VIEWPORT && l.inViewport(l.mapX(x, y, area), l.mapY(x, y, area));
+	}
+
 	// ---- CLICKING AWAY FROM A MAIN INTERFACE (Old School behaviour) ------------------------------------
 	// 377 handed the WHOLE viewport to a main interface: with a bank, a shop or a trade open, the
 	// scene around it took no hover and no click, so the only ways out were the close button and the
@@ -7568,7 +7604,7 @@ public class Client extends GameShell implements PixMap.Target {
 		// the whole rectangle, corners included, so a click on the orb would otherwise be a
 		// click on the ground behind it - and the orb is in a corner precisely because that
 		// corner is not map.
-		if (super.mouseClickButton == 1 && this.worldMap != null && super.frame != null
+		if (super.mouseClickButton == 1 && this.worldMapAvailable()
 				&& jagex2.client.worldmap.MapOrb.contains(super.mouseClickX - MAP_X,
 					super.mouseClickY - 4)) {
 			super.mouseClickButton = 0;
@@ -8318,7 +8354,7 @@ public class Client extends GameShell implements PixMap.Target {
 						return;
 					}
 
-					// The world map, which is a window and so is not there for the applet.
+					// The world map: a window on the desktop, and the app's own screen on a phone.
 					if (key == WORLD_MAP_KEY && this.ingame && this.worldMap != null) {
 						this.toggleWorldMap();
 						continue;

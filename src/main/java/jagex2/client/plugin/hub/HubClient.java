@@ -82,6 +82,9 @@ public final class HubClient {
 		if (entry == null || !entry.isUsable()) {
 			throw new IOException("that plugin's index entry is not usable");
 		}
+		if (entry.notOnPhones()) {
+			throw new IOException("that plugin has no phone build yet");
+		}
 		if (!pluginDirectory.isDirectory() && !pluginDirectory.mkdirs()) {
 			throw new IOException("could not create " + pluginDirectory);
 		}
@@ -89,7 +92,7 @@ public final class HubClient {
 		File target = new File(pluginDirectory, entry.fileName());
 		File temp = new File(pluginDirectory, entry.fileName() + ".part");
 
-		HttpURLConnection connection = open(entry.url);
+		HttpURLConnection connection = open(entry.downloadUrl());
 		long expected = connection.getContentLengthLong();
 		if (expected > MAX_JAR_BYTES) {
 			throw new IOException("that plugin is larger than " + (MAX_JAR_BYTES / 1024 / 1024) + "MB");
@@ -135,20 +138,21 @@ public final class HubClient {
 		}
 
 		state.record(entry.id, entry.version);
-		DevLog.log("HUB", "installed " + entry.id + " " + entry.version + " from " + entry.url);
+		DevLog.log("HUB", "installed " + entry.id + " " + entry.version + " from " + entry.downloadUrl());
 	}
 
 	/** Checks what was downloaded is what the index described, and is a jar at all. */
 	private static void verify(HubEntry entry, File file, MessageDigest digest) throws IOException {
-		if (entry.sha256.length() > 0) {
+		String expected = entry.downloadSha256();
+		if (expected.length() > 0) {
 			if (digest == null) {
 				throw new IOException("this Java has no SHA-256, so the download cannot be checked");
 			}
 			String actual = hex(digest.digest());
-			if (!actual.equals(entry.sha256)) {
+			if (!actual.equals(expected)) {
 				throw new IOException("the download did not match the checksum in the index"
 					+ " (got " + actual.substring(0, 12) + "..., expected "
-					+ entry.sha256.substring(0, Math.min(12, entry.sha256.length())) + "...)");
+					+ expected.substring(0, Math.min(12, expected.length())) + "...)");
 			}
 		}
 		JarFile jar = null;
@@ -156,6 +160,13 @@ public final class HubClient {
 			jar = new JarFile(file);
 		} catch (IOException error) {
 			throw new IOException("the download is not a jar - it may have been cut off");
+		}
+		try {
+			// A phone loads dex and nothing else, so a phone build without any - an index whose
+			// androidUrl names the desktop jar - would install and then load nothing.
+			if (jagex2.client.plugin.PluginLoader.loadsDex() && jar.getEntry("classes.dex") == null) {
+				throw new IOException("the download is not a phone build of the plugin");
+			}
 		} finally {
 			close(jar);
 		}

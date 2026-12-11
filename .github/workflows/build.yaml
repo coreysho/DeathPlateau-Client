@@ -324,3 +324,126 @@ jobs:
         name: deob-map
         path: |
           remap.txt
+
+  # THE ANDROID APP (DeathPlateau-Bugs#220): the unchanged client's classes, moved onto the shim in
+  # android/, built into an APK - and then played. android/build.gradle's checkLinkage fails the
+  # build on any reference the phone cannot resolve, and PhoneRunTest runs the real activity on a
+  # pretend 2400x1080 phone under Robolectric, logged in to an engine started here, with every
+  # tap, hold, two-finger drag, pinch and key going through the app's own touch code.
+  #
+  # There is no emulator on a hosted runner without KVM, which is why it is Robolectric: Android's
+  # own classes running on the JVM, with real Bitmap and Canvas drawing (native graphics mode).
+  #
+  # A SKIP IS A FAILURE HERE, as for the four suites above that need an engine: this job starts one,
+  # so PhoneRunTest has nothing to skip for, and a skip means the engine, the pack or the login key
+  # did not arrive.
+  android:
+    name: The Android app builds and plays
+    runs-on: ubuntu-26.04
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        path: DeathPlateau-Client
+
+    - uses: actions/checkout@v7
+      with:
+        repository: coreysho/DeathPlateau-Content
+        ref: 377-wip
+        path: DeathPlateau-Content
+        token: ${{ secrets.CROSS_REPO_READ }}
+
+    - uses: actions/checkout@v7
+      with:
+        repository: coreysho/DeathPlateau-Engine
+        ref: 377-wip
+        path: Engine-TS
+        token: ${{ secrets.CROSS_REPO_READ }}
+
+    - name: Content beside the engine
+      run: ln -s DeathPlateau-Content content
+
+    # The Android Gradle plugin needs Java 17 or newer; the client's own classes are still
+    # compiled for Java 8 inside the build (android/build.gradle, compileClient).
+    - uses: actions/setup-java@v6
+      with:
+        distribution: 'temurin'
+        java-version: 21
+
+    - uses: gradle/actions/setup-gradle@v6
+
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
+        cache: npm
+        cache-dependency-path: Engine-TS/package-lock.json
+
+    # The SDK pieces the build names (compileSdk 36, build tools 36.0.0), from Google's own
+    # download with its checksum checked, into a directory of this job's own.
+    - name: Android SDK
+      run: |
+        sdk="$RUNNER_TEMP/android-sdk"
+        mkdir -p "$sdk/cmdline-tools"
+        curl -sSfL -o "$RUNNER_TEMP/clt.zip" https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip
+        echo "c71a5ad028f8cd0ed744b0876beb0007f93d082a7ba3e215685bb2b6420da9d3  $RUNNER_TEMP/clt.zip" | sha256sum -c -
+        unzip -q "$RUNNER_TEMP/clt.zip" -d "$RUNNER_TEMP/clt"
+        mv "$RUNNER_TEMP/clt/cmdline-tools" "$sdk/cmdline-tools/latest"
+        yes | "$sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk" --licenses > /dev/null
+        "$sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+        echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+        echo "sdk.dir=$sdk" > DeathPlateau-Client/android/local.properties
+
+    - name: Pack the client cache and start the engine
+      working-directory: Engine-TS
+      run: |
+        npm ci
+        npm run rsa
+        npm run sqlite:migrate
+        npm run build
+        NODE_PORT=43694 WEB_PORT=8694 WEB_MANAGEMENT_PORT=8794 nohup npx tsx src/app.ts > "$RUNNER_TEMP/engine.log" 2>&1 &
+        node -e "const k=require('crypto').createPrivateKey(require('fs').readFileSync('data/config/login-rsa.pem'));
+                 console.log(BigInt('0x'+Buffer.from(k.export({format:'jwk'}).n,'base64url').toString('hex')).toString())" > "$RUNNER_TEMP/rsan.txt"
+        for i in $(seq 1 90); do
+          if curl -s -o /dev/null http://127.0.0.1:8694/; then echo "engine up after ${i}s"; exit 0; fi
+          sleep 1
+        done
+        echo "::error title=engine::the engine did not answer in 90 seconds"
+        tail -n 40 "$RUNNER_TEMP/engine.log"
+        exit 1
+
+    - name: Build the APK and play it
+      working-directory: DeathPlateau-Client
+      run: |
+        ./gradlew -p android assembleDebug testDebugUnitTest \
+          -PdpEnginePort=43694 -PdpWebPort=8694 -PdpRsan="$RUNNER_TEMP/rsan.txt"
+        if grep -l '<skipped' android/build/test-results/testDebugUnitTest/*.xml; then
+          echo "::error title=PhoneRunTest::skipped, and it cannot: this job starts an engine for it"
+          exit 1
+        fi
+
+    # THE HUB'S PLUGIN CONVERTER (android/buildSrc PluginDexer), which every client release now
+    # attaches for the plugin repository to run. It needs this job's SDK, so it runs here; the
+    # "Every suite" loop above has no SDK and counts it as a skip. Here a skip is a failure.
+    - name: The plugin converter
+      working-directory: DeathPlateau-Client
+      run: |
+        rc=0
+        python3 tools/clienttests/run_plugindexertest.py || rc=$?
+        if [ "$rc" = "2" ]; then
+          echo "::error title=run_plugindexertest::skipped, and it cannot: this job has the SDK"
+          exit 1
+        fi
+        exit $rc
+
+    - name: Engine log
+      if: failure()
+      run: tail -n 80 "$RUNNER_TEMP/engine.log" || true
+
+    - name: Upload the APK and what the phone showed
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: android
+        path: |
+          DeathPlateau-Client/android/build/outputs/apk/debug/*.apk
+          DeathPlateau-Client/android/build/reports/phone/
+          DeathPlateau-Client/android/build/reports/linkage.txt
