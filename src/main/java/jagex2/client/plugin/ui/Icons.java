@@ -400,7 +400,7 @@ public final class Icons {
 		return list(size, colour);
 	}
 
-	/** A five-pointed star with a short tail behind it: Shooting Stars. */
+	/** A five-pointed star with a short tail behind it: Shooting Stars (level 20). */
 	public static Icon star(int size, Color colour) {
 		return new Vector(size, colour) {
 
@@ -409,20 +409,20 @@ public final class Icons {
 				double cy = s * 0.42;
 				double outer = s * 0.38;
 				double inner = outer * 0.42;
-				Path2D body = new Path2D.Double();
+				Path2D points = new Path2D.Double();
 				for (int i = 0; i < 10; i++) {
 					double r = i % 2 == 0 ? outer : inner;
 					double a = -Math.PI / 2 + i * Math.PI / 5;
 					double x = cx + r * Math.cos(a);
 					double y = cy + r * Math.sin(a);
 					if (i == 0) {
-						body.moveTo(x, y);
+						points.moveTo(x, y);
 					} else {
-						body.lineTo(x, y);
+						points.lineTo(x, y);
 					}
 				}
-				body.closePath();
-				g.fill(body);
+				points.closePath();
+				g.fill(points);
 				// The tail, down to the lower left, so it reads as falling rather than as a rating.
 				g.setStroke(new BasicStroke(Math.max(1.2f, s * 0.08f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 				g.draw(new java.awt.geom.Line2D.Double(s * 0.10, s * 0.90, s * 0.34, s * 0.66));

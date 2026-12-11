@@ -27,6 +27,7 @@ BUILTIN = os.path.join(ROOT, 'src/main/java/jagex2/client/plugin/builtin')
 PLUGIN = os.path.join(BUILTIN, 'ShootingStarsPlugin.java')
 DATA = os.path.join(BUILTIN, 'ShootingStarsData.java')
 SITES = os.path.join(BUILTIN, 'ShootingStarSites.java')
+ICONS = os.path.join(ROOT, 'src/main/java/jagex2/client/plugin/ui/Icons.java')
 RUNNER = os.path.join(HERE, 'run_shootingstarstest.py')
 
 MUTS = [
@@ -100,6 +101,11 @@ MUTS = [
      '\t\t// 19 the clay rocks by Uzer\n',
      '\t\t// 19 the clay rocks by Uzer\n\t\t};\n\tstatic final String[][] UNUSED = {\n'),
 
+    # ---- ITS ICON.
+    (ICONS, 'the star missing from the known set, so the page wears the plain list icon',
+     ', "marker", "calc", "star" };',
+     ', "marker", "calc" };'),
+
     # ---- THE SITES, which are generated.
     (SITES, 'a site renamed, as when the table falls behind the content',
      '\t\t"the south-east Varrock mine",',
@@ -110,7 +116,7 @@ MUTS = [
 def main():
     only = sys.argv[1] if len(sys.argv) > 1 else None
     orig = {}
-    for path in (PLUGIN, DATA, SITES):
+    for path in (PLUGIN, DATA, SITES, ICONS):
         orig[path] = read_source(path)
     _work, inside = workspace('stars')
     muts = [m for m in MUTS if not only or only in m[1]]
