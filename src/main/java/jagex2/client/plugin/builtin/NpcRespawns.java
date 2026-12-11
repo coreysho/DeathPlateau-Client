@@ -14,7 +14,7 @@ package jagex2.client.plugin.builtin;
  * (maxrange, or wanderrange + 2, wanderrange being 5 where the config does not say). Size is
  * the npc's own, so a big one's timer covers the tiles it will stand on.
  *
- * 2794 npcs, 12900 spawns.
+ * 2793 npcs, 12899 spawns.
  *
  * LEFT OUT:
  * - mmsnailround_red+black (1228): placed on the map, but no npc config or pack name
@@ -2371,7 +2371,6 @@ final class NpcRespawns {
 		"3288 100 7 1 2982,3444,0 3040,3440,0 3065,3435,0", // fai_racoon_03, default respawn
 		"3290 100 7 1 3110,3366,2", // ernest_multichicken, default respawn
 		"3291 100 7 1 3110,3367,0", // draynor_skeleton, default respawn
-		"3292 50 8 1 3099,3370,0", // draynor_witch
 		"3294 100 7 1 3021,3338,0", // mguild_guard1, default respawn
 		"3295 100 7 1 3018,3337,0", // mguild_guard2, default respawn
 		"3296 100 7 1 2958,3358,0 2961,3360,0 2967,3361,0 2970,3359,0 2975,3358,0 2978,3358,0 2989,3383,0", // swan, default respawn
