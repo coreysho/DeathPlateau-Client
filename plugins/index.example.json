@@ -16,6 +16,10 @@
     "         @PluginDescriptor(apiLevel = ...). Leave it out for \"does not say\". An entry",
     "         asking for more than the running client has is listed with what it needs, and has",
     "         no Install button: downloading it would succeed and then fail on the first frame.",
+    "androidUrl, androidSha256  the PHONE BUILD: the same plugin converted for the Android app",
+    "         by the client release's plugin-dexer.jar (see android/README.md). The plugin",
+    "         repository's CI writes both. Leave them out and phones list the plugin as having",
+    "         no phone version; desktops never read them.",
     "",
     "Keys starting with _ are ignored, which is what makes this comment legal JSON."
   ],

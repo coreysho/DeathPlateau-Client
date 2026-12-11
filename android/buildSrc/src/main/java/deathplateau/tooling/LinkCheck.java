@@ -5,20 +5,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
-import java.util.TreeSet;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import org.gradle.api.DefaultTask;
 import org.gradle.api.GradleException;
@@ -33,14 +26,6 @@ import org.gradle.api.tasks.OutputFile;
 import org.gradle.api.tasks.PathSensitive;
 import org.gradle.api.tasks.PathSensitivity;
 import org.gradle.api.tasks.TaskAction;
-import org.objectweb.asm.ClassReader;
-import org.objectweb.asm.ClassVisitor;
-import org.objectweb.asm.FieldVisitor;
-import org.objectweb.asm.Handle;
-import org.objectweb.asm.Label;
-import org.objectweb.asm.MethodVisitor;
-import org.objectweb.asm.Opcodes;
-import org.objectweb.asm.Type;
 
 /**
  * NO APK IN WHICH THE CLIENT CALLS SOMETHING A PHONE DOES NOT HAVE.
@@ -88,107 +73,33 @@ public abstract class LinkCheck extends DefaultTask {
 	@OutputFile
 	public abstract RegularFileProperty getReport();
 
-	static final class Info {
-		String name;
-		String superName;
-		String[] interfaces = new String[0];
-		int access;
-		final Map<String, Integer> methods = new HashMap<>();
-		final Set<String> fields = new HashSet<>();
-		/** Where it came from: client, app or platform. */
-		String origin;
-	}
-
-	private final Map<String, Info> classes = new HashMap<>();
+	private final Linkage world = new Linkage();
 
 	@TaskAction
 	public void check() throws IOException {
 		List<String> excluded = getExcluded().get();
 
 		for (File f : getPlatform().getFiles()) {
-			load(f, "platform");
+			this.world.load(f, "platform");
 		}
 		for (File f : getAppClasses().getFiles()) {
-			load(f, "app");
+			this.world.load(f, "app");
 		}
-		Set<String> client = load(getClientJar().get().getAsFile(), "client");
+		Set<String> client = this.world.load(getClientJar().get().getAsFile(), "client");
 
-		Map<String, Set<String>> missingClasses = new TreeMap<>();
-		Map<String, Set<String>> missingMembers = new TreeMap<>();
-		Map<String, Set<String>> desktopRefs = new TreeMap<>();
-		Map<String, Set<String>> unimplemented = new TreeMap<>();
+		Linkage.Findings findings = new Linkage.Findings();
+		Map<String, Set<String>> missingClasses = findings.missingClasses;
+		Map<String, Set<String>> missingMembers = findings.missingMembers;
+		Map<String, Set<String>> desktopRefs = findings.desktopRefs;
+		Map<String, Set<String>> unimplemented = findings.unimplemented;
 
 		try (JarFile jar = new JarFile(getClientJar().get().getAsFile())) {
 			for (JarEntry e : java.util.Collections.list(jar.entries())) {
 				if (!e.getName().endsWith(".class")) {
 					continue;
 				}
-				byte[] data;
 				try (InputStream in = jar.getInputStream(e)) {
-					data = in.readAllBytes();
-				}
-				ClassReader reader = new ClassReader(data);
-				final String from = reader.getClassName();
-				final String outer = from.contains("$") ? from.substring(0, from.indexOf('$')) : from;
-
-				final Refs refs = new Refs() {
-
-					@Override
-					void type(String name) {
-						if (name == null) {
-							return;
-						}
-						while (name.startsWith("[")) {
-							name = name.substring(1);
-						}
-						if (name.startsWith("L") && name.endsWith(";")) {
-							name = name.substring(1, name.length() - 1);
-						} else if (name.length() == 1) {
-							return;
-						}
-						if (classes.containsKey(name)) {
-							return;
-						}
-						if (ClientJar.excluded(name, excluded)) {
-							desktopRefs.computeIfAbsent(outer + " -> " + outerOf(name), k -> new TreeSet<>()).add(name);
-							return;
-						}
-						missingClasses.computeIfAbsent(name, k -> new TreeSet<>()).add(outer);
-					}
-
-					@Override
-					void member(String owner, String name, String desc, boolean method) {
-						if (owner.startsWith("[")) {
-							return;
-						}
-						if (ClientJar.excluded(owner, excluded)) {
-							desktopRefs.computeIfAbsent(outer + " -> " + outerOf(owner), k -> new TreeSet<>()).add(owner + "." + name);
-							return;
-						}
-						if (!classes.containsKey(owner)) {
-							// Reported as a missing class already.
-							return;
-						}
-						// MethodHandle.invoke and friends take any descriptor.
-						if (method && (owner.equals("java/lang/invoke/MethodHandle") || owner.equals("java/lang/invoke/VarHandle"))) {
-							return;
-						}
-						boolean found = method ? findMethod(owner, name + desc) != null : findField(owner, name + ":" + desc);
-						if (!found) {
-							missingMembers.computeIfAbsent(owner + "." + name + (method ? "" : ":") + desc, k -> new TreeSet<>()).add(outer);
-						}
-					}
-				};
-				reader.accept(refs.visitor(), 0);
-
-				Info self = classes.get(from);
-				if ((self.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_INTERFACE)) == 0) {
-					for (String m : abstractShimMethods(from)) {
-						Info impl = findMethod(from, m);
-						if (impl == null || (impl.methods.get(m) & Opcodes.ACC_ABSTRACT) != 0) {
-							unimplemented.computeIfAbsent(from, k -> new TreeSet<>()).add(m);
-						}
-					}
+					this.world.check(in.readAllBytes(), excluded, findings);
 				}
 			}
 		}
@@ -248,10 +159,6 @@ public abstract class LinkCheck extends DefaultTask {
 			client.size(), desktopRefs.size());
 	}
 
-	private static String outerOf(String name) {
-		return name.contains("$") ? name.substring(0, name.indexOf('$')) : name;
-	}
-
 	private static void section(StringBuilder out, String title, Map<String, Set<String>> items) {
 		if (items.isEmpty()) {
 			return;
@@ -259,276 +166,6 @@ public abstract class LinkCheck extends DefaultTask {
 		out.append('\n').append(title).append('\n');
 		for (Map.Entry<String, Set<String>> e : items.entrySet()) {
 			out.append("  ").append(e.getKey()).append("   <- ").append(String.join(", ", e.getValue())).append('\n');
-		}
-	}
-
-	// ------------------------------------------------------------------ the class table
-
-	private Set<String> load(File f, String origin) throws IOException {
-		Set<String> names = new TreeSet<>();
-		if (f.isDirectory()) {
-			List<Path> files;
-			try (Stream<Path> walk = Files.walk(f.toPath())) {
-				files = walk.filter(p -> p.toString().endsWith(".class")).collect(Collectors.toList());
-			}
-			for (Path p : files) {
-				names.add(add(Files.readAllBytes(p), origin));
-			}
-		} else if (f.isFile() && (f.getName().endsWith(".jar") || f.getName().endsWith(".zip"))) {
-			try (JarFile jar = new JarFile(f)) {
-				for (JarEntry e : java.util.Collections.list(jar.entries())) {
-					if (e.getName().endsWith(".class") && !e.getName().startsWith("META-INF/")) {
-						try (InputStream in = jar.getInputStream(e)) {
-							names.add(add(in.readAllBytes(), origin));
-						}
-					}
-				}
-			}
-		}
-		return names;
-	}
-
-	private String add(byte[] data, String origin) {
-		ClassReader reader = new ClassReader(data);
-		final Info info = new Info();
-		info.origin = origin;
-		reader.accept(new ClassVisitor(Opcodes.ASM9) {
-
-			@Override
-			public void visit(int version, int access, String name, String signature, String superName, String[] interfaces) {
-				info.name = name;
-				info.access = access;
-				info.superName = superName;
-				info.interfaces = interfaces == null ? new String[0] : interfaces;
-			}
-
-			@Override
-			public FieldVisitor visitField(int access, String name, String desc, String signature, Object value) {
-				info.fields.add(name + ":" + desc);
-				return null;
-			}
-
-			@Override
-			public MethodVisitor visitMethod(int access, String name, String desc, String signature, String[] exceptions) {
-				info.methods.put(name + desc, access);
-				return null;
-			}
-		}, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
-		classes.put(info.name, info);
-		return info.name;
-	}
-
-	/** The class that declares this method, found as the runtime finds it; null if none. */
-	Info findMethod(String owner, String nameDesc) {
-		for (String c = owner; c != null; ) {
-			Info info = classes.get(c);
-			if (info == null) {
-				break;
-			}
-			if (info.methods.containsKey(nameDesc)) {
-				return info;
-			}
-			c = info.superName;
-		}
-		Set<String> seen = new HashSet<>();
-		ArrayList<String> queue = new ArrayList<>();
-		for (String c = owner; c != null; ) {
-			Info info = classes.get(c);
-			if (info == null) {
-				break;
-			}
-			java.util.Collections.addAll(queue, info.interfaces);
-			c = info.superName;
-		}
-		Info abstractOne = null;
-		while (!queue.isEmpty()) {
-			String i = queue.remove(0);
-			if (!seen.add(i)) {
-				continue;
-			}
-			Info info = classes.get(i);
-			if (info == null) {
-				continue;
-			}
-			Integer access = info.methods.get(nameDesc);
-			if (access != null) {
-				if ((access & Opcodes.ACC_ABSTRACT) == 0) {
-					return info;
-				}
-				abstractOne = info;
-			}
-			java.util.Collections.addAll(queue, info.interfaces);
-		}
-		return abstractOne;
-	}
-
-	boolean findField(String owner, String nameDesc) {
-		ArrayList<String> queue = new ArrayList<>();
-		queue.add(owner);
-		Set<String> seen = new HashSet<>();
-		while (!queue.isEmpty()) {
-			String c = queue.remove(0);
-			if (c == null || !seen.add(c)) {
-				continue;
-			}
-			Info info = classes.get(c);
-			if (info == null) {
-				continue;
-			}
-			if (info.fields.contains(nameDesc)) {
-				return true;
-			}
-			queue.add(info.superName);
-			java.util.Collections.addAll(queue, info.interfaces);
-		}
-		return false;
-	}
-
-	/** Every abstract method a shim supertype of this class declares. */
-	Set<String> abstractShimMethods(String name) {
-		Set<String> out = new TreeSet<>();
-		ArrayList<String> queue = new ArrayList<>();
-		queue.add(name);
-		Set<String> seen = new HashSet<>();
-		while (!queue.isEmpty()) {
-			String c = queue.remove(0);
-			if (c == null || !seen.add(c)) {
-				continue;
-			}
-			Info info = classes.get(c);
-			if (info == null) {
-				continue;
-			}
-			if (c.startsWith(ClientJar.PREFIX)) {
-				for (Map.Entry<String, Integer> m : info.methods.entrySet()) {
-					if ((m.getValue() & Opcodes.ACC_ABSTRACT) != 0) {
-						out.add(m.getKey());
-					}
-				}
-			}
-			queue.add(info.superName);
-			java.util.Collections.addAll(queue, info.interfaces);
-		}
-		return out;
-	}
-
-	// ------------------------------------------------------------------ what a class refers to
-
-	/** Walks one class file and reports every type and member it names. */
-	abstract static class Refs {
-
-		abstract void type(String internalNameOrDesc);
-
-		abstract void member(String owner, String name, String desc, boolean method);
-
-		void desc(String desc) {
-			Type t = Type.getType(desc);
-			if (t.getSort() == Type.METHOD) {
-				for (Type a : t.getArgumentTypes()) {
-					sort(a);
-				}
-				sort(t.getReturnType());
-			} else {
-				sort(t);
-			}
-		}
-
-		private void sort(Type t) {
-			if (t.getSort() == Type.ARRAY) {
-				t = t.getElementType();
-			}
-			if (t.getSort() == Type.OBJECT) {
-				type(t.getInternalName());
-			}
-		}
-
-		ClassVisitor visitor() {
-			return new ClassVisitor(Opcodes.ASM9) {
-
-				@Override
-				public void visit(int version, int access, String name, String signature, String superName, String[] interfaces) {
-					type(superName);
-					if (interfaces != null) {
-						for (String i : interfaces) {
-							type(i);
-						}
-					}
-				}
-
-				@Override
-				public FieldVisitor visitField(int access, String name, String desc, String signature, Object value) {
-					desc(desc);
-					return null;
-				}
-
-				@Override
-				public MethodVisitor visitMethod(int access, String name, String desc, String signature, String[] exceptions) {
-					desc(desc);
-					if (exceptions != null) {
-						for (String e : exceptions) {
-							type(e);
-						}
-					}
-					return new MethodVisitor(Opcodes.ASM9) {
-
-						@Override
-						public void visitTypeInsn(int opcode, String t) {
-							type(t);
-						}
-
-						@Override
-						public void visitFieldInsn(int opcode, String owner, String name, String d) {
-							type(owner);
-							desc(d);
-							member(owner, name, d, false);
-						}
-
-						@Override
-						public void visitMethodInsn(int opcode, String owner, String name, String d, boolean itf) {
-							type(owner);
-							desc(d);
-							member(owner, name, d, true);
-						}
-
-						@Override
-						public void visitInvokeDynamicInsn(String name, String d, Handle bsm, Object... args) {
-							desc(d);
-							for (Object a : args) {
-								if (a instanceof Handle) {
-									Handle h = (Handle) a;
-									type(h.getOwner());
-									desc(h.getDesc());
-									member(h.getOwner(), h.getName(), h.getDesc(), h.getTag() >= Opcodes.H_INVOKEVIRTUAL);
-								} else if (a instanceof Type) {
-									Type t = (Type) a;
-									desc(t.getDescriptor());
-								}
-							}
-						}
-
-						@Override
-						public void visitLdcInsn(Object value) {
-							if (value instanceof Type) {
-								desc(((Type) value).getDescriptor());
-							}
-						}
-
-						@Override
-						public void visitMultiANewArrayInsn(String d, int dims) {
-							desc(d);
-						}
-
-						@Override
-						public void visitTryCatchBlock(Label start, Label end, Label handler, String t) {
-							type(t);
-						}
-
-						@Override
-						public void visitLocalVariable(String name, String d, String signature, Label start, Label end, int index) {
-						}
-					};
-				}
-			};
 		}
 	}
 }

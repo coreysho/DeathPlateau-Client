@@ -23,10 +23,6 @@ import org.gradle.api.tasks.OutputFile;
 import org.gradle.api.tasks.PathSensitive;
 import org.gradle.api.tasks.PathSensitivity;
 import org.gradle.api.tasks.TaskAction;
-import org.objectweb.asm.ClassReader;
-import org.objectweb.asm.ClassWriter;
-import org.objectweb.asm.commons.ClassRemapper;
-import org.objectweb.asm.commons.Remapper;
 
 /**
  * THE DESKTOP CLIENT, MADE LOADABLE ON A PHONE.
@@ -44,17 +40,8 @@ import org.objectweb.asm.commons.Remapper;
  */
 public abstract class ClientJar extends DefaultTask {
 
-	/** Where the moved packages live in the APK. */
-	public static final String PREFIX = "shim/";
-
-	/** The packages that are moved: everything the client uses that Android does not have. */
-	public static final String[] MOVED = {
-		"java/awt/",
-		"java/applet/",
-		"javax/swing/",
-		"javax/sound/",
-		"javax/imageio/",
-	};
+	/** Where the moved packages live in the APK; see {@link Relocation}. */
+	public static final String PREFIX = Relocation.PREFIX;
 
 	/** The client's compiled classes. */
 	@InputDirectory
@@ -80,38 +67,12 @@ public abstract class ClientJar extends DefaultTask {
 	@OutputFile
 	public abstract RegularFileProperty getJar();
 
-	public static boolean moved(String internalName) {
-		for (String p : MOVED) {
-			if (internalName.startsWith(p)) {
-				return true;
-			}
-		}
-		return false;
-	}
-
 	public static boolean excluded(String internalName, List<String> excluded) {
-		for (String e : excluded) {
-			if (e.endsWith("/") ? internalName.startsWith(e) : internalName.equals(e) || internalName.startsWith(e + "$")) {
-				return true;
-			}
-		}
-		return false;
+		return Relocation.excluded(internalName, excluded);
 	}
-
-	/** The rewrite itself, as a Remapper: one rule, applied to every name in a class file. */
-	public static final Remapper REMAPPER = new Remapper() {
-
-		@Override
-		public String map(String internalName) {
-			return moved(internalName) ? PREFIX + internalName : internalName;
-		}
-	};
 
 	public static byte[] relocate(byte[] classFile) {
-		ClassReader reader = new ClassReader(classFile);
-		ClassWriter writer = new ClassWriter(0);
-		reader.accept(new ClassRemapper(writer, REMAPPER), 0);
-		return writer.toByteArray();
+		return Relocation.relocate(classFile);
 	}
 
 	@TaskAction

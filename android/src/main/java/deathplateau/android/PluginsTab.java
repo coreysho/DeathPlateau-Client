@@ -19,8 +19,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 import jagex2.client.plugin.ConfigList;
+import jagex2.client.plugin.PluginApi;
 import jagex2.client.plugin.PluginConfig;
 import jagex2.client.plugin.PluginManager;
+import jagex2.client.plugin.hub.Hub;
+import jagex2.client.plugin.hub.HubClient;
+import jagex2.client.plugin.hub.HubEntry;
+import jagex2.client.plugin.hub.HubIndex;
 
 /**
  * The plugin list, and a plugin's settings when one is opened: the Swing sidebar's
@@ -32,6 +37,13 @@ import jagex2.client.plugin.PluginManager;
  * every PluginConfig.Item as the desktop draws it (a switch for a boolean, a swatch for a colour, a
  * list for choices, a box for anything else), written with PluginConfig.set on the game thread,
  * and its config lists read with snapshotConfigLists there too.
+ *
+ * "Plugin hub ›" at the top of the list opens the hub (the Swing HubPanel; DeathPlateau-Bugs#220):
+ * the plugin index, each plugin with Install, Update or Remove, driven through the client's own
+ * Hub, which does the ordering - the old jar stopped on the game thread, the download checked, the
+ * folder rescanned. On a phone the hub downloads each plugin's PHONE BUILD (HubEntry.androidUrl,
+ * converted for Android when the plugin was published); a plugin without one is listed as not on
+ * phones yet, with nothing to press.
  */
 final class PluginsTab extends PluginPanel.Tab {
 
@@ -41,6 +53,11 @@ final class PluginsTab extends PluginPanel.Tab {
 	private final EditText search;
 	/** The plugin whose settings are showing, by key, or null for the list. */
 	String openKey;
+	/** Whether the hub is showing in place of the list. */
+	boolean hubOpen;
+	/** What the hub last said: "" for nothing, or a sentence (fetching, downloading, failed). */
+	String hubStatus = "";
+	private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
 	private LinearLayout listsSlot;
 
 	PluginsTab(PluginPanel panel) {
@@ -104,12 +121,16 @@ final class PluginsTab extends PluginPanel.Tab {
 	}
 
 	View header() {
-		return this.openKey == null ? this.header : null;
+		return this.openKey == null && !this.hubOpen ? this.header : null;
 	}
 
 	boolean back() {
 		if (this.openKey != null) {
 			this.close();
+			return true;
+		}
+		if (this.hubOpen) {
+			this.closeHub();
 			return true;
 		}
 		return false;
@@ -133,6 +154,12 @@ final class PluginsTab extends PluginPanel.Tab {
 
 	String signature(PluginManager m) {
 		StringBuilder s = new StringBuilder();
+		if (this.hubOpen) {
+			Hub hub = m.hub();
+			s.append("hub|").append(this.hubStatus).append('|').append(hub.isBusy()).append('|')
+				.append(System.identityHashCode(hub.getIndex())).append('|').append(hub.installedIds());
+			return s.toString();
+		}
 		for (PluginManager.Entry e : snapshot(m)) {
 			s.append(e.key).append(e.isEnabled() ? '1' : '0');
 		}
@@ -170,6 +197,10 @@ final class PluginsTab extends PluginPanel.Tab {
 	}
 
 	void build(LinearLayout body, PluginManager m) {
+		if (this.hubOpen) {
+			this.buildHub(body, m);
+			return;
+		}
 		if (this.openKey != null) {
 			PluginManager.Entry e = find(m, this.openKey);
 			if (e != null) {
@@ -186,6 +217,21 @@ final class PluginsTab extends PluginPanel.Tab {
 	private void buildList(LinearLayout body, final PluginManager m) {
 		String q = this.search.getText().toString().trim().toLowerCase();
 		List<PluginManager.Entry> all = snapshot(m);
+		if (q.length() == 0) {
+			LinearLayout hub = this.ui.row();
+			hub.setTag("plugins:hub");
+			hub.addView(this.ui.labelled("Plugin hub", "Plugins made for Death Plateau, to install on this phone"));
+			TextView more = this.ui.text("Open ›", 12, PanelUi.ACCENT_BRIGHT, false);
+			more.setPadding(this.ui.dp(6), 0, this.ui.dp(6), 0);
+			hub.addView(more);
+			hub.setOnClickListener(new View.OnClickListener() {
+
+				public void onClick(View v) {
+					PluginsTab.this.openHub();
+				}
+			});
+			body.addView(hub);
+		}
 		int shown = 0;
 		for (final PluginManager.Entry e : all) {
 			if (q.length() > 0 && !e.name.toLowerCase().contains(q) && !e.description.toLowerCase().contains(q)) {
@@ -248,6 +294,215 @@ final class PluginsTab extends PluginPanel.Tab {
 		if (shown == 0) {
 			body.addView(this.ui.dim(all.isEmpty() ? "No plugins are loaded." : "No plugin matches \"" + q + "\"."));
 		}
+	}
+
+	// ------------------------------------------------------------------ the hub
+
+	/** Shows the hub, reading the index the first time. */
+	void openHub() {
+		this.hubOpen = true;
+		PluginManager m = this.panel.manager();
+		if (m != null && m.hub().getIndex() == null && !m.hub().isBusy()) {
+			this.hubRefresh(m.hub());
+		}
+		this.panel.show(PluginPanel.PLUGINS);
+	}
+
+	private void closeHub() {
+		this.hubOpen = false;
+		this.panel.show(PluginPanel.PLUGINS);
+	}
+
+	/** Said on the UI thread, which rebuilds the page if it is showing. */
+	private void say(final String status) {
+		this.main.post(new Runnable() {
+
+			public void run() {
+				PluginsTab.this.hubStatus = status;
+				PluginsTab.this.panel.refresh();
+			}
+		});
+	}
+
+	void hubRefresh(Hub hub) {
+		this.hubStatus = "Fetching the plugin list...";
+		hub.refresh(new Hub.Callback() {
+
+			public void onFinished(String error) {
+				PluginsTab.this.say(error == null ? "" : "Could not fetch the list: " + error);
+			}
+		});
+		this.panel.refresh();
+	}
+
+	private void hubAct(final Hub hub, final HubEntry entry, boolean install) {
+		if (hub.isBusy()) {
+			return;
+		}
+		if (install) {
+			this.hubStatus = "Downloading " + entry.name + "...";
+			hub.install(entry, new HubClient.Progress() {
+
+				private long said = -1;
+
+				public void onProgress(long done, long total) {
+					// Every 10%, not every block: each one is a rebuild of the page.
+					long step = total > 0 ? done * 10 / total : done / (64 * 1024);
+					if (step != this.said) {
+						this.said = step;
+						PluginsTab.this.say(total > 0
+							? "Downloading " + entry.name + "... " + (done * 100 / total) + "%"
+							: "Downloading " + entry.name + "... " + (done / 1024) + "KB");
+					}
+				}
+			}, new Hub.Callback() {
+
+				public void onFinished(String error) {
+					PluginsTab.this.say(error == null ? "Installed " + entry.name + "." : "Failed: " + error);
+				}
+			});
+		} else {
+			this.hubStatus = "Removing " + entry.name + "...";
+			hub.remove(entry, new Hub.Callback() {
+
+				public void onFinished(String error) {
+					PluginsTab.this.say(error == null ? "Removed " + entry.name + "." : "Failed: " + error);
+				}
+			});
+		}
+		this.panel.refresh();
+	}
+
+	private void buildHub(LinearLayout body, final PluginManager m) {
+		final Hub hub = m.hub();
+		LinearLayout top = new LinearLayout(this.ui.context);
+		top.setOrientation(LinearLayout.HORIZONTAL);
+		top.setGravity(android.view.Gravity.CENTER_VERTICAL);
+		Button back = this.ui.button("‹ Plugins", new View.OnClickListener() {
+
+			public void onClick(View v) {
+				PluginsTab.this.closeHub();
+			}
+		});
+		back.setTag("hub:back");
+		top.addView(back);
+		TextView name = this.ui.text("Plugin hub", 16, PanelUi.TEXT, true);
+		name.setPadding(this.ui.dp(10), 0, 0, 0);
+		top.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+		Button refresh = this.ui.button("Refresh", new View.OnClickListener() {
+
+			public void onClick(View v) {
+				if (!hub.isBusy()) {
+					PluginsTab.this.hubRefresh(hub);
+				}
+			}
+		});
+		refresh.setTag("hub:refresh");
+		refresh.setEnabled(!hub.isBusy());
+		top.addView(refresh);
+		body.addView(top);
+
+		HubIndex index = hub.getIndex();
+		String status = this.hubStatus;
+		if (status.length() == 0) {
+			if (index == null) {
+				status = hub.isBusy() ? "Fetching..." : "No plugin list yet. Press Refresh.";
+			} else {
+				int n = index.getEntries().size();
+				status = n + (n == 1 ? " plugin available" : " plugins available");
+			}
+		}
+		boolean bad = status.startsWith("Could not") || status.startsWith("Failed");
+		TextView said = this.ui.text(status, 13, bad ? PanelUi.ACCENT_BRIGHT : PanelUi.TEXT, false);
+		said.setTag("hub:status");
+		said.setPadding(this.ui.dp(2), this.ui.dp(10), 0, this.ui.dp(4));
+		body.addView(said);
+		TextView warn = this.ui.dim("A plugin runs inside the game with the access the game has. Install only what you trust.");
+		warn.setPadding(this.ui.dp(2), 0, 0, this.ui.dp(8));
+		body.addView(warn);
+		if (index == null) {
+			return;
+		}
+		if (index.getEntries().isEmpty()) {
+			body.addView(this.ui.dim("The list is empty."));
+		}
+		for (final HubEntry entry : index.getEntries()) {
+			body.addView(this.hubRow(hub, entry));
+		}
+	}
+
+	private View hubRow(final Hub hub, final HubEntry entry) {
+		LinearLayout row = this.ui.row();
+		row.setTag("hub:" + entry.id);
+		String installed = hub.installedVersion(entry);
+		boolean update = hub.hasUpdate(entry);
+
+		StringBuilder about = new StringBuilder(entry.description);
+		StringBuilder by = new StringBuilder();
+		if (entry.author.length() > 0) {
+			by.append("by ").append(entry.author);
+		}
+		if (entry.version.length() > 0) {
+			by.append(by.length() > 0 ? "  " : "").append(entry.version);
+		}
+		if (installed != null) {
+			by.append(by.length() > 0 ? "  " : "").append(update ? "(you have " + installed + ")" : "(installed)");
+		}
+		if (by.length() > 0) {
+			about.append(about.length() > 0 ? "\n" : "").append(by);
+		}
+		// What keeps it from being offered, said where the button would be.
+		String blocked = null;
+		if (entry.notOnPhones()) {
+			blocked = "no phone version yet";
+		} else if (entry.needsNewerClient()) {
+			blocked = "needs a newer app (plugin API " + entry.clientApi + "; this app has " + PluginApi.LEVEL + ")";
+		} else {
+			String replaced = PluginManager.replacedByBuiltIn(entry.id);
+			if (replaced != null) {
+				blocked = "replaced by " + replaced;
+			}
+		}
+		if (entry.isInsecure()) {
+			about.append("\nserved over plain http");
+		}
+		if (blocked != null) {
+			about.append("\n").append(blocked);
+		}
+		row.addView(this.ui.labelled(entry.name, about.toString()));
+
+		LinearLayout buttons = new LinearLayout(this.ui.context);
+		buttons.setOrientation(LinearLayout.VERTICAL);
+		if (blocked == null && (update || installed == null)) {
+			Button b = this.ui.button(update ? "Update" : "Install", new View.OnClickListener() {
+
+				public void onClick(View v) {
+					PluginsTab.this.hubAct(hub, entry, true);
+				}
+			});
+			b.setTag("hub-install:" + entry.id);
+			b.setEnabled(!hub.isBusy());
+			buttons.addView(b);
+		}
+		if (installed != null) {
+			Button b = this.ui.button("Remove", new View.OnClickListener() {
+
+				public void onClick(View v) {
+					PluginsTab.this.hubAct(hub, entry, false);
+				}
+			});
+			b.setTag("hub-remove:" + entry.id);
+			b.setEnabled(!hub.isBusy());
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+			lp.topMargin = buttons.getChildCount() > 0 ? this.ui.dp(4) : 0;
+			buttons.addView(b, lp);
+		}
+		if (buttons.getChildCount() > 0) {
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+			lp.leftMargin = this.ui.dp(6);
+			row.addView(buttons, lp);
+		}
+		return row;
 	}
 
 	// ------------------------------------------------------------------ one plugin's settings

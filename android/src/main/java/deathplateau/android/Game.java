@@ -56,6 +56,8 @@ final class Game implements AppletStub {
 		cache.mkdirs();
 		System.setProperty("user.home", home.getAbsolutePath());
 		System.setProperty("lostcity.cachedir", cache.getAbsolutePath());
+		// The plugin hub offers this client each plugin's phone build (PluginLoader.onPhone).
+		System.setProperty(jagex2.client.plugin.PluginLoader.PHONE_PROPERTY, "true");
 
 		Thread boot = new Thread(new Runnable() {
 

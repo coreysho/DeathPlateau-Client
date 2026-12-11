@@ -420,6 +420,20 @@ jobs:
           exit 1
         fi
 
+    # THE HUB'S PLUGIN CONVERTER (android/buildSrc PluginDexer), which every client release now
+    # attaches for the plugin repository to run. It needs this job's SDK, so it runs here; the
+    # "Every suite" loop above has no SDK and counts it as a skip. Here a skip is a failure.
+    - name: The plugin converter
+      working-directory: DeathPlateau-Client
+      run: |
+        rc=0
+        python3 tools/clienttests/run_plugindexertest.py || rc=$?
+        if [ "$rc" = "2" ]; then
+          echo "::error title=run_plugindexertest::skipped, and it cannot: this job has the SDK"
+          exit 1
+        fi
+        exit $rc
+
     - name: Engine log
       if: failure()
       run: tail -n 80 "$RUNNER_TEMP/engine.log" || true

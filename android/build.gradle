@@ -5,6 +5,7 @@
 // See README.md.
 import deathplateau.tooling.ClientJar
 import deathplateau.tooling.LinkCheck
+import deathplateau.tooling.PluginDexer
 
 plugins {
     id 'com.android.application' version '8.13.0'
@@ -48,6 +49,30 @@ def clientJarTask = tasks.register('clientJar', ClientJar) {
     // The HD texture pack is for the desktop GPU plugin, which the phone does not have.
     excludedResources = ['deathplateau/hd/']
     jar = layout.buildDirectory.file('client/client-android.jar')
+}
+
+// THE PLUGIN PhoneRunTest INSTALLS FROM A HUB INDEX OF ITS OWN: the example Coordinates plugin,
+// compiled as the plugin repository compiles it. The tests run on the JVM (Robolectric), which loads
+// class files and not dex, so this jar is the class-file one - what is tested there is the hub page,
+// the download, the checksum and the rescan; the converter has run_plugindexertest.py.
+def compileHubTestPlugin = tasks.register('compileHubTestPlugin', JavaCompile) {
+    source = files('../plugins/src')
+    include '**/CoordinatesPlugin.java'
+    classpath = files(clientJarTask.flatMap { it.jar })
+    destinationDirectory = layout.buildDirectory.dir('hubtest/classes')
+    options.release = 8
+    options.encoding = 'UTF-8'
+}
+
+def hubTestPlugin = tasks.register('hubTestPlugin', Jar) {
+    archiveFileName = 'coordinates.jar'
+    destinationDirectory = layout.buildDirectory.dir('hubtest')
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    from compileHubTestPlugin
+    manifest {
+        attributes 'Plugin-Class': 'deathplateau.plugins.CoordinatesPlugin'
+    }
 }
 
 android {
@@ -105,6 +130,8 @@ android {
                 // PhoneRunTest plays the game against a local engine, as tools/clienttests does:
                 //   ../gradlew -p android testDebugUnitTest -PdpEnginePort=43694 -PdpWebPort=8694 -PdpRsan=rsan.txt
                 // Without -PdpEnginePort it is skipped.
+                dependsOn hubTestPlugin
+                systemProperty 'dp.hubjar', hubTestPlugin.get().archiveFile.get().asFile.absolutePath
                 if (project.hasProperty('dpEnginePort')) {
                     systemProperty 'lostcity.host', '127.0.0.1'
                     systemProperty 'lostcity.port', project.property('dpEnginePort')
@@ -151,5 +178,62 @@ def checkLinkage = tasks.register('checkLinkage', LinkCheck) {
 tasks.configureEach {
     if (name == 'assembleDebug' || name == 'assembleRelease' || name == 'check') {
         dependsOn checkLinkage
+    }
+}
+
+// THE HUB'S PLUGIN CONVERTER (DeathPlateau-Bugs#220). A hub plugin is desktop class files; a phone
+// needs dex, moved onto the same shim. The plugin repository's CI converts each plugin it publishes
+// with this jar, which the client release attaches beside client.jar - so it carries THIS build's
+// phone: the client as the APK has it, the app's own classes (the shim), and the list of desktop-only
+// classes left out. See buildSrc's PluginDexer for what it does and refuses.
+//   ../gradlew -p android pluginDexer   ->   build/dexer/plugin-dexer.jar
+def appClassesJar = tasks.register('appClassesJar', Jar) {
+    archiveFileName = 'app-classes.jar'
+    destinationDirectory = layout.buildDirectory.dir('dexer/parts')
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    from layout.buildDirectory.dir('intermediates/javac/debug/compileDebugJavaWithJavac/classes')
+    dependsOn 'compileDebugJavaWithJavac'
+}
+
+def desktopOnlyClasses = tasks.register('desktopOnlyClasses') {
+    def out = layout.buildDirectory.file('dexer/parts/desktop-only-classes.txt')
+    inputs.property('desktopOnly', desktopOnly)
+    outputs.file(out)
+    doLast {
+        out.get().asFile.text = desktopOnly.join('\n') + '\n'
+    }
+}
+
+// The dexer's own classes and ASM's, taken from where this build script loads them: the code the
+// jar runs is the code that just converted nothing less than the client itself.
+def onClasspath = { Class c ->
+    def f = new File(c.protectionDomain.codeSource.location.toURI())
+    f.isDirectory() ? fileTree(f) : zipTree(f)
+}
+
+tasks.register('pluginDexer', Jar) {
+    archiveFileName = 'plugin-dexer.jar'
+    destinationDirectory = layout.buildDirectory.dir('dexer')
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    manifest {
+        attributes 'Main-Class': 'deathplateau.tooling.PluginDexer'
+    }
+    // Only the three plain classes: ClientJar and LinkCheck are Gradle tasks and need Gradle.
+    from(onClasspath(PluginDexer)) {
+        include 'deathplateau/tooling/Relocation*.class', 'deathplateau/tooling/Linkage*.class', 'deathplateau/tooling/PluginDexer*.class'
+    }
+    from(onClasspath(org.objectweb.asm.ClassReader)) {
+        include 'org/**'
+    }
+    from(onClasspath(org.objectweb.asm.commons.Remapper)) {
+        include 'org/**'
+    }
+    into('deathplateau/dexer') {
+        from clientJarTask.flatMap { it.jar }
+        from appClassesJar
+        from desktopOnlyClasses
     }
 }

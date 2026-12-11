@@ -188,9 +188,9 @@ MUTS = [
     # An entry the client cannot run must still be LISTED - a player should be able to see that
     # the plugin exists and why they cannot have it. Dropping it is the other failure.
     (ENTRY, HUB_RUNNER, 'a too-new entry dropped from the index instead of shown',
-     'return isSafeId(this.id) && this.name.length() > 0 && isHttpUrl(this.url);',
+     'return isSafeId(this.id) && this.name.length() > 0 && isHttpUrl(this.url)\n',
      'return isSafeId(this.id) && this.name.length() > 0 && isHttpUrl(this.url)\n'
-     '\t\t\t&& !this.needsNewerClient();'),
+     '\t\t\t&& !this.needsNewerClient()\n'),
     # ---- TRANCHE FIVE: Anti-drag's three new settings, the shared hotkey parse, and the
     # swapper's menu colour - which is the one thing it could not do before level 6.
     (DRAG, PLUGIN_RUNNER, '''the suspend key ignored, so the key does nothing''',
