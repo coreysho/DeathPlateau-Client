@@ -22,7 +22,7 @@ package jagex2.client.plugin.builtin;
  * zulrah_magma (500).
  * zulrah_tanzanite (500).
  *
- * LEFT OUT: 2897 npc configs that give no hitpoints at all, which leaves them the engine's
+ * LEFT OUT: 2899 npc configs that give no hitpoints at all, which leaves them the engine's
  * default of 1 - the hit mask's own bytes are exact for every one of them.
  */
 final class NpcHitpoints {
