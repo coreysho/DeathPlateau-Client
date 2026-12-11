@@ -125,7 +125,7 @@ MUTS = [
      'order[i] = chunks[i];\n\t\t}\n\t\tArrays.sort(order, new java.util.Comparator<Integer>() {\n\n\t\t\tpublic int compare(Integer a, Integer b) {\n\t\t\t\treturn Float.compare(depth[b], depth[a]);',
      'order[i] = chunks[i];\n\t\t}\n\t\tArrays.sort(order, new java.util.Comparator<Integer>() {\n\n\t\t\tpublic int compare(Integer a, Integer b) {\n\t\t\t\treturn Float.compare(depth[a], depth[b]);'),
     (SCENE, 'the frame\'s moving see-through triangles all drawn after every chunk',
-     'while (at < movingTris && movingDepth[at] >= chunkDepth[order[i]]) {', 'while (false) {'),
+     'while (at < movingTris && movingDepth[at] >= chunkDepth[order[i]]) {', 'while (at < 0 && movingDepth[at] >= chunkDepth[order[i]]) {'),
 ]
 
 
