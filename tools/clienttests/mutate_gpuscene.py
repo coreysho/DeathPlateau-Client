@@ -115,6 +115,17 @@ MUTS = [
     (SCENE, "a model's faces given their opacity without asking which alphas are opaque",
      'float opacity = model.field1208 == null ? 1f : opacity(model.field1208[f]);',
      'float opacity = model.field1208 == null ? 1f : (256 - (model.field1208[f] & 0xFF)) / 256f;'),
+    # A CHUNK'S SEE-THROUGH FACES STAY ON THE CARD (the TzHaar city's vents): the rules that need no card.
+    (SCENE, 'a chunk\'s see-through order never going stale, so it is wrong after the camera turns',
+     'return dyaw > RESORT_TURN || dpitch > RESORT_TURN || Math.abs(camX - sortX) + Math.abs(camZ - sortZ) > RESORT_MOVE;',
+     'return false;'),
+    (SCENE, 'a turn measured the long way round the circle, so a few degrees across the top looks like a whole one',
+     'int dyaw = Math.abs(((yaw - sortYaw + 1024) & 2047) - 1024);', 'int dyaw = Math.abs(yaw - sortYaw);'),
+    (SCENE, 'chunks drawn nearest first, so a far chunk\'s steam is blended over a near one\'s',
+     'order[i] = chunks[i];\n\t\t}\n\t\tArrays.sort(order, new java.util.Comparator<Integer>() {\n\n\t\t\tpublic int compare(Integer a, Integer b) {\n\t\t\t\treturn Float.compare(depth[b], depth[a]);',
+     'order[i] = chunks[i];\n\t\t}\n\t\tArrays.sort(order, new java.util.Comparator<Integer>() {\n\n\t\t\tpublic int compare(Integer a, Integer b) {\n\t\t\t\treturn Float.compare(depth[a], depth[b]);'),
+    (SCENE, 'the frame\'s moving see-through triangles all drawn after every chunk',
+     'while (at < movingTris && movingDepth[at] >= chunkDepth[order[i]]) {', 'while (at < 0 && movingDepth[at] >= chunkDepth[order[i]]) {'),
 ]
 
 
