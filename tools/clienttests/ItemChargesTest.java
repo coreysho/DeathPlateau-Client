@@ -43,7 +43,7 @@ public class ItemChargesTest {
 		{ "TELEPORT", "showTeleportCharges" }, { "BELLOWS", "showBellowCharges" }, { "FRUIT_BASKET", "showBasketCharges" },
 		{ "FUNGICIDE_SPRAY", "showFungicideCharges" }, { "GUTHIX_REST", "showGuthixRestDoses" }, { "IMPBOX", "showImpCharges" },
 		{ "POTION", "showPotionDoseCount" }, { "SACK", "showSackCharges" }, { "WATERCAN", "showWateringCanCharges" },
-		{ "WATERSKIN", "showWaterskinCharges" },
+		{ "WATERSKIN", "showWaterskinCharges" }, { "ABYSSAL_BRACELET", "showAbyssalBraceletCharges" },
 	};
 
 	public static void main(String[] args) throws Exception {
