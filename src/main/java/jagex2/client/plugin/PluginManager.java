@@ -179,7 +179,9 @@ public final class PluginManager {
 		// Minigame round: RuneLite's Mage Training Arena, on this game's own arena.
 		"jagex2.client.plugin.builtin.MageTrainingArenaPlugin",
 		// Skill calculator round: RuneLite's Skill Calculator, on the content's own actions.
-		"jagex2.client.plugin.builtin.SkillCalculatorPlugin"
+		"jagex2.client.plugin.builtin.SkillCalculatorPlugin",
+		// Shooting Stars: the content's star feed (varp 3000) on the info box row, the map and a page.
+		"jagex2.client.plugin.builtin.ShootingStarsPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */
