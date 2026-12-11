@@ -44,9 +44,9 @@ import jagex2.client.plugin.event.GameStateChanged;
  * notification when a ring of recoil shatters, a binding necklace disintegrates, a ring of forging
  * melts or an amulet of chemistry crumbles.
  *
- * WHAT IS LEFT OUT, because this game does not have it: bracelets (no bracelet of clay, combat,
- * abyssal, slaughter, expeditious or inoculation bracelet exists here), the dodgy necklace, the
- * amulet of bounty, the explorer's ring's alchemy charges (its rings here have none), blood
+ * WHAT IS LEFT OUT, because this game does not have it: the slaughter and expeditious bracelets;
+ * the bracelet of clay, inoculation bracelet, dodgy necklace and amulet of bounty, whose charges
+ * are kept by the server and not in the item's id; the explorer's ring's alchemy charges (its rings here have none), blood
  * essence and the chronicle. And the ring of recoil's COUNT: the content counts recoiled damage
  * and says nothing when it does, so any number after the first hit would be a guess - RuneLite
  * does not count it either, only notifies.
@@ -149,6 +149,10 @@ public final class ItemChargesPlugin extends Plugin {
 	@ConfigItem(keyName = "showWaterskinCharges", name = "Waterskin charges", description = "Waterskin doses.")
 	public boolean showWaterskinCharges = true;
 
+	@ConfigItem(keyName = "showAbyssalBraceletCharges", name = "Abyssal bracelet charges",
+		description = "Abyssal bracelet charges.")
+	public boolean showAbyssalBraceletCharges = true;
+
 	@ConfigItem(keyName = "showBellowCharges", name = "Bellows charges", description = "Ogre bellows charges.")
 	public boolean showBellowCharges = true;
 
@@ -235,8 +239,9 @@ public final class ItemChargesPlugin extends Plugin {
 			return this.showWateringCanCharges;
 		} else if ("WATERSKIN".equals(type)) {
 			return this.showWaterskinCharges;
+		} else if ("ABYSSAL_BRACELET".equals(type)) {
+			return this.showAbyssalBraceletCharges;
 		}
-		// the abyssal bracelet's type: this game has none
 		return false;
 	}
 

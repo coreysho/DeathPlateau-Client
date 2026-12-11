@@ -817,7 +817,18 @@ ALIASES = {
     'II_CAPTURED_IMPLING_9': 'ninja_impling_jar',         # Ninja impling jar
     'II_CAPTURED_IMPLING_10': 'dragon_impling_jar',       # Dragon impling jar
     'II_CAPTURED_IMPLING_11': 'lucky_impling_jar',        # Lucky impling jar
+    # the Old School enchanted bracelets (content general/configs/osrs_enchanted_jewellery.obj)
+    'JEWL_BRACELET_OF_CLAY': 'bracelet_of_clay',          # Bracelet of clay
+    'JEWL_CASTLEWARS_BRACELET3': 'castle_wars_bracelet_3',  # Castle wars bracelet(3)
+    'JEWL_CASTLEWARS_BRACELET2': 'castle_wars_bracelet_2',  # Castle wars bracelet(2)
+    'JEWL_CASTLEWARS_BRACELET': 'castle_wars_bracelet_1',   # Castle wars bracelet(1)
+    'JEWL_BRACELET_OF_INNOCULATION': 'inoculation_bracelet',  # Inoculation bracelet
+    'JEWL_BRACELET_OF_COMBAT': 'combat_bracelet',         # Combat bracelet
 }
+for _n in range(1, 6):
+    ALIASES['JEWL_RUNERUNNING_BRACELET_%d' % _n] = 'abyssal_bracelet_%d' % _n  # Abyssal bracelet(n)
+for _n in range(1, 5):
+    ALIASES['JEWL_BRACELET_OF_COMBAT_%d' % _n] = 'combat_bracelet_%d' % _n     # Combat bracelet(n)
 for _n in range(1, 5):
     ALIASES['ANTIDOTE_%d' % _n] = 'antidote+%d' % _n      # Antidote+(n)
     ALIASES['ANTIDOTE__%d' % _n] = 'antidote++%d' % _n    # Antidote++(n)
