@@ -585,6 +585,23 @@ public class OrbsTest {
 		check(RegenMeterPlugin.naturalHitpoints(98, 99, 99, false) && !RegenMeterPlugin.naturalHitpoints(98, 100, 99, false),
 			"a heal stops at base");
 
+		// The regen bracelet: double, on top of the cape or Rapid Heal.
+		check(RegenMeterPlugin.naturalHitpoints(40, 42, 99, true, true), "a regen bracelet's two a beat with Rapid Heal on");
+		check(RegenMeterPlugin.naturalHitpoints(40, 44, 99, false, true) && !RegenMeterPlugin.naturalHitpoints(40, 44, 99, false),
+			"and four with the cape, which is not health_regen without the bracelet");
+		check(!RegenMeterPlugin.naturalHitpoints(40, 44, 99, true, true) && !RegenMeterPlugin.naturalHitpoints(40, 43, 99, false, true),
+			"but not four with Rapid Heal on, and never three short of base");
+		check(RegenMeterPlugin.naturalHitpoints(96, 99, 99, false, true) && !RegenMeterPlugin.naturalHitpoints(97, 100, 99, false, true),
+			"three is the bracelet and cape stopping at base, and the heal never passes it");
+		check(RegenMeterPlugin.naturalHitpoints(40, 41, 99, false, true), "one still counts, as a free world's bracelet does nothing");
+		RegenMeterPlugin bracelet = meter();
+		bracelet.regenBracelet = true;
+		t = idle(bracelet, 1000, 5, 40, 99, 1000, 1);
+		bracelet.step(t, levels(42, 99), bases(99), 1000, 1, 0);
+		t = idle(bracelet, t + 1, 49, 42, 99, 1000, 1);
+		bracelet.step(t, levels(44, 99), bases(99), 1000, 1, 0);
+		check(bracelet.hp.known(), "a regen bracelet's two a beat under Rapid Heal are beats");
+
 		// Above base: the drain.
 		RegenMeterPlugin brew = meter();
 		t = idle(brew, 1000, 5, 110, 99, 1000, 0);
@@ -1033,6 +1050,12 @@ public class OrbsTest {
 		check(stat.contains("[timer,health_regen]") && stat.contains("stat_heal(hitpoints, 1, 0);")
 			&& stat.contains("stat_heal(hitpoints, 2, 0);") && stat.contains("stat_sub(hitpoints, 1, 0);"),
 			"health_regen heals 1, 2 with the cape, and drains 1 over base");
+		String objs = read(new File(content, "pack/obj.pack"));
+		String jewellery = read(new File(content, "scripts/general/scripts/enchanted_jewellry/osrs_enchanted_jewellery.rs2"));
+		check(objs.contains("\n" + RegenMeterPlugin.REGEN_BRACELET + "=regen_bracelet\n") && stat.contains("~regen_bracelet_heal")
+			&& jewellery.contains("[proc,regen_bracelet_heal]") && jewellery.contains("return(2);")
+			&& stat.contains("$heal = multiply($heal, 2);"),
+			"obj " + RegenMeterPlugin.REGEN_BRACELET + " is the regen bracelet, which doubles health_regen's heal, cape and all");
 		String login = read(new File(content, "scripts/login_logout/scripts/login.rs2"));
 		check(login.contains("settimer(health_regen, 100);") && login.contains("settimer(stat_regen, 100);")
 			&& login.contains("settimer(stat_boost_restore, 100);"), "the three stat timers start at login, 100 ticks");
