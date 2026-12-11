@@ -39,6 +39,9 @@ import jagex2.client.QolSettings;
 import jagex2.client.SettingsProfiles;
 import jagex2.client.plugin.PluginConfig;
 import jagex2.client.plugin.PluginManager;
+import jagex2.client.worldmap.MapGeometry;
+import jagex2.client.worldmap.MapLabels;
+import jagex2.client.worldmap.MapOrb;
 
 /**
  * THE APP, PLAYED. The real GameActivity on a pretend 2400x1080 phone, with the unchanged client
@@ -58,6 +61,9 @@ import jagex2.client.plugin.PluginManager;
  *   - the plugin panel (the desktop's plugin sidebar): its button opens it with every plugin listed;
  *     a plugin's switch, a plugin's own setting, a DP setting, the layout buttons and the profiles
  *     (new, use, delete) all work by touch; the pages tab lists the plugins' pages; Back closes it
+ *   - the world map: the minimap's orb opens it on the player with the ground drawn; a finger
+ *     drags it, two pinch it, search finds a place, the floor and underground buttons move it,
+ *     Me comes back, and Back and the close button shut it
  *
  * Screenshots of what the phone shows go to build/reports/phone. Skipped without an engine; see
  * android/build.gradle for how to point it at one.
@@ -206,9 +212,181 @@ public class PhoneRunTest {
 		this.check("fixed comes back at 765x503", this.game.screen.width() == 765 && c.getWidth() == 765);
 
 		this.pluginPanel(activity, c);
+		this.worldMap(activity, c);
 
 		System.out.println(this.failures == 0 ? "ALL PASS" : this.failures + " FAILED");
 		assertEquals("checks failed; see the lines above", 0, this.failures);
+	}
+
+	// ------------------------------------------------------------------ the world map
+
+	/** The world map screen: opened from the minimap's orb, as on Old School mobile. */
+	private void worldMap(GameActivity activity, Client c) throws Exception {
+		final MapScreen map = activity.map;
+		// The orb, bottom right of the minimap's panel (MapOrb.CENTRE_X/Y from Client.MAP_X, 4).
+		this.tap(545 + MapOrb.CENTRE_X, 4 + MapOrb.CENTRE_Y);
+		this.waitFor("the map", 5000, () -> map.isOpen());
+		this.check("a tap on the minimap's world map orb opened the map", map.isOpen());
+		this.layOut(map);
+		this.waitFor("the map to find the player", 5000, () -> map.playerX >= 0 && map.centreX == map.playerX);
+		this.check("it opened on the player (" + map.centreX + ", " + map.centreZ + " and they are at " + c.playerTileX() + ", " + c.playerTileZ() + ")",
+			map.centreX == c.playerTileX() && map.centreZ == c.playerTileZ());
+		this.settle(map);
+		Bitmap drawn = this.drawMap(map);
+		int lit = 0;
+		for (int y = PHONE_H / 4; y < PHONE_H * 3 / 4; y += 16) {
+			for (int x = PHONE_W / 4; x < PHONE_W * 3 / 4; x += 16) {
+				lit += (drawn.getPixel(x, y) & 0xFFFFFF) != 0 ? 1 : 0;
+			}
+		}
+		this.check("the ground round the player is drawn (" + map.mapView().drawnSquares + " squares, " + lit + " of the middle's samples not black)",
+			map.mapView().drawnSquares > 0 && lit > 100);
+		this.mapShot("map_open", map);
+
+		// One finger drags it: dragging left shows what is east.
+		int x = map.centreX;
+		int z = map.centreZ;
+		this.drag(map.mapView(), 1400, 540, 1000, 340);
+		int want = x + 400 / map.zoom;
+		this.check("dragging left and up moved the map east and south (" + x + "," + z + " -> " + map.centreX + "," + map.centreZ + ")",
+			map.centreX == want && map.centreZ == z - 200 / map.zoom);
+
+		// Two pinch it.
+		int zoom = map.zoom;
+		this.pinch(map.mapView(), 1200, 540, 150, 450);
+		this.check("spreading two fingers zoomed in (" + zoom + " -> " + map.zoom + " pixels a tile)", map.zoom > zoom);
+		zoom = map.zoom;
+		this.pinch(map.mapView(), 1200, 540, 450, 150);
+		this.check("and pinching them together zoomed out again (" + zoom + " -> " + map.zoom + ")", map.zoom < zoom);
+
+		// Search: a place by its name.
+		EditText search = (EditText) map.findViewWithTag("map:search");
+		search.setText("lumbridge");
+		search.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+		this.waitFor("the search", 5000, () -> !map.hits().isEmpty());
+		int at = -1;
+		for (int i = 0; i < MapLabels.NAME.length; i++) {
+			if (MapLabels.NAME[i].equalsIgnoreCase("Lumbridge")) {
+				at = i;
+			}
+		}
+		final int lumbridge = at;
+		this.check("searching \"lumbridge\" went to Lumbridge (" + map.foundText() + ")",
+			lumbridge >= 0 && map.centreX == MapLabels.X[lumbridge] && map.centreZ == MapLabels.Z[lumbridge]);
+		this.layOut(map);
+		this.settle(map);
+		this.mapShot("map_lumbridge", map);
+
+		// Floors, and the other band.
+		map.findViewWithTag("map:floor-up").performClick();
+		this.check("+ showed the floor above", map.level == 1);
+		map.findViewWithTag("map:floor-down").performClick();
+		this.check("and - came back down", map.level == 0);
+		map.findViewWithTag("map:depth").performClick();
+		this.check("Underground went under (" + map.centreZ + ")", MapGeometry.isUnderground(map.centreZ));
+		this.settle(map);
+		this.mapShot("map_underground", map);
+		map.findViewWithTag("map:depth").performClick();
+		this.check("and Surface came back up (" + map.centreZ + ")", !MapGeometry.isUnderground(map.centreZ));
+
+		map.findViewWithTag("map:me").performClick();
+		this.check("Me went back to the player", map.centreX == c.playerTileX() && map.centreZ == c.playerTileZ());
+
+		activity.onBackPressed();
+		this.pause(300);
+		this.check("Back closed the map", !map.isOpen());
+		this.tap(545 + MapOrb.CENTRE_X, 4 + MapOrb.CENTRE_Y);
+		this.waitFor("the map again", 5000, () -> map.isOpen());
+		this.check("and the orb opens it again", map.isOpen());
+		map.findViewWithTag("map:close").performClick();
+		this.check("the close button shuts it", !map.isOpen());
+	}
+
+	/**
+	 * Until the squares in view have all come in: a square is drawn on the game thread once its
+	 * files arrive, one a frame, so the screen fills over a few seconds. Done when the count has
+	 * stopped rising for three seconds (or a minute has gone).
+	 */
+	private void settle(MapScreen map) {
+		long giveUp = System.currentTimeMillis() + 60000;
+		int was = -1;
+		long since = System.currentTimeMillis();
+		while (System.currentTimeMillis() < giveUp) {
+			this.drawMap(map);
+			int now = map.mapView().drawnSquares;
+			if (now != was) {
+				was = now;
+				since = System.currentTimeMillis();
+			} else if (now > 0 && System.currentTimeMillis() - since > 3000) {
+				return;
+			}
+			this.pause(250);
+		}
+	}
+
+	/** The map at the pretend phone's size: Robolectric lays the window out smaller than a phone. */
+	private void layOut(View v) {
+		v.measure(View.MeasureSpec.makeMeasureSpec(PHONE_W, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(PHONE_H, View.MeasureSpec.EXACTLY));
+		v.layout(0, 0, PHONE_W, PHONE_H);
+	}
+
+	private Bitmap drawMap(MapScreen map) {
+		this.layOut(map);
+		Bitmap b = Bitmap.createBitmap(PHONE_W, PHONE_H, Bitmap.Config.ARGB_8888);
+		map.draw(new Canvas(b));
+		return b;
+	}
+
+	private void mapShot(String name, MapScreen map) throws Exception {
+		Bitmap full = this.drawMap(map);
+		Bitmap half = Bitmap.createScaledBitmap(full, PHONE_W / 2, PHONE_H / 2, true);
+		save(half, new File(this.out, name + "_phone.png"));
+		System.out.println("     shot " + name);
+	}
+
+	/** One finger across a view, in its own pixels. */
+	private void drag(View v, int ax, int ay, int bx, int by) {
+		long t = SystemClock.uptimeMillis();
+		this.to(v, MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, ax, ay, 0));
+		for (int i = 1; i <= 10; i++) {
+			this.to(v, MotionEvent.obtain(t, t + i * 16, MotionEvent.ACTION_MOVE, ax + (bx - ax) * i / 10f, ay + (by - ay) * i / 10f, 0));
+		}
+		this.to(v, MotionEvent.obtain(t, t + 200, MotionEvent.ACTION_UP, bx, by, 0));
+	}
+
+	/** Two fingers either side of (cx, cy), from this far apart to that far apart, in a view's pixels. */
+	private void pinch(View v, int cx, int cy, int from, int to) {
+		long t = SystemClock.uptimeMillis();
+		this.to(v, MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, cx - from / 2f, cy, 0));
+		this.to(v, rawTwo(t, t + 10, MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), cx - from / 2f, cy, cx + from / 2f, cy));
+		for (int i = 1; i <= 12; i++) {
+			float half = (from + (to - from) * i / 12f) / 2f;
+			this.to(v, rawTwo(t, t + 10 + i * 16, MotionEvent.ACTION_MOVE, cx - half, cy, cx + half, cy));
+		}
+		this.to(v, rawTwo(t, t + 220, MotionEvent.ACTION_POINTER_UP | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), cx - to / 2f, cy, cx + to / 2f, cy));
+		this.to(v, MotionEvent.obtain(t, t + 240, MotionEvent.ACTION_UP, cx - to / 2f, cy, 0));
+	}
+
+	private static MotionEvent rawTwo(long down, long at, int action, float ax, float ay, float bx, float by) {
+		MotionEvent.PointerProperties[] props = new MotionEvent.PointerProperties[2];
+		MotionEvent.PointerCoords[] coords = new MotionEvent.PointerCoords[2];
+		for (int i = 0; i < 2; i++) {
+			props[i] = new MotionEvent.PointerProperties();
+			props[i].id = i;
+			props[i].toolType = MotionEvent.TOOL_TYPE_FINGER;
+			coords[i] = new MotionEvent.PointerCoords();
+			coords[i].x = i == 0 ? ax : bx;
+			coords[i].y = i == 0 ? ay : by;
+			coords[i].pressure = 1f;
+			coords[i].size = 1f;
+		}
+		return MotionEvent.obtain(down, at, action, 2, props, coords, 0, 0, 1f, 1f, 0, 0, 0, 0);
+	}
+
+	private void to(View v, MotionEvent e) {
+		v.dispatchTouchEvent(e);
+		e.recycle();
+		shadowOf(Looper.getMainLooper()).idle();
 	}
 
 	// ------------------------------------------------------------------ the plugin panel

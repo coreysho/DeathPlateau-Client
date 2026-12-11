@@ -13,4 +13,3 @@ jagex2/client/GameShell -> jagex2/client/ViewBox  # created only in initApplicat
 jagex2/client/Client -> jagex2/client/ViewBox  # every use is behind super.frame != null, or a local copy of it checked for null
 jagex2/client/Client -> jagex2/client/plugin/ui/Sidebar  # attachPluginSidebar and the sidebar toggles return when super.frame == null
 jagex2/client/Client -> jagex2/client/worldmap/MapWindow  # toggleWorldMap returns when super.frame == null, so worldMapWindow stays null and every other use checks it
-jagex2/client/worldmap/MapLayers -> jagex2/client/worldmap/MapWindow  # MapLayers.near, the only caller, is itself called only from MapWindow

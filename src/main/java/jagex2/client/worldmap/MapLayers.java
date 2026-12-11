@@ -108,7 +108,7 @@ public final class MapLayers {
 
 	/**
 	 * The point under a window pixel on this level, or null: the nearest within reach pixels of its
-	 * centre, which is what a tooltip asks. Pure arithmetic over MapWindow's own placement, so the
+	 * centre, which is what a tooltip asks. Pure arithmetic over the maps' own placement (MapGeometry), so the
 	 * check can ask it without a window.
 	 */
 	public static Point near(List<Layer> from, int px, int py, int originX, int originZ, int zoom,
@@ -122,8 +122,8 @@ public final class MapLayers {
 				if (p.level != level) {
 					continue;
 				}
-				long dx = MapWindow.acrossOf(originX, p.x, zoom) + zoom / 2 - px;
-				long dz = MapWindow.downOf(originZ, p.z, zoom) + zoom / 2 - py;
+				long dx = MapGeometry.acrossOf(originX, p.x, zoom) + zoom / 2 - px;
+				long dz = MapGeometry.downOf(originZ, p.z, zoom) + zoom / 2 - py;
 				long away = dx * dx + dz * dz;
 				if (away <= bestAway) {
 					bestAway = away;

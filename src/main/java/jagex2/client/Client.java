@@ -1145,7 +1145,7 @@ public class Client extends GameShell implements PixMap.Target {
 	 * meant to take away.
 	 */
 	private void drawWorldMapOrb() {
-		if (this.worldMap == null || super.frame == null) {
+		if (!this.worldMapAvailable()) {
 			return;
 		}
 		jagex2.client.worldmap.MapOrb.draw(
@@ -1234,13 +1234,25 @@ public class Client extends GameShell implements PixMap.Target {
 		return QolSettings.on(QolSettings.STATUS_ORBS);
 	}
 
+	/**
+	 * Opens the world map where there is no desktop window to put MapWindow in: the Android app
+	 * sets it to show its own map screen. Called on the game thread, by the minimap's orb and F7.
+	 * Null on the desktop, where the map is MapWindow.
+	 */
+	public volatile Runnable worldMapOpener;
+
+	/** Whether there is a world map to open: MapWindow on the desktop, or the phone's screen. */
+	private boolean worldMapAvailable() {
+		return this.worldMap != null && (super.frame != null || this.worldMapOpener != null);
+	}
+
 	/** The player's tile in world coordinates, or -1 when they are not standing anywhere. */
-	private int playerTileX() {
+	public int playerTileX() {
 		return this.ingame && localPlayer != null && this.sceneState == 2
 			? this.sceneBaseTileX + (localPlayer.field1157 >> 7) : -1;
 	}
 
-	private int playerTileZ() {
+	public int playerTileZ() {
 		return this.ingame && localPlayer != null && this.sceneState == 2
 			? this.sceneBaseTileZ + (localPlayer.field1158 >> 7) : -1;
 	}
@@ -1253,6 +1265,10 @@ public class Client extends GameShell implements PixMap.Target {
 	 * never opens the map has no reason to be downloading squares they will not look at.
 	 */
 	private void toggleWorldMap() {
+		if (this.worldMap != null && super.frame == null && this.worldMapOpener != null) {
+			this.worldMapOpener.run();
+			return;
+		}
 		if (this.worldMap == null || super.frame == null) {
 			return;
 		}
@@ -7588,7 +7604,7 @@ public class Client extends GameShell implements PixMap.Target {
 		// the whole rectangle, corners included, so a click on the orb would otherwise be a
 		// click on the ground behind it - and the orb is in a corner precisely because that
 		// corner is not map.
-		if (super.mouseClickButton == 1 && this.worldMap != null && super.frame != null
+		if (super.mouseClickButton == 1 && this.worldMapAvailable()
 				&& jagex2.client.worldmap.MapOrb.contains(super.mouseClickX - MAP_X,
 					super.mouseClickY - 4)) {
 			super.mouseClickButton = 0;
@@ -8338,7 +8354,7 @@ public class Client extends GameShell implements PixMap.Target {
 						return;
 					}
 
-					// The world map, which is a window and so is not there for the applet.
+					// The world map: a window on the desktop, and the app's own screen on a phone.
 					if (key == WORLD_MAP_KEY && this.ingame && this.worldMap != null) {
 						this.toggleWorldMap();
 						continue;
