@@ -19,6 +19,9 @@ import jagex2.client.plugin.event.GameTick;
  *     with Rapid Heal (%prayer7, skill_prayer/scripts/prayers/rapidheal.rs2). It heals 1, or 2
  *     with a Hitpoints cape and no Rapid Heal - and above your base it takes 1 off instead, so
  *     over a brew the arc counts down to the next point lost rather than up to one gained.
+ *     A worn regen bracelet doubles the heal on a members world, on top of the cape or Rapid
+ *     Heal: 2 a beat, or 4 with the cape (general/scripts/enchanted_jewellry/
+ *     osrs_enchanted_jewellery.rs2's regen_bracelet_heal). The interval does not change.
  *   - special attack, [timer,sa_regen] in skill_combat/scripts/player/specwep.rs2: 100 energy
  *     (a tenth of the bar) every ^sa_regen_interval = 50 ticks, and only while the bar is below
  *     full - the timer is started by the special that takes it off full, and cleared at full.
@@ -62,6 +65,9 @@ public final class RegenMeterPlugin extends Plugin {
 	/** Rapid Restore and Rapid Heal: content's %prayer6 and %prayer7, varps 89 and 90 in pack/varp.pack. */
 	static final int VARP_RAPID_RESTORE = 89;
 	static final int VARP_RAPID_HEAL = 90;
+
+	/** The regen bracelet, regen_bracelet in content's pack/obj.pack. */
+	static final int REGEN_BRACELET = 12719;
 
 	/** stat.rs2 and specwep.rs2's periods, in ticks. */
 	static final int NORMAL = 100;
@@ -110,6 +116,12 @@ public final class RegenMeterPlugin extends Plugin {
 	final RegenClock spec = new RegenClock(true, SPEC_PERIOD);
 	final RegenClock boost = new RegenClock(false, NORMAL);
 	final RegenClock restore = new RegenClock(false, NORMAL, RAPID);
+
+	/**
+	 * Whether a regen bracelet is worn, read each tick before step. A field rather than one of
+	 * step's readings so RegenMeterTest's sessions, which never wear one, need not say so.
+	 */
+	boolean regenBracelet;
 
 	/** The last tick's readings, which a change is measured against. */
 	int tick;
@@ -165,6 +177,7 @@ public final class RegenMeterPlugin extends Plugin {
 			levelNow[s] = this.ctx.getSkillLevel(s);
 			baseNow[s] = this.ctx.getBaseLevel(s);
 		}
+		this.regenBracelet = this.ctx.countWornObj(REGEN_BRACELET) > 0;
 		this.step(event.count, levelNow, baseNow, this.ctx.getSpecialAttackEnergy(),
 			this.ctx.getVarp(VARP_RAPID_HEAL), this.ctx.getVarp(VARP_RAPID_RESTORE));
 		this.boxes();
@@ -218,7 +231,7 @@ public final class RegenMeterPlugin extends Plugin {
 		int baseWas = this.base[SKILL_HITPOINTS];
 		int baseIs = baseNow[SKILL_HITPOINTS];
 		if (is != was || baseIs != baseWas) {
-			if (baseIs == baseWas && naturalHitpoints(was, is, baseWas, rapidHealOn)) {
+			if (baseIs == baseWas && naturalHitpoints(was, is, baseWas, rapidHealOn, this.regenBracelet)) {
 				this.hp.observe(now, rapidHealOn ? RAPID : NORMAL);
 			} else {
 				this.hp.noise(now);
@@ -227,13 +240,26 @@ public final class RegenMeterPlugin extends Plugin {
 		this.hp.check(now, is != baseIs);
 	}
 
+	/** {@link #naturalHitpoints(int, int, int, boolean, boolean)} without a regen bracelet. */
+	static boolean naturalHitpoints(int was, int is, int base, boolean rapidHealOn) {
+		return naturalHitpoints(was, is, base, rapidHealOn, false);
+	}
+
 	/**
 	 * Whether a change of hitpoints is one health_regen makes: up 1 below base (or 2, the cape's,
-	 * when Rapid Heal is off), or down 1 above it.
+	 * when Rapid Heal is off), or down 1 above it. A regen bracelet doubles the heal: 2, or 4 with
+	 * the cape. A heal stops at base, so a smaller step that lands exactly on base counts too.
+	 * Only on a members world does the bracelet work, but 1 is always allowed, so a free world's
+	 * beats still count.
 	 */
-	static boolean naturalHitpoints(int was, int is, int base, boolean rapidHealOn) {
+	static boolean naturalHitpoints(int was, int is, int base, boolean rapidHealOn, boolean regenBracelet) {
 		if (was < base) {
-			return is == was + 1 || is == was + 2 && !rapidHealOn && is <= base;
+			int heal = is - was;
+			if (heal < 1 || is > base) {
+				return false;
+			}
+			int most = (rapidHealOn ? 1 : 2) * (regenBracelet ? 2 : 1);
+			return heal == 1 || heal == 2 && most >= 2 || heal == most || heal < most && is == base;
 		}
 		if (was > base) {
 			return is == was - 1;
