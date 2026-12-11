@@ -781,6 +781,29 @@ final class GpuScene {
 	private final Target[] uploadedTarget = new Target[SLOTS];
 	private final int[] groundVertices = new int[SLOTS];
 	private final int[] solidVertices = new int[SLOTS];
+	/**
+	 * EACH CHUNK'S SEE-THROUGH FACES, kept on the card (DeathPlateau-Bugs#223). They used to be copied
+	 * out of every near chunk, sorted triangle by triangle and sent again every frame, though a chunk
+	 * does not change between its rebuilds: at the TzHaar city 8 to 10 million floats a frame, from the
+	 * 71 Sulphur vents' steam, and a render thread that took 64 to 98 ms against Varrock's 14. Now a
+	 * chunk's faces go up once, sorted for the camera it was drawn from, and are sorted again only when
+	 * the camera has turned or moved a long way (see alphaStale), a couple of chunks a frame.
+	 */
+	private final int[] chunkAlphaVbo = new int[SLOTS];
+	private final int[] alphaVertices = new int[SLOTS];
+	private final Target[] alphaTarget = new Target[SLOTS];
+	/** Where the chunk's see-through faces are, middle of them: x, y, z - what the chunks are ordered by. */
+	private final float[][] alphaCentre = new float[SLOTS][];
+	private final Target[] alphaTargetCentre = new Target[SLOTS];
+	/** The camera the chunk's buffer was last sorted for: x, z, yaw, pitch. */
+	private final int[] alphaSortX = new int[SLOTS];
+	private final int[] alphaSortZ = new int[SLOTS];
+	private final int[] alphaSortYaw = new int[SLOTS];
+	private final int[] alphaSortPitch = new int[SLOTS];
+	/** Where the next frame's look for stale chunks starts, so no chunk is always the one left till last. */
+	private int resortFrom;
+	/** The depths of the triangles backToFront last sorted, in the order it put them. */
+	private float[] lastSortedDepth;
 	private int program;
 	/** The HD shader (#146), 0 when it would not compile. */
 	private int hdProgram;
@@ -2545,6 +2568,8 @@ final class GpuScene {
 			// chunks' floats were let go once uploaded - so every chunk is built again.
 			Arrays.fill(this.uploadedTarget, null);
 			Arrays.fill(this.vbo, 0);
+			Arrays.fill(this.alphaTarget, null);
+			Arrays.fill(this.chunkAlphaVbo, 0);
 			this.rebuildAll = true;
 			this.hdTextures = 0;
 			this.anisotropySet = -1;
@@ -2929,31 +2954,64 @@ final class GpuScene {
 			glDrawArrays(GL_TRIANGLES, 0, m.solid.vertices());
 		}
 
-		// See-through faces last, farthest first, blended, without writing depth.
-		int alphaFloats = m.alpha.n;
-		for (int k = 0; k < f.near.length; k++) {
-			alphaFloats += f.near[k] && f.built[k] != null ? f.built[k].alpha.n : 0;
-		}
-		if (alphaFloats > 0) {
-			float[] all = this.sortScratch == null || this.sortScratch.length < alphaFloats ? new float[alphaFloats] : this.sortScratch;
-			this.sortScratch = all;
-			int at = 0;
-			for (int k = 0; k < f.near.length; k++) {
-				if (!f.near[k] || f.built[k] == null) {
-					continue;
-				}
-				System.arraycopy(f.built[k].alpha.v, 0, all, at, f.built[k].alpha.n);
-				at += f.built[k].alpha.n;
-			}
-			System.arraycopy(m.alpha.v, 0, all, at, m.alpha.n);
-			at += m.alpha.n;
+		// See-through faces last, farthest first, blended, without writing depth. The chunks' own are
+		// already on the card (a chunk at a time, nearest chunks last); only this frame's moving things
+		// are sorted and sent now, and each is drawn among the chunks by how far away it is.
+		int movingTris = 0;
+		float[] movingDepth = null;
+		if (m.alpha.n > 0) {
 			glBindBuffer(GL_ARRAY_BUFFER, this.alphaVbo);
-			glBufferData(GL_ARRAY_BUFFER, this.backToFront(f, all, at), GL_STREAM_DRAW);
-			attributes();
+			glBufferData(GL_ARRAY_BUFFER, this.backToFront(f, m.alpha.v, m.alpha.n), GL_STREAM_DRAW);
+			movingTris = m.alpha.n / (FLOATS * 3);
+			movingDepth = this.lastSortedDepth;
+		}
+		int[] chunks = new int[f.near.length];
+		int nChunks = 0;
+		float[] chunkDepth = new float[f.near.length];
+		float ps = Model.sinTable[f.pitch] / 65536f, pc = Model.cosTable[f.pitch] / 65536f;
+		float ys = Model.sinTable[f.yaw] / 65536f, yc = Model.cosTable[f.yaw] / 65536f;
+		int resorts = 0;
+		for (int i = 0; i < f.near.length; i++) {
+			int k = (this.resortFrom + i) % f.near.length;
+			if (!f.near[k] || f.built[k] == null) {
+				continue;
+			}
+			if (this.alphaTarget[k] != f.built[k]) {
+				this.uploadAlpha(k, f.built[k], f);
+			} else if (this.alphaVertices[k] > 0 && resorts < MAX_RESORTS
+				&& alphaStale(this.alphaSortX[k], this.alphaSortZ[k], this.alphaSortYaw[k], this.alphaSortPitch[k], f.camX, f.camZ, f.yaw, f.pitch)) {
+				this.uploadAlpha(k, f.built[k], f);
+				resorts++;
+			}
+			if (this.alphaVertices[k] > 0) {
+				float[] c = this.alphaCentre[k];
+				chunkDepth[k] = depth(ps, pc, ys, yc, c[0] - f.camX, c[1] - f.camY, c[2] - f.camZ);
+				chunks[nChunks++] = k;
+			}
+		}
+		this.resortFrom = (this.resortFrom + MAX_RESORTS) % f.near.length;
+		if (nChunks > 0 || movingTris > 0) {
 			glEnable(GL_BLEND);
 			glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 			glDepthMask(false);
-			glDrawArrays(GL_TRIANGLES, 0, at / FLOATS);
+			int[] order = farToNear(chunks, nChunks, chunkDepth);
+			int[] movingBefore = movingBefore(movingDepth, movingTris, order, chunkDepth);
+			int drawn = 0;
+			for (int i = 0; i <= order.length; i++) {
+				int upTo = i < order.length ? movingBefore[i] : movingTris;
+				if (upTo > drawn) {
+					glBindBuffer(GL_ARRAY_BUFFER, this.alphaVbo);
+					attributes();
+					glDrawArrays(GL_TRIANGLES, drawn * 3, (upTo - drawn) * 3);
+					drawn = upTo;
+				}
+				if (i < order.length) {
+					int k = order[i];
+					glBindBuffer(GL_ARRAY_BUFFER, this.chunkAlphaVbo[k]);
+					attributes();
+					glDrawArrays(GL_TRIANGLES, 0, this.alphaVertices[k]);
+				}
+			}
 			glDepthMask(true);
 			glDisable(GL_BLEND);
 		}
@@ -3176,6 +3234,100 @@ final class GpuScene {
 		glEnableVertexAttribArray(7);
 	}
 
+	/** The most chunks whose see-through faces are sorted again in one frame. */
+	static final int MAX_RESORTS = 2;
+	/** How far the camera may turn (of 2048 to a circle) or move (units; 128 to a tile) before a chunk's order is stale. */
+	static final int RESORT_TURN = 96;
+	static final int RESORT_MOVE = 384;
+
+	/**
+	 * WHETHER A CHUNK'S SEE-THROUGH FACES ARE OUT OF ORDER for the camera now. They were sorted for
+	 * the camera that drew the chunk first; the depth they were sorted by turns with the camera's yaw and
+	 * pitch and shifts as it moves, so a long turn or a long walk makes the order wrong. Small ones do not:
+	 * a few degrees changes which of two faces is nearer only for faces already close together.
+	 */
+	static boolean alphaStale(int sortX, int sortZ, int sortYaw, int sortPitch, int camX, int camZ, int yaw, int pitch) {
+		int dyaw = Math.abs(((yaw - sortYaw + 1024) & 2047) - 1024);
+		int dpitch = Math.abs(pitch - sortPitch);
+		return dyaw > RESORT_TURN || dpitch > RESORT_TURN || Math.abs(camX - sortX) + Math.abs(camZ - sortZ) > RESORT_MOVE;
+	}
+
+	/** How far from the camera something is along the view, as Model.method382 reads it: bigger is farther. */
+	static float depth(float ps, float pc, float ys, float yc, float dx, float dy, float dz) {
+		return ps * dy + pc * (yc * dz - ys * dx);
+	}
+
+	/** The chunks, farthest first. `chunks` holds the slots; `depth` is indexed by slot. */
+	static int[] farToNear(int[] chunks, int n, final float[] depth) {
+		Integer[] order = new Integer[n];
+		for (int i = 0; i < n; i++) {
+			order[i] = chunks[i];
+		}
+		Arrays.sort(order, new java.util.Comparator<Integer>() {
+
+			public int compare(Integer a, Integer b) {
+				return Float.compare(depth[b], depth[a]);
+			}
+		});
+		int[] out = new int[n];
+		for (int i = 0; i < n; i++) {
+			out[i] = order[i];
+		}
+		return out;
+	}
+
+	/**
+	 * WHERE THE FRAME'S OWN SEE-THROUGH TRIANGLES FALL AMONG THE CHUNKS. `movingDepth` is their depths
+	 * in the order they were sorted (farthest first); `order` the chunks farthest first. The answer, for
+	 * chunk i, is how many of the moving triangles are at least as far as that chunk and so are drawn
+	 * before it; the rest come after the last one. Never goes down.
+	 */
+	static int[] movingBefore(float[] movingDepth, int movingTris, int[] order, float[] chunkDepth) {
+		int[] out = new int[order.length];
+		int at = 0;
+		for (int i = 0; i < order.length; i++) {
+			while (at < movingTris && movingDepth[at] >= chunkDepth[order[i]]) {
+				at++;
+			}
+			out[i] = at;
+		}
+		return out;
+	}
+
+	/**
+	 * A chunk's see-through faces up to the card, sorted farthest first for this frame's camera - once when
+	 * the chunk is built, and again when alphaStale says the order has gone. The floats stay in the
+	 * Target: a sort again needs them, and they were never let go.
+	 */
+	private void uploadAlpha(int k, Target t, Frame f) {
+		this.alphaTarget[k] = t;
+		int n = t.alpha.n;
+		this.alphaVertices[k] = n / FLOATS;
+		if (n == 0) {
+			return;
+		}
+		if (this.alphaCentre[k] == null || this.alphaTargetCentre[k] != t) {
+			float sx = 0, sy = 0, sz = 0;
+			int per = FLOATS * 3, tris = n / per;
+			for (int i = 0; i < tris; i++) {
+				sx += t.alpha.v[i * per];
+				sy += t.alpha.v[i * per + 1];
+				sz += t.alpha.v[i * per + 2];
+			}
+			this.alphaCentre[k] = new float[] { sx / tris, sy / tris, sz / tris };
+			this.alphaTargetCentre[k] = t;
+		}
+		if (this.chunkAlphaVbo[k] == 0) {
+			this.chunkAlphaVbo[k] = glGenBuffers();
+		}
+		glBindBuffer(GL_ARRAY_BUFFER, this.chunkAlphaVbo[k]);
+		glBufferData(GL_ARRAY_BUFFER, this.backToFront(f, t.alpha.v, n), GL_DYNAMIC_DRAW);
+		this.alphaSortX[k] = f.camX;
+		this.alphaSortZ[k] = f.camZ;
+		this.alphaSortYaw[k] = f.yaw;
+		this.alphaSortPitch[k] = f.pitch;
+	}
+
 	/** See-through triangles, farthest first by the depth of their middle - Model.method382's order. */
 	private FloatBuffer backToFront(Frame f, float[] all, int n) {
 		final int per = FLOATS * 3;
@@ -3200,6 +3352,11 @@ final class GpuScene {
 				return Float.compare(depth[b], depth[a]);
 			}
 		});
+		float[] sorted = new float[tris];
+		for (int t = 0; t < tris; t++) {
+			sorted[t] = depth[order[t]];
+		}
+		this.lastSortedDepth = sorted;
 		FloatBuffer out = n <= (this.upload == null ? 0 : this.upload.capacity()) ? this.upload : BufferUtils.createFloatBuffer(n * 2);
 		this.upload = out;
 		out.clear();
