@@ -9,7 +9,7 @@ package jagex2.client.plugin.builtin;
  * test.
  *
  * Each npc config's hitpoints= (the .npc files under scripts), keyed by its id in pack/npc.pack.
- * 1379 npcs;
+ * 1384 npcs;
  * 10 of them have more than 255, and those are the ones the hit mask scales into a byte:
  * superior_insatiable_bloodveld (290).
  * superior_king_kurask (270).
@@ -1411,6 +1411,11 @@ final class NpcHitpoints {
 		5704, 50, // zmi_mage
 		5705, 50, // zmi_mage2
 		5706, 20, // zmi_cave_lizard
+		5802, 45, // jungle_horror
+		5803, 45, // jungle_horror_3
+		5804, 45, // jungle_horror_2
+		5805, 45, // jungle_horror_4
+		5806, 45, // jungle_horror_5
 	};
 
 	/** The most hitpoints an npc id can have, or -1 for one the content gives none. */
