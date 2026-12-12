@@ -11,7 +11,7 @@ final class AmmoItems {
 	private AmmoItems() {
 	}
 
-	/** The component the worn equipment is sent to (wornitems:worn, scripts/login_logout/scripts/login.rs2:199). */
+	/** The component the worn equipment is sent to (wornitems:worn, scripts/login_logout/scripts/login.rs2:203). */
 	static final int WORN = 1688;
 
 	/** The weapon slot, ^wearpos_rhand (scripts/player/configs/equip.constant:5). */
