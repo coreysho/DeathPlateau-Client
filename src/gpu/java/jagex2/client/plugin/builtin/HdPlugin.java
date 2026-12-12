@@ -219,7 +219,7 @@ public final class HdPlugin extends Plugin {
 			this.vanillaBanding ? 1 : 0, this.wireframe ? 1 : 0, this.dayCycle.hashCode(), this.customCycleMinutes, this.nightBrightness,
 			this.stars ? 1 : 0, this.sunAndMoon ? 1 : 0, this.normalMapping ? 1 : 0, this.npcLights ? 1 : 0, this.spellLights ? 1 : 0,
 			this.wind ? 1 : 0, this.characterDisplacement ? 1 : 0, this.seasonalTheme.hashCode(), this.groundFog ? 1 : 0,
-			season(this.seasonalTheme, java.util.Calendar.getInstance().get(java.util.Calendar.MONTH)) };
+			season(this.seasonalTheme, this.month()) };
 		if (this.applied != null && java.util.Arrays.equals(now, this.applied)) {
 			return;
 		}
@@ -256,7 +256,7 @@ public final class HdPlugin extends Plugin {
 		light.npcLights = this.npcLights;
 		light.spellLights = this.spellLights;
 		light.wind = this.wind;
-		light.season = season(this.seasonalTheme, java.util.Calendar.getInstance().get(java.util.Calendar.MONTH));
+		light.season = season(this.seasonalTheme, this.month());
 		light.groundFog = this.groundFog;
 		light.push = this.characterDisplacement;
 		GpuScene.hd = light;
@@ -270,6 +270,22 @@ public final class HdPlugin extends Plugin {
 	 * The season for the setting: 0 summer, 1 autumn, 2 winter. Automatic by the month (0 January):
 	 * September to November autumn, December to February winter, as in the north.
 	 */
+	private int month = -1;
+	private long monthRead;
+
+	/**
+	 * This month, read again once a minute: apply() runs every client tick, and a Calendar built twice
+	 * a tick to learn the month was a steady trickle of garbage for nothing.
+	 */
+	private int month() {
+		long now = System.currentTimeMillis();
+		if (this.month < 0 || now - this.monthRead > 60000L) {
+			this.month = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH);
+			this.monthRead = now;
+		}
+		return this.month;
+	}
+
 	static int season(String theme, int month) {
 		if ("Autumn".equals(theme)) {
 			return 1;

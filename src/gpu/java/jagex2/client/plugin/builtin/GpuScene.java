@@ -150,7 +150,12 @@ final class GpuScene {
 
 		static final float[] EMPTY = new float[0];
 
-		float[] v = new float[FLOATS * 3 * 64];
+		/**
+		 * Empty until the first face: every chunk slot - 698 of them with the far scene's - starts with a
+		 * Target, most never built, and three 18 KB arrays each were 38 MB made (and kept) every time the
+		 * GPU plugin started.
+		 */
+		float[] v = EMPTY;
 		int n;                                              // floats used
 
 		void reset() {
@@ -175,7 +180,7 @@ final class GpuScene {
 		void put(int[] p, float colour, float opacity, int tex, float nudge, int tileX, int tileZ, int level, int[] tp, int[] tm,
 			int[] tn, float[] normal, float unlit, float shadow) {
 			if (this.n + FLOATS > this.v.length) {
-				this.v = Arrays.copyOf(this.v, this.v.length * 2);
+				this.v = Arrays.copyOf(this.v, Math.max(FLOATS * 3 * 64, this.v.length * 2));
 			}
 			float[] a = this.v;
 			int i = this.n;
@@ -737,19 +742,50 @@ final class GpuScene {
 	 */
 	static final class TextureQueue {
 
-		private final java.util.Map<Integer, int[]> waiting = new java.util.HashMap<Integer, int[]>();
+		/** By layer, null where nothing waits. Swapped whole with the render thread's empty one. */
+		private int[][] waiting = new int[0][];
+		private boolean any;
+		/**
+		 * Arrays the render thread has sent and given back, for the next texels() to fill. The animated
+		 * textures (water, lava, the fountain) are read again every frame, and a new 64 KB array each
+		 * time was a steady stream of garbage on the game thread.
+		 */
+		private final java.util.ArrayDeque<int[]> spare = new java.util.ArrayDeque<int[]>();
 
-		synchronized void put(int layer, int[] texels) {
-			this.waiting.put(Integer.valueOf(layer), texels);
+		synchronized int[] spare() {
+			int[] a = this.spare.poll();
+			return a != null ? a : new int[128 * 128];
 		}
 
-		synchronized java.util.Map<Integer, int[]> take() {
-			if (this.waiting.isEmpty()) {
-				return java.util.Collections.emptyMap();
+		synchronized void recycle(int[] a) {
+			if (a != null && this.spare.size() < 16) {
+				this.spare.push(a);
 			}
-			java.util.Map<Integer, int[]> out = new java.util.HashMap<Integer, int[]>(this.waiting);
-			this.waiting.clear();
-			return out;
+		}
+
+		synchronized void put(int layer, int[] texels) {
+			if (layer >= this.waiting.length) {
+				this.waiting = Arrays.copyOf(this.waiting, Math.max(layer + 1, 64));
+			}
+			if (this.waiting[layer] != null) {
+				this.recycle(this.waiting[layer]);       // a newer one came before it went up
+			}
+			this.waiting[layer] = texels;
+			this.any = true;
+		}
+
+		/**
+		 * What waits, by layer, in exchange for `empty` (all null, which becomes the queue's): null when
+		 * nothing does. The caller sends the layers, nulls them and recycles the arrays.
+		 */
+		synchronized int[][] take(int[][] empty) {
+			if (!this.any) {
+				return null;
+			}
+			int[][] full = this.waiting;
+			this.waiting = empty != null && empty.length >= full.length ? empty : new int[full.length][];
+			this.any = false;
+			return full;
 		}
 	}
 
@@ -967,6 +1003,21 @@ final class GpuScene {
 		// chunks set aside as not plain.
 		Target f = out.moving;
 		f.reset();
+		cull = this.view.set(out, shadowLight(hd, out)) ? this.view : null;
+		try {
+			this.poseMoving(out, scene, far, farMargin, f);
+		} finally {
+			cull = null;
+		}
+		long t2 = System.nanoTime();
+		this.lastPrepareMs = (t2 - t0) / 1000000;
+		this.lastCheckUs = (t1 - t0) / 1000;
+		this.lastMovingUs = (t2 - t1) / 1000;
+	}
+
+	/** The frame's moving things into f, and every chunk's state into out. Game thread. */
+	private void poseMoving(Frame out, World3D scene, World3D far, int farMargin, Target f) {
+		int camX = out.camX, camZ = out.camZ;
 		int sunX = camX >> 7, sunZ = camZ >> 7, sunReach = shadowReach(out.gameReach);
 		for (int k = 0; k < this.chunks.length; k++) {
 			Chunk c = this.chunks[k];
@@ -1017,10 +1068,6 @@ final class GpuScene {
 				model(f, m.layer, m.current(), m.yaw, m.x - farMargin * 128, m.y, m.z - farMargin * 128);
 			}
 		}
-		long t2 = System.nanoTime();
-		this.lastPrepareMs = (t2 - t0) / 1000000;
-		this.lastCheckUs = (t1 - t0) / 1000;
-		this.lastMovingUs = (t2 - t1) / 1000;
 	}
 
 	/**
@@ -1140,7 +1187,10 @@ final class GpuScene {
 						}
 						for (int i = 0; i < s.field1390; i++) {
 							Sprite sp = s.field1391[i];
-							if (sp != null && !this.temporaries.contains(sp)) {
+							// A loc's typecode (type 2) is never this frame's: players, NPCs, projectiles and
+							// graphics are added with their own. Only the rest are looked up, which was most
+							// of the per-frame check in a town full of locs.
+							if (sp != null && (isLoc(sp.field88) || !this.temporaries.contains(sp))) {
 								h = h * 31 + System.identityHashCode(sp);
 								h = h * 31 + shape(sp.field80);
 							}
@@ -1150,6 +1200,15 @@ final class GpuScene {
 			}
 		}
 		return h;
+	}
+
+	/**
+	 * Whether a scene typecode is a loc's (type 2 in bits 29-30), as World3D itself tells them apart. The
+	 * frame's own sprites never are: a player's is its index << 14 (type 0), an NPC's has 0x20000000
+	 * (type 1), a projectile's or a graphic's is -1 (type 3).
+	 */
+	static boolean isLoc(int typecode) {
+		return (typecode >> 29 & 0x3) == 2;
 	}
 
 	/** One chunk's ground and plain models, into its own meshes; the rest into its moving list. */
@@ -1331,6 +1390,8 @@ final class GpuScene {
 		int sin = yaw == 0 ? 0 : Model.sinTable[yaw & 0x7FF];
 		int cos = yaw == 0 ? 65536 : Model.cosTable[yaw & 0x7FF];
 		int[][] v = vertices(model.field1195);
+		int loX = Integer.MAX_VALUE, loY = Integer.MAX_VALUE, loZ = Integer.MAX_VALUE;
+		int hiX = Integer.MIN_VALUE, hiY = Integer.MIN_VALUE, hiZ = Integer.MIN_VALUE;
 		for (int i = 0; i < model.field1195; i++) {
 			int px = model.field1196[i], pz = model.field1198[i];
 			if (yaw != 0) {
@@ -1339,9 +1400,19 @@ final class GpuScene {
 				px = turned;
 			}
 			int[] at = v[i];
-			at[0] = x + px;
-			at[1] = y + model.field1197[i];
-			at[2] = z + pz;
+			int ax = at[0] = x + px;
+			int ay = at[1] = y + model.field1197[i];
+			int az = at[2] = z + pz;
+			loX = Math.min(loX, ax);
+			hiX = Math.max(hiX, ax);
+			loY = Math.min(loY, ay);
+			hiY = Math.max(hiY, ay);
+			loZ = Math.min(loZ, az);
+			hiZ = Math.max(hiZ, az);
+		}
+		View view = cull;
+		if (view != null && !view.sees(loX, hiX, loY, hiY, loZ, hiZ)) {
+			return;                                         // nowhere on the screen, nor its shadow
 		}
 		normals(model, v);
 		int[] unlitColours = model.faceColourUnlit;
@@ -1368,8 +1439,13 @@ final class GpuScene {
 			Mesh to = opacity < 1f ? t.alpha : t.solid;
 			int type = info & 3;
 			int[] a = v[model.field1200[f]], b = v[model.field1201[f]], c = v[model.field1202[f]];
-			int[] bend = plant ? new int[] { Math.max(0, -model.field1197[model.field1200[f]]), Math.max(0, -model.field1197[model.field1201[f]]),
-				Math.max(0, -model.field1197[model.field1202[f]]) } : null;
+			int[] bend = null;
+			if (plant) {
+				bend = BEND;                                // Target.tri copies it out: one array does
+				bend[0] = Math.max(0, -model.field1197[model.field1200[f]]);
+				bend[1] = Math.max(0, -model.field1197[model.field1201[f]]);
+				bend[2] = Math.max(0, -model.field1197[model.field1202[f]]);
+			}
 			if (type == 0) {
 				t.tri(to, a, b, c, model.field1203[f], model.field1204[f], model.field1205[f], opacity, -1, bend, ZERO3, ZERO3);
 			} else if (type == 1) {
@@ -1387,6 +1463,112 @@ final class GpuScene {
 		t.nudge = 0f;
 		t.plain();
 	}
+
+	/** A plant face's three corner heights, for Target.tri to copy. Game thread only. */
+	private static final int[] BEND = new int[3];
+
+	/**
+	 * The view the frame's moving things are posed for, or null to pose everything (a chunk's build).
+	 * Set by prepare() around its posing, game thread only.
+	 */
+	static View cull;
+
+	/**
+	 * ONLY WHAT CAN BE SEEN IS POSED (the moving things: players, NPCs, projectiles, animated locs). They
+	 * are built again every frame, and the whole draw distance's worth was: in a busy town three or four
+	 * milliseconds of every game frame, three quarters of it on things behind or beside the camera. A
+	 * model is now posed when its box, round the placed vertices, touches the viewport (with a margin) -
+	 * the test Model.method381 makes in software, against the GPU's own projection. With the sun's
+	 * shadows on, the box is stretched down the light to the ground first, so a model off the screen
+	 * still casts its shadow onto it; with the light too low for that to be short, nothing is culled.
+	 */
+	static final class View {
+
+		/** Pixels round the viewport a model may reach and still be posed. */
+		static final float MARGIN = 64f;
+		/** How far below its own base the ground under a model's shadow may lie, in scene units. */
+		static final float SHADOW_DROP = 256f;
+
+		float camX, camY, camZ, ps, pc, ys, yc, zoom;
+		float right, left, bottom, top;
+		float lenR, lenL, lenB, lenT;
+		/** The way a shadow runs per unit it falls (x, y = 1, z), when shadows are cast; shadow false for none. */
+		boolean shadow;
+		float shadowX, shadowZ, shadowLen;
+
+		/** false when the view cannot cull at all: the sun so low that every shadow is long. */
+		boolean set(Frame f, float[] lightDir) {
+			this.camX = f.camX;
+			this.camY = f.camY;
+			this.camZ = f.camZ;
+			this.ps = Model.sinTable[f.pitch] / 65536f;
+			this.pc = Model.cosTable[f.pitch] / 65536f;
+			this.ys = Model.sinTable[f.yaw] / 65536f;
+			this.yc = Model.cosTable[f.yaw] / 65536f;
+			this.zoom = Math.max(1, f.zoom);
+			this.right = f.vpW - f.centreX + MARGIN;
+			this.left = f.centreX + MARGIN;
+			this.bottom = f.vpH - f.centreY + MARGIN;
+			this.top = f.centreY + MARGIN;
+			this.lenR = (float) Math.sqrt(this.zoom * this.zoom + this.right * this.right);
+			this.lenL = (float) Math.sqrt(this.zoom * this.zoom + this.left * this.left);
+			this.lenB = (float) Math.sqrt(this.zoom * this.zoom + this.bottom * this.bottom);
+			this.lenT = (float) Math.sqrt(this.zoom * this.zoom + this.top * this.top);
+			this.shadow = lightDir != null;
+			if (lightDir != null) {
+				// The light points up at the sun (y down, so its y is below 0); a shadow runs the other
+				// way, down to the ground: per unit it falls, -dir / -dir.y across.
+				float up = -lightDir[1];
+				if (up < 0.15f) {
+					return false;
+				}
+				this.shadowX = -lightDir[0] / up;
+				this.shadowZ = -lightDir[2] / up;
+				this.shadowLen = (float) Math.sqrt(this.shadowX * this.shadowX + 1f + this.shadowZ * this.shadowZ);
+			}
+			return true;
+		}
+
+		/** Whether a box (placed scene units) - and its shadow, when there are shadows - reaches the viewport. */
+		boolean sees(int loX, int hiX, int loY, int hiY, int loZ, int hiZ) {
+			float cx = (loX + hiX) * 0.5f, cy = (loY + hiY) * 0.5f, cz = (loZ + hiZ) * 0.5f;
+			float hx = (hiX - loX) * 0.5f, hy = (hiY - loY) * 0.5f, hz = (hiZ - loZ) * 0.5f;
+			float r = (float) Math.sqrt(hx * hx + hy * hy + hz * hz);
+			if (this.shadow) {
+				// the box and its shadow, which falls from the top (loY) down past the base to the ground
+				float fall = (hiY - loY) + SHADOW_DROP;
+				cx += this.shadowX * fall * 0.5f;
+				cy += fall * 0.5f;
+				cz += this.shadowZ * fall * 0.5f;
+				r += this.shadowLen * fall * 0.5f;
+			}
+			float dx = cx - this.camX, dy = cy - this.camY, dz = cz - this.camZ;
+			float z1 = this.yc * dz - this.ys * dx;
+			float x = this.ys * dz + this.yc * dx;
+			float depth = this.ps * dy + this.pc * z1;
+			float y = this.pc * dy - this.ps * z1;
+			if (depth + r <= 0f) {
+				// wholly behind the camera. Not World3D's near plane of 50: the shader pushes a far
+				// tile's vertex back (nudge), and one a little nearer than 50 can still be drawn.
+				return false;
+			}
+			return x * this.zoom - depth * this.right <= r * this.lenR && -x * this.zoom - depth * this.left <= r * this.lenL
+				&& y * this.zoom - depth * this.bottom <= r * this.lenB && -y * this.zoom - depth * this.top <= r * this.lenT;
+		}
+	}
+
+	/** The light the sun's shadow pass will use this frame, as draw() works it out, or null for no shadow pass. */
+	static float[] shadowLight(HdLight light, Frame f) {
+		if (light == null || light.shadowSize <= 0 || f.underground) {
+			return null;
+		}
+		float[] where = light.overrideSky ? null : area(f.worldX, f.worldZ);
+		float[] colour = where != null ? new float[] { where[4], where[5], where[6] } : light.sky;
+		DaySky day = daySky(light, timeOfDay(light, System.currentTimeMillis(), ZONE), colour);
+		return day != null ? day.light : light.sunDir;
+	}
+
+	private final View view = new View();
 
 	/**
 	 * NORMALS, as Model.calculateNormals makes them - (b - a) x (c - a), out of the face - but from the
@@ -2625,16 +2807,70 @@ final class GpuScene {
 	}
 
 	/**
-	 * The HD textures into one array, with mipmaps, repeated both ways (see the wrap below). A file missing or unreadable leaves the setting doing nothing (-1),
-	 * with a line in the log, rather than stopping the scene.
+	 * THE HD TEXTURES, READ OFF THE RENDER THREAD. Reading the 33 pictures took half a second to three
+	 * seconds, and it was done on the render thread in the middle of a frame: switching HD on, or the
+	 * GPU plugin starting again with it on (a new anti-aliasing setting), froze the picture that long.
+	 * Now the first frame that wants them starts the reading on a thread of its own and draws without
+	 * them; the frame after it finishes sends them to the card, which is all the render thread does.
 	 */
-	static int[] loadHdTextures() {
+	private void takeHdTextures() {
+		java.util.concurrent.FutureTask<java.nio.ByteBuffer[]> load = this.hdLoad;
+		if (load == null) {
+			load = new java.util.concurrent.FutureTask<java.nio.ByteBuffer[]>(new java.util.concurrent.Callable<java.nio.ByteBuffer[]>() {
+
+				public java.nio.ByteBuffer[] call() {
+					return decodeHdTextures();
+				}
+			});
+			this.hdLoad = load;
+			this.hdLoadStarted = System.nanoTime();
+			Thread t = new Thread(load, "HD textures");
+			t.setDaemon(true);
+			t.setPriority(Thread.MIN_PRIORITY);
+			t.start();
+			return;
+		}
+		if (!load.isDone()) {
+			return;
+		}
+		this.hdLoad = null;
+		java.nio.ByteBuffer[] decoded;
+		try {
+			decoded = load.get();
+		} catch (Exception e) {
+			decoded = null;
+		}
+		if (decoded == null) {
+			this.hdTextures = -1;
+			this.hdNormals = -1;
+			return;
+		}
+		long sent = System.nanoTime();
+		int n = HD_TEXTURE_FILES.length + HD_GROUND_FILES.length;
+		this.hdTextures = array(decoded[0], n);
+		this.hdNormals = array(decoded[1], n);
+		this.anisotropySet = -1;
+		jagex2.client.DevLog.log("GPU", "HD textures read in " + (sent - this.hdLoadStarted) / 1000000 + " ms on their own thread, sent in "
+			+ (System.nanoTime() - sent) / 1000000 + " ms");
+	}
+
+	/** The HD textures being read, or null. Render thread. */
+	private java.util.concurrent.FutureTask<java.nio.ByteBuffer[]> hdLoad;
+	private long hdLoadStarted;
+
+	/**
+	 * The HD textures and their normal maps, as two buffers of RGBA layers, for array() to put into one
+	 * array each, with mipmaps, repeated both ways. A file missing or unreadable gives null - the setting
+	 * then does nothing (-1), with a line in the log, rather than stopping the scene. Any thread.
+	 */
+	static java.nio.ByteBuffer[] decodeHdTextures() {
 		String[] files = new String[HD_TEXTURE_FILES.length + HD_GROUND_FILES.length];
 		System.arraycopy(HD_TEXTURE_FILES, 0, files, 0, HD_TEXTURE_FILES.length);
 		System.arraycopy(HD_GROUND_FILES, 0, files, HD_TEXTURE_FILES.length, HD_GROUND_FILES.length);
 		int n = files.length, size = HD_TEXTURE_SIZE;
 		java.nio.ByteBuffer pixels = BufferUtils.createByteBuffer(size * size * 4 * n);
 		java.nio.ByteBuffer normals = BufferUtils.createByteBuffer(size * size * 4 * n);
+		int[] row = new int[size * size];
 		try {
 			for (String name : files) {
 				// its normal map, or flat (straight out of the face) for a texture with none
@@ -2647,11 +2883,14 @@ final class GpuScene {
 						nin.close();
 					}
 				}
-				for (int y = 0; y < size; y++) {
-					for (int x = 0; x < size; x++) {
-						int rgb = bumps != null && bumps.getWidth() == size && bumps.getHeight() == size ? bumps.getRGB(x, y) : 0x8080FF;
-						normals.put((byte) (rgb >> 16)).put((byte) (rgb >> 8)).put((byte) rgb).put((byte) 255);
-					}
+				// one getRGB for the whole picture: a call per pixel was most of the time this took
+				boolean bumpsFit = bumps != null && bumps.getWidth() == size && bumps.getHeight() == size;
+				if (bumpsFit) {
+					bumps.getRGB(0, 0, size, size, row, 0, size);
+				}
+				for (int i = 0; i < size * size; i++) {
+					int rgb = bumpsFit ? row[i] : 0x8080FF;
+					normals.put((byte) (rgb >> 16)).put((byte) (rgb >> 8)).put((byte) rgb).put((byte) 255);
 				}
 				java.io.InputStream in = GpuScene.class.getResourceAsStream("/deathplateau/hd/textures/" + name + ".jpg");
 				if (in == null) {
@@ -2666,20 +2905,19 @@ final class GpuScene {
 				if (im == null || im.getWidth() != size || im.getHeight() != size) {
 					throw new java.io.IOException(name + ".jpg is not a " + size + " x " + size + " picture");
 				}
-				for (int y = 0; y < size; y++) {
-					for (int x = 0; x < size; x++) {
-						int rgb = im.getRGB(x, y);
-						pixels.put((byte) (rgb >> 16)).put((byte) (rgb >> 8)).put((byte) rgb).put((byte) 255);
-					}
+				im.getRGB(0, 0, size, size, row, 0, size);
+				for (int i = 0; i < size * size; i++) {
+					int rgb = row[i];
+					pixels.put((byte) (rgb >> 16)).put((byte) (rgb >> 8)).put((byte) rgb).put((byte) 255);
 				}
 			}
 		} catch (java.io.IOException e) {
 			jagex2.client.DevLog.log("GPU", "the HD textures would not load, so the game's own are drawn: " + e.getMessage());
-			return new int[] { -1, -1 };
+			return null;
 		}
 		pixels.flip();
 		normals.flip();
-		return new int[] { array(pixels, n), array(normals, n) };
+		return new java.nio.ByteBuffer[] { pixels, normals };
 	}
 
 	/** n layers of HD_TEXTURE_SIZE squared RGBA into a texture array, mipmapped, repeated both ways. */
@@ -2720,10 +2958,38 @@ final class GpuScene {
 		}
 	}
 
-	/** One texture's 128 x 128 texels, from Pix3D.getTexels. Game thread. */
-	private static int[] texels(int t) {
+	/**
+	 * One texture's 128 x 128 texels, Pix3D.getTexels' first brightness step. Game thread.
+	 *
+	 * Read straight from the texture's palette, as getTexels reads it, and not through getTexels: an
+	 * animated texture's pixels are new every frame (Client.updateTextures pushes its texels back to
+	 * the pool), so getTexels built all four brightness steps - 65536 ints - again each frame for the
+	 * one step used here. The texture is still marked as drawn this frame, as getTexels marks it, so
+	 * it goes on animating while the GPU draws the scene (the software pass only picks, and reads no
+	 * texels).
+	 */
+	private int[] texels(int t) {
+		jagex2.graphics.Pix8 tex = Pix3D.textures[t];
+		int[] out = this.textureQueue.spare();
+		if (!Pix3D.lowMem && tex != null && Pix3D.texturePalette != null && Pix3D.texturePalette[t] != null && tex.pixels != null
+			&& (tex.wi == 64 && tex.pixels.length >= 4096 || tex.wi == 128 && tex.pixels.length >= 16384)) {
+			Pix3D.textureCycle[t] = Pix3D.cycle++;
+			int[] palette = Pix3D.texturePalette[t];
+			byte[] px = tex.pixels;
+			if (tex.wi == 64) {
+				for (int y = 0; y < 128; y++) {
+					for (int x = 0; x < 128; x++) {
+						out[y * 128 + x] = palette[px[(y >> 1 << 6) + (x >> 1)] & 0xFF] & 0xF8F8FF;
+					}
+				}
+			} else {
+				for (int i = 0; i < 16384; i++) {
+					out[i] = palette[px[i] & 0xFF] & 0xF8F8FF;
+				}
+			}
+			return out;
+		}
 		int[] from = Pix3D.getTexels(t);
-		int[] out = new int[128 * 128];
 		boolean small = from.length < 65536;
 		for (int y = 0; y < 128; y++) {
 			for (int x = 0; x < 128; x++) {
@@ -2735,20 +3001,30 @@ final class GpuScene {
 
 	/** The layers the game thread has queued, onto the GPU. Render thread. */
 	private void uploadTextures() {
-		java.util.Map<Integer, int[]> layers = this.textureQueue.take();
-		if (layers.isEmpty()) {
+		int[][] layers = this.textureQueue.take(this.drainedLayers);
+		if (layers == null) {
 			return;
 		}
 		if (this.layer == null) {
 			this.layer = BufferUtils.createIntBuffer(128 * 128);
 		}
 		glBindTexture(GL_TEXTURE_2D_ARRAY, this.texels);
-		for (java.util.Map.Entry<Integer, int[]> e : layers.entrySet()) {
+		for (int l = 0; l < layers.length; l++) {
+			int[] texels = layers[l];
+			if (texels == null) {
+				continue;
+			}
+			layers[l] = null;
 			this.layer.clear();
-			this.layer.put(e.getValue()).flip();
-			glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, e.getKey().intValue(), 128, 128, 1, GL_RED_INTEGER, GL_UNSIGNED_INT, this.layer);
+			this.layer.put(texels).flip();
+			glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, l, 128, 128, 1, GL_RED_INTEGER, GL_UNSIGNED_INT, this.layer);
+			this.textureQueue.recycle(texels);
 		}
+		this.drainedLayers = layers;                       // all null again: the queue's next
 	}
+
+	/** The queue's last batch, emptied, to hand back at the next take. Render thread. */
+	private int[][] drainedLayers;
 
 	/**
 	 * Draws the prepared scene into the window rectangle (x, y, w, h) - framebuffer pixels, y from
@@ -2759,6 +3035,7 @@ final class GpuScene {
 			return;
 		}
 		long t0 = System.nanoTime();
+		this.movingSent = null;
 		this.uploadTextures();
 		HdLight sunLight = hd;
 		// DAY AND NIGHT: this frame's sun or moon and sky (none underground, where there is no day)
@@ -2839,10 +3116,7 @@ final class GpuScene {
 			glUniform1f(glGetUniformLocation(prog, "gameShading"), light.gameShading);
 			glUniform1i(glGetUniformLocation(prog, "smoothTextures"), light.smoothTextures ? 1 : 0);
 			if ((light.hdTextures || light.groundTextures) && this.hdTextures == 0) {
-				int[] arrays = loadHdTextures();
-				this.hdTextures = arrays[0];
-				this.hdNormals = arrays[1];
-				this.anisotropySet = -1;
+				this.takeHdTextures();
 			}
 			boolean hdTex = (light.hdTextures || light.groundTextures) && this.hdTextures > 0;
 			if (hdTex && this.anisotropySet != light.anisotropy) {
@@ -2945,11 +3219,13 @@ final class GpuScene {
 			glDrawArrays(GL_TRIANGLES, this.groundVertices[k], this.solidVertices[k]);
 		}
 
-		// This frame's moving things.
+		// This frame's moving things: already on the card when the shadow pass sent them this frame.
 		Target m = f.moving;
 		if (m.solid.n > 0) {
 			glBindBuffer(GL_ARRAY_BUFFER, this.frameVbo);
-			glBufferData(GL_ARRAY_BUFFER, this.buffer(m.solid.v, m.solid.n), GL_STREAM_DRAW);
+			if (this.movingSent != f) {
+				glBufferData(GL_ARRAY_BUFFER, this.buffer(m.solid.v, m.solid.n), GL_STREAM_DRAW);
+			}
 			attributes();
 			glDrawArrays(GL_TRIANGLES, 0, m.solid.vertices());
 		}
@@ -2961,13 +3237,17 @@ final class GpuScene {
 		float[] movingDepth = null;
 		if (m.alpha.n > 0) {
 			glBindBuffer(GL_ARRAY_BUFFER, this.alphaVbo);
-			glBufferData(GL_ARRAY_BUFFER, this.backToFront(f, m.alpha.v, m.alpha.n), GL_STREAM_DRAW);
+			glBufferData(GL_ARRAY_BUFFER, this.backToFront(f, m.alpha.v, m.alpha.n, this.movingSortedDepth), GL_STREAM_DRAW);
 			movingTris = m.alpha.n / (FLOATS * 3);
-			movingDepth = this.lastSortedDepth;
+			movingDepth = this.movingSortedDepth = this.lastSortedDepth;
 		}
-		int[] chunks = new int[f.near.length];
+		if (this.alphaChunks.length < f.near.length) {
+			this.alphaChunks = new int[f.near.length];
+			this.alphaChunkDepth = new float[f.near.length];
+		}
+		int[] chunks = this.alphaChunks;
 		int nChunks = 0;
-		float[] chunkDepth = new float[f.near.length];
+		float[] chunkDepth = this.alphaChunkDepth;
 		float ps = Model.sinTable[f.pitch] / 65536f, pc = Model.cosTable[f.pitch] / 65536f;
 		float ys = Model.sinTable[f.yaw] / 65536f, yc = Model.cosTable[f.yaw] / 65536f;
 		int resorts = 0;
@@ -3121,6 +3401,7 @@ final class GpuScene {
 		if (m.solid.n > 0) {
 			glBindBuffer(GL_ARRAY_BUFFER, this.frameVbo);
 			glBufferData(GL_ARRAY_BUFFER, this.buffer(m.solid.v, m.solid.n), GL_STREAM_DRAW);
+			this.movingSent = f;                            // the scene pass draws from it as it is
 			attributes();
 			glDrawArrays(GL_TRIANGLES, 0, m.solid.vertices());
 		}
@@ -3259,21 +3540,27 @@ final class GpuScene {
 
 	/** The chunks, farthest first. `chunks` holds the slots; `depth` is indexed by slot. */
 	static int[] farToNear(int[] chunks, int n, final float[] depth) {
-		Integer[] order = new Integer[n];
+		long[] keys = new long[n];
 		for (int i = 0; i < n; i++) {
-			order[i] = chunks[i];
+			keys[i] = farFirst(depth[chunks[i]], i);
 		}
-		Arrays.sort(order, new java.util.Comparator<Integer>() {
-
-			public int compare(Integer a, Integer b) {
-				return Float.compare(depth[b], depth[a]);
-			}
-		});
+		Arrays.sort(keys);
 		int[] out = new int[n];
 		for (int i = 0; i < n; i++) {
-			out[i] = order[i];
+			out[i] = chunks[(int) keys[i]];
 		}
 		return out;
+	}
+
+	/**
+	 * A sort key that puts the larger depth first and, between equal depths, the lower index first:
+	 * what a stable sort by Float.compare(depth[b], depth[a]) gives, NaN and -0.0 included, as one long
+	 * that Arrays.sort(long[]) orders with no boxing and no comparator. The index is the low 32 bits.
+	 */
+	static long farFirst(float depth, int index) {
+		int bits = Float.floatToIntBits(depth);
+		int ascending = bits ^ (bits >> 31 & 0x7FFFFFFF);  // signed-int order is Float.compare's
+		return (long) ~ascending << 32 | index & 0xFFFFFFFFL;
 	}
 
 	/**
@@ -3321,49 +3608,72 @@ final class GpuScene {
 			this.chunkAlphaVbo[k] = glGenBuffers();
 		}
 		glBindBuffer(GL_ARRAY_BUFFER, this.chunkAlphaVbo[k]);
-		glBufferData(GL_ARRAY_BUFFER, this.backToFront(f, t.alpha.v, n), GL_DYNAMIC_DRAW);
+		glBufferData(GL_ARRAY_BUFFER, this.backToFront(f, t.alpha.v, n, null), GL_DYNAMIC_DRAW);
 		this.alphaSortX[k] = f.camX;
 		this.alphaSortZ[k] = f.camZ;
 		this.alphaSortYaw[k] = f.yaw;
 		this.alphaSortPitch[k] = f.pitch;
 	}
 
-	/** See-through triangles, farthest first by the depth of their middle - Model.method382's order. */
-	private FloatBuffer backToFront(Frame f, float[] all, int n) {
+	/**
+	 * See-through triangles, farthest first by the depth of their middle - Model.method382's order. When
+	 * `sortedDepth` is given, their depths in that order go into it (grown as needed) and it is returned
+	 * in lastSortedDepth.
+	 *
+	 * NO BOXING. This sorted an Integer per triangle with a comparator: at the TzHaar city, turning the
+	 * camera re-sorts two chunks of the vents' steam a frame, and that sort was nearly half the render
+	 * thread's time and most of the half a megabyte it threw away each frame. A long per triangle -
+	 * depth and index in one (farFirst) - sorts in the same order with Arrays.sort(long[]), into
+	 * arrays kept from frame to frame.
+	 */
+	private FloatBuffer backToFront(Frame f, float[] all, int n, float[] sortedDepth) {
 		final int per = FLOATS * 3;
 		int tris = n / per;
-		Integer[] order = new Integer[tris];
-		final float[] depth = new float[tris];
+		if (this.sortKeys.length < tris) {
+			this.sortKeys = new long[Math.max(tris, this.sortKeys.length * 2)];
+		}
+		long[] keys = this.sortKeys;
 		float ps = Model.sinTable[f.pitch] / 65536f, pc = Model.cosTable[f.pitch] / 65536f;
 		float ys = Model.sinTable[f.yaw] / 65536f, yc = Model.cosTable[f.yaw] / 65536f;
 		for (int t = 0; t < tris; t++) {
-			order[t] = t;
 			float dx = 0, dy = 0, dz = 0;
 			for (int v = 0; v < 3; v++) {
 				dx += all[t * per + v * FLOATS] - f.camX;
 				dy += all[t * per + v * FLOATS + 1] - f.camY;
 				dz += all[t * per + v * FLOATS + 2] - f.camZ;
 			}
-			depth[t] = ps * dy + pc * (yc * dz - ys * dx);
+			keys[t] = farFirst(ps * dy + pc * (yc * dz - ys * dx), t);
 		}
-		Arrays.sort(order, new java.util.Comparator<Integer>() {
-
-			public int compare(Integer a, Integer b) {
-				return Float.compare(depth[b], depth[a]);
+		Arrays.sort(keys, 0, tris);
+		if (sortedDepth != null) {
+			if (sortedDepth.length < tris) {
+				sortedDepth = new float[Math.max(tris, sortedDepth.length * 2)];
 			}
-		});
-		float[] sorted = new float[tris];
-		for (int t = 0; t < tris; t++) {
-			sorted[t] = depth[order[t]];
+			for (int t = 0; t < tris; t++) {
+				int ascending = ~(int) (keys[t] >> 32);
+				sortedDepth[t] = Float.intBitsToFloat(ascending ^ (ascending >> 31 & 0x7FFFFFFF));
+			}
+			this.lastSortedDepth = sortedDepth;
 		}
-		this.lastSortedDepth = sorted;
 		FloatBuffer out = n <= (this.upload == null ? 0 : this.upload.capacity()) ? this.upload : BufferUtils.createFloatBuffer(n * 2);
 		this.upload = out;
 		out.clear();
 		for (int t = 0; t < tris; t++) {
-			out.put(all, order[t] * per, per);
+			out.put(all, (int) keys[t] * per, per);
 		}
 		out.flip();
 		return out;
 	}
+
+	/** The frame whose moving solids frameVbo holds, sent by this draw's shadow pass; null when none. Render thread. */
+	private Frame movingSent;
+
+	/** draw()'s chunks with see-through faces, and their depths: kept between frames. Render thread. */
+	private int[] alphaChunks = new int[0];
+	private float[] alphaChunkDepth = new float[0];
+
+	/** backToFront's keys, kept between frames. Render thread. */
+	private long[] sortKeys = new long[0];
+	/** The frame's moving see-through triangles' depths, farthest first. Render thread. */
+	private float[] movingSortedDepth = new float[0];
 }
