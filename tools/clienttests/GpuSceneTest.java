@@ -171,6 +171,8 @@ public class GpuSceneTest {
 		locAnim();
 		nearlyOpaque();
 		chunkAlpha();
+		sortKeys();
+		viewCull();
 
 		System.out.println(ok + " ok, " + bad + " FAIL");
 		System.exit(bad == 0 ? 0 : 1);
@@ -572,6 +574,88 @@ public class GpuSceneTest {
 		check("two more are farther than the next, one more than the nearest, and the last is nearer than every chunk and comes after them", at[1] == 4 && at[2] == 5, "");
 		int[] none = (int[]) before.invoke(null, new float[0], 0, order, depth);
 		check("with no moving triangles nothing goes before any chunk", none[0] == 0 && none[1] == 0 && none[2] == 0, "");
+	}
+
+	/**
+	 * THE SEE-THROUGH SORT WITHOUT BOXING (the GPU plugin lag pass). backToFront and farToNear sort a
+	 * long per triangle - farFirst(depth, index) - instead of an Integer with a comparator, and must put
+	 * them in exactly the order the comparator did: depth largest first, equal depths in the order they
+	 * came, NaN, infinities and the two zeros where Float.compare puts them.
+	 */
+	static void sortKeys() throws Exception {
+		Class<?> gs = Class.forName("jagex2.client.plugin.builtin.GpuScene");
+		Method key = gs.getDeclaredMethod("farFirst", float.class, int.class);
+		key.setAccessible(true);
+		java.util.Random r = new java.util.Random(223);
+		float[] special = { Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY, 0f, -0f, Float.MIN_VALUE, -Float.MIN_VALUE,
+			Float.MAX_VALUE, -Float.MAX_VALUE, 1f, -1f };
+		int n = 5000;
+		final float[] depth = new float[n];
+		for (int i = 0; i < n; i++) {
+			int pick = r.nextInt(10);
+			depth[i] = pick == 0 ? special[r.nextInt(special.length)] : pick < 4 ? (float) r.nextInt(20) - 10f : (float) r.nextGaussian() * 5000f;
+		}
+		Integer[] boxed = new Integer[n];
+		long[] keys = new long[n];
+		for (int i = 0; i < n; i++) {
+			boxed[i] = i;
+			keys[i] = (Long) key.invoke(null, depth[i], i);
+		}
+		java.util.Arrays.sort(boxed, new java.util.Comparator<Integer>() {
+
+			public int compare(Integer a, Integer b) {
+				return Float.compare(depth[b], depth[a]);
+			}
+		});
+		java.util.Arrays.sort(keys);
+		int same = 0;
+		for (int i = 0; i < n; i++) {
+			same += boxed[i].intValue() == (int) keys[i] ? 1 : 0;
+		}
+		check("the long keys sort " + n + " depths - ties, NaN, infinities, both zeros - exactly as the comparator did (" + same + " of " + n
+			+ " in the same place)", same == n, "");
+	}
+
+	/**
+	 * ONLY WHAT CAN BE SEEN IS POSED (the GPU plugin lag pass). The frame's moving things are posed only
+	 * when their box reaches the viewport - and with the sun's shadows on, when their shadow does.
+	 * Camera at the origin, 1000 up, tilted 45 degrees down and facing +z, a 765 x 503 viewport.
+	 */
+	static void viewCull() throws Exception {
+		Class<?> gs = Class.forName("jagex2.client.plugin.builtin.GpuScene");
+		Class<?> frameClass = Class.forName("jagex2.client.plugin.builtin.GpuScene$Frame");
+		Class<?> viewClass = Class.forName("jagex2.client.plugin.builtin.GpuScene$View");
+		java.lang.reflect.Constructor<?> fc = frameClass.getDeclaredConstructor();
+		fc.setAccessible(true);
+		Object f = fc.newInstance();
+		String[] names = { "camX", "camY", "camZ", "yaw", "pitch", "zoom", "vpW", "vpH", "centreX", "centreY" };
+		int[] values = { 0, -1000, 0, 0, 256, 512, 765, 503, 382, 251 };
+		for (int i = 0; i < names.length; i++) {
+			Field fl = frameClass.getDeclaredField(names[i]);
+			fl.setAccessible(true);
+			fl.setInt(f, values[i]);
+		}
+		java.lang.reflect.Constructor<?> vc = viewClass.getDeclaredConstructor();
+		vc.setAccessible(true);
+		Object view = vc.newInstance();
+		Method set = viewClass.getDeclaredMethod("set", frameClass, float[].class);
+		Method sees = viewClass.getDeclaredMethod("sees", int.class, int.class, int.class, int.class, int.class, int.class);
+		set.setAccessible(true);
+		sees.setAccessible(true);
+		check("with no shadows the view can cull", (Boolean) set.invoke(view, f, null), "");
+		check("an NPC in front of the camera is posed", (Boolean) sees.invoke(view, -60, 60, -200, 0, 940, 1060), "");
+		check("one just past the right edge, but reaching into it, is posed", (Boolean) sees.invoke(view, 560, 900, -200, 0, 900, 1100), "");
+		check("one far off to the side is not", !(Boolean) sees.invoke(view, 4000, 4120, -200, 0, 940, 1060), "");
+		check("nor one behind the camera", !(Boolean) sees.invoke(view, -60, 60, -200, 0, -2560, -2440), "");
+		// a tall thing behind the camera, with the sun low behind it too: its shadow falls forward into view
+		int[] tall = { -50, 50, -1500, 0, -2600, -2500 };
+		check("a tall thing behind the camera is not posed without shadows", !(Boolean) sees.invoke(view, tall[0], tall[1], tall[2], tall[3],
+			tall[4], tall[5]), "");
+		check("with the sun's shadows on the view can still cull", (Boolean) set.invoke(view, f, new float[] { 0f, -0.6f, -0.8f }), "");
+		check("and the same thing is posed, its shadow falling into view", (Boolean) sees.invoke(view, tall[0], tall[1], tall[2], tall[3],
+			tall[4], tall[5]), "");
+		check("one far off to the side still is not", !(Boolean) sees.invoke(view, 9000, 9120, -200, 0, 940, 1060), "");
+		check("with the sun nearly on the horizon nothing is culled", !(Boolean) set.invoke(view, f, new float[] { 0.99f, -0.1f, 0f }), "");
 	}
 
 	/** How many pixels of Pix3D's flat span at this alpha change with what was behind them. */
