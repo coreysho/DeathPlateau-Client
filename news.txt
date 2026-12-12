@@ -1,27 +1,88 @@
 # Death Plateau patch notes, shown in the launcher. Newest first.
 # Each entry: a line "YYYY-MM-DD | Title", then its text on the lines below, then a blank line.
 # Lines starting with # are comments and are not shown.
+# The titles and text are the website posts' titles and summaries.
 
-2026-12-11 | Death Plateau on Android
-The game now has an Android app (Android 8.0 or newer). Tap "Download the Android app" on the website, open the file when it finishes, allow installs from your browser when your phone asks, then tap Install. If Play Protect warns about an unknown developer, choose More details, then Install anyway. The app does not update itself: when a new version is out, download it the same way and install over the old one. Your settings are kept.
+2026-12-11 | Play on your phone
+Death Plateau now has an Android app, and the browser version works on an iPhone. The Android download is on the site next to the launcher, with the install steps on the start page.
 
-2026-12-11 | Playing on iPhone
-There is no iPhone app, but you can play on the website in Safari. Turn your phone sideways so the game fills the screen. Tap to walk and click, press and hold for the right-click menu, and use the Keyboard button under the game to type. To open it like an app, tap Share, then Add to Home Screen.
+2026-12-11 | Zogre Flesh Eaters unsticks, the star sites, the vote shop log and a lone witch
+Zogre Flesh Eaters moves on for a player already holding the tomb evidence, shooting star announcements name the star's size and two sites by where they really are, vote shop items are logged at login, and Draynor Manor has one witch.
+
+2026-12-11 | The Shooting Stars plugin
+A new Shooting Stars plugin shows where the star is, its size, how far through its layer it is, and the quickest ways to get there.
+
+2026-12-11 | The launcher shows the patch notes
+The launcher shows the newest patch note under the Play button, and opens the notes you have not seen once, the first time you start it after an update.
+
+2026-12-11 | The Android app gets the world map and plugins
+On the phone, the world map opens from the minimap's orb, the plugin sidebar is a panel in the app, and plugins can be installed from the plugin hub.
+
+2026-12-11 | Iban's temple, limestone, superior monsters and the TzHaar city
+A player who has started Regicide can enter Iban's temple, the limestone rocks at both quarries can be mined, superior Slayer monsters stay through a fight, and the TzHaar city lags less with the GPU plugin.
+
+2026-12-11 | Enchanted jewellery
+The enchant spells now work on opal, jade and topaz jewellery and every gold bracelet. Ten new pieces of jewellery, from the dodgy necklace and the bracelet of clay to the combat and regen bracelets.
+
+2026-12-10 | Trees on a timer
+Oaks, willows, teaks, maples, mahogany, yews, magic trees and hollow trees no longer fall at random. Each one lasts a set time of chopping, so you can settle in at a tree and know how long it will last.
+
+2026-12-10 | The Slayer ring's value
+The Slayer ring is now worth 250 coins, down from 1000, so it no longer sells or alchs for more than it costs to make.
+
+2026-12-10 | The furnace's jewellery windows
+Gold and silver jewellery are made from Old School's two furnace windows, with Make 1, 5, 10, X and All, real models for the bracelets and opal jewellery, silver bolts, and moulds in more shops.
+
+2026-12-10 | Slayer's bracelets, broad bolts and the eternal gem
+Broader Fletching and broad bolts, the expeditious bracelet and bracelet of slaughter, and the eternal gem and its never-ending Slayer ring from superiors.
+
+2026-12-10 | Slayer, the Old School way
+Slayer masters now hand out Old School's tasks and points, with boss tasks, Task Storage, new unlocks and extends, and a Kill Log on your gem and helmet.
+
+2026-12-10 | Shooting stars
+Stars now fall all over the world about every hour and a half. Mine them for stardust and Mining xp, free the star sprite inside, and spend your dust at Dusuri's Star Shop in Falador.
 
 2026-12-09 | The Ourania Altar
-A new altar under the ruins of the Zamorak Magical Institute binds pure essence into random runes, for extra Runecraft experience. Eniola keeps a free bank in the cave.
+The Ourania Altar is open beneath the ruins of the Zamorak Magical Institute. Bind pure essence into random runes for extra Runecrafting experience, and bank with Eniola in the cave for free.
 
-2026-12-09 | Snakeskin, sacks and bracelets
-Sew snakeskin armour from level 45 Crafting, weave sacks and baskets on a loom, and make bracelets and opal jewellery from a furnace menu.
+2026-12-09 | Snakeskin armour, bracelets, opal jewellery and the loom
+Snakeskin armour can be sewn at last, bracelets and opal jewellery are made at a furnace, sacks and baskets are woven on a loom, and an oil lantern frame can be smithed.
 
-2026-12-09 | Fixes
-You now enter the Champions' Challenge pit through the statue trapdoor and leave by the arena ladder. The first log goes on a bonfire at the right moment, and the end of the Falador rooftop course lands you on the street, not the crates.
+2026-12-09 | The way into the Champions' arena, and the end of the Falador roof
+The Champions' Challenge is entered through the Champion Statue's trapdoor and left by the ladder, and the Falador rooftop course now ends on the street instead of inside a stack of crates.
 
 2026-12-08 | The Champions' Challenge
-Larxus is taking challengers: ten champions, each fought under their own rules, and a death in the arena is safe.
+Larxus in the Champions' Guild basement lets you fight ten champions, each under its own rule, with a safe death, Hitpoints and Slayer experience, and a banner on the wall for every win.
 
-2026-12-08 | New plugins
-Skill Calculator, Mage Training Arena, NPC Aggression Timer, Special Attack Counter, Smelting and Quest List are in the plugin hub, and the plugins you install now follow you to every computer.
+2026-12-08 | Skill calculator
+A skill calculator in the side panel shows how many of each action it takes to reach your target level, using this game's own xp.
 
-2026-12-08 | Fixes
-Shadow of the Storm no longer gets stuck when the black shirt is worn, the dyed Silverlight and Darklight are swords again, and six skills now pay the right experience.
+2026-12-08 | Your settings, on every computer
+Sign in with Discord in the launcher and your plugins, settings profiles, bank tags and notes are the same on every computer you play on, as in RuneLite.
+
+2026-12-08 | Screen markers, Interact highlight and more
+Four more plugins - Screen markers, Interact highlight, Inventory grid and Metronome.
+
+2026-12-08 | Quest list, Smelting and combat plugins
+Four more plugins - Quest list, Smelting, NPC aggression timer and Special attack counter.
+
+2026-12-08 | Prayer, XP globes, Rune pouch and more
+Five more plugins - Virtual levels, XP globes, Prayer, Rune pouch and Inventory viewer.
+
+2026-12-08 | Mage Training Arena plugin
+A new plugin helps in all four rooms of the Mage Training Arena.
+
+2026-12-08 | Hub plugins follow you too
+Plugins you install from the plugin hub now come with your settings to every computer you sign in with Discord.
+
+2026-12-08 | Five new plugins
+Chat timestamps, Report button, Friend list, Examine and Logout timer are now in the plugin settings.
+
+2026-12-08 | Six experience fixes
+Tree check-health experience is back to its proper size, the potato with cheese, magic string and chocolate cake work as they should, and the house altar pays 2006's rates.
+
+2026-12-08 | Charged items keep their bank slot, and four fixes
+A charged item takes over the placeholder an earlier charge left, the cannon stops nagging in single-combat areas, the dyed Silverlight and Darklight are swords again, rune and god armour no longer shout from clue caskets, and Shadow of the Storm cannot stick.
+
+2026-12-08 | A bonfire takes six ticks to start
+The first log on a Forester's campfire goes in 6 ticks after the click, as on Old School, so clicking again no longer feeds the fire a log every click.
