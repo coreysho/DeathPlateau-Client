@@ -16,7 +16,7 @@ package jagex2.client.plugin.builtin;
  * teleports    47
  * fairy rings  30
  * farming      30
- * rare trees   66
+ * rare trees   70
  * mining       107
  *
  * LEFT OUT:
@@ -362,6 +362,10 @@ final class WorldMapPoints {
 		"3549,3499,0|45|Hollow tree x8|Woodcutting 45",
 		"3585,3483,0|45|Hollow tree x25|Woodcutting 45",
 		"3620,3491,0|45|Hollow tree x37|Woodcutting 45",
+		"3810,3058,0|35|Teak|Woodcutting 35",
+		"3811,3063,0|50|Mahogany|Woodcutting 50",
+		"3825,3055,0|50|Mahogany|Woodcutting 50",
+		"3833,3066,0|35|Teak|Woodcutting 35",
 	};
 
 	static final String[] MINING = {
