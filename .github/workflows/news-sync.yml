@@ -1,0 +1,87 @@
+# THE LAUNCHER'S PATCH NOTES FOLLOW THE WEBSITE'S. news.txt on the `news` branch is what every
+# launcher reads at start (launcher/src/lostcity/News.java). It used to be written by hand, beside
+# the website's posts, and fell behind the moment nobody remembered. Now it is built from those
+# posts every hour by tools/news/sync_news.py, and committed to `news` when it changed.
+#
+# A POST IS TAKEN ONCE THE SITE SERVES IT, not when it is committed: the website deploy is what
+# publishes a post (and announces it on Discord), so the launcher waits for the same moment. The
+# live news page is read from DP_SITE_URL, a repository VARIABLE (Settings > Secrets and variables >
+# Actions > Variables), so the site's address is not written into this repository.
+#
+# READING THE WEBSITE NEEDS A TOKEN, because DeathPlateau-Web is private. DP_WEB_READ_TOKEN is a
+# fine-grained token for that one repository with Contents: Read-only - nothing else. It can read
+# the posts and cannot change anything anywhere. Writing to `news` uses this job's own token.
+#
+# NOT A CLIENT RELEASE. Releases come from pushes to dev-logging; this only ever pushes `news`, and
+# a push made with GITHUB_TOKEN does not start other workflows.
+name: Sync launcher patch notes
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: news-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+    - name: Settings it needs
+      env:
+        TOKEN: ${{ secrets.DP_WEB_READ_TOKEN }}
+        SITE: ${{ vars.DP_SITE_URL }}
+      run: |
+        missing=0
+        [ -n "$TOKEN" ] || { echo "::error title=news sync::the DP_WEB_READ_TOKEN secret is not set - a fine-grained token with read-only Contents on DeathPlateau-Web"; missing=1; }
+        [ -n "$SITE" ] || { echo "::error title=news sync::the DP_SITE_URL variable is not set - the website's address, e.g. https://example.org"; missing=1; }
+        exit $missing
+
+    - name: The sync script
+      uses: actions/checkout@v7
+      with:
+        path: client
+        sparse-checkout: tools/news
+
+    - name: The website's posts
+      uses: actions/checkout@v7
+      with:
+        repository: coreysho/DeathPlateau-Web
+        token: ${{ secrets.DP_WEB_READ_TOKEN }}
+        path: web
+        sparse-checkout: content/news
+        persist-credentials: false
+
+    - name: What the site is serving
+      env:
+        SITE: ${{ vars.DP_SITE_URL }}
+      run: curl -fsSL --max-time 30 --retry 3 --retry-delay 10 "${SITE%/}/news" -o live.html
+
+    - name: The notes branch
+      uses: actions/checkout@v7
+      with:
+        ref: news
+        path: news
+
+    - name: Build the notes
+      run: python3 client/tools/news/sync_news.py --web web --live live.html --out news/news.txt
+
+    - name: Commit them if they changed
+      working-directory: news
+      run: |
+        if git diff --quiet -- news.txt; then
+          echo "The launcher's notes already match the website."
+          exit 0
+        fi
+        git config user.name 'github-actions[bot]'
+        git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+        git add news.txt
+        git commit -q -m 'docs(news): sync the launcher notes with the website'
+        git push origin HEAD:news
+        git log -1 --stat
