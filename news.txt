@@ -2,6 +2,7 @@
 # Each entry: a line "YYYY-MM-DD | Title", then its text on the lines below, then a blank line.
 # Lines starting with # are comments and are not shown.
 # The titles and text are the website posts' titles and summaries.
+# Written by tools/news/sync_news.py on dev-logging: change a post on the website, not this file.
 
 2026-12-11 | Play on your phone
 Death Plateau now has an Android app, and the browser version works on an iPhone. The Android download is on the site next to the launcher, with the install steps on the start page.
