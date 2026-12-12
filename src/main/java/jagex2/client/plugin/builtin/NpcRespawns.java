@@ -14,7 +14,7 @@ package jagex2.client.plugin.builtin;
  * (maxrange, or wanderrange + 2, wanderrange being 5 where the config does not say). Size is
  * the npc's own, so a big one's timer covers the tiles it will stand on.
  *
- * 2793 npcs, 12899 spawns.
+ * 2793 npcs, 12901 spawns.
  *
  * LEFT OUT:
  * - mmsnailround_red+black (1228): placed on the map, but no npc config or pack name
@@ -2632,8 +2632,8 @@ final class NpcRespawns {
 		"3998 100 3 1 3041,3193,0", // trader_stan, default respawn
 		"3999 100 3 1 2954,3157,0 3001,3033,0 3042,3192,0", // trader_crewmember_1, default respawn
 		"4000 100 3 1 2954,3156,0 3001,3034,0 3039,3193,0", // trader_crewmember_2, default respawn
-		"4001 100 3 1 2796,3415,0 3701,3503,0", // trader_crewmember_3, default respawn
-		"4002 100 3 1 2797,3415,0 3701,3502,0", // trader_crewmember_4, default respawn
+		"4001 100 3 1 2796,3415,0 3672,2930,0 3701,3503,0", // trader_crewmember_3, default respawn
+		"4002 100 3 1 2797,3415,0 3671,2930,0 3701,3502,0", // trader_crewmember_4, default respawn
 		"4003 100 3 1 2145,3122,0 2675,3144,0 2759,3239,0", // trader_crewmember_5, default respawn
 		"4004 100 3 1 2144,3122,0 2673,3144,0 2760,3239,0", // trader_crewmember_6, default respawn
 		"4005 50 7 1 3532,3446,0 3537,3445,0 3537,3451,0 3547,3442,0 3549,3437,0 3549,3449,0 3552,3450,0 3554,3440,0 3554,3453,0 3556,3438,0 3558,3444,0 3562,3435,0", // hunter_swamp_lizard
