@@ -4,9 +4,10 @@ package jagex2.client.plugin.builtin;
  * Duels won and lost, from what the game says when one ends.
  *
  * WHAT THE CONTENT SAYS, AND WHEN (game_duelarena/scripts):
- *   a win    "Well done! You have defeated <name>!"   duel_arena_finish.rs2:30
- *   a forfeit by them   "Well done! <name> resigned!"  duel_arena_finish.rs2:38
- *   a loss   "Oh dear you are dead!"                   duel_arena_finish.rs2:23 (and death.rs2:64)
+ *   a win    "Well done! You have defeated <name>!"   duel_arena_finish.rs2 [queue,duel_finish]
+ *   a forfeit by them   "Well done! <name> resigned!"  duel_arena_finish.rs2 [queue,duel_finish]
+ *   a loss   "Oh dear you are dead!"                   death.rs2 [queue,player_death_default], said
+ *            once, before an arena death goes on to @player_death_duel
  *   no result "Your opponent timed out, there was no winner!"  duel_arena.rs2:277
  * and nothing at all when YOU forfeit (duel_forfeit.rs2:7-16) or when the hour runs out and it is
  * a draw (a mesbox, duel_arena_start.rs2:253). So a forfeit is read the only way it can be: the

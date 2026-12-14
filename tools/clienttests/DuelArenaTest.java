@@ -97,11 +97,22 @@ public class DuelArenaTest {
 		check(DuelArenaRules.fightWith(bits(DuelArenaRules.NO_MELEE, DuelArenaRules.NO_RANGED, DuelArenaRules.NO_MAGIC))
 			.equals("Fight with: nothing"), "all three off says so rather than an empty line");
 		check(DuelArenaRules.label(DuelArenaRules.NO_POTIONS).equals("No Drinks"), "the 2006 screen calls potions drinks");
-		check(DuelArenaPlugin.ruleLines(bits(DuelArenaRules.NO_ARMOUR), null).equals(
-			Arrays.asList("Some worn items will be taken off.", "Fight with: Melee, Ranged, Magic")),
-			"a worn-items bit, which nothing sets today, still says the content's own line");
-		check(DuelArenaRules.active(1 << 14 | 1 << 20 | 1 << 27).isEmpty() && DuelArenaPlugin.ruleLines(1 << 14, null)
-			.equals(Arrays.asList("No rules: normal combat")), "the never-used worn-slot bits above 13 are not rules");
+		// THE WORN-SLOT RULES (DeathPlateau-Content#331): a cross on any slot, bits 14 (hat) to 27 (quiver),
+		// takes gear off, and the confirm screen says so in one line - not "No rules: normal combat"
+		boolean eachSlot = true;
+		for (int wearpos = 0; wearpos <= 13; wearpos++) {
+			eachSlot &= DuelArenaPlugin.ruleLines(1 << (14 + wearpos), null).equals(
+				Arrays.asList("Some worn items will be taken off.", "Fight with: Melee, Ranged, Magic"));
+		}
+		check(eachSlot, "a cross on any one slot, hat (bit 14) to quiver (bit 27), says the content's worn-items line");
+		check(DuelArenaRules.active(1 << 14 | 1 << 17 | 1 << 27).isEmpty(), "and a slot is not one of the eleven boxes");
+		check(DuelArenaPlugin.ruleLines(1 << 2 | 1 << 3 | 1 << 11, null).equals(Arrays.asList("No rules: normal combat")),
+			"the old window's bits 2, 3 and 11, which the content dropped, take nothing off");
+		check(!DuelArenaRules.takesOffWorn(1 << 28) && !DuelArenaRules.takesOffWorn(1 << 13),
+			"nor do the bits either side of the slots");
+		check(DuelArenaPlugin.ruleLines(bits(DuelArenaRules.NO_MELEE) | 1 << 17, null).equals(
+			Arrays.asList("No Melee", "Some worn items will be taken off.", "Fight with: Ranged, Magic")),
+			"a box and a slot together: the rule, then the worn items, then what is left");
 		boolean labelled = true;
 		for (int bit : DuelArenaRules.BOXES) {
 			labelled &= DuelArenaRules.label(bit).length() > 0;
@@ -298,13 +309,21 @@ public class DuelArenaTest {
 		String varp = file(dir, game + "configs/duelarena.varp");
 		check(varp.indexOf("[dueloptions]\ntransmit=yes\n") >= 0, "and it is sent, so the rules are read straight from it");
 		String constant = file(dir, game + "configs/duelarena.constant");
-		String[] names = { "no_forfeit", "no_movement", "no_weapons", "no_armour", "no_ranged", "no_melee", "no_magic",
-			"no_potions", "no_food", "no_prayer", "obstacles", "no_jewelry", "flower_power", "no_specs" };
+		// the eleven boxes' bits; 2, 3 and 11 were the older window's and are gone (DeathPlateau-Content#331)
+		String[] names = { "no_forfeit", "no_movement", null, null, "no_ranged", "no_melee", "no_magic",
+			"no_potions", "no_food", "no_prayer", "obstacles", null, "flower_power", "no_specs" };
 		boolean constants = true;
 		for (int bit = 0; bit < names.length; bit++) {
-			constants &= constant.indexOf("^" + names[bit] + " = " + bit + "\n") >= 0;
+			constants &= names[bit] == null || constant.indexOf("^" + names[bit] + " = " + bit + "\n") >= 0;
 		}
-		check(constants, "the fourteen bits are duelarena.constant's");
+		check(constants, "the eleven boxes' bits are duelarena.constant's");
+		check(constant.indexOf("^no_weapons") < 0 && constant.indexOf("^no_armour") < 0 && constant.indexOf("^no_jewelry") < 0,
+			"and the old No Weapons, No Armour and No Jewellery bits are gone");
+		check(constant.indexOf("^duel_worn_options = " + DuelArenaRules.WORN_OPTIONS + "\n") >= 0,
+			"the worn-slot crosses start at bit " + DuelArenaRules.WORN_OPTIONS);
+		String equip = file(dir, "scripts/player/configs/equip.constant");
+		check(equip.indexOf("^wearpos_hat = 0\n") >= 0 && equip.indexOf("^wearpos_quiver = " + DuelArenaRules.LAST_WEARPOS + "\n") >= 0,
+			"one a slot, hat (0) to quiver (" + DuelArenaRules.LAST_WEARPOS + ")");
 		String select = file(dir, "scripts/interfaces/duel_select_type.if");
 		String[][] labels = { { "no_forfeit_text", "" + DuelArenaRules.NO_FORFEIT }, { "no_movement_text", "" + DuelArenaRules.NO_MOVEMENT },
 			{ "no_ranged_text", "" + DuelArenaRules.NO_RANGED }, { "no_melee_text", "" + DuelArenaRules.NO_MELEE },
@@ -323,8 +342,12 @@ public class DuelArenaTest {
 			boxes &= settings.indexOf("~toggle_duel_setting(^" + names[bit] + ");") >= 0;
 		}
 		check(boxes, "each of the eleven has a button that toggles it");
-		check(settings.indexOf("~toggle_duel_setting(^no_weapons)") < 0 && settings.indexOf("~toggle_duel_setting(^no_armour)") < 0
-			&& settings.indexOf("~toggle_duel_setting(^no_jewelry)") < 0, "and the three worn-item bits still have none");
+		check(settings.indexOf("~toggle_duel_setting(add(^duel_worn_options, ^wearpos_hat));") >= 0
+			&& settings.indexOf("~toggle_duel_setting(add(^duel_worn_options, ^wearpos_quiver));") >= 0,
+			"each slot's cross toggles its bit");
+		check(settings.indexOf("if (testbit($options, add(^duel_worn_options, $wearpos)) = ^true) {") >= 0
+			&& settings.indexOf("while ($wearpos <= ^wearpos_quiver) {") >= 0,
+			"and a slot is banned by that bit alone, hat to quiver, as takesOffWorn reads it");
 
 		String arena = file(dir, game + "scripts/duel_arena.rs2");
 		check(arena.indexOf("if_settext(duel_select_type:status, \"" + DuelArenaRules.WAITING + "\");") >= 0,
@@ -332,13 +355,19 @@ public class DuelArenaTest {
 		check(arena.indexOf("%duelstatus = ^duelstatus_reset;\nif_settext(duel_select_type:status, \"\");") >= 0,
 			"a stake change wipes it in the same script");
 		check(arena.indexOf("$i = 7 & testbit(%dueloptions, ^no_specs)") >= 0, "the confirm screen lists special attacks after magic");
-		check(arena.indexOf("\"" + DuelArenaPlugin.WORN_OFF + "\"") >= 0, "the worn-items line is the content's");
+		check(arena.indexOf("if (~duel_any_worn_banned(%dueloptions) = true) {\n    $text = \"" + DuelArenaPlugin.WORN_OFF + "\";") >= 0,
+			"the worn-items line is the content's, said when any slot is banned");
 		check(arena.indexOf("mes(\"" + DuelRecord.TIMED_OUT + "\");") >= 0, "the timeout line is the content's");
 		String finish = file(dir, game + "scripts/duel_arena_finish.rs2");
-		check(finish.indexOf("mes(\"" + DuelRecord.WON_PREFIX + "<.displayname>!\");") >= 0, "the win line is the content's");
-		check(finish.indexOf("mes(\"" + DuelRecord.WELL_DONE + "<.displayname>" + DuelRecord.RESIGNED_SUFFIX + "\");") >= 0,
+		check(finish.indexOf("mes(\"" + DuelRecord.WON_PREFIX + "<$opponent>!\");") >= 0, "the win line is the content's");
+		check(finish.indexOf("mes(\"" + DuelRecord.WELL_DONE + "<$opponent>" + DuelRecord.RESIGNED_SUFFIX + "\");") >= 0,
 			"so is the resigned one");
-		check(finish.indexOf("mes(\"" + DuelRecord.DIED + "\");") >= 0, "and the death");
+		// the death line is the ordinary death's now, said once before an arena death turns to the duel's
+		String death = file(dir, "scripts/player/scripts/death.rs2");
+		int said = death.indexOf("mes(\"" + DuelRecord.DIED + "\");", death.indexOf("[queue,player_death_default]"));
+		int duel = death.indexOf("@player_death_duel;", death.indexOf("[queue,player_death_default]"));
+		check(said > 0 && duel > said && finish.indexOf("mes(\"" + DuelRecord.DIED + "\");") < 0,
+			"and the death: the ordinary death says it once, then sends an arena death to the duel's, which does not repeat it");
 		String forfeit = file(dir, game + "scripts/duel_forfeit.rs2");
 		check(forfeit.indexOf("\"" + DuelArenaRules.FORFEIT_QUESTION + "\");") >= 0 && forfeit.indexOf("mes(") < 0,
 			"the forfeit asks the question and then says nothing - which is why the question is watched");
