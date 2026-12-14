@@ -261,6 +261,27 @@ jobs:
         echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
         echo "sdk.dir=$sdk" > DeathPlateau-Client/android/local.properties
 
+    # THE ORBS SUITE ALONE needs an Old School cache: its placement mutations are caught by holding
+    # the orbs against interfaces 160 and 548, the orb sprites, font p11_full and client script 449
+    # read straight out of one. It looks in caches/osrs-2746 beside the checkout (DP_OSRS_CACHE),
+    # and until 15 Dec 2026 nothing here put one there, so mutate_orbs exited 2 every night from
+    # the day it joined the matrix and ran none of its 56 mutations.
+    #
+    # 2746 is OpenRS2's id for the cache (Old School build 241, 20 Oct 2026); with it, make_orbs.py
+    # rebuilds every committed orb PNG with 0 pixels different. OpenRS2's disk.zip is the same bytes
+    # on every download, so it is pinned like the Android tools above, and disk2flat.py checks every
+    # group's CRC against the cache's own reference tables before the suite reads a byte of it.
+    - name: Old School cache 2746
+      if: matrix.suite == 'orbs'
+      run: |
+        zip="$RUNNER_TEMP/osrs-2746.zip"
+        curl -sSfL --retry 3 --retry-all-errors -o "$zip" https://archive.openrs2.org/caches/runescape/2746/disk.zip
+        echo "0ae4abf4816affc278ae70a26eb750cf111178ac5c80ab0e1554ee97599c05af  $zip" | sha256sum -c -
+        unzip -q "$zip" -d "$RUNNER_TEMP/osrs-2746"
+        python3 -I DeathPlateau-Client/tools/models/disk2flat.py "$RUNNER_TEMP/osrs-2746/cache" caches/osrs-2746
+        rm -rf "$zip" "$RUNNER_TEMP/osrs-2746"
+        echo "DP_OSRS_CACHE=$GITHUB_WORKSPACE/caches/osrs-2746" >> "$GITHUB_ENV"
+
     - name: mutate_${{ matrix.suite }}
       working-directory: DeathPlateau-Client
       run: |
