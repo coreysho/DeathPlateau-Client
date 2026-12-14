@@ -12,12 +12,16 @@ import java.util.List;
  * writes the second screen's rule lines from the same bits (duel_arena.rs2:304-357). So this reads
  * the bits rather than parsing those lines.
  *
- * THE BITS are duelarena.constant:1-14. Eleven have a tick box on the first screen
+ * THE BITS are duelarena.constant's. Eleven have a tick box on the first screen
  * (duel_arena_settings.rs2 [if_button,duel_select_type:*]); the labels are those boxes' own words
- * (duel_select_type.if *_text). Bits 2, 3 and 11 - no weapons, no armour, no jewellery - are
- * checked by the server but nothing in the content sets them, and the worn-slot bits above 13
- * (duelwornoptions) are never set or read, so neither has a line of its own here; the first three
- * are still described, in the content's words, if a server ever sets them.
+ * (duel_select_type.if *_text).
+ *
+ * THE WORN-SLOT RULES are one bit a slot from bit 14 (^duel_worn_options), by wearpos: 14 the hat,
+ * 17 the weapon, 27 the quiver - the window's row of red crosses ("Neither player will be allowed to
+ * wear items on their head."). Any of them set means gear comes off at the start, and the confirm
+ * screen says only "Some worn items will be taken off." (~duel_any_worn_banned), so that is the one
+ * line they make here too. Bits 2, 3 and 11 were the older window's No Weapons, No Armour and No
+ * Jewellery switches; the content dropped them with the slot rules (DeathPlateau-Content#331).
  */
 final class DuelArenaRules {
 
@@ -47,8 +51,6 @@ final class DuelArenaRules {
 
 	static final int NO_FORFEIT = 0;
 	static final int NO_MOVEMENT = 1;
-	static final int NO_WEAPONS = 2;
-	static final int NO_ARMOUR = 3;
 	static final int NO_RANGED = 4;
 	static final int NO_MELEE = 5;
 	static final int NO_MAGIC = 6;
@@ -56,9 +58,13 @@ final class DuelArenaRules {
 	static final int NO_FOOD = 8;
 	static final int NO_PRAYER = 9;
 	static final int OBSTACLES = 10;
-	static final int NO_JEWELRY = 11;
 	static final int FLOWER_POWER = 12;
 	static final int NO_SPECS = 13;
+
+	/** ^duel_worn_options: the first worn-slot bit, the hat's (^wearpos_hat = 0). */
+	static final int WORN_OPTIONS = 14;
+	/** ^wearpos_quiver, the last slot the window has a cross for (equip.constant). */
+	static final int LAST_WEARPOS = 13;
 
 	/** The tick boxes, in the order the confirm screen lists their rules (duel_arena.rs2:336-357). */
 	static final int[] BOXES = { NO_FORFEIT, NO_MOVEMENT, NO_RANGED, NO_MELEE, NO_MAGIC, NO_SPECS,
@@ -121,9 +127,14 @@ final class DuelArenaRules {
 		return "Fight with: " + (out.length() == 0 ? "nothing" : out.toString());
 	}
 
-	/** duel_arena.rs2:330-331, for the three bits nothing in the content sets. */
+	/** ~duel_any_worn_banned: whether any slot's cross is set, so some gear comes off at the start. */
 	static boolean takesOffWorn(int options) {
-		return on(options, NO_WEAPONS) || on(options, NO_ARMOUR) || on(options, NO_JEWELRY);
+		for (int wearpos = 0; wearpos <= LAST_WEARPOS; wearpos++) {
+			if (on(options, WORN_OPTIONS + wearpos)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// ---- Where the duels are fought (duelarena.dbrow), world tiles {x1, z1, x2, z2}. Square
