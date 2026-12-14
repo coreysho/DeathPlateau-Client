@@ -4,6 +4,24 @@
 # The titles and text are the website posts' titles and summaries.
 # Written by tools/news/sync_news.py on dev-logging: change a post on the website, not this file.
 
+2026-12-13 | Farming patches draw what you planted, and farming stops summoning random events
+The spirit tree, calquat, mushroom and belladonna patches now show what is actually planted in them, and farming no longer calls up a random event on nearly every action.
+
+2026-12-13 | Cave horror tasks need Cabin Fever
+Slayer masters now only give cave horror tasks once you've completed Cabin Fever, the same as jungle horrors.
+
+2026-12-12 | The whole of Mos Le'Harmless
+Mos Le'Harmless is now the whole island, its east half and jungle included, and it has its own charter pier.
+
+2026-12-12 | Smoother GPU and HD plugins
+Turning on HD no longer freezes the game while its textures load, and the GPU and HD plugins do less work every frame, most of all in busy places like Varrock and TzHaar.
+
+2026-12-12 | The rest of Mos Le'Harmless moves in
+Albino bats, giant mosquitoes, snakes and monkeys now live on Mos Le'Harmless, Cavey Davey keeps watch at the cave, and Patchy sews pirate wear by the bank.
+
+2026-12-12 | Jungle horrors on Mos Le'Harmless
+Jungle horrors now roam Mos Le'Harmless, and Vannaka and Chaeldar give them as a Slayer task.
+
 2026-12-11 | Play on your phone
 Death Plateau now has an Android app, and the browser version works on an iPhone. The Android download is on the site next to the launcher, with the install steps on the start page.
 
@@ -75,15 +93,3 @@ A new plugin helps in all four rooms of the Mage Training Arena.
 
 2026-12-08 | Hub plugins follow you too
 Plugins you install from the plugin hub now come with your settings to every computer you sign in with Discord.
-
-2026-12-08 | Five new plugins
-Chat timestamps, Report button, Friend list, Examine and Logout timer are now in the plugin settings.
-
-2026-12-08 | Six experience fixes
-Tree check-health experience is back to its proper size, the potato with cheese, magic string and chocolate cake work as they should, and the house altar pays 2006's rates.
-
-2026-12-08 | Charged items keep their bank slot, and four fixes
-A charged item takes over the placeholder an earlier charge left, the cannon stops nagging in single-combat areas, the dyed Silverlight and Darklight are swords again, rune and god armour no longer shout from clue caskets, and Shadow of the Storm cannot stick.
-
-2026-12-08 | A bonfire takes six ticks to start
-The first log on a Forester's campfire goes in 6 ticks after the click, as on Old School, so clicking again no longer feeds the fire a log every click.
