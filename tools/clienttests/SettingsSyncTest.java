@@ -382,6 +382,17 @@ public class SettingsSyncTest {
 			check(!String.valueOf(fake.bodies).contains("SAVED-LOGIN-SECRET"), "...not in any request either");
 			check(!String.valueOf(fake.bodies).contains(DESKTOP), "and the token is never in a request body");
 		}
+		// THE SAME SWAPS WITH THE OTHER LINE ENDINGS ARE NOT A CHANGE. The desktop wrote them with
+		// \r\n; a client on another computer writes \n. Were the endings part of what is compared,
+		// each computer would read the other's copy as its own new change and send it back, every
+		// sync, for ever.
+		File swapsFile = new File(cache("desktop"), "qol_swaps.dat");
+		long swapsAt = swapsFile.lastModified();
+		write(swapsFile, "version=1\nnpc|Banker|Bank\n");
+		check(!SettingsSync.changes(SettingsSync.snapshot(), SettingsSync.readHashes(), now, false).containsKey("default/qol_swaps.dat"),
+			"Menu Swapper's swaps written again with \\n line endings, not \\r\\n: not a change to send");
+		write(swapsFile, "version=1\r\nnpc|Banker|Bank\r\n");
+		swapsFile.setLastModified(swapsAt);
 
 		System.out.println();
 		System.out.println("3. a new laptop gets the player's settings, not its own fresh defaults");
