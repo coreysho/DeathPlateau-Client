@@ -48,11 +48,14 @@ def main():
     # GPU_LIVE_OPTS: extra -D settings for the harness, e.g. -Dgpu.startOn=true to start the client
     # with the plugin already saved on.
     extra = os.environ.get('GPU_LIVE_OPTS', '').split()
+    # GPU_LIVE_USER: log in as this account instead of a new one each run - a new account is still
+    # on Tutorial Island until its second login, so pictures of worn items need the same name twice
+    user = os.environ.get('GPU_LIVE_USER') or 'gpuplug%d' % (int(time.time()) % 100000)
     cmd = launcher + ['java', '--add-opens', 'java.base/java.lang=ALL-UNNAMED'] + extra + [
                       '-Dshots.rsan=' + run_gputrial_live.modulus(engine), '-Dlostcity.host=127.0.0.1',
                       '-Dlostcity.port=%d' % run_gputrial_live.PORT, '-Dlostcity.webport=%d' % run_gputrial_live.WEBPORT,
                       '-Duser.home=' + home, '-Dorg.lwjgl.system.SharedLibraryExtractPath=' + os.path.join(work, 'natives'),
-                      '-cp', JAR + os.pathsep + classes, 'GpuPluginLive', out, 'gpuplug%d' % (int(time.time()) % 100000)]
+                      '-cp', JAR + os.pathsep + classes, 'GpuPluginLive', out, user]
     return subprocess.run(cmd, cwd=out).returncode
 
 

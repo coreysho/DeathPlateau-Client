@@ -374,8 +374,14 @@ final class GpuScene {
 	static final int WATER_TEXTURE = 1;
 	/** The game's other water: the fountain, the animated water and the swamp's gungy water. */
 	static final int[] WATER_TEXTURES = { WATER_TEXTURE, 17, 24, 25 };
-	/** Lava and the imbue sparkle: they give their own light, so HD does not darken them. */
-	static final int[] GLOWING_TEXTURES = { 31, 51 };
+	/**
+	 * Lava, the fire cape's lava and the imbue sparkle: they give their own light, so HD does not
+	 * darken them. Texture 40 is called jungleleaf4 in the pack, but its picture is the fire cape's
+	 * molten lava and only fire capes wear it (the Fire cape, the fire max cape and Nieve's model):
+	 * no plant in the game uses it.
+	 */
+	static final int FIRE_CAPE_TEXTURE = 40;
+	static final int[] GLOWING_TEXTURES = { 31, FIRE_CAPE_TEXTURE, 51 };
 	/** Lava crust: dark rock with lava in its cracks, which glow. */
 	static final int LAVA_CRUST_TEXTURE = 50;
 	/** Railings, marble and chain mail: they catch a little shine from the sun. */
@@ -1994,8 +2000,12 @@ final class GpuScene {
 	/** Roofs and thatch: in winter, snow lies on them where they face the sky. */
 	static final int[] ROOF_TEXTURES = { 6, 18, 21, 27, 44, 52 };
 
-	/** The textures that are leaves: a canopy sways a little as one. */
-	static final int[] LEAF_TEXTURES = { 8, 10, 30, 33, 34, 40, 41, 42 };
+	/**
+	 * The textures that are leaves: a canopy sways a little as one, and turns with the season. Not
+	 * 40 (FIRE_CAPE_TEXTURE), whatever its name says: swayed, the fire cape tore apart on a player's
+	 * back, and in winter its lava was frosted.
+	 */
+	static final int[] LEAF_TEXTURES = { 8, 10, 30, 33, 34, 41, 42 };
 
 	/**
 	 * WIND AND PASSERS-BY (117HD's wind and character displacement; DeathPlateau-Bugs#146). A plant's
@@ -2458,12 +2468,14 @@ final class GpuScene {
 		+ "  return clamp(c + sunTint * spec * 0.3 * min(1.0, length(sunColour) * 4.0), 0.0, 1.0);\n"
 		+ "}\n"
 		// A texel by its material: lava shows its own colour in any light, as the game draws it at
-		// full brightness; lava crust's red cracks do, its rock takes the light; water and polish
-		// take their shine.
+		// full brightness; lava crust's cracks do, its rock takes the light; water and polish take
+		// their shine. A crack is red over blue - red, orange and the yellow-hot middle alike (red
+		// over green and blue left the yellow out, lit it like the rock, and the Infernal cape's
+		// cracks came out olive) - and the rock is near black and grey with red a shade in it.
 		+ "vec3 hdMaterial(vec3 rgb) {\n"
 		+ "  if (" + anyOf(GLOWING_TEXTURES) + ") return rgb;\n"
 		+ "  vec3 lit = hdTexel(rgb);\n"
-		+ "  if (tex == " + LAVA_CRUST_TEXTURE + ") lit = mix(lit, rgb, smoothstep(0.15, 0.45, rgb.r - max(rgb.g, rgb.b)));\n"
+		+ "  if (tex == " + LAVA_CRUST_TEXTURE + ") lit = mix(lit, rgb, smoothstep(0.15, 0.45, rgb.r - rgb.b));\n"
 		+ "  if (" + anyOf(WATER_TEXTURES) + ") return hdWater(lit);\n"
 		+ "  if (" + anyOf(SHINY_TEXTURES) + ") return hdShine(lit);\n"
 		+ "  if (season > 0 && (" + anyOf(LEAF_TEXTURES) + ")) return hdSeasonPlant(lit);\n"

@@ -501,9 +501,26 @@ public class HdSceneTest {
 			fhd.contains("if (tex == 1 || tex == 17 || tex == 24 || tex == 25) return hdWater(lit);") && fhd.contains("reflect(-sunDir, n)"), "");
 		// MATERIALS (phase 4): lava gives its own light, lava crust's cracks glow, polish shines, and
 		// a texture is smoothed between its texels - but a hole is still the nearest texel's.
-		check("lava and the imbue sparkle show their own colour in any light", fhd.contains("if (tex == 31 || tex == 51) return rgb;"), "");
-		check("lava crust's red cracks glow, its rock takes the light",
-			fhd.contains("if (tex == 50) lit = mix(lit, rgb, smoothstep(0.15, 0.45, rgb.r - max(rgb.g, rgb.b)));"), "");
+		check("lava, the fire cape's lava and the imbue sparkle show their own colour in any light",
+			fhd.contains("if (tex == 31 || tex == 40 || tex == 51) return rgb;"), "");
+		// THE FIRE CAPE (owner, 14 Dec 2026: "fire cape model looks awful in HD"): its texture, 40, is
+		// called jungleleaf4 in the pack and was on the leaf list, so the wind tore the cape apart on a
+		// player's back and winter frosted it. It is lava, and no plant uses it.
+		int[] leaves = (int[]) staticField("LEAF_TEXTURES");
+		boolean capeIsLeaf = false;
+		for (int t : leaves) {
+			capeIsLeaf |= t == (Integer) staticField("FIRE_CAPE_TEXTURE");
+		}
+		String seasonLine = fhd.substring(fhd.lastIndexOf('\n', fhd.indexOf("return hdSeasonPlant(lit);")), fhd.indexOf("return hdSeasonPlant(lit);"));
+		String leafLine = vhd.substring(vhd.indexOf("bool leaf = "), vhd.indexOf(';', vhd.indexOf("bool leaf = ")));
+		check("the fire cape's texture is not a leaf, so the wind and the seasons leave it be (" + leafLine.trim() + ")",
+			!capeIsLeaf && leafLine.contains("t == 8") && !leafLine.contains("t == 40 ") && !leafLine.endsWith("t == 40")
+				&& seasonLine.contains("tex == 8") && !seasonLine.contains("tex == 40 ") && !seasonLine.contains("tex == 40)")
+				&& (Integer) staticField("FIRE_CAPE_TEXTURE") == 40, "");
+		// THE INFERNAL CAPE: a crack is red over blue, so the yellow-hot middle of one glows with its
+		// red edges (red over green and blue lit the yellow like the rock, and it came out olive).
+		check("lava crust's cracks glow - red, orange and yellow - and its rock takes the light",
+			fhd.contains("if (tex == 50) lit = mix(lit, rgb, smoothstep(0.15, 0.45, rgb.r - rgb.b));"), "");
 		check("railings, marble and chain mail catch a shine from the sun",
 			fhd.contains("if (tex == 12 || tex == 15 || tex == 37) return hdShine(lit);") && fhd.contains("pow(max(dot(reflect(-sunDir, n), eye), 0.0), 24.0)"), "");
 		check("smoothing blends the four nearest texels, leaving out holes",

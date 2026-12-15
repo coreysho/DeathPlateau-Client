@@ -796,6 +796,48 @@ public class GpuPluginLive extends CourseCam {
 		return 0.2126 * (rgb >> 16 & 255) + 0.7152 * (rgb >> 8 & 255) + 0.0722 * (rgb & 255);
 	}
 
+	/** Gives the player an item and wears it: OPHELD2 (menu action 399) on the slot it landed in. */
+	static void wear(String name, int obj) throws Exception {
+		command("::give " + name);
+		jagex2.config.Component inv = null;
+		int slot = -1;
+		// the item arrives a game tick or two later
+		for (int tries = 0; tries < 50 && inv == null; tries++) {
+			waitFrames(10);
+			synchronized (LOCK) {
+				for (jagex2.config.Component c : jagex2.config.Component.types) {
+					if (c == null || c.invSlotObjId == null || inv != null) {
+						continue;
+					}
+					for (int s = 0; s < c.invSlotObjId.length && inv == null; s++) {
+						if (c.invSlotObjId[s] == obj + 1) {
+							inv = c;
+							slot = s;
+						}
+					}
+				}
+			}
+		}
+		synchronized (LOCK) {
+			if (inv == null) {
+				for (jagex2.config.Component c : jagex2.config.Component.types) {
+					if (c != null && c.invSlotObjId != null && c.invSlotObjId.length > 0 && c.invSlotObjId[0] != 0) {
+						say("  inventory " + c.id + " holds " + java.util.Arrays.toString(java.util.Arrays.copyOf(c.invSlotObjId, 8)));
+					}
+				}
+				say("  could not find " + name + " (" + obj + ") in any inventory to wear it");
+				return;
+			}
+			((int[]) get("menuAction"))[0] = 399;
+			((int[]) get("menuParamA"))[0] = obj;
+			((int[]) get("menuParamB"))[0] = slot;
+			((int[]) get("menuParamC"))[0] = inv.id;
+			app.useMenuOption(0);
+		}
+		waitFrames(30);
+		say("  wearing " + name);
+	}
+
 	static void probe(String spots) throws Exception {
 		command("::setvar tutorial 1000");
 		waitFrames(20);
@@ -837,6 +879,13 @@ public class GpuPluginLive extends CourseCam {
 						: f.getType() == int.class ? (Object) Integer.valueOf(value) : value);
 					say("  set " + key + "." + name + " = " + value);
 				}
+			}
+		}
+		// -Dgpu.wear=tzhaar_cape_fire:6570: put an item on first (its name and obj id), for pictures of
+		// worn models - given with ::give and worn with the inventory's second option, as a click sends it
+		for (String item : System.getProperty("gpu.wear", "").split(",")) {
+			if (item.indexOf(':') > 0) {
+				wear(item.substring(0, item.indexOf(':')).trim(), Integer.parseInt(item.substring(item.indexOf(':') + 1).trim()));
 			}
 		}
 		pinCamera = true;
