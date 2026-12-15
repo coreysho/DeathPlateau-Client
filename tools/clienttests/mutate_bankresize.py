@@ -22,6 +22,11 @@ J = os.path.join(ROOT, 'src/main/java/jagex2')
 TALL = os.path.join(J, 'client/BankResize.java')
 CLIENT = os.path.join(J, 'client/Client.java')
 RUNNER = os.path.join(HERE, 'run_bankresizetest.py')
+# THE RUNNER RUNS IN A COPY (mutate_guard.workspace), so its own default - ../DeathPlateau-Content
+# beside ITS root - is beside a temp directory, where there is none. Without this every mutation
+# ran against the fixture alone, and the check that the fixture IS the content's bank_main.if
+# never ran, so no mutation could be caught by it.
+CONTENT = os.environ.get('DP_CONTENT') or os.path.join(os.path.dirname(ROOT), 'DeathPlateau-Content')
 
 MUTS = [
     # ---- Old School's rule (script 840)
@@ -102,6 +107,9 @@ MUTS = [
 
 def main():
     only = sys.argv[1] if len(sys.argv) > 1 else None
+    if not os.path.isfile(os.path.join(CONTENT, 'scripts/interface_bank/interfaces/bank_main.if')):
+        print('mutate_bankresize: no content repo at %s (DP_CONTENT) - the fixture check needs it' % CONTENT)
+        return 2
     paths = sorted(set(m[0] for m in MUTS))
     orig = dict((p, read_source(p)) for p in paths)
     _work, inside = workspace('bankresize')
@@ -118,7 +126,8 @@ def main():
         try:
             with open(inside(path), 'w', encoding='utf-8', newline='') as f:
                 f.write(orig[path].replace(find, repl))
-            r = subprocess.run([sys.executable, inside(RUNNER)], capture_output=True, text=True)
+            r = subprocess.run([sys.executable, inside(RUNNER)], capture_output=True, text=True,
+                               env=dict(os.environ, DP_CONTENT=CONTENT))
         finally:
             with open(inside(path), 'w', encoding='utf-8', newline='') as f:
                 f.write(orig[path])

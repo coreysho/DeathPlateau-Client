@@ -22,6 +22,11 @@ OSRS = os.path.join(J, 'client/BankOsrs.java')
 CLIENT = os.path.join(J, 'client/Client.java')
 COM = os.path.join(J, 'config/Component.java')
 RUNNER = os.path.join(HERE, 'run_osrsbanktest.py')
+# THE RUNNER RUNS IN A COPY (mutate_guard.workspace), so its own default - ../DeathPlateau-Content
+# beside ITS root - is beside a temp directory, where there is none. Without this the content
+# section (11 checks against bank.constant, bank.rs2 and bank_main.if) skipped on every mutation,
+# so no mutation could be caught by them.
+CONTENT = os.environ.get('DP_CONTENT') or os.path.join(os.path.dirname(ROOT), 'DeathPlateau-Content')
 
 MUTS = [
     # ---- the switch
@@ -178,6 +183,9 @@ MUTS = [
 
 def main():
     only = sys.argv[1] if len(sys.argv) > 1 else None
+    if not os.path.isfile(os.path.join(CONTENT, 'scripts/interface_bank/configs/bank.constant')):
+        print('mutate_osrsbank: no content repo at %s (DP_CONTENT) - the content checks need it' % CONTENT)
+        return 2
     paths = sorted(set(m[0] for m in MUTS))
     orig = dict((p, read_source(p)) for p in paths)
     _work, inside = workspace('osrsbank')
@@ -194,7 +202,8 @@ def main():
         try:
             with open(inside(path), 'w', encoding='utf-8', newline='') as f:
                 f.write(orig[path].replace(find, repl))
-            r = subprocess.run([sys.executable, inside(RUNNER)], capture_output=True, text=True)
+            r = subprocess.run([sys.executable, inside(RUNNER)], capture_output=True, text=True,
+                               env=dict(os.environ, DP_CONTENT=CONTENT))
         finally:
             with open(inside(path), 'w', encoding='utf-8', newline='') as f:
                 f.write(orig[path])

@@ -113,6 +113,18 @@ public class SettingsProfilesTest {
 		check(SettingsProfiles.delete(copy), "another profile can be deleted");
 		check(!copyDir.exists() && graveyardHolds(copy), "...its folder is moved to deleted/, not erased");
 		check(SettingsProfiles.profileFor("Zezima") == null, "...and its links go with it");
+		// profileFor already ignores a link to a profile that is not there, so the line above
+		// holds whether delete() takes the link out or not. What it leaves is still written: into
+		// index.properties, and into what the sync sends every other computer.
+		java.util.Properties saved = new java.util.Properties();
+		FileInputStream savedIn = new FileInputStream(new File(SettingsProfiles.root(), "index.properties"));
+		try {
+			saved.load(savedIn);
+		} finally {
+			savedIn.close();
+		}
+		check(!saved.containsKey("link.zezima") && !SettingsProfiles.syncedIndex().containsKey("link.zezima"),
+			"...gone from the saved index and from what the sync sends, not only from lookups");
 		String again = SettingsProfiles.create("Skilling", null);
 		check(again != null && !new File(new File(SettingsProfiles.root(), again), "plugins.dat").exists(),
 			"a new profile never takes over a deleted one's settings");

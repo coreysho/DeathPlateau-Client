@@ -261,16 +261,24 @@ public class ChatColorTest {
 			"the plugin off, the client's own colours");
 
 		manager.setEnabled(entry, true);
+		// TWO FRAMES FIRST, WITH NO COLOUR CHANGED. The manager's first frame rewraps the chat for
+		// the timestamps (watchChatTimestamps), and a rewrap redraws the chatbox too - so a colour
+		// changed on that frame was "redrawn" whether the plugin asked or not, and a plugin that
+		// never redrew passed the check below every night from 9 to 15 December.
+		manager.onClientTick(1);
+		client.redrawChatback = false;
+		manager.onClientTick(2);
+		check(!client.redrawChatback, "on, with no colour changed: the chatbox is left alone");
 		p.opaquePublicChat = "00AA00";
 		p.opaqueUsername = "AA00AA";
 		p.opaqueExamine = "0000AA";
 		p.opaqueGameMessage = "AA0000";
 		p.opaqueClanChatChannelName = "00AAAA";
 		client.redrawChatback = false;
-		manager.onClientTick(1);
+		manager.onClientTick(3);
 		check(client.redrawChatback, "a colour changed redraws the chatbox, which the client keeps between frames");
 		client.redrawChatback = false;
-		manager.onClientTick(2);
+		manager.onClientTick(4);
 		check(!client.redrawChatback, "...once, not every frame");
 		check(call(client, "chatColour", 3, 255) == 0x00AA00, "a public line's words in Public chat, lines already there included");
 		check(call(client, "chatNameColour", 3, Integer.MIN_VALUE) == 0xAA00AA, "its name in Usernames");

@@ -286,10 +286,18 @@ public class GpuSceneTest {
 		Constructor<?> makeMesh = meshClass.getDeclaredConstructor();
 		makeMesh.setAccessible(true);
 		Object mesh = makeMesh.newInstance();
+		// A VERTEX IN IT FIRST. A new mesh starts empty (#130, 12 Dec), so releasing one that was
+		// never filled showed nothing: a release() that kept the floats passed every night after.
+		Method put = meshClass.getDeclaredMethod("put", int[].class, float.class, float.class, int.class, float.class, int.class,
+			int.class, int.class, int[].class, int[].class, int[].class, float[].class, float.class, float.class);
+		put.setAccessible(true);
+		put.invoke(mesh, new int[] { 64, 0, 64 }, 0f, 1f, -1, 0f, 0, 0, 0, null, null, null, new float[] { 0f, -1f, 0f }, -1f, 0f);
+		int held = ((float[]) get(mesh, "v")).length;
 		Method release = meshClass.getDeclaredMethod("release");
 		release.setAccessible(true);
 		release.invoke(mesh);
-		check("an uploaded mesh lets go of its floats", ((float[]) get(mesh, "v")).length == 0 && (Integer) get(mesh, "n") == 0, "");
+		check("an uploaded mesh lets go of its floats (" + held + " held before)", held > 0
+			&& ((float[]) get(mesh, "v")).length == 0 && (Integer) get(mesh, "n") == 0, "");
 
 		Constructor<?> make = gs.getDeclaredConstructor();
 		make.setAccessible(true);
