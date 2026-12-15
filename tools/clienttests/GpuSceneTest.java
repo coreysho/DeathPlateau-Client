@@ -296,8 +296,9 @@ public class GpuSceneTest {
 		Method release = meshClass.getDeclaredMethod("release");
 		release.setAccessible(true);
 		release.invoke(mesh);
-		check("an uploaded mesh lets go of its floats (" + held + " held before)", held > 0
-			&& ((float[]) get(mesh, "v")).length == 0 && (Integer) get(mesh, "n") == 0, "");
+		int after = ((float[]) get(mesh, "v")).length;
+		check("an uploaded mesh lets go of its floats", held > 0 && after == 0 && (Integer) get(mesh, "n") == 0,
+			held + " floats held before release, " + after + " after");
 
 		Constructor<?> make = gs.getDeclaredConstructor();
 		make.setAccessible(true);

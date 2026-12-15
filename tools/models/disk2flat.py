@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turns an Old School disk cache into the flat layout the orbs tools read (caches/osrs-2746).
 
-    python3 tools/models/disk2flat.py DISK_DIR OUT_DIR
+    python3 tools/models/disk2flat.py [--allow-missing] DISK_DIR OUT_DIR
 
 DISK_DIR holds main_file_cache.dat2 and its .idx files - what OpenRS2's disk.zip unpacks to, or a
 game client's own cache folder. OUT_DIR gets one N.flatcache text file per index:
@@ -16,6 +16,12 @@ game client's own cache folder. OUT_DIR gets one N.flatcache text file per index
     contents=BASE64                 the group's container exactly as the disk holds it - still
                                     compressed, so a reader decompresses it itself
     file=F=H                        one line per file in the group, with its name hash
+
+A GROUP MISSING FROM THE DISK STOPS IT. The reference table lists every group the cache should
+hold; one that is not on disk would leave a hole the orbs checks then report as a wrong sprite or a
+font that is not there, far from the cause. OpenRS2's archive caches are whole, so the nightly
+treats a hole as a bad download. A game client's own cache fills in as it plays and is often
+partial: pass --allow-missing to convert what it holds and list the holes instead.
 
 NAME HASHES ARE WRITTEN UNSIGNED. The readers (orbs_reference.read_flat_named) hash a name into an
 unsigned 32-bit value and compare it to this line as it stands, and font p11_full's hash is above
@@ -168,7 +174,7 @@ def reference_table(data):
     return protocol, revision, bool(named), groups
 
 
-def write_index(disk, index, out):
+def write_index(disk, index, out, allow_missing=False):
     table = disk.read(255, index)
     if table is None:
         return None
@@ -196,6 +202,10 @@ def write_index(disk, index, out):
     if bad:
         os.remove(path + '.tmp')
         sys.exit('index %d: %d groups do not match their reference table crc - a damaged cache' % (index, bad))
+    if missing and not allow_missing:
+        os.remove(path + '.tmp')
+        sys.exit('index %d: %d of its %d groups are not on disk - an incomplete cache'
+                 ' (--allow-missing converts it anyway)' % (index, missing, len(groups)))
     os.replace(path + '.tmp', path)
     return len(groups), missing
 
@@ -204,11 +214,13 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('disk', help='a folder holding main_file_cache.dat2 and its .idx files')
     ap.add_argument('out', help='the flat cache folder to write (caches/osrs-2746)')
+    ap.add_argument('--allow-missing', action='store_true',
+                    help='convert a cache with groups missing from disk, listing them, instead of stopping')
     a = ap.parse_args()
     disk = Disk(a.disk)
     os.makedirs(a.out, exist_ok=True)
     for index in disk.indexes():
-        r = write_index(disk, index, a.out)
+        r = write_index(disk, index, a.out, a.allow_missing)
         if r is None:
             print('index %3d  no reference table, skipped' % index)
             continue
