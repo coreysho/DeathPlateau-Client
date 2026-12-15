@@ -17,6 +17,11 @@ J = os.path.join(ROOT, 'src/main/java/jagex2/client')
 KEYS = os.path.join(J, 'BankPinKeys.java')
 CLIENT = os.path.join(J, 'Client.java')
 RUNNER = os.path.join(HERE, 'run_bankpinkeystest.py')
+# THE RUNNER RUNS IN A COPY (mutate_guard.workspace), so its own default - ../DeathPlateau-Content
+# beside ITS root - is beside a temp directory, where there is none. Without this the content
+# section skipped on every mutation and "the hint read from the wrong component" survived every
+# night from 5 to 15 December, though section 5 has always checked HINT_ID against interface.pack.
+CONTENT = os.environ.get('DP_CONTENT') or os.path.join(os.path.dirname(ROOT), 'DeathPlateau-Content')
 
 MUTS = [
     (KEYS, 'every key sent the moment it is typed, through the layout on screen (the race)',
@@ -62,6 +67,9 @@ MUTS = [
 
 def main():
     only = sys.argv[1] if len(sys.argv) > 1 else None
+    if not os.path.isfile(os.path.join(CONTENT, 'pack/interface.pack')):
+        print('mutate_bankpinkeys: no content repo at %s (DP_CONTENT) - the id mutations need it' % CONTENT)
+        return 2
     paths = sorted(set(m[0] for m in MUTS))
     orig = dict((p, read_source(p)) for p in paths)
     _work, inside = workspace('bankpinkeys')
@@ -78,7 +86,8 @@ def main():
         try:
             with open(inside(path), 'w', encoding='utf-8', newline='') as f:
                 f.write(orig[path].replace(find, repl))
-            r = subprocess.run([sys.executable, inside(RUNNER)], capture_output=True, text=True)
+            r = subprocess.run([sys.executable, inside(RUNNER)], capture_output=True, text=True,
+                               env=dict(os.environ, DP_CONTENT=CONTENT))
         finally:
             with open(inside(path), 'w', encoding='utf-8', newline='') as f:
                 f.write(orig[path])
