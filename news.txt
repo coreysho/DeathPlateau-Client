@@ -4,6 +4,9 @@
 # The titles and text are the website posts' titles and summaries.
 # Written by tools/news/sync_news.py on dev-logging: change a post on the website, not this file.
 
+2026-12-15 | A kinder Isafdar tripwire, and the dense forest squeeze
+The tripwire trap in Isafdar is now much easier to cross, and the dense forest plays a ducking-and-squeezing animation as you push through.
+
 2026-12-14 | Santa's sleigh comes down on Ice Mountain on December 16
 Christmas starts on Wednesday. Santa has crashed on Ice Mountain, his presents are scattered across the slopes, and every ten you bring back is a Santa's gift. More arrives on the 19th.
 
@@ -90,6 +93,3 @@ Sign in with Discord in the launcher and your plugins, settings profiles, bank t
 
 2026-12-08 | Screen markers, Interact highlight and more
 Four more plugins - Screen markers, Interact highlight, Inventory grid and Metronome.
-
-2026-12-08 | Quest list, Smelting and combat plugins
-Four more plugins - Quest list, Smelting, NPC aggression timer and Special attack counter.
