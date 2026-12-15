@@ -24,6 +24,10 @@ PLUGIN = os.path.join(ROOT, 'src/main/java/jagex2/client/plugin/builtin/CombatLe
 CONTEXT = os.path.join(ROOT, 'src/main/java/jagex2/client/plugin/PluginContext.java')
 RUNNER = os.path.join(HERE, 'run_combatleveltest.py')
 CONTENT = os.environ.get('DP_CONTENT') or os.path.join(os.path.dirname(ROOT), 'DeathPlateau-Content')
+# AND DP_ENGINE, TOO. THE RUNNER RUNS IN A COPY (mutate_guard.workspace), so its own default -
+# ../Engine-TS beside ITS root - is beside a temp directory, where there is none. Without this the
+# check of the engine's getCombatLevel skipped on every mutation, so no mutation could be caught by it.
+ENGINE = os.environ.get('DP_ENGINE') or os.path.join(os.path.dirname(ROOT), 'Engine-TS')
 
 MUTS = [
     # ---- THE SUMS.
@@ -99,11 +103,14 @@ MUTS = [
 
 def main():
     only = sys.argv[1] if len(sys.argv) > 1 else None
+    if not os.path.isfile(os.path.join(ENGINE, 'src/engine/entity/Player.ts')):
+        print('mutate_combatlevel: no engine at %s (DP_ENGINE) - the server formula check needs it' % ENGINE)
+        return 2
     orig = {}
     for path in set(m[0] for m in MUTS):
         orig[path] = read_source(path)
     _work, inside = workspace('combatlevel')
-    env = dict(os.environ, DP_CONTENT=CONTENT)
+    env = dict(os.environ, DP_CONTENT=CONTENT, DP_ENGINE=ENGINE)
     muts = [m for m in MUTS if not only or only in m[1]]
     print('running %d of %d mutations' % (len(muts), len(MUTS)))
     bad = loose = 0
