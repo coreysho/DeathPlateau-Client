@@ -10,6 +10,9 @@ Christmas starts on Wednesday. Santa has crashed on Ice Mountain, his presents a
 2026-12-14 | The well in Iban's temple works, and the Drill Sergeant's mats
 The well in the middle of Iban's temple now takes you into the Well of Voyage for Regicide, and in the Drill Sergeant random event you now exercise on the mat instead of beside it.
 
+2026-12-14 | Duel Arena challenges work
+Right-clicking a player at the Duel Arena and choosing Challenge now starts a duel, and your stake is safe whichever way the duel ends.
+
 2026-12-13 | Farming patches draw what you planted, and farming stops summoning random events
 The spirit tree, calquat, mushroom and belladonna patches now show what is actually planted in them, and farming no longer calls up a random event on nearly every action.
 
@@ -90,6 +93,3 @@ Four more plugins - Screen markers, Interact highlight, Inventory grid and Metro
 
 2026-12-08 | Quest list, Smelting and combat plugins
 Four more plugins - Quest list, Smelting, NPC aggression timer and Special attack counter.
-
-2026-12-08 | Prayer, XP globes, Rune pouch and more
-Five more plugins - Virtual levels, XP globes, Prayer, Rune pouch and Inventory viewer.
