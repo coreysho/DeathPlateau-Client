@@ -269,9 +269,12 @@ jobs:
     # public. Its disk.zip is checked against the sha256 below - an archived cache does not change,
     # so a different hash is a broken or altered download and stops the job - and disk2flat.py turns
     # it into the N.flatcache layout the orbs readers take, at the path they look in by default
-    # (../caches/osrs-2746 beside the client checkout). It also checks every group against its
-    # reference table's crc. The result is kept in the Actions cache, so OpenRS2 is asked for 200 MB
-    # once and not every night; a change to disk2flat.py makes a new key and a fresh conversion.
+    # (../caches/osrs-2746 beside the client checkout). It also checks that every group its
+    # reference table lists is on disk and matches the table's crc, and stops if one is not. Python
+    # runs it with -I, so nothing beside the script or in the working folder is imported while it
+    # reads a downloaded file. The result is kept in the Actions cache, so OpenRS2 is asked for
+    # 200 MB once and not every night; a change to disk2flat.py makes a new key and a fresh
+    # conversion. The Actions cache is per branch: a branch's first run downloads its own copy.
     # Saved straight after it is made, not at the end of the job: a night with survivors fails the
     # job, and a plain actions/cache only saves on success.
     - name: Old School cache (restore)
@@ -288,7 +291,7 @@ jobs:
         curl -sSfL --retry 3 -o "$RUNNER_TEMP/osrs-2746.zip" https://archive.openrs2.org/caches/runescape/2746/disk.zip
         echo "0ae4abf4816affc278ae70a26eb750cf111178ac5c80ab0e1554ee97599c05af  $RUNNER_TEMP/osrs-2746.zip" | sha256sum -c -
         unzip -q "$RUNNER_TEMP/osrs-2746.zip" -d "$RUNNER_TEMP/osrs-2746"
-        python3 DeathPlateau-Client/tools/models/disk2flat.py "$RUNNER_TEMP/osrs-2746/cache" caches/osrs-2746
+        python3 -I DeathPlateau-Client/tools/models/disk2flat.py "$RUNNER_TEMP/osrs-2746/cache" caches/osrs-2746
         rm -rf "$RUNNER_TEMP/osrs-2746" "$RUNNER_TEMP/osrs-2746.zip"
 
     - name: Old School cache (save)
