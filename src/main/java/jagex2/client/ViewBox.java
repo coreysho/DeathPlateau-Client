@@ -43,6 +43,12 @@ public class ViewBox extends JFrame implements TitleBar.Actions {
 	 */
 	private TitleBar titleBar;
 
+	/**
+	 * Non-null when the desktop runs this as a real window with our bar in its caption's place
+	 * (Windows; see NativeFrame). Null means the undecorated window, or the applet.
+	 */
+	private NativeFrame nativeFrame;
+
 	public ViewBox(int height, GameShell shell, int width) {
 		this.shell = shell;
 		this.setTitle(Client.SERVER_NAME);
@@ -53,9 +59,15 @@ public class ViewBox extends JFrame implements TitleBar.Actions {
 		BorderLayout manager = new BorderLayout();
 		this.setLayout(manager);
 
-		this.decorate();
+		// Decided before the window is displayable, because after that it is decorated or not
+		// for life: a real window whose bar we then failed to take over would show two bars.
+		boolean wantNative = NativeFrame.available();
+		this.decorate(wantNative);
 		this.add(shell, BorderLayout.CENTER);
 		this.pack();
+		if (wantNative) {
+			this.takeOverCaption();
+		}
 
 		this.setVisible(true);
 		this.toFront();
@@ -100,7 +112,15 @@ public class ViewBox extends JFrame implements TitleBar.Actions {
 	 * strip that line sits in is also the only place {@link WindowResizer} can feel a drag, the
 	 * game being a heavyweight Canvas that swallows everything inside its own bounds.
 	 */
-	private void decorate() {
+	private void decorate(boolean nativeFrame) {
+		if (nativeFrame) {
+			// A real window: the desktop keeps its own borders (invisible on Windows 10 and 11,
+			// and where it sizes the window from), so none of ours and no WindowResizer.
+			this.titleBar = new TitleBar(this, Client.SERVER_NAME, this);
+			this.add(this.titleBar, BorderLayout.NORTH);
+			this.getContentPane().setBackground(Theme.TITLE_BAR);
+			return;
+		}
 		try {
 			this.setUndecorated(true);
 		} catch (Throwable error) {
@@ -125,6 +145,31 @@ public class ViewBox extends JFrame implements TitleBar.Actions {
 				ViewBox.this.paintBorder(false);
 			}
 		});
+	}
+
+	/**
+	 * Gives the desktop's caption strip to our bar (NativeFrame), on a window that is packed but
+	 * not yet shown. If that cannot be done the window is an ordinary decorated one with the
+	 * desktop's own bar, so ours goes, rather than show two: the screenshot button and the
+	 * sidebar chevron are lost, and F8 still opens the sidebar.
+	 */
+	private void takeOverCaption() {
+		final TitleBar bar = this.titleBar;
+		this.nativeFrame = NativeFrame.install(this, new NativeFrame.Caption() {
+
+			public boolean isCaption(int x, int y) {
+				return bar.isDragArea(x, y);
+			}
+		});
+		if (this.nativeFrame == null) {
+			this.remove(bar);
+			this.titleBar = null;
+			this.getContentPane().setBackground(Theme.BACKGROUND);
+		} else {
+			bar.setNativeFrame(true);
+		}
+		// The insets have changed under the window - the caption has gone - so fit it again.
+		this.pack();
 	}
 
 	/**
@@ -176,14 +221,11 @@ public class ViewBox extends JFrame implements TitleBar.Actions {
 			((jagex2.client.plugin.ui.Sidebar) sidebar).setResizeListener(new Runnable() {
 
 				public void run() {
-					ViewBox.this.applyMinimumSize();
-					ViewBox.this.pack();
+					ViewBox.this.refit();
 				}
 			});
 		}
-		// Minimum BEFORE pack, always: see setSidebarVisible.
-		this.applyMinimumSize();
-		this.pack();
+		this.refit();
 	}
 
 	// ------------------------------------------------------------------ the title bar's buttons
@@ -225,8 +267,74 @@ public class ViewBox extends JFrame implements TitleBar.Actions {
 			// F8 and the chevron are the same switch; whichever was used, the arrow turns round.
 			this.titleBar.sidebarChanged();
 		}
+		this.refit();
+	}
+
+	/**
+	 * Fits the window round the game and the sidebar after the sidebar came, went or changed width.
+	 *
+	 * MAXIMISED, THE WINDOW STAYS PUT and the game gives the sidebar its room, as any program's
+	 * side panel does. A pack() there would size a window the desktop still has marked as
+	 * maximised to the game plus the sidebar, so the two would disagree about what the window is.
+	 *
+	 * OTHERWISE THE GAME KEEPS ITS SIZE and the window grows or shrinks by the sidebar - which
+	 * means the game's size NOW, not the size the window opened at. pack() sizes the window from
+	 * the game's preferred size, and that was only ever set when the display mode was applied, so
+	 * a window dragged bigger snapped back to its opening size the moment the chevron was clicked.
+	 *
+	 * And a window that grows past the screen's right edge is moved back on, so the sidebar it
+	 * was opened to show can be seen.
+	 *
+	 * Minimum BEFORE pack, always: see setSidebarVisible.
+	 */
+	private void refit() {
 		this.applyMinimumSize();
+		if (this.isMaximized() || (this.getExtendedState() & Frame.ICONIFIED) != 0) {
+			this.validate();
+			this.repaint();
+			return;
+		}
+		if (this.isResizable() && this.shell.getWidth() > 0 && this.shell.getHeight() > 0) {
+			this.shell.setPreferredSize(new Dimension(this.shell.getWidth(), this.shell.getHeight()));
+		}
 		this.pack();
+		this.keepOnScreen();
+	}
+
+	/** Moves the window left (and up) until its right (and bottom) edge is on its screen again. */
+	private void keepOnScreen() {
+		try {
+			GraphicsConfiguration gc = this.getGraphicsConfiguration();
+			if (gc == null || !this.isShowing()) {
+				return;
+			}
+			Rectangle screen = gc.getBounds();
+			Insets taken = Toolkit.getDefaultToolkit().getScreenInsets(gc);
+			Rectangle usable = new Rectangle(screen.x + taken.left, screen.y + taken.top,
+				screen.width - taken.left - taken.right, screen.height - taken.top - taken.bottom);
+			Rectangle at = this.getBounds();
+			// The desktop's invisible borders are part of the bounds; let them hang off the edge.
+			Insets in = this.getInsets();
+			int x = at.x;
+			int y = at.y;
+			if (x + at.width - in.right > usable.x + usable.width) {
+				x = usable.x + usable.width - at.width + in.right;
+			}
+			if (x + in.left < usable.x) {
+				x = usable.x - in.left;
+			}
+			if (y + at.height - in.bottom > usable.y + usable.height) {
+				y = usable.y + usable.height - at.height + in.bottom;
+			}
+			if (y < usable.y) {
+				y = usable.y;
+			}
+			if (x != at.x || y != at.y) {
+				this.setLocation(x, y);
+			}
+		} catch (Throwable ignored) {
+			// No screen to measure against: leave the window where it is.
+		}
 	}
 
 	public boolean hasSidebar() {
@@ -303,24 +411,36 @@ public class ViewBox extends JFrame implements TitleBar.Actions {
 				}
 				if (resizable) {
 					ViewBox.this.setResizable(true);
+					ViewBox.this.styleChanged();
 					ViewBox.this.shell.setPreferredSize(new Dimension(w, h));
 					ViewBox.this.pack();
 					ViewBox.this.applyMinimumSize();
 					ViewBox.this.setLocationRelativeTo(null);
 					if (maximized) {
-						TitleBar.limitMaximisedBounds(ViewBox.this);
+						if (ViewBox.this.nativeFrame == null) {
+							// Only an undecorated window needs telling where the taskbar is.
+							TitleBar.limitMaximisedBounds(ViewBox.this);
+						}
 						ViewBox.this.setExtendedState(ViewBox.this.getExtendedState() | Frame.MAXIMIZED_BOTH);
 					}
 				} else {
 					ViewBox.this.setExtendedState(Frame.NORMAL);
 					ViewBox.this.setMinimumSize(null);
 					ViewBox.this.setResizable(false);
+					ViewBox.this.styleChanged();
 					ViewBox.this.shell.setPreferredSize(new Dimension(Layout.FIXED_W, Layout.FIXED_H));
 					ViewBox.this.pack();
 				}
 				ViewBox.this.shell.requestFocus();
 			}
 		});
+	}
+
+	/** setResizable changes the window's styles, so Windows is asked for the frame again. */
+	private void styleChanged() {
+		if (this.nativeFrame != null) {
+			this.nativeFrame.frameChanged();
+		}
 	}
 
 	public boolean isMaximized() {

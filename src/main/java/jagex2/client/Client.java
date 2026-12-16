@@ -526,7 +526,9 @@ public class Client extends GameShell implements PixMap.Target {
 	// Left edge of each tab's icon in the top row (548's own numbers). The bottom row is the same
 	// seven tabs 3px further left, because its area starts at x 519 and the top row's at 516.
 	private static final int[] TAB_ICON_X = { 10, 44, 77, 110, 143, 176, 210 };
-	// What the chatbox lists: 0 everything, 1 game messages only (type 0). Client-side, not sent.
+	// The chat tab being viewed, as OSRS's: 0 All, 1 Game, 2 Public, 3 Private, 4 Clan, 5 Trade
+	// (chatBarButtonAt's numbers). It only chooses which lines the chatbox lists - see chatTabShows -
+	// and is never sent. Each tab's privacy mode is separate and set from its right-click menu.
 	private int chatFilter = 0;
 	// The bar button under the mouse, 0-5 then 6 for Report, or -1; the bar redraws when it changes.
 	private int chatBarHover = -1;
@@ -6899,7 +6901,7 @@ public class Client extends GameShell implements PixMap.Target {
 				this.handleChatMouseInput(super.mouseX - CHAT_X, super.mouseY - CHAT_Y);
 			}
 		}
-		this.addPluginChatTabOptions(this.chatBarButtonAt(super.mouseX, super.mouseY)); // Chat history: "Clear history"
+		this.addChatTabOptions(this.chatBarButtonAt(super.mouseX, super.mouseY)); // Chat tabs, and Chat history's "Clear history"
 		if ((this.chatInterfaceId != -1 || this.stickyChatInterfaceId != -1) && this.chatHoveredInterfaceIndex != this.lastHoveredInterfaceId) {
 			this.redrawChatback = true;
 			this.chatHoveredInterfaceIndex = this.lastHoveredInterfaceId;
@@ -6973,7 +6975,7 @@ public class Client extends GameShell implements PixMap.Target {
 		for (int var6 = 0; var6 < 100; var6++) {
 			if (this.messageText[var6] != null) {
 				int var7 = this.messageType[var6];
-				if (this.chatFilter == 1 && var7 != 0) {
+				if (!this.chatTabShows(var7)) {
 					continue;
 				}
 				int var8 = CHAT_LOG_H - 7 - var4 * 14 + this.chatScrollOffset + 4;
@@ -7001,7 +7003,7 @@ public class Client extends GameShell implements PixMap.Target {
 					}
 					var4++;
 				}
-				if ((var7 == 3 || var7 == 7) && this.splitPrivateChat == 0 && (var7 == 7 || this.chatPrivateMode == 0 || this.chatPrivateMode == 1 && this.isFriend(var9))) {
+				if ((var7 == 3 || var7 == 7) && this.privateInChatbox() && (var7 == 7 || this.chatPrivateMode == 0 || this.chatPrivateMode == 1 && this.isFriend(var9))) {
 					if (arg2 > var8 - 14 && arg2 <= var8) {
 						if (this.staffmodlevel >= 1) {
 							this.menuOption[this.menuSize] = "Report abuse @whi@" + var9;
@@ -7020,7 +7022,7 @@ public class Client extends GameShell implements PixMap.Target {
 					}
 					var4++;
 				}
-				if ((var7 == 5 || var7 == 6) && this.splitPrivateChat == 0 && this.chatPrivateMode < 2) {
+				if ((var7 == 5 || var7 == 6) && this.privateInChatbox() && this.chatPrivateMode < 2) {
 					var4++;
 				}
 				if (var7 == 11 && this.showClanLine(var9)) {
@@ -7490,7 +7492,10 @@ public class Client extends GameShell implements PixMap.Target {
 				var2 = 2;
 			}
 			// Chat history: a plugin's row on a chat line or button is never the left click.
-			if (var2 == 1 && this.menuSize > 0 && this.menuAction[this.menuSize - 1] == PLUGIN_CHAT_ACTION) {
+			// Chat tabs: nor is "Switch tab" - handleChatModeInput already acts on the same click,
+			// so letting the menu act as well would switch twice and fold the chatbox away.
+			if (var2 == 1 && this.menuSize > 0 && (this.menuAction[this.menuSize - 1] == PLUGIN_CHAT_ACTION
+				|| this.menuAction[this.menuSize - 1] == CHAT_TAB_ACTION)) {
 				var2 = 0;
 			}
 			if (var2 == 1 && this.menuSize > 0) {
@@ -7707,44 +7712,10 @@ public class Client extends GameShell implements PixMap.Target {
 			return;
 		}
 		int button = this.chatBarButtonAt(super.mouseClickX, super.mouseClickY);
-		if (button == 0 || button == 1) {
-			// All / Game: what the chatbox lists. Nothing to tell the server - it is a view.
-			//
-			// AND THE LIT ONE FOLDS IT AWAY, as the lit side tab folds the inventory. Only these
-			// two, because only these two are the chatbox's own tabs; the rest cycle a privacy
-			// mode and have the server to answer to. The row of buttons is its own panel and is
-			// never folded, so there is always something here to click to bring it back.
-			if (this.chatFilter == button && this.layout.resizable) {
-				DisplaySettings.setHideChat(!DisplaySettings.hideChat());
-			} else {
-				DisplaySettings.setHideChat(false);
-			}
-			if (this.chatFilter != button) {
-				this.chatFilter = button;
-				this.chatScrollOffset = 0;
-			}
-			this.redrawPrivacySettings = true;
-			this.redrawChatback = true;
-		} else if (button == 2 || button == 3 || button == 5) {
-			if (button == 2) {
-				this.chatPublicMode = (this.chatPublicMode + 1) % 4;
-			} else if (button == 3) {
-				this.chatPrivateMode = (this.chatPrivateMode + 1) % 3;
-			} else {
-				this.chatTradeMode = (this.chatTradeMode + 1) % 3;
-			}
-			this.redrawPrivacySettings = true;
-			this.redrawChatback = true;
-			// CHAT_SETMODE
-			this.out.p1isaac(176);
-			this.out.p1(this.chatPublicMode);
-			this.out.p1(this.chatPrivateMode);
-			this.out.p1(this.chatTradeMode);
-		} else if (button == 4) {
-			// Clan: which clan lines show. The server sends every line; this is a view.
-			this.chatClanMode = (this.chatClanMode + 1) % 3;
-			this.redrawPrivacySettings = true;
-			this.redrawChatback = true;
+		if (button >= 0 && button < BAR_LABELS.length) {
+			// OSRS's chat tabs: a left click shows that tab. Its privacy mode (Public: On, Friends,
+			// Off, Hide...) is the right-click menu's - see addChatTabOptions.
+			this.switchChatTab(button);
 		} else if (button == 6) {
 			if (this.viewportInterfaceId == -1) {
 				this.closeInterfaces();
@@ -7777,6 +7748,26 @@ public class Client extends GameShell implements PixMap.Target {
 			return -1;
 		}
 		return col;
+	}
+
+	/**
+	 * The row of chat tabs under the chatbox, into areaBackbase1: the tab being viewed lit, the one
+	 * under the mouse highlighted, and each privacy mode under its tab's name. A method of its own
+	 * so tools/clienttests/ChatTabsTest can draw it as the game does.
+	 */
+	void drawChatBar() {
+		this.areaBackbase1.bind();
+		this.imageBackbase1.plotSprite(0, 0);
+
+		int[] modes = { -1, -1, this.chatPublicMode, this.chatPrivateMode, this.chatClanMode, this.chatTradeMode };
+		for (int i = 0; i < 6; i++) {
+			int x = 5 + i * BAR_PITCH;
+			int state = (i == this.chatFilter ? 2 : 0) + (i == this.chatBarHover ? 1 : 0);
+			this.imageChatbuttons[state].plotSprite(1, x);
+			this.drawChatBarLabel(x, BAR_BUTTON_W, BAR_LABELS[i], modes[i] == -1 ? null : chatModeName(modes[i]), modes[i] == -1 ? 0 : chatModeColour(modes[i]));
+		}
+		this.imageReportbutton[this.chatBarHover == 6 ? 1 : 0].plotSprite(1, BAR_REPORT_X);
+		this.drawChatBarLabel(BAR_REPORT_X, BAR_REPORT_W, this.drawnReportLabel, null, 0);
 	}
 
 	private void drawChatBarLabel(int x, int w, String label, String mode, int modeColour) {
@@ -9958,19 +9949,7 @@ public class Client extends GameShell implements PixMap.Target {
 		if (this.redrawPrivacySettings) {
 			this.redrawPrivacySettings = false;
 
-			this.areaBackbase1.bind();
-			this.imageBackbase1.plotSprite(0, 0);
-
-			int[] modes = { -1, -1, this.chatPublicMode, this.chatPrivateMode, this.chatClanMode, this.chatTradeMode };
-			for (int i = 0; i < 6; i++) {
-				int x = 5 + i * BAR_PITCH;
-				int state = (i == this.chatFilter ? 2 : 0) + (i == this.chatBarHover ? 1 : 0);
-				this.imageChatbuttons[state].plotSprite(1, x);
-				this.drawChatBarLabel(x, BAR_BUTTON_W, BAR_LABELS[i], modes[i] == -1 ? null : chatModeName(modes[i]), modes[i] == -1 ? 0 : chatModeColour(modes[i]));
-			}
-			this.imageReportbutton[this.chatBarHover == 6 ? 1 : 0].plotSprite(1, BAR_REPORT_X);
-			this.drawChatBarLabel(BAR_REPORT_X, BAR_REPORT_W, this.drawnReportLabel, null, 0);
-
+			this.drawChatBar();
 			this.areaBackbase1.draw(BAR_Y, 0, super.graphics);
 
 			this.areaViewport.bind();
@@ -14406,6 +14385,14 @@ public class Client extends GameShell implements PixMap.Target {
 			this.usePluginChatRow(var6);
 			return;
 		}
+		if (var5 == CHAT_TAB_ACTION) { // Chat tabs: "Switch tab", or a tab's privacy mode
+			if (var3 < 0) {
+				this.switchChatTab(var6);
+			} else {
+				this.setChatMode(var6, var3);
+			}
+			return;
+		}
 		if (var5 == PLUGIN_SIDEBAR_ACTION) { // Quest list: a plugin's row on the side panel
 			this.usePluginSidebarRow(var6);
 			return;
@@ -17764,7 +17751,7 @@ public class Client extends GameShell implements PixMap.Target {
 			for (int var7 = 0; var7 < 100; var7++) {
 				if (this.messageText[var7] != null) {
 					int var9 = this.messageType[var7];
-					if (this.chatFilter == 1 && var9 != 0) {
+					if (!this.chatTabShows(var9)) {
 						continue;
 					}
 					int var10 = CHAT_LOG_H - 7 - var6 * 14 + this.chatScrollOffset;
@@ -17799,7 +17786,7 @@ public class Client extends GameShell implements PixMap.Target {
 						}
 						var6++;
 					}
-					if ((var9 == 3 || var9 == 7) && this.splitPrivateChat == 0 && (var9 == 7 || this.chatPrivateMode == 0 || this.chatPrivateMode == 1 && this.isFriend(var11))) {
+					if ((var9 == 3 || var9 == 7) && this.privateInChatbox() && (var9 == 7 || this.chatPrivateMode == 0 || this.chatPrivateMode == 1 && this.isFriend(var11))) {
 						if (var10 > 0 && var10 < CHAT_LOG_H + 33 && this.messageCont[var7]) {
 							var5.drawString(4 + this.chatStampShift(var5, var7) + this.messageIndent[var7], this.chatColour(var7, 8388608), var10, this.messageText[var7]);
 						} else if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
@@ -17822,13 +17809,13 @@ public class Client extends GameShell implements PixMap.Target {
 						}
 						var6++;
 					}
-					if (var9 == 5 && this.splitPrivateChat == 0 && this.chatPrivateMode < 2) {
+					if (var9 == 5 && this.privateInChatbox() && this.chatPrivateMode < 2) {
 						if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
 							var5.drawString(4 + this.drawChatStamp(var5, var7, var10, 8388608), this.chatColour(var7, 8388608), var10, this.messageText[var7]);
 						}
 						var6++;
 					}
-					if (var9 == 6 && this.splitPrivateChat == 0 && this.chatPrivateMode < 2) {
+					if (var9 == 6 && this.privateInChatbox() && this.chatPrivateMode < 2) {
 						if (var10 > 0 && var10 < CHAT_LOG_H + 33 && this.messageCont[var7]) {
 							var5.drawString(4 + this.chatStampShift(var5, var7) + this.messageIndent[var7], this.chatColour(var7, 8388608), var10, this.messageText[var7]);
 						} else if (var10 > 0 && var10 < CHAT_LOG_H + 33) {
@@ -21448,6 +21435,141 @@ public class Client extends GameShell implements PixMap.Target {
 		String text = this.messageTextOf(id);
 		java.util.List<String> options = this.plugins.chatMenuOptions(-1, id, this.messageType[line], this.messageSender[line], text);
 		this.addPluginChatRows(options, "", -1, id, this.messageType[line], this.messageSender[line], text);
+	}
+
+	// ------------------------------------------------------------------ chat tabs (OSRS's)
+
+	/** The menu action on a chat tab's rows: param A is the tab (0-5), param B the mode, or -1 for "Switch tab". */
+	public static final int CHAT_TAB_ACTION = 1787;
+
+	/** What each tab's mode menu offers, by chatBarButtonAt's numbers; null where a tab has none. */
+	private static final String[] CHAT_TAB_MENU_NAMES = { null, null, "public", "private", "clan", "trade" };
+
+	/**
+	 * Whether a chat line of this type belongs to the tab being viewed. The privacy modes still
+	 * apply on top, in the loops themselves: this only narrows what All would have shown.
+	 *
+	 * The types are the client's own: 0 game, 1-2 public, 3 and 7 private from, 5 private
+	 * notices (logged in/out), 6 private to, 4 trade requests, 8 duel challenges, 11 clan.
+	 */
+	boolean chatTabShows(int type) {
+		switch (this.chatFilter) {
+			case 1:
+				return type == 0;
+			case 2:
+				return type == 1 || type == 2;
+			case 3:
+				return type == 3 || type == 5 || type == 6 || type == 7;
+			case 4:
+				return type == 11;
+			case 5:
+				return type == 4 || type == 8;
+			default:
+				return true;
+		}
+	}
+
+	/**
+	 * Whether private lines are listed in the chatbox. With Split private chat on they are drawn
+	 * over the game instead and left out of All - but the Private tab is where a player goes to
+	 * read them, so there they are always listed.
+	 */
+	boolean privateInChatbox() {
+		return this.splitPrivateChat == 0 || this.chatFilter == 3;
+	}
+
+	/**
+	 * Shows a chat tab. Clicking the tab already showing folds the chatbox away in resizable mode,
+	 * as the lit side tab folds the inventory; the row of tabs is its own panel and is never
+	 * folded, so there is always one to click to bring it back.
+	 */
+	void switchChatTab(int tab) {
+		if (tab < 0 || tab >= BAR_LABELS.length) {
+			return;
+		}
+		if (this.chatFilter == tab && this.layout.resizable) {
+			DisplaySettings.setHideChat(!DisplaySettings.hideChat());
+		} else {
+			DisplaySettings.setHideChat(false);
+		}
+		if (this.chatFilter != tab) {
+			this.chatFilter = tab;
+			this.chatScrollOffset = 0;
+		}
+		this.redrawPrivacySettings = true;
+		this.redrawChatback = true;
+	}
+
+	/**
+	 * Sets one tab's privacy mode from its menu: Public 0-3 (On, Friends, Off, Hide), Private and
+	 * Trade 0-2, which the server is told of (CHAT_SETMODE), and Clan 0-2, which is only a view -
+	 * the server sends every clan line and the client picks.
+	 */
+	void setChatMode(int tab, int mode) {
+		if (tab == 4) {
+			if (mode < 0 || mode > 2) {
+				return;
+			}
+			this.chatClanMode = mode;
+		} else if (tab == 2 || tab == 3 || tab == 5) {
+			if (mode < 0 || mode > (tab == 2 ? 3 : 2)) {
+				return;
+			}
+			if (tab == 2) {
+				this.chatPublicMode = mode;
+			} else if (tab == 3) {
+				this.chatPrivateMode = mode;
+			} else {
+				this.chatTradeMode = mode;
+			}
+			// CHAT_SETMODE
+			this.out.p1isaac(176);
+			this.out.p1(this.chatPublicMode);
+			this.out.p1(this.chatPrivateMode);
+			this.out.p1(this.chatTradeMode);
+		} else {
+			return;
+		}
+		this.redrawPrivacySettings = true;
+		this.redrawChatback = true;
+	}
+
+	/**
+	 * A chat tab's right-click menu, as OSRS's: "Switch tab" on top (which is also what a left
+	 * click does), then "Show public: On / Friends / Off / Hide" and the like, then whatever the
+	 * running plugins add (Chat history's "Clear history"). Stored bottom-to-top, so it is built
+	 * from the bottom row up.
+	 */
+	private void addChatTabOptions(int tab) {
+		if (tab < 0 || tab >= BAR_LABELS.length || this.objSelected != 0 || this.spellSelected != 0 || this.menuSize != 1) {
+			return;
+		}
+		this.addPluginChatTabOptions(tab);
+		String name = CHAT_TAB_MENU_NAMES[tab];
+		if (name != null) {
+			int modes = tab == 2 ? 4 : 3;
+			for (int mode = modes - 1; mode >= 0 && this.menuSize < 400; mode--) {
+				this.menuOption[this.menuSize] = "Show " + name + ": " + chatModeTag(mode) + chatModeName(mode);
+				this.menuAction[this.menuSize] = CHAT_TAB_ACTION;
+				this.menuParamA[this.menuSize] = tab;
+				this.menuParamB[this.menuSize] = mode;
+				this.menuParamC[this.menuSize] = 0;
+				this.menuSize++;
+			}
+		}
+		if (this.menuSize < 400) {
+			this.menuOption[this.menuSize] = "Switch tab";
+			this.menuAction[this.menuSize] = CHAT_TAB_ACTION;
+			this.menuParamA[this.menuSize] = tab;
+			this.menuParamB[this.menuSize] = -1;
+			this.menuParamC[this.menuSize] = 0;
+			this.menuSize++;
+		}
+	}
+
+	/** A mode's colour as a font tag, matching the colour it is drawn in on its tab (chatModeColour). */
+	private static String chatModeTag(int mode) {
+		return mode == 0 ? "@gre@" : mode == 1 ? "@yel@" : mode == 2 ? "@red@" : "@cya@";
 	}
 
 	/** The running plugins' rows on a button under the chatbox, 0-5 (chatBarButtonAt), as "Public: ...". */

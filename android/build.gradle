@@ -14,6 +14,7 @@ plugins {
 // Swing windows that only exist on a desktop. ClientJar leaves them out of the APK; the client's
 // references to them are listed, with why a phone never reaches them, in desktop-only.txt.
 def desktopOnly = [
+    'jagex2/client/NativeFrame',
     'jagex2/client/ViewBox',
     'jagex2/client/WindowResizer',
     'jagex2/client/plugin/ui/',
