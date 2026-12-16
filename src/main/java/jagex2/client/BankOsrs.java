@@ -18,6 +18,7 @@ package jagex2.client;
  *     224..231  tab 9 onto tab b = 1..8: 223 + b                 (switch)
  *     232..239  tab a = 1..8 onto tab 9: 231 + a                 (switch)
  *     240..248  entry n = 0..8 of the full menu (ops 6..14)      (switch)
+ *     249       Configure-Charges on a BankCharges obj           (switch)
  * </pre>
  *
  * THE SWITCH is varp 2567, bank_osrs_client, which content that speaks this protocol sets to 1 on
@@ -62,6 +63,8 @@ public final class BankOsrs {
 	public static final int MODE_TAB9_ONTO = 223;
 	public static final int MODE_ONTO_TAB9 = 231;
 	public static final int MODE_FULLOP = 240;
+	/** Configure-Charges, on the clicked slot of the grid: the content asks how many (bank_charges.rs2). */
+	public static final int MODE_CHARGES = 249;
 
 	/** bank_filler. Old School calls its one option Clear. */
 	public static final int FILLER_OBJ = 11900;

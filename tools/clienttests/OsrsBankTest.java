@@ -99,6 +99,7 @@ public class OsrsBankTest {
 	static final String APPEND = "dropped on a tab's padding";
 	static final String INCIN = "dropped on the incinerator";
 	static final String FULLOP = "full menu entry";
+	static final String CHARGES = "Configure-Charges";
 
 	/** Every byte the client can send, with its meaning and its argument (a tab, a pair, an entry). */
 	static Map<Integer, String[]> clientModes() {
@@ -127,6 +128,7 @@ public class OsrsBankTest {
 		for (int op = BankOsrs.FULLOP_FIRST; op <= BankOsrs.FULLOP_LAST; op++) {
 			put(m, BankOsrs.fullOpMode(op), FULLOP, "" + (op - BankOsrs.FULLOP_FIRST));
 		}
+		put(m, BankOsrs.MODE_CHARGES, CHARGES, "");
 		return m;
 	}
 
@@ -192,6 +194,7 @@ public class OsrsBankTest {
 		}
 		check(ops.equals("240,241,242,243,244,245,246,247,248"), "full menu ops 6..14 are modes 240..248 (" + ops + ")");
 		check(BankOsrs.MODE_INCINERATE == 222 && BankOsrs.INCINERATOR_CODE == 222, "the incinerator: clientcode 222, mode 222");
+		check(BankOsrs.MODE_CHARGES == 249, "Configure-Charges is mode 249, the first byte past the full menu's (" + BankOsrs.MODE_CHARGES + ")");
 		check(BankOsrs.FILLER_OBJ == 11900, "a bank filler is obj 11900, bank_filler (" + BankOsrs.FILLER_OBJ + ")");
 		check(BankOsrs.countVarp(1) == 1155 && BankOsrs.countVarp(8) == 1162 && BankOsrs.countVarp(9) == 2560,
 			"tab counts: 1155..1162 for tabs 1..8, 2560 for tab 9");
@@ -219,6 +222,9 @@ public class OsrsBankTest {
 			if (!Client.isInvRowAction(Client.BANK_FULLOP_ACTION + n)) {
 				rows += " full" + n;
 			}
+		}
+		if (!Client.isInvRowAction(Client.BANK_CHARGES_ACTION)) {
+			rows += " charges";
 		}
 		for (int a : new int[] { Client.BANK_FULLOP_ACTION - 1, Client.BANK_FULLOP_ACTION + 9, Client.BANK_TAB_COLLAPSE_ACTION, Client.BANK_TAB_RELEASE_ACTION, 518 }) {
 			if (Client.isInvRowAction(a)) {
@@ -260,6 +266,7 @@ public class OsrsBankTest {
 		wrong += same(k, "bank_drag_tab9_max", BankOsrs.tabOntoTab(8, 9));
 		wrong += same(k, "bank_drag_op", BankOsrs.MODE_FULLOP);
 		wrong += same(k, "bank_drag_op_max", BankOsrs.fullOpMode(BankOsrs.FULLOP_LAST));
+		wrong += same(k, "bank_drag_charges", BankOsrs.MODE_CHARGES);
 		wrong += same(k, "bank_fullop_first", BankOsrs.FULLOP_FIRST);
 		wrong += same(k, "bank_fullop_last", BankOsrs.FULLOP_LAST);
 		wrong += same(k, "bank_tabs", BankOsrs.TABS);
@@ -276,6 +283,13 @@ public class OsrsBankTest {
 		check(wrong.isEmpty(), "the varps: bank_osrs_client 2567, banktab 1154, banktab_c1..c8 1155..1162, banktab_c9 2560" + wrong);
 		Map<String, Integer> objs = pack(new File(dir, "pack/obj.pack"));
 		check(Integer.valueOf(BankOsrs.FILLER_OBJ).equals(objs.get("bank_filler")), "bank_filler is obj " + BankOsrs.FILLER_OBJ + " (" + objs.get("bank_filler") + ")");
+		String[] gen = new String[1];
+		int genCode = runCmd(new String[] { System.getProperty("dp.python", "python3"), "tools/bank/make_bank_charges.py", "--check",
+			"--content", new File(dir).getAbsolutePath() }, System.getProperty("dp.root", "."), gen);
+		check(genCode == 0, "BankCharges is up to date with the content's bank_configure_charges.enum (" + gen[0] + ")");
+		check(BankCharges.is(13701) && BankCharges.is(13700) && Integer.valueOf(13701).equals(objs.get("warped_sceptre"))
+			&& Integer.valueOf(13700).equals(objs.get("warped_sceptre_uncharged")) && !BankCharges.is(11900),
+			"Configure-Charges is on the warped sceptre, charged and not, and not on everything");
 
 		if (iface.isFile()) {
 			Map<String, Map<String, String>> coms = sections(read(iface));
@@ -317,7 +331,7 @@ public class OsrsBankTest {
 			Branch b = d.branchFor(mode);
 			String got = b == null ? ORDINARY : b.kind;
 			String gotArg = b == null ? null : b.arg(mode, k);
-			boolean argOk = want.equals(ORDINARY) || want.equals(APPEND) || want.equals(INCIN) || arg.equals(gotArg);
+			boolean argOk = want.equals(ORDINARY) || want.equals(APPEND) || want.equals(INCIN) || want.equals(CHARGES) || arg.equals(gotArg);
 			if (!want.equals(got) || !argOk) {
 				wrong += " " + mode + ":" + want + "(" + arg + ")->" + got + "(" + gotArg + ")";
 			}
@@ -334,6 +348,28 @@ public class OsrsBankTest {
 		String bank = read(bankRs2) + (bar.isFile() ? read(bar) : "");
 		check(bank.contains("^bank_fullop_first") && bank.contains("^bank_fullop_last"),
 			"the content words the full menu on if_setinvop ops ^bank_fullop_first..^bank_fullop_last");
+	}
+
+	static int runCmd(String[] cmd, String dir, String[] out) {
+		try {
+			ProcessBuilder pb = new ProcessBuilder(cmd);
+			pb.directory(new File(dir));
+			pb.redirectErrorStream(true);
+			Process p = pb.start();
+			java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+			byte[] buf = new byte[4096];
+			int n;
+			while ((n = p.getInputStream().read(buf)) > 0) {
+				bytes.write(buf, 0, n);
+			}
+			byte[] all = bytes.toByteArray();
+			int code = p.waitFor();
+			out[0] = new String(all, StandardCharsets.UTF_8).trim();
+			return code;
+		} catch (Exception e) {
+			out[0] = e.toString();
+			return -1;
+		}
 	}
 
 	static String same(Map<String, Integer> k, String name, int want) {
@@ -520,6 +556,9 @@ public class OsrsBankTest {
 			if (s.contains("@bank_withdraw_kind(")) {
 				return FULLOP;
 			}
+			if (s.contains("@bank_configure_charges(last_slot)")) {
+				return CHARGES;
+			}
 			return "junk";
 		}
 
@@ -561,6 +600,9 @@ public class OsrsBankTest {
 	static int tabX(int k) {
 		return 21 + 44 * k;
 	}
+
+	/** An obj BankCharges lists: the warped sceptre, which the content offers Configure-Charges on. */
+	static final int SCEPTRE = 13701;
 
 	static final String[] BANK_OPS = { "Withdraw 1", "Withdraw 5", "Withdraw 10", "Withdraw All", "Withdraw X" };
 	static final String[] FULL_OPS = { "Withdraw 10", "Withdraw 1", "Withdraw 5", "Withdraw 250", "Withdraw X",
@@ -665,6 +707,7 @@ public class OsrsBankTest {
 			offsets[id] = name(data, "Obj " + id);
 		}
 		offsets[BankOsrs.FILLER_OBJ] = name(data, "Bank filler");
+		offsets[SCEPTRE] = name(data, "Warped sceptre");
 		ObjType.field824 = offsets;
 		ObjType.field855 = new Packet(data.toByteArray());
 		ObjType.field818 = new ObjType[10];
@@ -851,8 +894,8 @@ public class OsrsBankTest {
 		Component side = Component.types[SIDE];
 		client.bankGridCom = GRID;
 		// slot 0: a stack of obj 101; 1: a placeholder; 2: a filler; 3..: stacks
-		int[] ids = { 101, 102, BankOsrs.FILLER_OBJ, 104, 105, 106 };
-		int[] counts = { 50, 0, 0, 7, 1, 3 };
+		int[] ids = { 101, 102, BankOsrs.FILLER_OBJ, 104, 105, 106, SCEPTRE };
+		int[] counts = { 50, 0, 0, 7, 1, 3, 1 };
 		for (int i = 0; i < ids.length; i++) {
 			grid.invSlotObjId[i] = ids[i] + 1;
 			grid.invSlotObjCount[i] = counts[i];
@@ -861,6 +904,8 @@ public class OsrsBankTest {
 		side.invSlotObjCount[0] = 9;
 		side.invSlotObjId[5] = 202;
 		side.invSlotObjCount[5] = 1;
+		side.invSlotObjId[6] = SCEPTRE + 1;
+		side.invSlotObjCount[6] = 1;
 
 		// ---- the switch off: ops 6..14 arrive and are stored, and nothing changes
 		for (int op = 6; op <= 14; op++) {
@@ -904,6 +949,9 @@ public class OsrsBankTest {
 		check(texts().equals("Release @lre@Obj 102 / Examine @lre@Obj 102"), "off: a placeholder offers Release (" + texts() + ")");
 		hoverCell(2);
 		check(texts().equals("Release @lre@Bank filler / Examine @lre@Bank filler"), "off: a filler offers Release, as today (" + texts() + ")");
+		hoverCell(6);
+		check(texts().indexOf("Configure-Charges") < 0 && texts().startsWith("Withdraw 1 @lre@Warped sceptre"),
+			"off: the warped sceptre has no Configure-Charges, only the 377 five (" + texts() + ")");
 
 		// a stale switch: 1 left over from another login, not sent on this one
 		client.varps[BankOsrs.VARP_SWITCH] = 1;
@@ -1047,6 +1095,24 @@ public class OsrsBankTest {
 			}
 		}
 		check(modes.isEmpty(), "on: Deposit entry n is INV_BUTTOND mode 240 + n on bank_side:inv, the pack slot twice" + modes);
+
+		// Configure-Charges: on a BankCharges obj in the grid, under the Withdraw entries, mode 249
+		hoverCell(6);
+		check(texts().equals("Withdraw 10 @lre@Warped sceptre / Withdraw 1 @lre@Warped sceptre / Withdraw 5 @lre@Warped sceptre / Withdraw 250 @lre@Warped sceptre / Withdraw X @lre@Warped sceptre / Withdraw All @lre@Warped sceptre / Withdraw All-but-1 @lre@Warped sceptre / Placeholder @lre@Warped sceptre / Configure-Charges @lre@Warped sceptre / Examine @lre@Warped sceptre"),
+			"on: the warped sceptre's menu has Configure-Charges under the Withdraw entries, above Examine (" + texts() + ")");
+		hoverCell(6);
+		s = click(8);
+		check(s.size() == 1 && Arrays.equals(s.get(0).buttond(), new int[] { GRID, 6, 6, 249 }),
+			"on: Configure-Charges sends INV_BUTTOND mode 249, the clicked slot twice, on the grid (" + s + ")");
+		hoverCell(6);
+		s = click(0);
+		check(s.size() == 1 && Arrays.equals(s.get(0).buttond(), new int[] { GRID, 6, 6, 240 }),
+			"on: the sceptre's left click is still the first Withdraw entry (" + s + ")");
+		hoverCell(0);
+		check(texts().indexOf("Configure-Charges") < 0, "on: an obj the content does not charge has no Configure-Charges (" + texts() + ")");
+		hoverSide(6);
+		check(texts().indexOf("Configure-Charges") < 0 && texts().startsWith("Deposit 1 @lre@Warped sceptre"),
+			"on: the sceptre in the pack beside the bank has no Configure-Charges (" + texts() + ")");
 
 		// placeholders and fillers keep their one option
 		hoverCell(1);
