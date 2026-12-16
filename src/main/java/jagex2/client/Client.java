@@ -2316,6 +2316,9 @@ public class Client extends GameShell implements PixMap.Target {
 	// use. Neither sends anything: the plugin that set the tabs is told, and that is all.
 	public static final int BANK_TAGTAB_ACTION = 752;
 	public static final int BANK_TAGSCROLL_ACTION = 753;
+	// Configure-Charges (Old School's bank, March 2025): a charged item's row in the full Withdraw
+	// menu, sent as INV_BUTTOND mode BankOsrs.MODE_CHARGES. Below 1000 for the reason above.
+	public static final int BANK_CHARGES_ACTION = 754;
 
 	// Which bank tab a drag STARTED on, or -1. The existing drag machinery only ever begins on an
 	// inventory slot (objDragArea), so dragging a tab button needed its own fields rather than a
@@ -6456,7 +6459,8 @@ public class Client extends GameShell implements PixMap.Target {
 	// The full bank menu's rows (the OSRS bank) are item rows too; a bank tab's rows are not.
 	public static boolean isInvRowAction(int action) {
 		return action == 9 || action == 225 || action == 444 || action == 564 || action == 894 || action == 961 || action == 399 || action == 324 || action == 227 || action == 891 || action == 52 || action == 1094
-			|| action >= BANK_FULLOP_ACTION && action <= BANK_FULLOP_ACTION + BankOsrs.FULLOP_LAST - BankOsrs.FULLOP_FIRST;
+			|| action >= BANK_FULLOP_ACTION && action <= BANK_FULLOP_ACTION + BankOsrs.FULLOP_LAST - BankOsrs.FULLOP_FIRST
+			|| action == BANK_CHARGES_ACTION;
 	}
 
 	// A bank tab dragged onto another and let go: INV_BUTTOND on the bank grid, slot 0 twice, the
@@ -14549,6 +14553,14 @@ public class Client extends GameShell implements PixMap.Target {
 				this.selectedArea = 3;
 			}
 		}
+		if (var5 == BANK_CHARGES_ACTION) {
+			// Configure-Charges: INV_BUTTOND mode 249 with the clicked slot twice, like a full-menu entry.
+			this.out.p1isaac(123);
+			this.out.p2_alt3(var3);
+			this.out.p1_alt1(BankOsrs.MODE_CHARGES);
+			this.out.p2_alt2(var4);
+			this.out.p2_alt1(var3);
+		}
 		if ((var5 == BANK_TAB_COLLAPSE_ACTION || var5 == BANK_TAB_RELEASE_ACTION) && this.bankGridCom != -1) {
 			// The OSRS bank: a tab button's Collapse tab (110 + tab) or Release placeholders (120 +
 			// tab, 120 = every tab), on the bank grid with slot 0.
@@ -16879,6 +16891,19 @@ public class Client extends GameShell implements PixMap.Target {
 											// The OSRS bank: the full Withdraw or Deposit menu, ops 6..14 in order with
 											// op 6 the left click (the menu is stored bottom to top, so 14 goes in
 											// first). Each row sends INV_BUTTOND mode 240 + n; see useMenuOption.
+											//
+											// Under them, on the grid and only on an item the content charges
+											// (BankCharges, generated from its enum), Old School's Configure-Charges.
+											// It goes in first so it sits below the Withdraw entries; Examine sorts
+											// under everything anyway.
+											if (var13.clientCode == BankOsrs.GRID_CODE && BankCharges.is(var23.field845)) {
+												this.menuOption[this.menuSize] = "Configure-Charges @lre@" + var23.field811;
+												this.menuAction[this.menuSize] = BANK_CHARGES_ACTION;
+												this.menuParamA[this.menuSize] = var23.field845;
+												this.menuParamB[this.menuSize] = realSlot;
+												this.menuParamC[this.menuSize] = var13.id;
+												this.menuSize++;
+											}
 											for (int op = BankOsrs.FULLOP_LAST; op >= BankOsrs.FULLOP_FIRST; op--) {
 												if (var13.iop[op - 1] != null) {
 													this.menuOption[this.menuSize] = var13.iop[op - 1] + " @lre@" + var23.field811;
