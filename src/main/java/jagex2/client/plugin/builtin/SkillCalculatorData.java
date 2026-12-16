@@ -836,6 +836,7 @@ final class SkillCalculatorData {
 			"Boost Potion Share",
 			"Carrallanger Teleport",
 			"Fishing Guild Teleport",
+			"Tele Block",
 			"Plank Make",
 			"Smoke Barrage",
 			"Tele Group Fishing Guild",
@@ -2254,6 +2255,7 @@ final class SkillCalculatorData {
 			84, // Boost Potion Share
 			84, // Carrallanger Teleport
 			85, // Fishing Guild Teleport
+			85, // Tele Block
 			86, // Plank Make
 			86, // Smoke Barrage
 			86, // Tele Group Fishing Guild
@@ -3672,6 +3674,7 @@ final class SkillCalculatorData {
 			880, // Boost Potion Share - skill_magic/configs/lunar_spells.dbrow magic_spell_boost_potion_share
 			940, // Carrallanger Teleport - skill_magic/configs/magic_spells.dbrow magic_spell_teleport_carrallanger
 			890, // Fishing Guild Teleport - skill_magic/configs/lunar_spells.dbrow magic_spell_fishing_guild_teleport
+			800, // Tele Block - skill_combat/configs/magic/magic_combat_spells.dbrow magic_combat_tele_block
 			900, // Plank Make - skill_magic/configs/lunar_spells.dbrow magic_spell_plank_make
 			480, // Smoke Barrage - skill_combat/configs/magic/magic_combat_spells.dbrow magic_combat_smoke_barrage
 			900, // Tele Group Fishing Guild - skill_magic/configs/lunar_spells.dbrow magic_spell_tele_group_fishing_guild
@@ -5090,6 +5093,7 @@ final class SkillCalculatorData {
 			8606, // astralrune
 			563, // lawrune
 			8606, // astralrune
+			563, // lawrune
 			8606, // astralrune
 			565, // bloodrune
 			8606, // astralrune
@@ -6396,6 +6400,7 @@ final class SkillCalculatorData {
 			0,
 		},
 		{ // magic
+			0,
 			0,
 			0,
 			0,
