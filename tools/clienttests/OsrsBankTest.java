@@ -290,6 +290,16 @@ public class OsrsBankTest {
 		check(BankCharges.is(13701) && BankCharges.is(13700) && Integer.valueOf(13701).equals(objs.get("warped_sceptre"))
 			&& Integer.valueOf(13700).equals(objs.get("warped_sceptre_uncharged")) && !BankCharges.is(11900),
 			"Configure-Charges is on the warped sceptre, charged and not, and not on everything");
+		String tridents = "";
+		for (String t : new String[] { "trident_of_the_seas", "trident_of_the_seas_uncharged", "trident_of_the_swamp", "trident_of_the_swamp_uncharged" }) {
+			Integer tid = objs.get(t);
+			if (tid == null || !BankCharges.is(tid)) {
+				tridents += " " + t;
+			}
+		}
+		Integer full = objs.get("trident_of_the_seas_full");
+		check(tridents.isEmpty() && full != null && !BankCharges.is(full),
+			"Configure-Charges is on both tridents, charged and not, and not on the full one" + tridents);
 
 		if (iface.isFile()) {
 			Map<String, Map<String, String>> coms = sections(read(iface));
