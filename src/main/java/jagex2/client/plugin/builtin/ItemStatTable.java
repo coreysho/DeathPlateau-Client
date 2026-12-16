@@ -8,7 +8,7 @@ package jagex2.client.plugin.builtin;
  * regenerate instead. ItemStatsTest runs the generator again with --check when the content repo
  * is beside this one, so a food retuned there and not regenerated here is a failing test.
  *
- * 450 consumables (208 eaten, 242 drunk, 68 of them potions) and 2575 wearable objs, 1587 with a
+ * 450 consumables (208 eaten, 242 drunk, 68 of them potions) and 2588 wearable objs, 1588 with a
  * bonus.
  *
  * AN EFFECT is a list of steps, run in order against the player's levels, as
@@ -105,6 +105,8 @@ package jagex2.client.plugin.builtin;
  * - antivenom+2: Drink goes to consume_effect_antivenom_plus (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
  * - antivenom+1: Drink goes to consume_effect_antivenom_plus (scripts/player/scripts/consumption/effects/scripts/anti_poison.rs2), not the consume table
  * - purple_sweets: Eat goes to consume_effect_purple_sweets (scripts/player/scripts/consumption/effects/scripts/purple_sweets.rs2), not the consume table
+ * - xmas_eggnog: Drink goes to [opheld1,xmas_eggnog] (scripts/events/xmas/scripts/xmas_gift.rs2), not the consume table
+ * - xmas_gingerbread_gnome: Eat goes to [opheld1,xmas_gingerbread_gnome] (scripts/events/xmas/scripts/xmas_gift.rs2), not the consume table
  */
 final class ItemStatTable {
 
@@ -3135,6 +3137,17 @@ final class ItemStatTable {
 		"11542|4 6 -1 0|0 0 0 -30 -10 65 63 55 -6 63 0 8 0", // proselyte_hauberk
 		"11543|7 -1 -1 0|0 0 0 -21 -7 33 31 29 -4 31 0 6 0", // proselyte_cuisse
 		"11544|7 -1 -1 0|0 0 0 -21 -7 33 31 29 -4 31 0 6 0", // proselyte_tasset
+		"11800|0 8 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // xmas_reindeer_hat
+		"11801|4 6 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // xmas_jumper
+		"11803|0 8 11 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // xmas_santa_mask
+		"11804|4 6 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // xmas_santa_jacket
+		"11805|7 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // xmas_santa_pantaloons
+		"11806|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // xmas_santa_gloves
+		"11807|10 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // xmas_santa_boots
+		"11814|0 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // xmas_elf_hat
+		"11815|10 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // xmas_elf_slippers
+		"11816|0 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // xmas_black_santa_hat
+		"11817|0 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // xmas_inverted_santa_hat
 		"11910|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // gold_bracelet
 		"11911|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // sapphire_bracelet
 		"11912|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // emerald_bracelet
@@ -3182,5 +3195,7 @@ final class ItemStatTable {
 		"12724|0 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // hat_eyepatch
 		"12725|9 -1 -1 0|0 0 0 0 0 3 5 3 0 0 1 0 0", // crabclaw_hook
 		"12726|0 11 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // beret_mask
+		"12727|1 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // champions_cape
+		"12728|3 -1 -1 0|-2 72 72 0 0 0 0 0 0 -1 92 0 0", // leaf_bladed_battleaxe
 	};
 }

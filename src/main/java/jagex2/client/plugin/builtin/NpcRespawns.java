@@ -14,7 +14,7 @@ package jagex2.client.plugin.builtin;
  * (maxrange, or wanderrange + 2, wanderrange being 5 where the config does not say). Size is
  * the npc's own, so a big one's timer covers the tiles it will stand on.
  *
- * 2804 npcs, 13090 spawns.
+ * 2813 npcs, 13099 spawns.
  *
  * LEFT OUT:
  * - mmsnailround_red+black (1228): placed on the map, but no npc config or pack name
@@ -2814,6 +2814,15 @@ final class NpcRespawns {
 		"5157 100 7 1 2724,3295,0", // witchaven_villager_old, default respawn
 		"5158 100 2 1 2781,3273,0", // witchaven_jeb_platform, default respawn
 		"5160 100 2 1 3244,3201,0", // death, default respawn
+		"5400 100 3 2 3003,3471,0", // xmas_reindeer, default respawn
+		"5401 100 3 1 3006,3477,0", // xmas_santa, default respawn
+		"5410 100 3 2 3007,3471,0", // xmas_reindeer_dancer, default respawn
+		"5411 100 3 2 2999,3472,0", // xmas_reindeer_prancer, default respawn
+		"5412 100 3 2 3014,3472,0", // xmas_reindeer_vixen, default respawn
+		"5413 100 3 2 3011,3479,0", // xmas_reindeer_comet, default respawn
+		"5414 100 3 2 3003,3479,0", // xmas_reindeer_cupid, default respawn
+		"5415 100 3 2 3013,3476,0", // xmas_reindeer_donner, default respawn
+		"5416 100 3 2 2996,3468,0", // xmas_reindeer_blitzen, default respawn
 		"5500 100 7 1 2436,3418,0", // farming_gardener_tree_5, default respawn
 		"5501 100 7 1 2348,3164,0", // farming_gardener_fruit_5, default respawn
 		"5600 100 4 1 2432,3423,0", // slayer_master_nieve, default respawn
