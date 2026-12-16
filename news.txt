@@ -4,6 +4,12 @@
 # The titles and text are the website posts' titles and summaries.
 # Written by tools/news/sync_news.py on dev-logging: change a post on the website, not this file.
 
+2026-12-16 | Giants' Foundry ore packs, lower stars, Slayer fixes, and a fire cape that holds together in HD
+The star ore pack now holds Old School's Giants' Foundry ores, new stars land at the lower sizes more often, Slayer masters and the rewards window behave, a cannon lost to a restart tells you at login, and the fire cape looks right with the HD plugin.
+
+2026-12-16 | Christmas is live, Santa has crashed on Ice Mountain
+Santa's Sleigh Crash is in the game now. Fix the Sleigh, bring back his lost presents, and every ten you hand in is a Santa's gift.
+
 2026-12-15 | A kinder Isafdar tripwire, and the dense forest squeeze
 The tripwire trap in Isafdar is now much easier to cross, and the dense forest plays a ducking-and-squeezing animation as you push through.
 
@@ -87,9 +93,3 @@ Larxus in the Champions' Guild basement lets you fight ten champions, each under
 
 2026-12-08 | Skill calculator
 A skill calculator in the side panel shows how many of each action it takes to reach your target level, using this game's own xp.
-
-2026-12-08 | Your settings, on every computer
-Sign in with Discord in the launcher and your plugins, settings profiles, bank tags and notes are the same on every computer you play on, as in RuneLite.
-
-2026-12-08 | Screen markers, Interact highlight and more
-Four more plugins - Screen markers, Interact highlight, Inventory grid and Metronome.
