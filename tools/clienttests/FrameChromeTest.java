@@ -47,14 +47,14 @@ public class FrameChromeTest {
 			}
 		}
 		check(bar != null, "the drawn title bar is in the window");
-		check(bar != null && bar.getHeight() == TitleBar.BAR_H,
+		check(bar != null && bar.getHeight() == TitleBar.px(TitleBar.BAR_H),
 			"...at its full height, not collapsed (" + (bar == null ? -1 : bar.getHeight()) + ")");
 
 		frame.setResizable(true);
 		frame.setSidebar(null);
 		Dimension min = frame.getMinimumSize();
 		int chrome = ((JComponent) frame.getContentPane()).getInsets().top
-			+ ((JComponent) frame.getContentPane()).getInsets().bottom + TitleBar.BAR_H;
+			+ ((JComponent) frame.getContentPane()).getInsets().bottom + TitleBar.px(TitleBar.BAR_H);
 		check(min.height >= Layout.MIN_H + chrome,
 			"the minimum height leaves the game its own minimum under the chrome ("
 				+ min.height + " >= " + (Layout.MIN_H + chrome) + ")");

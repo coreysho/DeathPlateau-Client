@@ -71,6 +71,12 @@ public class NativeFrameTest {
 		Point barAt = bar.getLocationOnScreen();
 		Point frameAt = frame.getLocationOnScreen();
 		check(barAt.y == frameAt.y, "our bar is the window's top edge");
+		// AS TALL AS THE DESKTOP'S OWN, in screen pixels. On Java 8 at 150% the bar was drawn at
+		// 100%, about two thirds the height of every other title bar, with its buttons a speck.
+		int caption = User32.GetSystemMetrics(4);   // SM_CYCAPTION, at this screen's scaling
+		int drawn = (int) Math.round(bar.getHeight() * scale);
+		check(bar.getHeight() == TitleBar.px(TitleBar.BAR_H) && drawn >= caption,
+			"the bar is scaled to the screen: " + drawn + "px on screen against the desktop's " + caption + "px caption");
 
 		// ---- fixed: a caption, minimise and the window menu, but nothing to size or maximise by
 		int style = style();

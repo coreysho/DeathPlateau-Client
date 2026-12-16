@@ -52,16 +52,49 @@ import javax.swing.JPanel;
 public final class TitleBar extends JPanel {
 
 	/**
-	 * Tall enough for a 16px icon with air around it, and about what a desktop bar gives you.
+	 * Tall enough for a 16px icon with air around it, and what a Windows 11 title bar gives you -
+	 * at 100% scaling. The bar as drawn is BAR_H times {@link #SCALE}, like every size in it.
 	 *
 	 * NOT CALLED HEIGHT, and the reason is worth keeping. Component implements ImageObserver,
 	 * which declares HEIGHT = 2 - so inside the Button class below, an inherited constant named
 	 * HEIGHT shadows this outer one, and Java scoping prefers it silently. The buttons came out
 	 * one pixel tall with their glyphs clipped to a few specks, and nothing warned about it.
 	 */
-	public static final int BAR_H = 28;
+	public static final int BAR_H = 32;
 
-	private static final int BUTTON_W = 44;
+	/** Windows 11's own caption buttons are 46 wide, and a narrower one reads as cramped beside them. */
+	private static final int BUTTON_W = 46;
+
+	/**
+	 * How much bigger than 100% the desktop draws things, for the sizes Swing will NOT scale.
+	 *
+	 * ON JAVA 8 NOTHING IS SCALED. It runs system-DPI aware, so a pixel to Swing is a pixel on the
+	 * screen, and at 150% a 28px bar came out about two thirds the height of every other title
+	 * bar on the desktop, its buttons a speck. Java 9 and later scale Swing themselves (the
+	 * default transform is 1.5 there), so the screen's DPI over that transform is 1 and this
+	 * multiplies by nothing. -Dlostcity.titlebar.scale overrides it.
+	 */
+	public static final float SCALE = scale();
+
+	private static float scale() {
+		try {
+			String forced = System.getProperty("lostcity.titlebar.scale");
+			if (forced != null) {
+				return Math.max(1f, Math.min(4f, Float.parseFloat(forced)));
+			}
+			double desktop = Toolkit.getDefaultToolkit().getScreenResolution() / 96.0;
+			double swing = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+				.getDefaultScreenDevice().getDefaultConfiguration().getDefaultTransform().getScaleX();
+			return (float) Math.max(1.0, Math.min(4.0, desktop / Math.max(1.0, swing)));
+		} catch (Throwable headlessOrOdd) {
+			return 1f;
+		}
+	}
+
+	/** A size at 100%, as drawn on this screen. */
+	public static int px(float size) {
+		return Math.round(size * SCALE);
+	}
 
 	static final int MINIMISE = 0;
 	static final int MAXIMISE = 1;
@@ -110,25 +143,26 @@ public final class TitleBar extends JPanel {
 		this.setLayout(new BorderLayout());
 		this.setBackground(Theme.TITLE_BAR);
 		this.setOpaque(true);
-		this.setPreferredSize(new Dimension(0, BAR_H));
+		this.setPreferredSize(new Dimension(0, px(BAR_H)));
 		// A hairline under the bar, so it reads as a separate surface from the game below it.
 		this.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.SEPARATOR));
 
 		JPanel left = new JPanel();
 		left.setLayout(new BoxLayout(left, BoxLayout.X_AXIS));
 		left.setOpaque(false);
-		left.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 0));
+		left.setBorder(BorderFactory.createEmptyBorder(0, px(10), 0, 0));
 
-		Image icon = Branding.iconAtLeast(16);
+		int iconSize = px(16);
+		Image icon = Branding.iconAtLeast(iconSize);
 		if (icon != null) {
 			JLabel badge = new JLabel(new javax.swing.ImageIcon(
-				icon.getScaledInstance(16, 16, Image.SCALE_SMOOTH)));
-			badge.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 8));
+				icon.getScaledInstance(iconSize, iconSize, Image.SCALE_SMOOTH)));
+			badge.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, px(10)));
 			left.add(badge);
 		}
 		JLabel text = new JLabel(title);
 		text.setForeground(Theme.TEXT);
-		text.setFont(Theme.FONT_TITLE);
+		text.setFont(Theme.FONT_TITLE.deriveFont(Theme.FONT_TITLE.getSize2D() * SCALE));
 		left.add(text);
 		this.add(left, BorderLayout.WEST);
 
@@ -355,8 +389,8 @@ public final class TitleBar extends JPanel {
 
 		Button(int kind) {
 			this.kind = kind;
-			this.setPreferredSize(new Dimension(BUTTON_W, BAR_H));
-			this.setMaximumSize(new Dimension(BUTTON_W, BAR_H));
+			this.setPreferredSize(new Dimension(px(BUTTON_W), px(BAR_H)));
+			this.setMaximumSize(new Dimension(px(BUTTON_W), px(BAR_H)));
 			this.addMouseListener(new MouseAdapter() {
 
 				public void mouseEntered(MouseEvent event) {
@@ -421,9 +455,13 @@ public final class TitleBar extends JPanel {
 			}
 			// White on the close hover, because the red behind it is too dark for the dim grey.
 			g2.setColor(this.hovered && this.kind == CLOSE ? Color.WHITE : Theme.TEXT);
-			g2.setStroke(new BasicStroke(1.2f));
-			int cx = w / 2;
-			int cy = h / 2;
+			// THE GLYPHS ARE DRAWN AT 100% and scaled about the button's centre, so they grow with
+			// the bar instead of staying a 10px speck in a 69px button.
+			g2.translate(w / 2.0, h / 2.0);
+			g2.scale(SCALE, SCALE);
+			g2.setStroke(new BasicStroke(1.1f));
+			int cx = 0;
+			int cy = 0;
 			if (this.kind == SCREENSHOT) {
 				// A camera: a body, the bump over the lens, and the lens.
 				g2.drawRect(cx - 6, cy - 3, 12, 8);
