@@ -37,9 +37,14 @@ import javax.swing.JPanel;
  * WHAT IS GIVEN UP, because it is not nothing. An undecorated window has no title bar as far as
  * the desktop is concerned, so the behaviours the desktop attached to that bar have to be
  * rebuilt here or lost: dragging to move, double-click to maximise and the three buttons are
- * below; dragging the edges to resize is in {@link WindowResizer}. Snapping a window to the side
- * of the screen by dragging it there is the desktop's, and does not come back - it is the one
- * thing this costs.
+ * below; dragging the edges to resize is in WindowResizer. Snapping a window to the side of the
+ * screen by dragging it there is the desktop's, and does not come back.
+ *
+ * EXCEPT IN THE GAME ON WINDOWS, which no longer pays that. There the window stays a real
+ * decorated window and only its bar's strip is handed over (jagex2.client.NativeFrame); the
+ * desktop is told which part of this bar is "the caption" through {@link #isDragArea}, and moves,
+ * snaps and maximises the window itself. {@link #setNativeFrame} switches the hand-built moving
+ * below off for that window, since the desktop never passes the bar's mouse events on.
  *
  * Everything is painted by hand rather than built from Swing buttons. A JButton brings the
  * player's look and feel with it, which is the thing being avoided.
@@ -86,6 +91,19 @@ public final class TitleBar extends JPanel {
 	/** Where in the window the drag started, so the window keeps its grip on the cursor. */
 	private Point grab;
 
+	/** The window is a real one and the desktop moves it (NativeFrame): no hand-built move or maximise. */
+	private boolean nativeFrame;
+
+	/** The row of buttons, whose left edge is where the draggable part of the bar stops. */
+	private final JPanel buttons;
+
+	/**
+	 * Where a drag moves the window, in the FRAME's coordinates: the bar, less its buttons.
+	 * Volatile because the desktop asks from AWT's toolkit thread (isDragArea), which must not
+	 * touch Swing; the event thread keeps it current from the listeners in trackDragArea.
+	 */
+	private volatile Rectangle dragArea = new Rectangle();
+
 	public TitleBar(JFrame frame, String title, Actions actions) {
 		this.frame = frame;
 		this.actions = actions;
@@ -115,6 +133,7 @@ public final class TitleBar extends JPanel {
 		this.add(left, BorderLayout.WEST);
 
 		JPanel buttons = new JPanel();
+		this.buttons = buttons;
 		buttons.setLayout(new BoxLayout(buttons, BoxLayout.X_AXIS));
 		buttons.setOpaque(false);
 		// Ours first, then the window's own three. Nobody expects close to move.
@@ -136,6 +155,71 @@ public final class TitleBar extends JPanel {
 		this.add(buttons, BorderLayout.EAST);
 
 		this.installDrag();
+		this.trackDragArea();
+		// Snapped, maximised or restored by the desktop (Win+Up, a drag to the top of the
+		// screen, the taskbar), and the maximise button's picture has to follow.
+		frame.addWindowStateListener(new java.awt.event.WindowStateListener() {
+
+			public void windowStateChanged(java.awt.event.WindowEvent event) {
+				TitleBar.this.maximise.repaint();
+			}
+		});
+	}
+
+	/**
+	 * Hands moving and maximising the window to the desktop. Called once the window has become a
+	 * real decorated one with this bar in its caption's place (jagex2.client.NativeFrame).
+	 */
+	public void setNativeFrame(boolean on) {
+		this.nativeFrame = on;
+	}
+
+	/**
+	 * Whether a point in the frame's coordinates is on the bar but not on a button. Safe from any
+	 * thread: it reads one volatile rectangle and nothing else.
+	 */
+	public boolean isDragArea(int x, int y) {
+		return this.isShowing() && this.dragArea.contains(x, y);
+	}
+
+	private void trackDragArea() {
+		java.awt.event.ComponentAdapter moved = new java.awt.event.ComponentAdapter() {
+
+			public void componentResized(java.awt.event.ComponentEvent event) {
+				TitleBar.this.measureDragArea();
+			}
+
+			public void componentMoved(java.awt.event.ComponentEvent event) {
+				TitleBar.this.measureDragArea();
+			}
+
+			public void componentShown(java.awt.event.ComponentEvent event) {
+				TitleBar.this.measureDragArea();
+			}
+		};
+		this.addComponentListener(moved);
+		this.buttons.addComponentListener(moved);
+		// The bar keeps its place in its parent when the window is maximised and the frame's
+		// insets grow, so its own events say nothing: the ancestors' do.
+		this.addHierarchyBoundsListener(new java.awt.event.HierarchyBoundsAdapter() {
+
+			public void ancestorMoved(java.awt.event.HierarchyEvent event) {
+				TitleBar.this.measureDragArea();
+			}
+
+			public void ancestorResized(java.awt.event.HierarchyEvent event) {
+				TitleBar.this.measureDragArea();
+			}
+		});
+	}
+
+	private void measureDragArea() {
+		if (!this.isShowing() && !this.isDisplayable()) {
+			return;
+		}
+		Point at = javax.swing.SwingUtilities.convertPoint(this, 0, 0, this.frame);
+		int width = this.buttons.isVisible() ? this.buttons.getX() : this.getWidth();
+		this.dragArea = new Rectangle(at.x, at.y, Math.max(0, width), this.getHeight());
 	}
 
 	/** Hides the maximise button in fixed mode, where the window cannot change size at all. */
@@ -179,7 +263,7 @@ public final class TitleBar extends JPanel {
 			}
 
 			public void mouseClicked(MouseEvent event) {
-				if (event.getClickCount() == 2 && TitleBar.this.frame.isResizable()) {
+				if (event.getClickCount() == 2 && TitleBar.this.frame.isResizable() && !TitleBar.this.nativeFrame) {
 					TitleBar.this.toggleMaximised();
 				}
 			}
@@ -194,7 +278,7 @@ public final class TitleBar extends JPanel {
 	}
 
 	private void drag(MouseEvent event) {
-		if (this.grab == null) {
+		if (this.grab == null || this.nativeFrame) {
 			return;
 		}
 		Point onScreen = event.getLocationOnScreen();
@@ -218,9 +302,13 @@ public final class TitleBar extends JPanel {
 			return;
 		}
 		if (isMaximised(this.frame)) {
-			this.frame.setExtendedState(Frame.NORMAL);
+			this.frame.setExtendedState(this.frame.getExtendedState() & ~Frame.MAXIMIZED_BOTH);
 		} else {
-			limitMaximisedBounds(this.frame);
+			// A real window is maximised by the desktop, which knows where the taskbar is on
+			// every screen. Only an undecorated one has to be told.
+			if (!this.nativeFrame) {
+				limitMaximisedBounds(this.frame);
+			}
 			this.frame.setExtendedState(this.frame.getExtendedState() | Frame.MAXIMIZED_BOTH);
 		}
 		this.maximise.repaint();
@@ -262,6 +350,8 @@ public final class TitleBar extends JPanel {
 
 		private final int kind;
 		private boolean hovered;
+		/** Pressed on this button and not yet let go: a release over it is the click. */
+		private boolean pressed;
 
 		Button(int kind) {
 			this.kind = kind;
@@ -279,8 +369,25 @@ public final class TitleBar extends JPanel {
 					Button.this.repaint();
 				}
 
-				public void mouseClicked(MouseEvent event) {
-					Button.this.act();
+				// PRESS, THEN RELEASE OVER THE BUTTON, as a desktop's own buttons work - not
+				// mouseClicked, which Swing withholds if the mouse moved even a pixel between the
+				// two. A hand on a mouse nearly always moves, so minimise and close were ignored
+				// often enough to feel broken.
+				public void mousePressed(MouseEvent event) {
+					if (javax.swing.SwingUtilities.isLeftMouseButton(event)) {
+						Button.this.pressed = true;
+						Button.this.repaint();
+					}
+				}
+
+				public void mouseReleased(MouseEvent event) {
+					boolean was = Button.this.pressed;
+					Button.this.pressed = false;
+					Button.this.repaint();
+					if (was && javax.swing.SwingUtilities.isLeftMouseButton(event) && Button.this.contains(event.getPoint())) {
+						Button.this.hovered = false;
+						Button.this.act();
+					}
 				}
 			});
 		}
@@ -308,7 +415,7 @@ public final class TitleBar extends JPanel {
 			g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 			int w = this.getWidth();
 			int h = this.getHeight();
-			if (this.hovered) {
+			if (this.hovered || this.pressed) {
 				g2.setColor(this.kind == CLOSE ? Theme.CLOSE_HOVER : Theme.BUTTON_HOVER);
 				g2.fillRect(0, 0, w, h);
 			}
