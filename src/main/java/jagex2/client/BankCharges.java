@@ -22,8 +22,14 @@ public final class BankCharges {
 		8471, // trident_of_the_seas_uncharged
 		9951, // toxic_blowpipe_empty
 		9952, // toxic_blowpipe
+		10501, // serpentine_helm_uncharged
+		10502, // serpentine_helm
 		10504, // trident_of_the_swamp
 		10505, // trident_of_the_swamp_uncharged
+		11190, // tanzanite_helm
+		11191, // magma_helm
+		11192, // tanzanite_helm_uncharged
+		11193, // magma_helm_uncharged
 		11513, // toxic_staff_uncharged
 		11514, // toxic_staff_of_the_dead
 		13700, // warped_sceptre_uncharged
