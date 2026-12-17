@@ -20,6 +20,8 @@ public final class BankCharges {
 	static final int[] ID = {
 		8470, // trident_of_the_seas
 		8471, // trident_of_the_seas_uncharged
+		9951, // toxic_blowpipe_empty
+		9952, // toxic_blowpipe
 		10504, // trident_of_the_swamp
 		10505, // trident_of_the_swamp_uncharged
 		11513, // toxic_staff_uncharged
