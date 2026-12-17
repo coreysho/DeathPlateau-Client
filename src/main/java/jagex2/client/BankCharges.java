@@ -18,6 +18,12 @@ public final class BankCharges {
 
 	/** Obj ids, ascending, for a binary search. */
 	static final int[] ID = {
+		8470, // trident_of_the_seas
+		8471, // trident_of_the_seas_uncharged
+		10504, // trident_of_the_swamp
+		10505, // trident_of_the_swamp_uncharged
+		11513, // toxic_staff_uncharged
+		11514, // toxic_staff_of_the_dead
 		13700, // warped_sceptre_uncharged
 		13701, // warped_sceptre
 	};
