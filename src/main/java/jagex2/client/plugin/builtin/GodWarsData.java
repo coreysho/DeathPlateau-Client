@@ -63,22 +63,57 @@ final class GodWarsData {
 
 	/** Every obj carrying param=gwd_prot_<god>, by god (pack/obj.pack), sorted. */
 	static final int[][] DEVOTED = {
-		{ // armadyl, 6 items
+		{ // armadyl, 24 items
+			87, // ikov_pendantofarmardyl
 			8118, // armadyl_helmet
 			8119, // armadyl_chestplate
 			8120, // armadyl_chainskirt
 			8133, // armadyl_godsword
 			8518, // armadyl_crossbow
+			10816, // armadyl_robe_top
+			10817, // armadyl_robe_legs
+			10891, // armadyl_mitre
+			10892, // armadyl_cloak
+			10893, // armadyl_stole
+			10894, // armadyl_crozier
+			10963, // armadyl_full_helm
+			10964, // armadyl_platebody
+			10965, // armadyl_platelegs
+			10966, // armadyl_plateskirt
+			10967, // armadyl_kiteshield
+			11001, // armadyl_coif
+			11002, // armadyl_dhide_body
+			11003, // armadyl_chaps
+			11004, // armadyl_bracers
+			11005, // armadyl_dhide_boots
+			11006, // armadyl_dhide_shield
 			11184, // armadyl_godsword_or
 		},
-		{ // bandos, 5 items
+		{ // bandos, 22 items
 			8114, // bandos_chestplate
 			8115, // bandos_tassets
 			8116, // bandos_boots
 			8134, // bandos_godsword
+			10818, // bandos_robe_top
+			10819, // bandos_robe_legs
+			10895, // bandos_mitre
+			10896, // bandos_cloak
+			10897, // bandos_stole
+			10898, // bandos_crozier
+			10968, // bandos_full_helm
+			10969, // bandos_platebody
+			10970, // bandos_platelegs
+			10971, // bandos_plateskirt
+			10972, // bandos_kiteshield
+			10995, // bandos_coif
+			10996, // bandos_dhide_body
+			10997, // bandos_chaps
+			10998, // bandos_bracers
+			10999, // bandos_dhide_boots
+			11000, // bandos_dhide_shield
 			11185, // bandos_godsword_or
 		},
-		{ // saradomin, 22 items
+		{ // saradomin, 43 items
 			2412, // saradomin_cape
 			2415, // saradomin_staff
 			2661, // rune_platebody_saradomin
@@ -96,13 +131,34 @@ final class GodWarsData {
 			8122, // saradomin_sword
 			8135, // saradomin_godsword
 			8389, // saradomin_max_cape
+			8390, // saradomin_max_hood
 			8395, // imbued_saradomin_max_cape
+			8396, // imbued_saradomin_max_hood
+			10808, // saradomin_robe_top
+			10809, // saradomin_robe_legs
+			10853, // holy_sandals
+			10881, // saradomin_mitre
+			10882, // saradomin_cloak
+			10954, // saradomin_platebody
+			10955, // saradomin_platelegs
+			10956, // saradomin_plateskirt
+			10957, // saradomin_kiteshield
+			10977, // saradomin_coif
+			10978, // saradomin_dhide_body
+			10979, // saradomin_chaps
+			10980, // saradomin_bracers
+			10981, // saradomin_dhide_boots
+			10982, // saradomin_dhide_shield
+			11013, // saradomin_stole
+			11014, // saradomin_crozier
+			11075, // holy_wraps
 			11186, // saradomin_godsword_or
 			11358, // imbued_ancient_cape_saradomin
 			11370, // staff_of_light
 			11371, // imbued_ancient_saradomin_max_cape
+			11372, // imbued_ancient_saradomin_max_hood
 		},
-		{ // zamorak, 26 items
+		{ // zamorak, 44 items
 			2414, // zamorak_cape
 			2417, // zamorak_staff
 			2653, // rune_platebody_zamorak
@@ -120,13 +176,31 @@ final class GodWarsData {
 			8113, // imbued_zamorak_cape
 			8124, // zamorakian_spear
 			8136, // zamorak_godsword
+			8314, // elder_chaos_top
+			8315, // elder_chaos_robe
+			8316, // elder_chaos_hood
 			8393, // zamorak_max_cape
+			8394, // zamorak_max_hood
 			8399, // imbued_zamorak_max_cape
+			8400, // imbued_zamorak_max_hood
+			10812, // zamorak_robe_top
+			10813, // zamorak_robe_legs
+			10885, // zamorak_mitre
+			10886, // zamorak_cloak
+			10989, // zamorak_coif
+			10990, // zamorak_dhide_body
+			10991, // zamorak_chaps
+			10992, // zamorak_bracers
+			10993, // zamorak_dhide_boots
+			10994, // zamorak_dhide_shield
+			11017, // zamorak_stole
+			11018, // zamorak_crozier
 			11187, // zamorak_godsword_or
 			11360, // imbued_ancient_cape_zamorak
 			11368, // staff_of_the_dead
 			11370, // staff_of_light
 			11375, // imbued_ancient_zamorak_max_cape
+			11376, // imbued_ancient_zamorak_max_hood
 			11513, // toxic_staff_uncharged
 			11514, // toxic_staff_of_the_dead
 		},
