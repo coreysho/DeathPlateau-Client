@@ -494,6 +494,7 @@ final class SkillCalculatorData {
 			"Cooked chicken",
 			"Cooked karambwan (poor)",
 			"Cooked meat",
+			"Cooked rabbit",
 			"Drunk dragon",
 			"Fruit batta",
 			"Fruit blast",
@@ -1913,6 +1914,7 @@ final class SkillCalculatorData {
 			1, // Cooked chicken
 			1, // Cooked karambwan (poor)
 			1, // Cooked meat
+			1, // Cooked rabbit
 			1, // Drunk dragon
 			1, // Fruit batta
 			1, // Fruit blast
@@ -3332,6 +3334,7 @@ final class SkillCalculatorData {
 			300, // Cooked chicken - skill_cooking/configs/cooking_source/cooking_generic.dbrow cooking_generic_chicken
 			800, // Cooked karambwan (poor) - skill_cooking/configs/cooking_source/cooking_generic.dbrow cooking_generic_tbwt_raw_karambwan
 			300, // Cooked meat - skill_cooking/configs/cooking_source/cooking_generic.dbrow cooking_generic_beef
+			300, // Cooked rabbit - skill_cooking/configs/cooking_source/cooking_generic.dbrow cooking_generic_rabbit
 			1300, // Drunk dragon - skill_cooking/scripts/gnome_cooking/gnome_cocktail_finish.rs2: heat 1300
 			600, // Fruit batta - skill_cooking/scripts/gnome_cooking/gnome_battas.rs2: bake 300 + 0, topping 300
 			600, // Fruit blast - skill_cooking/scripts/gnome_cooking/gnome_cocktail_finish.rs2: finish 600
@@ -4751,6 +4754,7 @@ final class SkillCalculatorData {
 			2140, // cooked_chicken
 			3146, // tbwt_poorly_cooked_karambwan
 			2142, // cooked_meat
+			3228, // cooked_rabbit
 			2092, // drunk_dragon
 			2277, // fruit_batta
 			2084, // fruit_blast
@@ -6159,6 +6163,7 @@ final class SkillCalculatorData {
 			0,
 		},
 		{ // cooking
+			0,
 			0,
 			0,
 			0,
