@@ -100,6 +100,7 @@ public class OsrsBankTest {
 	static final String INCIN = "dropped on the incinerator";
 	static final String FULLOP = "full menu entry";
 	static final String CHARGES = "Configure-Charges";
+	static final String POUCH = "a rune pouch's option";
 
 	/** Every byte the client can send, with its meaning and its argument (a tab, a pair, an entry). */
 	static Map<Integer, String[]> clientModes() {
@@ -129,6 +130,8 @@ public class OsrsBankTest {
 			put(m, BankOsrs.fullOpMode(op), FULLOP, "" + (op - BankOsrs.FULLOP_FIRST));
 		}
 		put(m, BankOsrs.MODE_CHARGES, CHARGES, "");
+		put(m, BankOsrs.MODE_POUCH_CONFIGURE, POUCH, "Configure");
+		put(m, BankOsrs.MODE_POUCH_EMPTY, POUCH, "Empty");
 		return m;
 	}
 
@@ -196,6 +199,10 @@ public class OsrsBankTest {
 		check(BankOsrs.MODE_INCINERATE == 222 && BankOsrs.INCINERATOR_CODE == 222, "the incinerator: clientcode 222, mode 222");
 		check(BankOsrs.MODE_CHARGES == 249, "Configure-Charges is mode 249, the first byte past the full menu's (" + BankOsrs.MODE_CHARGES + ")");
 		check(BankOsrs.FILLER_OBJ == 11900, "a bank filler is obj 11900, bank_filler (" + BankOsrs.FILLER_OBJ + ")");
+		check(BankOsrs.MODE_POUCH_CONFIGURE == 250 && BankOsrs.MODE_POUCH_EMPTY == 251,
+			"a rune pouch's Configure and Empty are modes 250 and 251, past Configure-Charges");
+		check(BankOsrs.isRunePouch(8370) && BankOsrs.isRunePouch(8371) && !BankOsrs.isRunePouch(8369) && !BankOsrs.isRunePouch(8372),
+			"the rune pouches are objs 8370 and 8371, and nothing either side");
 		check(BankOsrs.countVarp(1) == 1155 && BankOsrs.countVarp(8) == 1162 && BankOsrs.countVarp(9) == 2560,
 			"tab counts: 1155..1162 for tabs 1..8, 2560 for tab 9");
 		check(BankOsrs.lastTabCode(false) == 215 && BankOsrs.lastTabCode(true) == 216, "tab buttons 207..215 off, 207..216 on");
@@ -267,6 +274,8 @@ public class OsrsBankTest {
 		wrong += same(k, "bank_drag_op", BankOsrs.MODE_FULLOP);
 		wrong += same(k, "bank_drag_op_max", BankOsrs.fullOpMode(BankOsrs.FULLOP_LAST));
 		wrong += same(k, "bank_drag_charges", BankOsrs.MODE_CHARGES);
+		wrong += same(k, "bank_drag_pouch_configure", BankOsrs.MODE_POUCH_CONFIGURE);
+		wrong += same(k, "bank_drag_pouch_empty", BankOsrs.MODE_POUCH_EMPTY);
 		wrong += same(k, "bank_fullop_first", BankOsrs.FULLOP_FIRST);
 		wrong += same(k, "bank_fullop_last", BankOsrs.FULLOP_LAST);
 		wrong += same(k, "bank_tabs", BankOsrs.TABS);
@@ -283,6 +292,9 @@ public class OsrsBankTest {
 		check(wrong.isEmpty(), "the varps: bank_osrs_client 2567, banktab 1154, banktab_c1..c8 1155..1162, banktab_c9 2560" + wrong);
 		Map<String, Integer> objs = pack(new File(dir, "pack/obj.pack"));
 		check(Integer.valueOf(BankOsrs.FILLER_OBJ).equals(objs.get("bank_filler")), "bank_filler is obj " + BankOsrs.FILLER_OBJ + " (" + objs.get("bank_filler") + ")");
+		check(Integer.valueOf(BankOsrs.RUNE_POUCH_OBJ).equals(objs.get("rune_pouch")) && Integer.valueOf(BankOsrs.DIVINE_RUNE_POUCH_OBJ).equals(objs.get("divine_rune_pouch")),
+			"the rune pouches are rune_pouch " + BankOsrs.RUNE_POUCH_OBJ + " and divine_rune_pouch " + BankOsrs.DIVINE_RUNE_POUCH_OBJ
+			+ " (" + objs.get("rune_pouch") + ", " + objs.get("divine_rune_pouch") + ")");
 		String[] gen = new String[1];
 		int genCode = runCmd(new String[] { System.getProperty("dp.python", "python3"), "tools/bank/make_bank_charges.py", "--check",
 			"--content", new File(dir).getAbsolutePath() }, System.getProperty("dp.root", "."), gen);
@@ -346,13 +358,24 @@ public class OsrsBankTest {
 			Branch b = d.branchFor(mode);
 			String got = b == null ? ORDINARY : b.kind;
 			String gotArg = b == null ? null : b.arg(mode, k);
-			boolean argOk = want.equals(ORDINARY) || want.equals(APPEND) || want.equals(INCIN) || want.equals(CHARGES) || arg.equals(gotArg);
+			if (want.equals(POUCH)) {
+				// sent on the pack, never the grid: the grid's catch-all drops it rather than moving a slot
+				want = "junk";
+			}
+			boolean argOk = want.equals(ORDINARY) || want.equals(APPEND) || want.equals(INCIN) || want.equals(CHARGES) || want.equals("junk") || arg.equals(gotArg);
 			if (!want.equals(got) || !argOk) {
 				wrong += " " + mode + ":" + want + "(" + arg + ")->" + got + "(" + gotArg + ")";
 			}
 			checked++;
 		}
 		check(wrong.isEmpty(), "bank.rs2 takes each of the " + checked + " modes the client sends to the branch, and the tab / pair / entry, the client means" + wrong);
+
+		// the rune pouch's two, which ride the pack: bank_deposit.rs2 sends each to its proc
+		File depositRs2 = new File(dir, "scripts/interface_bank/scripts/bank_deposit.rs2");
+		String pouchDep = depositRs2.isFile() ? read(depositRs2) : "";
+		check(pouchDep.contains("if (last_dragmode = ^bank_drag_pouch_configure) {\n    ~rune_pouch_bank_configure(last_slot);")
+			&& pouchDep.contains("if (last_dragmode = ^bank_drag_pouch_empty) {\n    ~rune_pouch_bank_empty_op(last_slot);"),
+			"[inv_buttond,bank_side:inv] sends mode 250 to the pouch's Configure and 251 to its Empty");
 
 		if (deposit.isFile()) {
 			String dep = read(deposit);
@@ -723,6 +746,8 @@ public class OsrsBankTest {
 		}
 		offsets[BankOsrs.FILLER_OBJ] = name(data, "Bank filler");
 		offsets[SCEPTRE] = name(data, "Warped sceptre");
+		offsets[BankOsrs.RUNE_POUCH_OBJ] = name(data, "Rune pouch");
+		offsets[BankOsrs.DIVINE_RUNE_POUCH_OBJ] = name(data, "Divine rune pouch");
 		ObjType.field824 = offsets;
 		ObjType.field855 = new Packet(data.toByteArray());
 		ObjType.field818 = new ObjType[10];
@@ -921,6 +946,10 @@ public class OsrsBankTest {
 		side.invSlotObjCount[5] = 1;
 		side.invSlotObjId[6] = SCEPTRE + 1;
 		side.invSlotObjCount[6] = 1;
+		side.invSlotObjId[7] = BankOsrs.RUNE_POUCH_OBJ + 1;
+		side.invSlotObjCount[7] = 1;
+		side.invSlotObjId[8] = BankOsrs.DIVINE_RUNE_POUCH_OBJ + 1;
+		side.invSlotObjCount[8] = 1;
 
 		// ---- the switch off: ops 6..14 arrive and are stored, and nothing changes
 		for (int op = 6; op <= 14; op++) {
@@ -1128,6 +1157,43 @@ public class OsrsBankTest {
 		hoverSide(6);
 		check(texts().indexOf("Configure-Charges") < 0 && texts().startsWith("Deposit 1 @lre@Warped sceptre"),
 			"on: the sceptre in the pack beside the bank has no Configure-Charges (" + texts() + ")");
+
+		// A rune pouch in the pack beside the bank: Configure and Empty under the Deposit entries, modes
+		// 250 and 251 on the pack slot. The bank's grid is the main panel and the pack the side one, as
+		// they are when bank_main and bank_side are open together.
+		int wasViewport = client.viewportInterfaceId;
+		int wasSidebar = client.sidebarInterfaceId;
+		client.viewportInterfaceId = grid.layer;
+		client.sidebarInterfaceId = SIDE_ROOT;
+		hoverSide(7);
+		check(texts().equals("Deposit 1 @lre@Rune pouch / Deposit 5 @lre@Rune pouch / Deposit 10 @lre@Rune pouch / Deposit X @lre@Rune pouch / Deposit All @lre@Rune pouch / Configure @lre@Rune pouch / Empty @lre@Rune pouch / Examine @lre@Rune pouch"),
+			"on: a rune pouch in the pack beside the bank has Configure and Empty under the Deposit entries (" + texts() + ")");
+		hoverSide(7);
+		s = click(5);
+		check(s.size() == 1 && Arrays.equals(s.get(0).buttond(), new int[] { SIDE, 7, 7, 250 }),
+			"on: Configure sends INV_BUTTOND mode 250, the pack slot twice, on bank_side:inv (" + s + ")");
+		hoverSide(8);
+		s = click(6);
+		check(s.size() == 1 && Arrays.equals(s.get(0).buttond(), new int[] { SIDE, 8, 8, 251 }),
+			"on: Empty on the divine rune pouch sends INV_BUTTOND mode 251 (" + s + ")");
+		hoverSide(7);
+		s = click(0);
+		check(s.size() == 1 && Arrays.equals(s.get(0).buttond(), new int[] { SIDE, 7, 7, 240 }),
+			"on: the pouch's left click is still the first Deposit entry (" + s + ")");
+		hoverSide(6);
+		check(texts().indexOf("Configure @") < 0 && texts().indexOf("Empty @") < 0,
+			"on: an item that is not a rune pouch has neither (" + texts() + ")");
+		client.sidebarInterfaceId = -1;
+		hoverSide(7);
+		check(texts().indexOf("Configure @") < 0 && texts().indexOf("Empty @") < 0,
+			"on: with the pack not the side panel (the pouch panel is up in its place), the pouch has neither (" + texts() + ")");
+		client.sidebarInterfaceId = SIDE_ROOT;
+		client.viewportInterfaceId = ROOT;
+		hoverSide(7);
+		check(texts().indexOf("Configure @") < 0 && texts().indexOf("Empty @") < 0,
+			"on: with the bank not the main panel (a deposit box), the pouch has neither (" + texts() + ")");
+		client.viewportInterfaceId = wasViewport;
+		client.sidebarInterfaceId = wasSidebar;
 
 		// placeholders and fillers keep their one option
 		hoverCell(1);

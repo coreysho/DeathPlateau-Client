@@ -2319,6 +2319,11 @@ public class Client extends GameShell implements PixMap.Target {
 	// Configure-Charges (Old School's bank, March 2025): a charged item's row in the full Withdraw
 	// menu, sent as INV_BUTTOND mode BankOsrs.MODE_CHARGES. Below 1000 for the reason above.
 	public static final int BANK_CHARGES_ACTION = 754;
+	// A rune pouch's Configure and Empty (Old School's rune pouch at the bank): rows under the full
+	// Deposit menu of a pouch in the pack, sent as INV_BUTTOND mode BankOsrs.MODE_POUCH_CONFIGURE and
+	// MODE_POUCH_EMPTY. Below 1000 for the reason above.
+	public static final int BANK_POUCH_CONFIGURE_ACTION = 755;
+	public static final int BANK_POUCH_EMPTY_ACTION = 756;
 
 	// Which bank tab a drag STARTED on, or -1. The existing drag machinery only ever begins on an
 	// inventory slot (objDragArea), so dragging a tab button needed its own fields rather than a
@@ -6460,7 +6465,7 @@ public class Client extends GameShell implements PixMap.Target {
 	public static boolean isInvRowAction(int action) {
 		return action == 9 || action == 225 || action == 444 || action == 564 || action == 894 || action == 961 || action == 399 || action == 324 || action == 227 || action == 891 || action == 52 || action == 1094
 			|| action >= BANK_FULLOP_ACTION && action <= BANK_FULLOP_ACTION + BankOsrs.FULLOP_LAST - BankOsrs.FULLOP_FIRST
-			|| action == BANK_CHARGES_ACTION;
+			|| action == BANK_CHARGES_ACTION || action == BANK_POUCH_CONFIGURE_ACTION || action == BANK_POUCH_EMPTY_ACTION;
 	}
 
 	// A bank tab dragged onto another and let go: INV_BUTTOND on the bank grid, slot 0 twice, the
@@ -6733,6 +6738,13 @@ public class Client extends GameShell implements PixMap.Target {
 	// The OSRS bank: whether an inv component's right-click menu is the full Old School one, from
 	// if_setinvop ops 6..14, rather than the 377 five. Only while the switch is on, and only once
 	// the server has sent at least one of those ops.
+	// Whether an item is a rune pouch in the pack the bank shows beside its grid: the component is in
+	// the side panel, and the main one is the panel the bank grid lives in. Not the grid itself, and
+	// not a deposit box, whose Deposit menu is the same but which has no grid.
+	public boolean bankPackPouch(Component com, int obj) {
+		return BankOsrs.isRunePouch(obj) && com.clientCode != BankOsrs.GRID_CODE && this.bankOpen() && com.layer == this.sidebarInterfaceId;
+	}
+
 	public boolean bankFullMenu(Component com) {
 		if (!this.bankOsrsOn() || com.iop == null || com.iop.length < BankOsrs.FULLOP_LAST) {
 			return false;
@@ -14561,6 +14573,14 @@ public class Client extends GameShell implements PixMap.Target {
 			this.out.p2_alt2(var4);
 			this.out.p2_alt1(var3);
 		}
+		if (var5 == BANK_POUCH_CONFIGURE_ACTION || var5 == BANK_POUCH_EMPTY_ACTION) {
+			// A rune pouch's Configure (250) or Empty (251), the same way, on the pack's slot.
+			this.out.p1isaac(123);
+			this.out.p2_alt3(var3);
+			this.out.p1_alt1(var5 == BANK_POUCH_CONFIGURE_ACTION ? BankOsrs.MODE_POUCH_CONFIGURE : BankOsrs.MODE_POUCH_EMPTY);
+			this.out.p2_alt2(var4);
+			this.out.p2_alt1(var3);
+		}
 		if ((var5 == BANK_TAB_COLLAPSE_ACTION || var5 == BANK_TAB_RELEASE_ACTION) && this.bankGridCom != -1) {
 			// The OSRS bank: a tab button's Collapse tab (110 + tab) or Release placeholders (120 +
 			// tab, 120 = every tab), on the bank grid with slot 0.
@@ -16899,6 +16919,22 @@ public class Client extends GameShell implements PixMap.Target {
 											if (var13.clientCode == BankOsrs.GRID_CODE && BankCharges.is(var23.field845)) {
 												this.menuOption[this.menuSize] = "Configure-Charges @lre@" + var23.field811;
 												this.menuAction[this.menuSize] = BANK_CHARGES_ACTION;
+												this.menuParamA[this.menuSize] = var23.field845;
+												this.menuParamB[this.menuSize] = realSlot;
+												this.menuParamC[this.menuSize] = var13.id;
+												this.menuSize++;
+											}
+											// And on a rune pouch in the pack beside the open bank, Old School's
+											// Configure and Empty (Empty goes in first, so it sits under Configure).
+											if (this.bankPackPouch(var13, var23.field845)) {
+												this.menuOption[this.menuSize] = "Empty @lre@" + var23.field811;
+												this.menuAction[this.menuSize] = BANK_POUCH_EMPTY_ACTION;
+												this.menuParamA[this.menuSize] = var23.field845;
+												this.menuParamB[this.menuSize] = realSlot;
+												this.menuParamC[this.menuSize] = var13.id;
+												this.menuSize++;
+												this.menuOption[this.menuSize] = "Configure @lre@" + var23.field811;
+												this.menuAction[this.menuSize] = BANK_POUCH_CONFIGURE_ACTION;
 												this.menuParamA[this.menuSize] = var23.field845;
 												this.menuParamB[this.menuSize] = realSlot;
 												this.menuParamC[this.menuSize] = var13.id;

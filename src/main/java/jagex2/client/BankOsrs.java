@@ -19,6 +19,8 @@ package jagex2.client;
  *     232..239  tab a = 1..8 onto tab 9: 231 + a                 (switch)
  *     240..248  entry n = 0..8 of the full menu (ops 6..14)      (switch)
  *     249       Configure-Charges on a BankCharges obj           (switch)
+ *     250       Configure on a rune pouch in the pack            (switch)
+ *     251       Empty on a rune pouch in the pack                (switch)
  * </pre>
  *
  * THE SWITCH is varp 2567, bank_osrs_client, which content that speaks this protocol sets to 1 on
@@ -65,6 +67,19 @@ public final class BankOsrs {
 	public static final int MODE_FULLOP = 240;
 	/** Configure-Charges, on the clicked slot of the grid: the content asks how many (bank_charges.rs2). */
 	public static final int MODE_CHARGES = 249;
+	/** A rune pouch's Configure, on the clicked slot of the pack: the pouch panel (rune_pouch_bank.rs2). */
+	public static final int MODE_POUCH_CONFIGURE = 250;
+	/** A rune pouch's Empty, on the clicked slot of the pack: every rune it reaches into the bank. */
+	public static final int MODE_POUCH_EMPTY = 251;
+
+	/** rune_pouch and divine_rune_pouch (storage_items/configs/rune_pouch.obj). */
+	public static final int RUNE_POUCH_OBJ = 8370;
+	public static final int DIVINE_RUNE_POUCH_OBJ = 8371;
+
+	/** Whether an obj is a rune pouch, which offers Configure and Empty in the bank's pack. */
+	public static boolean isRunePouch(int obj) {
+		return obj == RUNE_POUCH_OBJ || obj == DIVINE_RUNE_POUCH_OBJ;
+	}
 
 	/** bank_filler. Old School calls its one option Clear. */
 	public static final int FILLER_OBJ = 11900;
