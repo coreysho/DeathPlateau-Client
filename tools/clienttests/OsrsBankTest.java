@@ -291,15 +291,17 @@ public class OsrsBankTest {
 			&& Integer.valueOf(13700).equals(objs.get("warped_sceptre_uncharged")) && !BankCharges.is(11900),
 			"Configure-Charges is on the warped sceptre, charged and not, and not on everything");
 		String tridents = "";
-		for (String t : new String[] { "trident_of_the_seas", "trident_of_the_seas_uncharged", "trident_of_the_swamp", "trident_of_the_swamp_uncharged" }) {
+		for (String t : new String[] { "trident_of_the_seas", "trident_of_the_seas_uncharged", "trident_of_the_swamp", "trident_of_the_swamp_uncharged",
+			"toxic_staff_of_the_dead", "toxic_staff_uncharged" }) {
 			Integer tid = objs.get(t);
 			if (tid == null || !BankCharges.is(tid)) {
 				tridents += " " + t;
 			}
 		}
 		Integer full = objs.get("trident_of_the_seas_full");
-		check(tridents.isEmpty() && full != null && !BankCharges.is(full),
-			"Configure-Charges is on both tridents, charged and not, and not on the full one" + tridents);
+		Integer sotd = objs.get("staff_of_the_dead");
+		check(tridents.isEmpty() && full != null && !BankCharges.is(full) && sotd != null && !BankCharges.is(sotd),
+			"Configure-Charges is on both tridents and the toxic staff, charged and not, and not on the full trident or the staff of the dead" + tridents);
 
 		if (iface.isFile()) {
 			Map<String, Map<String, String>> coms = sections(read(iface));
