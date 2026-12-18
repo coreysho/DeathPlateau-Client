@@ -4,6 +4,12 @@
 # The titles and text are the website posts' titles and summaries.
 # Written by tools/news/sync_news.py on dev-logging: change a post on the website, not this file.
 
+2026-12-17 | The ectophial's Wilderness limit, and the Mage of Zamorak
+The ectophial no longer works above level 20 Wilderness, and the Mage of Zamorak can still send a Tele Blocked player to the Abyss, as in Old School.
+
+2026-12-17 | Charges and the rune pouch in the bank, quicklime in any furnace, and a raw rabbit you can just cook
+Tridents, the toxic staff, the blowpipe and the serpentine helms can be recharged from your bank, the rune pouch gets a bank panel with ten loadouts, limestone makes quicklime in any furnace, and a raw rabbit cooks on a fire.
+
 2026-12-16 | The bank can recharge your warped sceptre
 Right-click a warped sceptre in your bank and choose Configure-Charges, and it comes out topped up from the runes in your bank every time you withdraw it.
 
@@ -87,9 +93,3 @@ Broader Fletching and broad bolts, the expeditious bracelet and bracelet of slau
 
 2026-12-10 | Slayer, the Old School way
 Slayer masters now hand out Old School's tasks and points, with boss tasks, Task Storage, new unlocks and extends, and a Kill Log on your gem and helmet.
-
-2026-12-10 | Shooting stars
-Stars now fall all over the world about every hour and a half. Mine them for stardust and Mining xp, free the star sprite inside, and spend your dust at Dusuri's Star Shop in Falador.
-
-2026-12-09 | The Ourania Altar
-The Ourania Altar is open beneath the ruins of the Zamorak Magical Institute. Bind pure essence into random runes for extra Runecrafting experience, and bank with Eniola in the cave for free.
