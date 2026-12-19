@@ -4,6 +4,9 @@
 # The titles and text are the website posts' titles and summaries.
 # Written by tools/news/sync_news.py on dev-logging: change a post on the website, not this file.
 
+2026-12-19 | Christmas part two, Jack Frost wakes on Ice Mountain
+Santa's candy cane, snow creatures to hunt with it, Jack Frost for everyone to fight together, and snowballs to throw at your friends.
+
 2026-12-17 | The ectophial's Wilderness limit, and the Mage of Zamorak
 The ectophial no longer works above level 20 Wilderness, and the Mage of Zamorak can still send a Tele Blocked player to the Abyss, as in Old School.
 
@@ -90,6 +93,3 @@ Gold and silver jewellery are made from Old School's two furnace windows, with M
 
 2026-12-10 | Slayer's bracelets, broad bolts and the eternal gem
 Broader Fletching and broad bolts, the expeditious bracelet and bracelet of slaughter, and the eternal gem and its never-ending Slayer ring from superiors.
-
-2026-12-10 | Slayer, the Old School way
-Slayer masters now hand out Old School's tasks and points, with boss tasks, Task Storage, new unlocks and extends, and a Kill Log on your gem and helmet.
