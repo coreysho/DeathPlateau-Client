@@ -14,7 +14,7 @@ package jagex2.client.plugin.builtin;
  * (maxrange, or wanderrange + 2, wanderrange being 5 where the config does not say). Size is
  * the npc's own, so a big one's timer covers the tiles it will stand on.
  *
- * 2813 npcs, 13099 spawns.
+ * 2816 npcs, 13114 spawns.
  *
  * LEFT OUT:
  * - mmsnailround_red+black (1228): placed on the map, but no npc config or pack name
@@ -2816,6 +2816,9 @@ final class NpcRespawns {
 		"5160 100 2 1 3244,3201,0", // death, default respawn
 		"5400 100 3 2 3003,3471,0", // xmas_reindeer, default respawn
 		"5401 100 3 1 3006,3477,0", // xmas_santa, default respawn
+		"5403 50 8 1 2999,3476,0 3003,3502,0 3006,3499,0 3013,3479,0 3013,3496,0 3030,3494,0", // xmas_snow_imp
+		"5404 60 5 1 2992,3497,0 2992,3505,0 3005,3505,0 3007,3492,0 3025,3489,0", // xmas_living_snowman
+		"5405 80 7 1 2995,3467,0 2996,3485,0 2996,3491,0 3015,3487,0", // xmas_ice_warrior
 		"5410 100 3 2 3007,3471,0", // xmas_reindeer_dancer, default respawn
 		"5411 100 3 2 2999,3472,0", // xmas_reindeer_prancer, default respawn
 		"5412 100 3 2 3014,3472,0", // xmas_reindeer_vixen, default respawn

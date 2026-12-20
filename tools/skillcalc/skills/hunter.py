@@ -43,6 +43,7 @@ COVERS = [
 SKIPS = {
     'quests/*': 'a quest reward is paid once, not trained',
     DIR + '/hunter_debug.rs2': 'a debug command',
+    'events/xmas/scripts/xmas_creatures.rs2': 'the Christmas snow creatures, only out while the event runs',
 }
 
 
