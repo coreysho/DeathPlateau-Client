@@ -9,7 +9,7 @@ package jagex2.client.plugin.builtin;
  *
  * Read from: the tabs, scripts/skill_combat/scripts/player/player_attackstyles.rs2:205 (~update_weapon_category);
  * the style rows, scripts/skill_combat/scripts/combat.rs2:15 and the combat_style_table dbrows;
- * what each style trains, scripts/skill_combat/scripts/combat.rs2:110 (hitpoints left out, see the generator);
+ * what each style trains, scripts/skill_combat/scripts/combat.rs2:114 (hitpoints left out, see the generator);
  * the buttons, each tab's own .if (the component lit by pushvar,com_mode / eq,N).
  */
 final class AttackStyleTable {
