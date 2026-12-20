@@ -185,6 +185,7 @@ jobs:
           - hubphone
           - plugindexer
           - shootingstars
+          - discord
     steps:
     - uses: actions/checkout@v7
       with:

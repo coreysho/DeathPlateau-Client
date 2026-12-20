@@ -50,6 +50,8 @@ ALLOWED = {
         'a cache file the server sent, fetched again if it is damaged',
     ('src/main/java/jagex2/client/SettingsProfiles.java', 'lockFile = new RandomAccessFile(new File(dir, ".lock"), "rw");'):
         'a lock file, never written to',
+    ('src/main/java/jagex2/client/plugin/builtin/DiscordIpc.java', 'final RandomAccessFile file = new RandomAccessFile(path, "rw");'):
+        'Discord\'s named pipe (\\\\.\\pipe\\discord-ipc-N), not a file on disk: opening it empties nothing',
     ('src/main/java/jagex2/client/SettingsProfiles.java', 'out = new FileOutputStream(tmp);'):
         'the profile index, written beside itself and moved over (replace)',
     ('src/main/java/jagex2/client/SettingsProfiles.java',
