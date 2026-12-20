@@ -4,6 +4,9 @@
 # The titles and text are the website posts' titles and summaries.
 # Written by tools/news/sync_news.py on dev-logging: change a post on the website, not this file.
 
+2026-12-19 | Your Discord profile shows you're playing Death Plateau
+With the Discord app open, your profile now says Playing Death Plateau, with what you're training, where you are and how long you've played. Every line can be switched off in the plugin panel.
+
 2026-12-19 | Christmas part two, Jack Frost wakes on Ice Mountain
 Santa's candy cane, snow creatures to hunt with it, Jack Frost for everyone to fight together, and snowballs to throw at your friends.
 
@@ -90,6 +93,3 @@ The Slayer ring is now worth 250 coins, down from 1000, so it no longer sells or
 
 2026-12-10 | The furnace's jewellery windows
 Gold and silver jewellery are made from Old School's two furnace windows, with Make 1, 5, 10, X and All, real models for the bracelets and opal jewellery, silver bolts, and moulds in more shops.
-
-2026-12-10 | Slayer's bracelets, broad bolts and the eternal gem
-Broader Fletching and broad bolts, the expeditious bracelet and bracelet of slaughter, and the eternal gem and its never-ending Slayer ring from superiors.
