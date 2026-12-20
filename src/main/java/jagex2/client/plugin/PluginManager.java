@@ -181,7 +181,9 @@ public final class PluginManager {
 		// Skill calculator round: RuneLite's Skill Calculator, on the content's own actions.
 		"jagex2.client.plugin.builtin.SkillCalculatorPlugin",
 		// Shooting Stars: the content's star feed (varp 3000) on the info box row, the map and a page.
-		"jagex2.client.plugin.builtin.ShootingStarsPlugin"
+		"jagex2.client.plugin.builtin.ShootingStarsPlugin",
+		// Discord: RuneLite's Discord plugin - what you are doing, on your Discord profile.
+		"jagex2.client.plugin.builtin.DiscordPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */
