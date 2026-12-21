@@ -4,6 +4,12 @@
 # The titles and text are the website posts' titles and summaries.
 # Written by tools/news/sync_news.py on dev-logging: change a post on the website, not this file.
 
+2026-12-21 | Eat, drink and equip without closing the bank
+With the bank or a deposit box open you can now eat, drink, wear and wield straight from your pack, and a new worn items screen in the bank lets you take things off without leaving it.
+
+2026-12-20 | Carpets, The Feud, the cockatrice and more
+Magic carpet rides follow their route, Ali the Operator talks to you in The Feud, the cockatrice has the right hitpoints, and Elder Eblis takes noted items.
+
 2026-12-19 | Your Discord profile shows you're playing Death Plateau
 With the Discord app open, your profile now says Playing Death Plateau, with what you're training, where you are and how long you've played. Every line can be switched off in the plugin panel.
 
@@ -87,9 +93,3 @@ The enchant spells now work on opal, jade and topaz jewellery and every gold bra
 
 2026-12-10 | Trees on a timer
 Oaks, willows, teaks, maples, mahogany, yews, magic trees and hollow trees no longer fall at random. Each one lasts a set time of chopping, so you can settle in at a tree and know how long it will last.
-
-2026-12-10 | The Slayer ring's value
-The Slayer ring is now worth 250 coins, down from 1000, so it no longer sells or alchs for more than it costs to make.
-
-2026-12-10 | The furnace's jewellery windows
-Gold and silver jewellery are made from Old School's two furnace windows, with Make 1, 5, 10, X and All, real models for the bracelets and opal jewellery, silver bolts, and moulds in more shops.
