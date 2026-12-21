@@ -154,6 +154,11 @@ public final class BankTags {
 			return null;
 		}
 		Component layer = c.bankScrollLayer(grid);
+		if (layer != null && layer.hide) {
+			// the items are not on show: the settings menu or the worn items view is up over them,
+			// and a tag column drawn there would sit on top of it
+			return null;
+		}
 		int[] layerAt = layer == null ? null : locate(root, layer.id);
 		if (layerAt == null) {
 			return null;

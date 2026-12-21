@@ -69,6 +69,22 @@ public final class BankOsrs {
 	public static final int MODE_CHARGES = 249;
 	/** A rune pouch's Configure, on the clicked slot of the pack: the pouch panel (rune_pouch_bank.rs2). */
 	public static final int MODE_POUCH_CONFIGURE = 250;
+
+	/**
+	 * An item option the pack offers while banking (Client.bankPackOps): Old School's "Eating in the
+	 * Bank" - eat, drink, and put on. In the content Eat (246) and Drink (286) are an obj's first or
+	 * second option and Wear (1,714), Wield (767), Hold (the greegrees) and Equip (the Rada's
+	 * blessings) its first or second. Check, Play-With, Rub, Empty and the rest stay out, as Old School
+	 * leaves them.
+	 */
+	public static boolean isBankItemOp(String op) {
+		return op != null && (op.equalsIgnoreCase("Eat") || op.equalsIgnoreCase("Drink")
+			|| op.equalsIgnoreCase("Wear") || op.equalsIgnoreCase("Wield")
+			|| op.equalsIgnoreCase("Equip") || op.equalsIgnoreCase("Hold"));
+	}
+
+	/** The bank settings' Item options, OFF when 1 (content banktab.varp bank_inv_ops_off). Never renumber. */
+	public static final int VARP_ITEM_OPS_OFF = 3351;
 	/** A rune pouch's Empty, on the clicked slot of the pack: every rune it reaches into the bank. */
 	public static final int MODE_POUCH_EMPTY = 251;
 

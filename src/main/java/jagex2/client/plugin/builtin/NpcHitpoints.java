@@ -695,7 +695,7 @@ final class NpcHitpoints {
 		1617, 75, // slayer_basilisk_baby
 		1618, 120, // slayer_bloodveld
 		1619, 120, // slayer_bloodveld_baby
-		1620, 120, // slayer_cockatrice
+		1620, 37, // slayer_cockatrice
 		1622, 27, // slayer_rockslug
 		1623, 27, // slayer_rockslug_baby
 		1624, 105, // slayer_dustdevil
