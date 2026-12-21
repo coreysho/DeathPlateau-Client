@@ -6745,6 +6745,18 @@ public class Client extends GameShell implements PixMap.Target {
 		return BankOsrs.isRunePouch(obj) && com.clientCode != BankOsrs.GRID_CODE && this.bankOpen() && com.layer == this.sidebarInterfaceId;
 	}
 
+	// THE PACK BESIDE THE BANK (Old School's Wear and Wield in the bank). The bank's pack is
+	// interactable, so its items can be worn without closing the bank - the engine keeps a side
+	// modal open for an op on its own items (OpHeldHandler) - but an interactable pack would offer
+	// every option the item has: Eat, Rub, Drop, Use, a selected spell. Old School offers only the
+	// ones that put it on, under the Deposit entries, and so does this. The pack is recognised the
+	// way the placeholder code recognises the grid, by its first option: the bank's pack and the rune
+	// pouch's bank panel are the sidebar inventories whose options are Deposit ones.
+	public boolean bankPackWear(Component com) {
+		return com.iop != null && com.iop[0] != null && com.iop[0].startsWith("Deposit")
+			&& com.clientCode != BankOsrs.GRID_CODE && com.layer == this.sidebarInterfaceId && this.bankOpen();
+	}
+
 	public boolean bankFullMenu(Component com) {
 		if (!this.bankOsrsOn() || com.iop == null || com.iop.length < BankOsrs.FULLOP_LAST) {
 			return false;
@@ -16795,7 +16807,10 @@ public class Client extends GameShell implements PixMap.Target {
 									this.hoveredItemSlot = realSlot;
 									this.hoveredItemArea = arg2;
 									ObjType var23 = ObjType.get(var13.invSlotObjId[realSlot] - 1);
-									if (this.objSelected == 1 && var13.interactable) {
+									// The bank's pack: Wear and Wield only, no Use, Drop or spell (bankPackWear)
+									boolean bankPack = var13.interactable && this.bankPackWear(var13);
+									boolean interactable = var13.interactable && !bankPack;
+									if (this.objSelected == 1 && interactable) {
 										if (this.objSelectedInterface != var13.id || this.objSelectedSlot != realSlot) {
 											this.menuOption[this.menuSize] = "Use " + this.objSelectedName + " with @lre@" + var23.field811;
 											this.menuAction[this.menuSize] = 903;
@@ -16804,8 +16819,8 @@ public class Client extends GameShell implements PixMap.Target {
 											this.menuParamC[this.menuSize] = var13.id;
 											this.menuSize++;
 										}
-									} else if (this.spellSelected != 1 || !var13.interactable) {
-										if (var13.interactable) {
+									} else if (this.spellSelected != 1 || !interactable) {
+										if (interactable) {
 											for (int var24 = 4; var24 >= 3; var24--) {
 												if (var23.field830 != null && var23.field830[var24] != null) {
 													this.menuOption[this.menuSize] = var23.field830[var24] + " @lre@" + var23.field811;
@@ -16837,9 +16852,9 @@ public class Client extends GameShell implements PixMap.Target {
 											this.menuParamC[this.menuSize] = var13.id;
 											this.menuSize++;
 										}
-										if (var13.interactable && var23.field830 != null) {
+										if ((interactable || bankPack) && var23.field830 != null) {
 											for (int var25 = 2; var25 >= 0; var25--) {
-												if (var23.field830[var25] != null) {
+												if (var23.field830[var25] != null && (interactable || BankOsrs.isWearOp(var23.field830[var25]))) {
 													this.menuOption[this.menuSize] = var23.field830[var25] + " @lre@" + var23.field811;
 													if (var25 == 0) {
 														this.menuAction[this.menuSize] = 961;

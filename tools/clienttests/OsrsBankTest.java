@@ -201,6 +201,10 @@ public class OsrsBankTest {
 		check(BankOsrs.FILLER_OBJ == 11900, "a bank filler is obj 11900, bank_filler (" + BankOsrs.FILLER_OBJ + ")");
 		check(BankOsrs.MODE_POUCH_CONFIGURE == 250 && BankOsrs.MODE_POUCH_EMPTY == 251,
 			"a rune pouch's Configure and Empty are modes 250 and 251, past Configure-Charges");
+		check(BankOsrs.isWearOp("Wear") && BankOsrs.isWearOp("Wield") && BankOsrs.isWearOp("Equip") && BankOsrs.isWearOp("Hold") && BankOsrs.isWearOp("wield"),
+			"Wear, Wield, Equip and Hold put an item on, in any case");
+		check(!BankOsrs.isWearOp("Check") && !BankOsrs.isWearOp("Play-With") && !BankOsrs.isWearOp("Eat") && !BankOsrs.isWearOp("Drop") && !BankOsrs.isWearOp(null),
+			"Check, Play-With, Eat, Drop and no option do not");
 		check(BankOsrs.isRunePouch(8370) && BankOsrs.isRunePouch(8371) && !BankOsrs.isRunePouch(8369) && !BankOsrs.isRunePouch(8372),
 			"the rune pouches are objs 8370 and 8371, and nothing either side");
 		check(BankOsrs.countVarp(1) == 1155 && BankOsrs.countVarp(8) == 1162 && BankOsrs.countVarp(9) == 2560,
@@ -343,6 +347,7 @@ public class OsrsBankTest {
 		if (sideIf.isFile()) {
 			Map<String, String> inv = sections(read(sideIf)).get("inv");
 			check(inv != null && "yes".equals(inv.get("draggable")), "bank_side:inv is draggable, so the engine takes the full Deposit menu's INV_BUTTOND");
+			check(inv != null && "yes".equals(inv.get("interactable")), "bank_side:inv is interactable, so the engine takes Wear and Wield on it (OPHELD2)");
 		}
 
 		// bank.rs2's own dispatch, every byte the client sends
@@ -748,6 +753,11 @@ public class OsrsBankTest {
 		offsets[SCEPTRE] = name(data, "Warped sceptre");
 		offsets[BankOsrs.RUNE_POUCH_OBJ] = name(data, "Rune pouch");
 		offsets[BankOsrs.DIVINE_RUNE_POUCH_OBJ] = name(data, "Divine rune pouch");
+		// Wear beside the bank: items with their own options
+		offsets[WEAR_SWORD] = named(data, "Rune scimitar", null, "Wield", null, "Rub", null);
+		offsets[WEAR_FOOD] = named(data, "Lobster", "Eat", null, null, null, null);
+		offsets[WEAR_GREEGREE] = named(data, "Greegree", null, "Hold", null, null, null);
+		offsets[WEAR_CHECK] = named(data, "Pharaoh's sceptre", null, "Check", null, null, null);
 		ObjType.field824 = offsets;
 		ObjType.field855 = new Packet(data.toByteArray());
 		ObjType.field818 = new ObjType[10];
@@ -756,6 +766,30 @@ public class OsrsBankTest {
 			ObjType.field818[i].field845 = -1;
 		}
 	}
+
+	/** An obj with a name and its five inventory options (ObjType opcodes 35..39), null for none. */
+	static int named(java.io.ByteArrayOutputStream data, String name, String... iops) {
+		int at = data.size();
+		data.write(2);
+		byte[] b = name.getBytes(StandardCharsets.US_ASCII);
+		data.write(b, 0, b.length);
+		data.write(10);
+		for (int i = 0; i < iops.length; i++) {
+			if (iops[i] != null) {
+				data.write(35 + i);
+				byte[] o = iops[i].getBytes(StandardCharsets.US_ASCII);
+				data.write(o, 0, o.length);
+				data.write(10);
+			}
+		}
+		data.write(0);
+		return at;
+	}
+
+	static final int WEAR_SWORD = 1333;
+	static final int WEAR_FOOD = 379;
+	static final int WEAR_GREEGREE = 4031;
+	static final int WEAR_CHECK = 9044;
 
 	static int name(java.io.ByteArrayOutputStream data, String name) {
 		int at = data.size();
@@ -892,6 +926,7 @@ public class OsrsBankTest {
 		LENGTHS.put(231, 6); // INV_BUTTON4
 		LENGTHS.put(158, 6); // INV_BUTTON5
 		LENGTHS.put(79, 2);  // IF_BUTTON
+		LENGTHS.put(24, 6);  // OPHELD2
 	}
 
 	/** Every packet since mark(), decoded through a twin of the client's ISAAC. */
@@ -950,6 +985,14 @@ public class OsrsBankTest {
 		side.invSlotObjCount[7] = 1;
 		side.invSlotObjId[8] = BankOsrs.DIVINE_RUNE_POUCH_OBJ + 1;
 		side.invSlotObjCount[8] = 1;
+		side.invSlotObjId[9] = WEAR_SWORD + 1;
+		side.invSlotObjCount[9] = 1;
+		side.invSlotObjId[10] = WEAR_FOOD + 1;
+		side.invSlotObjCount[10] = 1;
+		side.invSlotObjId[11] = WEAR_GREEGREE + 1;
+		side.invSlotObjCount[11] = 1;
+		side.invSlotObjId[12] = WEAR_CHECK + 1;
+		side.invSlotObjCount[12] = 1;
 
 		// ---- the switch off: ops 6..14 arrive and are stored, and nothing changes
 		for (int op = 6; op <= 14; op++) {
@@ -1192,6 +1235,54 @@ public class OsrsBankTest {
 		hoverSide(7);
 		check(texts().indexOf("Configure @") < 0 && texts().indexOf("Empty @") < 0,
 			"on: with the bank not the main panel (a deposit box), the pouch has neither (" + texts() + ")");
+		// WEAR AND WIELD BESIDE THE BANK. The content makes the pack interactable (bank_side.if), and
+		// of the item's own options the pack offers only the ones that put it on, under the Deposit
+		// entries: no Eat, Rub, Drop or Use. Wield is the ordinary OPHELD2 on bank_side:inv.
+		boolean wasInteractable = side.interactable;
+		side.interactable = true;
+		client.viewportInterfaceId = grid.layer;
+		client.sidebarInterfaceId = SIDE_ROOT;
+		hoverSide(9);
+		check(texts().equals("Deposit 1 @lre@Rune scimitar / Deposit 5 @lre@Rune scimitar / Deposit 10 @lre@Rune scimitar / Deposit X @lre@Rune scimitar / Deposit All @lre@Rune scimitar / Wield @lre@Rune scimitar / Examine @lre@Rune scimitar"),
+			"wear: a sword in the pack beside the bank offers Wield under the Deposit entries, and not Rub or Drop (" + texts() + ")");
+		hoverSide(9);
+		s = click(5);
+		String opheld = "";
+		if (s.size() == 1 && s.get(0).op == 24) {
+			Packet p = s.get(0).p();
+			opheld = p.g2_alt1() + "," + p.g2_alt1() + "," + p.g2_alt2();
+		}
+		check(opheld.equals(SIDE + "," + WEAR_SWORD + ",9"),
+			"wear: Wield sends OPHELD2 (24) on bank_side:inv - com, obj, slot " + SIDE + "," + WEAR_SWORD + ",9 (" + s + " -> " + opheld + ")");
+		hoverSide(9);
+		s = click(0);
+		check(s.size() == 1 && Arrays.equals(s.get(0).buttond(), new int[] { SIDE, 9, 9, 240 }),
+			"wear: the sword's left click is still the first Deposit entry (" + s + ")");
+		hoverSide(10);
+		check(texts().indexOf("Eat") < 0 && texts().indexOf("Drop") < 0 && texts().startsWith("Deposit 1 @lre@Lobster") && texts().endsWith("Examine @lre@Lobster"),
+			"wear: food beside the bank has no Eat and no Drop, only Deposit and Examine (" + texts() + ")");
+		hoverSide(11);
+		check(texts().indexOf("Hold @lre@Greegree") > 0, "wear: a greegree's Hold is offered (" + texts() + ")");
+		hoverSide(12);
+		check(texts().indexOf("Check") < 0, "wear: Check is not an option that puts it on, so it is left out (" + texts() + ")");
+		hoverSide(5);
+		check(texts().indexOf("Drop") < 0 && texts().indexOf("Use") < 0,
+			"wear: an item with no options of its own gets no Drop or Use beside the bank (" + texts() + ")");
+		client.objSelected = 1;
+		client.objSelectedInterface = SIDE;
+		client.objSelectedSlot = 10;
+		hoverSide(9);
+		check(texts().indexOf("Use ") < 0 && texts().startsWith("Deposit 1 @lre@Rune scimitar"),
+			"wear: an item picked up for Use cannot be used on one beside the bank (" + texts() + ")");
+		client.objSelected = 0;
+		// The same interactable pack with the bank not the main panel - Equipment Stats' pack - keeps
+		// every option the item has.
+		client.viewportInterfaceId = ROOT;
+		hoverSide(9);
+		check(texts().indexOf("Wield @lre@Rune scimitar") >= 0 && texts().indexOf("Rub @lre@Rune scimitar") >= 0 && texts().indexOf("Drop @lre@Rune scimitar") >= 0,
+			"wear: with the bank closed, an interactable pack offers all of the item's options (" + texts() + ")");
+		side.interactable = wasInteractable;
+
 		client.viewportInterfaceId = wasViewport;
 		client.sidebarInterfaceId = wasSidebar;
 

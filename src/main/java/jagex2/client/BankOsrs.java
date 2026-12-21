@@ -69,6 +69,16 @@ public final class BankOsrs {
 	public static final int MODE_CHARGES = 249;
 	/** A rune pouch's Configure, on the clicked slot of the pack: the pouch panel (rune_pouch_bank.rs2). */
 	public static final int MODE_POUCH_CONFIGURE = 250;
+
+	/**
+	 * An item option that puts the item on, which the pack beside the bank offers (Client.bankPackWear).
+	 * The content's wearable objs say Wear (1,697), Wield (757), Hold (the greegrees) or Equip (the
+	 * Rada's blessings) - and some say Check or Play-With, which the pack leaves out as Old School does.
+	 */
+	public static boolean isWearOp(String op) {
+		return op != null && (op.equalsIgnoreCase("Wear") || op.equalsIgnoreCase("Wield")
+			|| op.equalsIgnoreCase("Equip") || op.equalsIgnoreCase("Hold"));
+	}
 	/** A rune pouch's Empty, on the clicked slot of the pack: every rune it reaches into the bank. */
 	public static final int MODE_POUCH_EMPTY = 251;
 
