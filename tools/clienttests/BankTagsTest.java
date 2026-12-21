@@ -554,6 +554,12 @@ public class BankTagsTest {
 		check(Arrays.equals(BankTags.layout(58, 78, 78 + 900, 37, -1), new int[] { 17, 37, 78, 99, 20, 919 }),
 			"a taller (resizable) bank fits more tabs: the count is the room, not a constant");
 		check(columnPixels(window()) > 0, "something is drawn in the margin now");
+		// the settings menu and the worn items view hide the items' layer and draw over the margin
+		Component.types[LAYER].hide = true;
+		check(!BankTagsClientProbe.columnShown(client) && BankTagsClientProbe.geometry(client) == null,
+			"the items hidden under the settings menu or the worn items view: no column over them");
+		Component.types[LAYER].hide = false;
+		check(BankTagsClientProbe.columnShown(client), "...and it is back with the items");
 		client.viewportInterfaceId = 4000;
 		check(!client.bankTagsOpen() && !BankTagsClientProbe.columnShown(client), "another window open: not the bank, no column");
 		client.viewportInterfaceId = ROOT;

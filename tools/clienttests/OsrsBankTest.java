@@ -346,21 +346,26 @@ public class OsrsBankTest {
 			check(grid != null && "yes".equals(grid.get("draggable")), "the grid is draggable, so the engine takes INV_BUTTOND on it");
 		}
 		File sideIf = new File(dir, "scripts/interface_bank/interfaces/bank_side.if");
+		Map<String, String> inv = sideIf.isFile() ? sections(read(sideIf)).get("inv") : null;
 		if (sideIf.isFile()) {
-			Map<String, String> inv = sections(read(sideIf)).get("inv");
 			check(inv != null && "yes".equals(inv.get("draggable")), "bank_side:inv is draggable, so the engine takes the full Deposit menu's INV_BUTTOND");
-			check(inv != null && "yes".equals(inv.get("interactable")), "bank_side:inv is interactable, so the engine takes Eat, Drink, Wear and Wield on it");
 		}
-		File boxIf = new File(dir, "scripts/interfaces/inter_95.if");
-		if (boxIf.isFile()) {
-			Map<String, String> box = sections(read(boxIf)).get("com_62");
-			check(box != null && "yes".equals(box.get("interactable")) && box.getOrDefault("option1", "").startsWith("Deposit"),
-				"the deposit box's pack (inter_95:com_62) is interactable, its options Deposit ones");
-		}
+
+		// THE BANKING ITEM OPTIONS' CONTENT. The client goes out before the content that makes the packs
+		// interactable (or today's client would offer Drop, Use and Rub on them), so against content
+		// from before it these are skipped, and checked from the first content that has the varp.
 		File varpPack = new File(dir, "pack/varp.pack");
-		if (varpPack.isFile()) {
+		boolean itemOps = varpPack.isFile() && read(varpPack).contains("=bank_inv_ops_off");
+		if (!itemOps) {
+			skip("the content at " + dir + " predates the banking item options (no bank_inv_ops_off varp)");
+		} else {
 			check(read(varpPack).contains("\n" + BankOsrs.VARP_ITEM_OPS_OFF + "=bank_inv_ops_off"),
 				"varp " + BankOsrs.VARP_ITEM_OPS_OFF + " is bank_inv_ops_off, the settings' Item options");
+			check(inv != null && "yes".equals(inv.get("interactable")), "bank_side:inv is interactable, so the engine takes Eat, Drink, Wear and Wield on it");
+			File boxIf = new File(dir, "scripts/interfaces/inter_95.if");
+			Map<String, String> box = boxIf.isFile() ? sections(read(boxIf)).get("com_62") : null;
+			check(box != null && "yes".equals(box.get("interactable")) && box.getOrDefault("option1", "").startsWith("Deposit"),
+				"the deposit box's pack (inter_95:com_62) is interactable, its options Deposit ones");
 		}
 
 		// bank.rs2's own dispatch, every byte the client sends

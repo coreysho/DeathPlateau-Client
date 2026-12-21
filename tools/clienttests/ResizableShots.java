@@ -501,6 +501,8 @@ public class ResizableShots extends Client {
 			|| mode.equals("walkaway")
 			// and Bank tags' taller bank, whose tag column grows with it
 			|| mode.equals("banktagsresizable")
+			// and the worn items view in the same taller bank
+			|| mode.equals("bankwornresizable")
 			// and the arena: a cupboard row and a whole maze are more than 512x334 shows
 			|| mode.equals("mta");
 		// 383 is straight down and 128 is nearly level. The interface modes want the steep default,
@@ -773,6 +775,10 @@ public class ResizableShots extends Client {
 		}
 		if (mode.startsWith("banktags")) {
 			bankTags(prefix);
+			return;
+		}
+		if (mode.startsWith("bankworn")) {
+			bankWorn(prefix);
 			return;
 		}
 		if (mode.equals("worldmap")) {
@@ -1314,6 +1320,225 @@ public class ResizableShots extends Client {
 	 * Everything in the pack into the bank, one left click (Deposit-1) on the bank's inventory side
 	 * at a time, each waited for - the way doubleActions banks an item.
 	 */
+	/**
+	 * The bank's worn items view (content bank_worn.rs2; Old School's "Eating in the Bank", 2020).
+	 * Kit is worn from the pack beside the open bank through its own Wear / Wield rows, the view is
+	 * opened by its button in the side column, a worn item is taken off through its Remove row, and
+	 * the button lit inside the view puts the items back - the bank open throughout.
+	 * Shots: _items (the bank, the button), _view, _menu (Remove on the helm), _removed, _back.
+	 */
+	static void bankWorn(String prefix) throws Exception {
+		command("::setvar tutorial 1000");
+		command("::tele 0,50,50,22,22");
+		waitFrames(40);
+		relog();
+		int fails = 0;
+		command("::wipebank confirm");
+		waitFrames(20);
+		openBank();
+		waitFrames(30);
+		depositPack();
+		String[] kit = { "bronze_med_helm", "bronze_sword", "wooden_shield", "amulet_of_strength", "red_cape",
+			"leather_boots" };
+		for (String name : kit) {
+			final int before = packUsed();
+			for (int attempt = 0; attempt < 3 && packUsed() == before; attempt++) {
+				command("::give " + name);
+				try {
+					waitFor("the " + name, 4000, () -> packUsed() > before);
+				} catch (RuntimeException e) {
+					say("  no " + name + " yet");
+				}
+			}
+		}
+		// WEAR IT ALL from beside the bank: the first full slot each time, through its own row
+		for (int i = 0; i < kit.length && packUsed() > 0; i++) {
+			int[] at = invSlotAt();
+			click(at[0], at[1], true);
+			waitFrames(6);
+			String row = null;
+			for (String r : menu()) {
+				if (r.startsWith("Wear ") || r.startsWith("Wield ")) {
+					row = r;
+				}
+			}
+			if (row == null) {
+				say("FAIL no Wear or Wield row beside the bank: " + menu());
+				fails++;
+				key(KeyEvent.VK_ESCAPE, (char) 27);
+				break;
+			}
+			final int was = packUsed();
+			chooseRow(row);
+			try {
+				waitFor("the " + row, 6000, () -> packUsed() < was);
+			} catch (RuntimeException e) {
+				say("FAIL " + row + " left the pack as it was");
+				fails++;
+			}
+		}
+		say((packUsed() == 0 ? "ok   " : "FAIL ") + "all of the kit is worn from beside the bank (" + packUsed() + " left)");
+		fails += packUsed() == 0 ? 0 : 1;
+		waitFrames(10);
+		shot(prefix + "_items");
+
+		// THE VIEW
+		if (!clickOffering("Show worn items", "Hide worn items")) {
+			say("FAIL no Show worn items button in the bank");
+			finish(1);
+		}
+		waitFrames(20);
+		Class<?> comp = Class.forName("jagex2.config.Component");
+		Method get = comp.getMethod("get", int.class);
+		int main = geti("viewportInterfaceId");
+		// the view's worn inventory: the one inv in the bank whose first option is Remove
+		Object[] hit = new Object[1];
+		int[] inv = findOffering(comp, get, get.invoke(null, Integer.valueOf(main)), "Remove", 0, 0, 0, hit);
+		Object invCom = hit[0];
+		if (invCom == null) {
+			say("FAIL no worn inventory in the view");
+			finish(1);
+		}
+		final int[] worn = (int[]) comp.getField("invSlotObjId").get(invCom);
+		try {
+			waitFor("the worn items", 6000, () -> {
+				int n = 0;
+				for (int id : worn) {
+					n += id > 0 ? 1 : 0;
+				}
+				return n == kit.length;
+			});
+		} catch (RuntimeException e) {
+			// counted below
+		}
+		int on = 0;
+		for (int id : worn) {
+			on += id > 0 ? 1 : 0;
+		}
+		say((on == kit.length ? "ok   " : "FAIL ") + "the view holds the " + on + " worn items");
+		fails += on == kit.length ? 0 : 1;
+		shot(prefix + "_view");
+
+		// REMOVE the helm: slot 0 is the hat, drawn at the grid's first cell moved by (56, -38).
+		// In the fixed frame only: chooseRow cannot place a row of a menu on a resizable viewport
+		// (its vpY is a sentinel there), and the sim (Engine-TS tools/sim/bankwear.ts) covers it too.
+		if (prefix.contains("resizable")) {
+			clickOffering("Hide worn items", "Show worn items");
+			waitFrames(20);
+			shot(prefix + "_back");
+			finish(fails == 0 ? 0 : 1);
+			return;
+		}
+		int[] helm = rootPoint(inv[0] + 56 + 16, inv[1] - 38 + 16);
+		click(helm[0], helm[1], true);
+		waitFrames(6);
+		String remove = null;
+		for (String r : menu()) {
+			if (r.startsWith("Remove ")) {
+				remove = r;
+			}
+		}
+		shot(prefix + "_menu");
+		if (remove == null) {
+			say("FAIL no Remove row on the worn helm: " + menu());
+			fails++;
+			key(KeyEvent.VK_ESCAPE, (char) 27);
+		} else {
+			say("ok   the worn helm offers " + menu());
+			chooseRow(remove);
+			try {
+				waitFor("the helm in the pack", 6000, () -> packUsed() == 1);
+				say("ok   Remove took it off, the bank still open (" + (geti("viewportInterfaceId") == main) + ")");
+			} catch (RuntimeException e) {
+				say("FAIL Remove left the pack empty");
+				fails++;
+			}
+		}
+		waitFrames(10);
+		shot(prefix + "_removed");
+
+		if (!clickOffering("Hide worn items", "Show worn items")) {
+			say("FAIL no Hide worn items button in the view");
+			fails++;
+		}
+		waitFrames(20);
+		shot(prefix + "_back");
+		finish(fails == 0 ? 0 : 1);
+	}
+
+	/**
+	 * Click the component of the open main interface that offers this option (a button's option, or
+	 * an inventory's first iop). The client keeps no component names, so a button is found by what it
+	 * says under the mouse.
+	 */
+	static boolean clickOffering(String option) throws Exception {
+		return clickOffering(option, null);
+	}
+
+	/**
+	 * clickOffering, AGAIN UNTIL `then` IS OFFERED: a press can be lost between frames on a loaded
+	 * machine (chooseRow's reason), and a button whose answer is another one showing - Show worn
+	 * items, then Hide worn items - says plainly whether it landed.
+	 */
+	static boolean clickOffering(String option, String then) throws Exception {
+		int main = geti("viewportInterfaceId");
+		if (main == -1) {
+			return false;
+		}
+		Class<?> comp = Class.forName("jagex2.config.Component");
+		Method get = comp.getMethod("get", int.class);
+		int[] at = findOffering(comp, get, get.invoke(null, Integer.valueOf(main)), option, 0, 0, 0, new Object[1]);
+		if (at == null) {
+			return false;
+		}
+		int[] w = rootPoint(at[0] + at[2] / 2, at[1] + at[3] / 2);
+		for (int attempt = 0; attempt < 4; attempt++) {
+			click(w[0], w[1], false);
+			if (then == null) {
+				return true;
+			}
+			try {
+				waitFor(then, 3000, () -> {
+					try {
+						return findOffering(comp, get, get.invoke(null, Integer.valueOf(main)), then, 0, 0, 0,
+							new Object[1]) != null;
+					} catch (Exception x) {
+						throw new RuntimeException(x);
+					}
+				});
+				return true;
+			} catch (RuntimeException e) {
+				say("     (the click on '" + option + "' did not land; again)");
+			}
+		}
+		return false;
+	}
+
+	/** {x, y, width, height} of the first shown component offering this option; hit[0] is the component. */
+	static int[] findOffering(Class<?> comp, Method get, Object c, String option, int x, int y, int depth, Object[] hit)
+		throws Exception {
+		if (c == null || depth > 6 || comp.getField("hide").getBoolean(c)) {
+			return null;
+		}
+		String op = (String) comp.getField("option").get(c);
+		String[] iop = (String[]) comp.getField("iop").get(c);
+		if (option.equals(op) || iop != null && option.equals(iop[0])) {
+			hit[0] = c;
+			return new int[] { x, y, comp.getField("width").getInt(c), comp.getField("height").getInt(c) };
+		}
+		int[] kids = (int[]) comp.getField("children").get(c);
+		int[] kx = (int[]) comp.getField("childX").get(c);
+		int[] ky = (int[]) comp.getField("childY").get(c);
+		for (int i = 0; kids != null && i < kids.length; i++) {
+			int[] found = findOffering(comp, get, get.invoke(null, Integer.valueOf(kids[i])), option, x + kx[i],
+				y + ky[i], depth + 1, hit);
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
+	}
+
 	static void depositPack() throws Exception {
 		for (int left = packUsed(); left > 0; left = packUsed()) {
 			int[] at = invSlotAt();
@@ -1671,8 +1896,20 @@ public class ResizableShots extends Client {
 			// Client.menuRowIndex's inverse: visual position p of row index r.
 			int p = size - 1 - row - geti("menuScroll");
 			int baseline = ((Number) call("menuRowY", Integer.valueOf(p))).intValue();
-			x = geti("menuX") + ((Number) layoutField("vpX")).intValue() + 20;
-			y = baseline - 5 + ((Number) layoutField("vpY")).intValue();
+			// the menu's own area: the viewport, the side panel or the chat (Client.menuAreaX/Y)
+			int area = geti("menuArea");
+			int ax = area == 1 ? ((Number) staticField("SIDE_X")).intValue()
+				: area == 2 ? ((Number) staticField("CHAT_X")).intValue() : ((Number) layoutField("vpX")).intValue();
+			int ay = area == 1 ? 205
+				: area == 2 ? ((Number) staticField("CHAT_Y")).intValue() : ((Number) layoutField("vpY")).intValue();
+			x = geti("menuX") + ax + 20;
+			y = baseline - 5 + ay;
+			if (area != 0) {
+				// the side panel and the chat are in the FIXED frame; a resizable window moves them
+				int[] w = windowOf(x, y);
+				x = w[0];
+				y = w[1];
+			}
 		}
 		// AGAIN UNTIL THE MENU SHUTS. On a loaded machine a press can be lost between frames (the
 		// first run of this mode photographed the menu still open with the Tag row lit under the
