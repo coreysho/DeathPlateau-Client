@@ -257,7 +257,8 @@ public class BankResizeTest {
 		// What each root child does, by name. Stated outright, so a change to the rule that moves a
 		// different set of pieces is a failure here and not a picture somebody has to look at.
 		Pattern move = Pattern.compile("bankbottom|bankbg(3[0-5])|bankframe_bottom\\d+|bankframe_(left|right)[67]|bankframe_corner[23]");
-		Pattern stretch = Pattern.compile("com_92|banksettings");
+		// bankworn is the worn items view: a layer the size of the settings menu over the same window, so it grows with it
+		Pattern stretch = Pattern.compile("com_92|banksettings|bankworn");
 		Pattern repeat = Pattern.compile("bankbg(2[4-9])|bankframe_(left|right)5");
 		int n = 0;
 		boolean right = true;
