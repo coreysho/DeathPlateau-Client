@@ -33931,11 +33931,12 @@
        "label": "Betty"
       },
       {
-       "kind": "walk",
        "text": "Go round to the west end of the counter.",
+       "kind": "walk",
        "at": [
         3012,
-        3258
+        3258,
+        0
        ]
       },
       {
