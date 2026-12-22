@@ -147,6 +147,15 @@ public class PhoneRunTest {
 			this.shot("designed");
 		}
 
+		// Out of the tutorial, for the inventory shiftButton needs: the tabs come at the next login.
+		// Typed now, before any tap reaches the world. The camera starts at a random angle, so a tap
+		// can land on the door or the guide, and Space then answers the dialogue that opens instead
+		// of going into the command.
+		this.typeText("::setvar tutorial 1000\n");
+		this.waitFor("the server's answer", 5000, () -> c.modalMessage != null && c.modalMessage.contains("tutorial"));
+		this.tap(260, 420);
+		this.waitFor("the message box to go", 3000, () -> c.modalMessage == null);
+
 		// A finger held still on the scene: the menu of options.
 		this.hold(256, 170);
 		this.waitFor("the menu", 3000, () -> c.menuVisible);
@@ -284,9 +293,7 @@ public class PhoneRunTest {
 		final View shift = activity.getWindow().getDecorView().findViewWithTag("key:shift");
 		this.check("Shift starts off", !shift.isSelected() && c.actionKey[GameShell.KEY_SHIFT] == 0);
 
-		// An inventory to use it in: a new account gets one at its next login after the tutorial.
-		this.typeText("::setvar tutorial 1000\n");
-		this.pause(1500);
+		// Log in again for the side tabs, now that the account is past the tutorial.
 		if (c.modalMessage != null) {
 			this.tap(260, 420);
 		}
