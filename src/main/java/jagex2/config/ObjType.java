@@ -565,6 +565,11 @@ public class ObjType {
 		int var18 = Pix2D.right;
 		int var19 = Pix2D.top;
 		int var20 = Pix2D.bottom;
+		// An icon is always drawn at 377's own scale. A plugin's scene overlay can ask for one while
+		// Pix3D.zoom is still the resizable window's, and the picture is cached, so it came out cropped
+		// to a close-up there AND in the pack (DeathPlateau-Bugs#260).
+		int zoom = Pix3D.zoom;
+		Pix3D.zoom = 512;
 		Pix3D.jagged = false;
 		Pix2D.bind(32, 32, var10.pixels);
 		Pix2D.fillRect(32, 0, 0, 32, 0);
@@ -637,6 +642,7 @@ public class ObjType {
 		Pix3D.centerY = var12;
 		Pix3D.lineOffset = var13;
 		Pix3D.jagged = true;
+		Pix3D.zoom = zoom;
 		if (var5.field853) {
 			var10.owi = 33;
 		} else {

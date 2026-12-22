@@ -9,12 +9,16 @@
 //   - pick-only paints nothing at all, and painting does paint (so the first is not vacuous);
 //   - a textured face drawn pick-only still counts as used this frame (Pix3D.textureCycle), which is
 //     what Client.updateTextures reads to keep water and lava moving on the GPU, and loads no texels;
-//   - interface models are unaffected: the flag is off again outside the one call.
+//   - interface models are unaffected: the flag is off again outside the one call;
+//   - an item's icon is the same picture at any window size (DeathPlateau-Bugs#260): a plugin's scene
+//     overlay asks for icons while Pix3D.zoom is still the window's, and they are cached for the pack.
 //
 // Run by tools/clienttests/run_pickonlytest.py.
+import jagex2.config.ObjType;
 import jagex2.dash3d.Model;
 import jagex2.dash3d.World3D;
 import jagex2.graphics.Pix2D;
+import jagex2.graphics.Pix32;
 import jagex2.graphics.Pix3D;
 
 public class PickOnlyTest {
@@ -140,6 +144,8 @@ public class PickOnlyTest {
 		}
 		check("with the flag off again, they paint (an interface model is drawn as ever)", drawn, "");
 
+		icons();
+
 		System.out.println(ok + " ok, " + bad + " FAIL");
 		System.exit(bad == 0 ? 0 : 1);
 	}
@@ -186,6 +192,35 @@ public class PickOnlyTest {
 		check("at 25 tiles, a cube 43 tiles out is out of reach (" + at[0] + " mouse points on it)", at[0] == 0, "");
 		check("at 52 tiles it is drawn and on the menu, as far as the ground is (" + at[1] + " mouse points on it)", at[1] > 0,
 			"Model.farClip " + Model.farClip);
+	}
+
+	/** ICONS: drawn at 377's own scale whatever the scene's is, and the scene's is given back. */
+	static void icons() {
+		ObjType.field818 = new ObjType[10];
+		for (int i = 0; i < 10; i++) {
+			ObjType.field818[i] = new ObjType();
+		}
+		final int obj = 1;
+		ObjType.field818[0].field845 = obj;
+		ObjType.field818[0].method232();
+		ObjType.field818[0].field851 = 6000; // the config's 2dzoom: far enough back for the cube to fit
+		ObjType.field819.put(cube(), obj);
+		int[][] icon = new int[2][];
+		int[] zooms = { 512, 900 };
+		for (int i = 0; i < 2; i++) {
+			ObjType.field828.clear();
+			Pix3D.zoom = zooms[i];
+			Pix32 drawn = ObjType.method230(0, 1, obj);
+			icon[i] = drawn.pixels;
+			check("drawing an icon at a scene scale of " + zooms[i] + " leaves that scale set", Pix3D.zoom == zooms[i], "it is " + Pix3D.zoom);
+		}
+		Pix3D.zoom = 512;
+		int filled = 0;
+		for (int p : icon[0]) {
+			filled += p == 0 ? 0 : 1;
+		}
+		check("the icon is a picture of something, with room round it (" + filled + " of 1024 pixels)", filled > 20 && filled < 1000, "");
+		check("an icon asked for at a bigger window's scale is the same picture", java.util.Arrays.equals(icon[0], icon[1]), "");
 	}
 
 	/** A 120-unit cube standing on the ground, lit flat grey, every face hit-testable. */
