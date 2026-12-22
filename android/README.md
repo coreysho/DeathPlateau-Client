@@ -17,6 +17,7 @@ a phone. Tracker: DeathPlateau-Bugs#220.
 | Pinch | Zoom (the mouse wheel) |
 | Keyboard button (left edge) | Shows or hides the phone's keyboard |
 | Cog button (left edge, under the keyboard button) | Opens or closes the plugin panel |
+| Shift button (left edge, under the cog) | Holds Shift down until tapped again; it is gold while on. With it on, holding a finger on something opens its settings (Left-click swaps, markers), and a tap counts as a Shift-click (drop an item, the bank's Shift amounts). Leaving the app turns it off |
 | The world map orb (bottom right of the minimap) | Opens the world map, as on Old School mobile |
 | Back | Closes the plugin panel or the world map if one is open; otherwise Escape |
 

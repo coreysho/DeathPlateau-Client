@@ -29,8 +29,9 @@ import shim.java.awt.event.FocusEvent;
 import shim.java.awt.event.KeyEvent;
 
 /**
- * The app's one screen: the game, full screen and sideways, with a button for the phone's keyboard
- * and one for the plugin panel (the desktop's plugin sidebar, see PluginPanel). Back closes the
+ * The app's one screen: the game, full screen and sideways, with a button for the phone's keyboard,
+ * one for the plugin panel (the desktop's plugin sidebar, see PluginPanel) and one that holds Shift
+ * down (GameView.setShift). Back closes the
  * panel when it is open; otherwise it is the Escape key, which closes whatever the game has open,
  * as it does on a desktop.
  */
@@ -39,6 +40,7 @@ public class GameActivity extends Activity {
 	private Game game;
 	private GameView view;
 	private boolean keyboard;
+	private ShiftButton shift;
 	private OnBackInvokedCallback back;
 	PluginPanel panel;
 	MapScreen map;
@@ -93,8 +95,12 @@ public class GameActivity extends Activity {
 		root.setBackgroundColor(Color.BLACK);
 		root.addView(this.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
+		// Three buttons in a column, the middle one half way down. In the resizable layout the chat
+		// box fills the bottom left corner, so the column must not reach further down than this.
 		int size = Math.round(44 * this.getResources().getDisplayMetrics().density);
+		int step = size + Math.round(12 * this.getResources().getDisplayMetrics().density);
 		FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(size, size, Gravity.START | Gravity.CENTER_VERTICAL);
+		at.bottomMargin = step;
 		KeyboardButton button = new KeyboardButton(this);
 		button.setContentDescription("Keyboard");
 		button.setOnClickListener(new View.OnClickListener() {
@@ -107,7 +113,6 @@ public class GameActivity extends Activity {
 		root.addView(button, at);
 
 		FrameLayout.LayoutParams pat = new FrameLayout.LayoutParams(size, size, Gravity.START | Gravity.CENTER_VERTICAL);
-		pat.topMargin = size + Math.round(12 * this.getResources().getDisplayMetrics().density);
 		PluginsButton plugins = new PluginsButton(this);
 		plugins.setContentDescription("Plugins");
 		plugins.setTag("panel:open");
@@ -122,6 +127,19 @@ public class GameActivity extends Activity {
 			}
 		});
 		root.addView(plugins, pat);
+
+		FrameLayout.LayoutParams sat = new FrameLayout.LayoutParams(size, size, Gravity.START | Gravity.CENTER_VERTICAL);
+		sat.topMargin = step;
+		this.shift = new ShiftButton(this);
+		this.shift.setContentDescription("Shift");
+		this.shift.setTag("key:shift");
+		this.shift.setOnClickListener(new View.OnClickListener() {
+
+			public void onClick(View v) {
+				v.setSelected(GameActivity.this.view.setShift(!v.isSelected()));
+			}
+		});
+		root.addView(this.shift, sat);
 
 		// The panel: Material widgets (the game's own theme is the plain black one), on the right,
 		// half the screen wide within reason, so the game stays playable beside it.
@@ -244,6 +262,7 @@ public class GameActivity extends Activity {
 	@Override
 	protected void onPause() {
 		this.main.removeCallbacks(this.attach);
+		this.shift.setSelected(this.view.setShift(false));
 		this.focus(FocusEvent.FOCUS_LOST);
 		MediaMidi.pause();
 		TrackLine.setMuted(true);
@@ -308,6 +327,36 @@ public class GameActivity extends Activity {
 				float y1 = cy + (float) Math.sin(a) * w * 0.27f;
 				c.drawLine(x0, y0, x1, y1, this.line);
 			}
+		}
+	}
+
+	/** The Shift button: the same rounded box with the key's name, filled gold while Shift is held. */
+	private static final class ShiftButton extends View {
+
+		private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final RectF box = new RectF();
+
+		ShiftButton(Context c) {
+			super(c);
+			this.text.setTextAlign(Paint.Align.CENTER);
+			this.text.setFakeBoldText(true);
+			this.text.setTextSize(14 * c.getResources().getDisplayMetrics().density);
+			this.setClickable(true);
+			this.setFocusable(false);
+		}
+
+		@Override
+		protected void onDraw(Canvas c) {
+			float w = this.getWidth();
+			float h = this.getHeight();
+			float r = w * 0.18f;
+			boolean on = this.isSelected();
+			this.fill.setColor(on ? 0xEEFFC83D : 0x99000000);
+			this.text.setColor(on ? 0xFF000000 : 0xDDFFFFFF);
+			this.box.set(2, 2, w - 2, h - 2);
+			c.drawRoundRect(this.box, r, r, this.fill);
+			c.drawText("Shift", w / 2f, h / 2f - (this.text.ascent() + this.text.descent()) / 2f, this.text);
 		}
 	}
 
