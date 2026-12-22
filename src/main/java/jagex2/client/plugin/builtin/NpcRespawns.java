@@ -1827,7 +1827,7 @@ final class NpcRespawns {
 		"2386 100 7 1 3052,3496,1", // secret_ghost6, default respawn
 		"2387 100 7 1 2737,3464,1", // secret_ghost7, default respawn
 		"2388 100 7 1 2950,3820,0", // secret_ghost8, default respawn
-		"2389 100 7 1 3217,3677,0", // secret_ghost9, default respawn
+		"2389 100 7 1 3157,3667,0", // secret_ghost9, default respawn
 		"2390 100 7 1 3068,3858,0", // secret_ghost10, default respawn
 		"2391 100 7 1 2850,3348,0", // secret_ghost11, default respawn
 		"2392 100 7 1 3044,3204,0", // secret_ghost12, default respawn

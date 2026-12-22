@@ -15,6 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 PIX3D = os.path.join(ROOT, 'src/main/java/jagex2/graphics/Pix3D.java')
 CLIENT = os.path.join(ROOT, 'src/main/java/jagex2/client/Client.java')
+OBJTYPE = os.path.join(ROOT, 'src/main/java/jagex2/config/ObjType.java')
 RUNNER = os.path.join(HERE, 'run_pickonlytest.py')
 
 MUTS = [
@@ -33,6 +34,11 @@ MUTS = [
     # FAR MODELS: the model far clip moves out with the draw distance.
     (os.path.join(ROOT, 'src/main/java/jagex2/dash3d/World3D.java'), 'models clipped at 27 tiles whatever the draw distance',
      '\t\tModel.farClip = 3500 + (r - MIN_DISTANCE) * 128;\n', '\t\tModel.farClip = 3500;\n'),
+    # ICONS (DeathPlateau-Bugs#260): 377's scale whatever the window's, and the window's put back.
+    (OBJTYPE, 'an icon drawn at the window\'s scale, so a plugin over the scene caches a close-up',
+     '\t\tPix3D.zoom = 512;\n', ''),
+    (OBJTYPE, 'the window\'s scale not put back after an icon, so the rest of the overlay is out of place',
+     '\t\tPix3D.zoom = zoom;\n', ''),
     # THE CLIENT: set from the plugin, around the one draw, reset whatever happens.
     (CLIENT, 'pick-only never set, so the software renderer paints under the GPU for nothing',
      '\t\tPix3D.pickOnly = GpuHost.installed() && GpuHost.drawsScene();\n',
