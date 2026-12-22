@@ -26406,8 +26406,8 @@
        "kind": "loc",
        "text": "Open Door.",
        "why": "The keys fit.",
-       "target": "feud_closed_door_right",
-       "id": 6240,
+       "target": "feud_closed_door_left",
+       "id": 6238,
        "label": "Door",
        "at": [
         3370,
