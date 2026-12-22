@@ -23,6 +23,11 @@ SKILL = 'thieving'
 THIEVING = 'skill_thieving/scripts/thieving.rs2'
 POCKET = 'skill_thieving/scripts/pickpocketing/pickpocket.rs2'
 STALL = 'skill_thieving/scripts/stalls/stealing.rs2'
+# Stalls that share a name and pay differently, told apart by where they stand.
+STALL_TOWNS = {
+    'stealing_mm_crafting_stall': 'Ape Atoll',
+    'stealing_dwarf_crafting_stall': 'Keldagrim',
+}
 CHEST = 'skill_thieving/scripts/chest/trapped_chest.rs2'
 SAFE = 'skill_thieving/scripts/safes/wall_safe.rs2'
 ROCKCAKE = 'areas/area_yanille/scripts/ogre_trader.rs2'
@@ -108,6 +113,8 @@ def _stalls(ctx):
         if ctx.col(cols, 'loc') not in placed:
             continue
         name = _cap(ctx.col(cols, 'stall'))
+        if row in STALL_TOWNS:
+            name = '%s (%s)' % (name, STALL_TOWNS[row])
         a = Action(name, int(ctx.col(cols, 'level', '1')), int(ctx.col(cols, 'experience')),
                    _first_loot(cols), '%s %s' % (src, row))
         if name in out:

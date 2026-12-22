@@ -1475,15 +1475,15 @@ final class NpcRespawns {
 		"1875 100 7 1 3354,2952,0", // feud_charmers_snake, default respawn
 		"1876 100 7 1 3351,2971,0", // feud_black_jack_seller_multi, default respawn
 		"1877 100 7 1 3353,3002,0", // feud_bandit_boss, default respawn
-		"1879 100 7 1 3354,3000,0 3355,2987,0 3361,3003,0 3362,2988,0 3371,2984,0", // feud_arabian_guard_multi, default respawn
-		"1882 100 7 1 3356,2994,0 3357,3001,0 3360,2999,0 3367,2997,0", // feud_arabian_guard2_multi, default respawn
+		"1879 50 20 1 3354,3000,0 3355,2987,0 3361,3003,0 3362,2988,0 3371,2984,0", // feud_arabian_guard_multi
+		"1882 50 20 1 3356,2994,0 3357,3001,0 3360,2999,0 3367,2997,0", // feud_arabian_guard2_multi
 		"1886 100 7 1 3359,3000,0", // feud_arabian_guard_coward, default respawn
 		"1887 100 7 1 3355,2949,0 3358,2969,0 3362,2975,0 3356,2984,2", // feud_villager_multi_1, default respawn
 		"1891 100 7 1 3342,2954,0 3355,2957,0 3361,2969,0 3363,2963,0 3367,2991,1", // feud_villager_multi_2, default respawn
 		"1895 100 7 1 3349,2954,0 3359,2975,0 3361,2967,0 3365,2991,0 3367,2983,0", // feud_villager_multi_3, default respawn
 		"1899 100 7 1 3334,2956,0", // feud_menap_boss, default respawn
 		"1902 100 7 1 3334,2949,0", // feud_egyptian_minder, default respawn
-		"1903 100 7 1 3333,2952,0 3338,2946,0 3338,2950,0 3342,2958,0 3344,2950,0 3346,2945,0 3346,2954,0 3347,2961,0 3351,2961,0 3352,2951,0", // feud_egyptian_doorman_multi, default respawn
+		"1903 5 20 1 3333,2952,0 3338,2946,0 3338,2950,0 3342,2958,0 3344,2950,0 3346,2945,0 3346,2954,0 3347,2961,0 3351,2961,0 3352,2951,0", // feud_egyptian_doorman_multi
 		"1907 100 7 1 3488,3090,0", // golem_golem, default respawn
 		"1911 100 7 1 3414,3156,0", // golem_phoenix, default respawn
 		"1912 100 7 1 3376,3429,0", // golem_elissa, default respawn
@@ -2399,7 +2399,7 @@ final class NpcRespawns {
 		"3329 100 7 1 3113,3413,0", // canoeing_sigurd, default respawn
 		"3330 100 7 1 3133,3509,0", // canoeing_hari, default respawn
 		"3331 100 7 1 3244,3237,0", // canoeing_bill, default respawn
-		"3340 50 12 3 1759,5189,0", // mole_giant
+		"3340 50 48 3 1759,5189,0", // mole_giant
 		"3341 100 7 1 1736,5227,0 1737,5156,0 1739,5177,0 1741,5188,0 1756,5164,0 1761,5161,0 1765,5178,0 1772,5200,0 1776,5241,0", // mole_baby_01, default respawn
 		"3342 100 7 1 1734,5202,0 1746,5221,0 1755,5199,0 1756,5181,0 1760,5152,0 1770,5226,0 1779,5165,0 1780,5180,0 1781,5152,0 1783,5191,0", // mole_baby_02, default respawn
 		"3343 100 7 1 1737,5209,0 1742,5163,0 1746,5152,0 1746,5171,0 1760,5215,0 1762,5182,0 1763,5196,0 1764,5164,0 1770,5174,0 1778,5232,0 1779,5210,0", // mole_baby_03, default respawn
