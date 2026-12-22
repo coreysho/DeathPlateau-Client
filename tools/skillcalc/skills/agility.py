@@ -48,9 +48,11 @@ SKIPS = {
     'quests/*': 'a quest reward is paid once, not trained',
     'areas/area_ardougne_east/scripts/king_lathas.rs2': "Regicide's reward, paid once",
     'areas/area_abyss/scripts/abyss_outer.rs2': 'the Abyss passages are a way in, not a way to train',
+    'areas/area_brimhaven/scripts/brimhaven_dungeon.rs2': 'the Brimhaven pipes are shortcuts',
     'areas/area_canafis/scripts/slayer_tower.rs2': 'the Slayer Tower chain is a shortcut',
     'areas/area_yanille/scripts/agility_dungeon.rs2': "the Yanille dungeon's obstacles are shortcuts",
     'skill_agility/scripts/shortcuts.rs2': 'shortcuts are travel, paid per use, not a course',
+    'skill_agility/scripts/shortcuts_2005.rs2': 'shortcuts are travel, paid per use, not a course',
     'minigames/game_agilityarena/scripts/agilityarena.rs2':
         "the arena's obstacles pay a little each with no fixed lap; its tickets are the row",
     'minigames/game_agilityarena/scripts/agilityarena_zones.rs2':

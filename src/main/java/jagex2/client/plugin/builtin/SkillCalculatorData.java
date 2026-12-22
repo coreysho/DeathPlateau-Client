@@ -421,7 +421,9 @@ final class SkillCalculatorData {
 			"Woman",
 			"Veg stall",
 			"Baker's stall",
-			"Crafting stall",
+			"Bakery stall",
+			"Crafting stall (Ape Atoll)",
+			"Crafting stall (Keldagrim)",
 			"Food stall",
 			"General stall",
 			"Tea stall",
@@ -434,6 +436,7 @@ final class SkillCalculatorData {
 			"Plunder door (room 1)",
 			"Plunder spear trap",
 			"Plunder urn (room 1)",
+			"Wine stall",
 			"Warrior",
 			"Seed stall",
 			"Chest (nature rune)",
@@ -1841,7 +1844,9 @@ final class SkillCalculatorData {
 			1, // Woman
 			2, // Veg stall
 			5, // Baker's stall
-			5, // Crafting stall
+			5, // Bakery stall
+			5, // Crafting stall (Ape Atoll)
+			5, // Crafting stall (Keldagrim)
 			5, // Food stall
 			5, // General stall
 			5, // Tea stall
@@ -1854,6 +1859,7 @@ final class SkillCalculatorData {
 			21, // Plunder door (room 1)
 			21, // Plunder spear trap
 			21, // Plunder urn (room 1)
+			22, // Wine stall
 			25, // Warrior
 			27, // Seed stall
 			28, // Chest (nature rune)
@@ -3261,7 +3267,9 @@ final class SkillCalculatorData {
 			80, // Woman - skill_thieving/configs/pickpocking/pickpocket.dbrow pickpocket_woman
 			100, // Veg stall - quests/quest_misc/configs/misc_stalls.dbrow stealing_misc_veg_stall
 			160, // Baker's stall - skill_thieving/configs/stalls/stealing.dbrow stealing_bakery_stall
-			200, // Crafting stall - skill_thieving/configs/stalls/stealing.dbrow stealing_mm_crafting_stall
+			160, // Bakery stall - skill_thieving/configs/stalls/stealing.dbrow stealing_dwarf_bakery_stall
+			200, // Crafting stall (Ape Atoll) - skill_thieving/configs/stalls/stealing.dbrow stealing_mm_crafting_stall
+			160, // Crafting stall (Keldagrim) - skill_thieving/configs/stalls/stealing.dbrow stealing_dwarf_crafting_stall
 			160, // Food stall - skill_thieving/configs/stalls/stealing.dbrow stealing_mm_food_stall
 			250, // General stall - skill_thieving/configs/stalls/stealing.dbrow stealing_mm_general_stall
 			160, // Tea stall - skill_thieving/configs/stalls/stealing.dbrow stealing_tea_stall
@@ -3274,6 +3282,7 @@ final class SkillCalculatorData {
 			400, // Plunder door (room 1) - minigames/game_plunder/scripts/plunder.rs2 ~plunder_door_xp room 1
 			100, // Plunder spear trap - minigames/game_plunder/scripts/plunder.rs2
 			600, // Plunder urn (room 1) - minigames/game_plunder/scripts/plunder.rs2 ~plunder_urn_xp room 1
+			270, // Wine stall - skill_thieving/configs/stalls/stealing.dbrow stealing_wine_stall
 			260, // Warrior - skill_thieving/configs/pickpocking/pickpocket.dbrow pickpocket_warrior
 			100, // Seed stall - skill_thieving/configs/stalls/stealing.dbrow stealing_seed_stall
 			250, // Chest (nature rune) - skill_thieving/configs/chests/trapped_chest.dbrow trapped_chest_chest_nature_rune
@@ -4681,7 +4690,9 @@ final class SkillCalculatorData {
 			-1, // -
 			1942, // potato
 			1891, // cake
+			1891, // cake
 			1592, // ring_mould
+			1755, // chisel
 			1963, // banana
 			1931, // pot_empty
 			1978, // cup_of_tea
@@ -4694,6 +4705,7 @@ final class SkillCalculatorData {
 			-1, // -
 			-1, // -
 			-1, // -
+			1935, // jug_empty
 			-1, // -
 			5307, // hammerstone_hop_seed
 			561, // naturerune
@@ -6097,6 +6109,9 @@ final class SkillCalculatorData {
 			0,
 		},
 		{ // thieving
+			0,
+			0,
+			0,
 			0,
 			0,
 			0,

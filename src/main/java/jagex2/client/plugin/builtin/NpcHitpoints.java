@@ -9,7 +9,7 @@ package jagex2.client.plugin.builtin;
  * test.
  *
  * Each npc config's hitpoints= (the .npc files under scripts), keyed by its id in pack/npc.pack.
- * 1393 npcs;
+ * 1396 npcs;
  * 10 of them have more than 255, and those are the ones the hit mask scales into a byte:
  * superior_insatiable_bloodveld (290).
  * superior_king_kurask (270).
@@ -22,7 +22,7 @@ package jagex2.client.plugin.builtin;
  * zulrah_magma (500).
  * zulrah_tanzanite (500).
  *
- * LEFT OUT: 2920 npc configs that give no hitpoints at all, which leaves them the engine's
+ * LEFT OUT: 2917 npc configs that give no hitpoints at all, which leaves them the engine's
  * default of 1 - the hit mask's own bytes are exact for every one of them.
  */
 final class NpcHitpoints {
@@ -771,7 +771,10 @@ final class NpcHitpoints {
 		1831, 25, // swamp_cave_slime
 		1832, 6, // swamp_cave_bug
 		1874, 6, // feud_desert_snake
+		1879, 30, // feud_arabian_guard_multi
+		1882, 30, // feud_arabian_guard2_multi
 		1885, 50, // feud_bandit_toughguy
+		1903, 60, // feud_egyptian_doorman_multi
 		1906, 75, // feud_menap_toughguy
 		1913, 130, // icediamond_icewarrior
 		1914, 200, // blooddiamond_vampirewarrior

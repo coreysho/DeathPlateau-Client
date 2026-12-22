@@ -9,7 +9,7 @@ package jagex2.client.plugin.builtin;
  * ItemIdentificationTest runs the generator again with --check when the content repo is beside
  * this one. Notes carry the label of the item they are a note of, as RuneLite's do.
  *
- * 860 objs.
+ * 899 objs.
  */
 final class ItemIdentifications {
 
@@ -124,7 +124,10 @@ final class ItemIdentifications {
 		11251, 11252, 11253, 11254, 11255, 11256, 11257, 11258, 11259, 11261, 11262, 11263,
 		11264, 11265, 11266, 11917, 11918, 11919, 11920, 11921, 11922, 11923, 12505, 12506,
 		12507, 12700, 12701, 12702, 12703, 12704, 12705, 12706, 12707, 12708, 12709, 12710,
-		12711, 12712, 12713, 12714, 12715, 12716, 12717, 12718,
+		12711, 12712, 12713, 12714, 12715, 12716, 12717, 12718, 13702, 13703, 13704, 13706,
+		13707, 13708, 13709, 13710, 13711, 13712, 13713, 13714, 13715, 13716, 13718, 13719,
+		13728, 13729, 13730, 13731, 13732, 13733, 13734, 13737, 13738, 13739, 13740, 13741,
+		13742, 13743, 13744, 13745, 13746, 13747, 13748, 13753, 13754, 13755, 13819,
 	};
 
 	/** Each obj's category, as an index into TYPES. */
@@ -164,7 +167,9 @@ final class ItemIdentifications {
 		25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 27, 11, 23, 23, 23, 23,
 		23, 23, 23, 23, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 28, 28, 28, 28, 28, 28, 28, 28, 29, 29,
 		29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 28, 28, 28, 28, 28, 28, 28, 29, 29,
-		29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29,
+		29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 28,
+		28, 28, 28, 28, 28, 28, 28, 29, 29, 29, 29, 29, 28, 28, 28, 28, 28, 28, 28, 29, 29, 29, 29, 29,
+		29, 29, 29, 29, 29, 29, 29, 14, 14, 14, 24,
 	};
 
 	/** RuneLite's short names ("Identification type: Short"), one per obj, with the obj named. */
@@ -1029,6 +1034,45 @@ final class ItemIdentifications {
 		"COM", // 12716 combat_bracelet_2
 		"COM", // 12717 combat_bracelet_1
 		"COM", // 12718 combat_bracelet
+		"BER", // 13702 berserker_necklace (note)
+		"SK", // 13703 skills_necklace_4 (note)
+		"PHO", // 13704 phoenix_necklace (note)
+		"J", // 13706 jade_ring (note)
+		"J", // 13707 jade_necklace (note)
+		"J", // 13708 unstrung_jade_amulet (note)
+		"J", // 13709 strung_jade_amulet (note)
+		"T", // 13710 topaz_ring (note)
+		"T", // 13711 topaz_necklace (note)
+		"T", // 13712 unstrung_topaz_amulet (note)
+		"T", // 13713 strung_topaz_amulet (note)
+		"RET", // 13714 ring_of_returning_5 (note)
+		"PASS", // 13715 necklace_of_passage_5 (note)
+		"CH", // 13716 amulet_of_chemistry (note)
+		"FAI", // 13718 necklace_of_faith (note)
+		"BUR", // 13719 burning_amulet_5 (note)
+		"J", // 13728 jade_bracelet (note)
+		"T", // 13729 topaz_bracelet (note)
+		"OP", // 13730 opal_bracelet (note)
+		"OP", // 13731 opal_ring (note)
+		"OP", // 13732 opal_necklace (note)
+		"OP", // 13733 unstrung_opal_amulet (note)
+		"OP", // 13734 strung_opal_amulet (note)
+		"EXP", // 13737 expeditious_bracelet (note)
+		"SLA", // 13738 bracelet_of_slaughter (note)
+		"PUR", // 13739 ring_of_pursuit (note)
+		"DOD", // 13740 dodgy_necklace (note)
+		"BOU", // 13741 amulet_of_bounty (note)
+		"CLA", // 13742 bracelet_of_clay (note)
+		"CAS", // 13743 castle_wars_bracelet_3 (note)
+		"FLA", // 13744 flamtaer_bracelet (note)
+		"INO", // 13745 inoculation_bracelet (note)
+		"ABY", // 13746 abyssal_bracelet_5 (note)
+		"COM", // 13747 combat_bracelet_4 (note)
+		"COM", // 13748 combat_bracelet (note)
+		"OAK", // 13753 oak_plank (note)
+		"TEAK", // 13754 teak_plank (note)
+		"MAH", // 13755 mahogany_plank (note)
+		"RH", // 13819 hunter_jar_ruby (note)
 	};
 
 	/** RuneLite's medium names ("Identification type: Medium"). */
@@ -1140,7 +1184,12 @@ final class ItemIdentifications {
 		"Topaz", "Opal", "Opal", "Opal", "Opal", "Opal", "Slayer", "Exped",
 		"Slaught", "Pursuit", "Dodgy", "Bounty", "Clay", "Castle", "Castle", "Castle",
 		"Flamta", "Inocul", "Abyss", "Abyss", "Abyss", "Abyss", "Abyss", "Combat",
-		"Combat", "Combat", "Combat", "Combat",
+		"Combat", "Combat", "Combat", "Combat", "Berserk", "Skill", "Phoenix", "Jade",
+		"Jade", "Jade", "Jade", "Topaz", "Topaz", "Topaz", "Topaz", "Return",
+		"Passage", "Chem", "Faith", "Burning", "Jade", "Topaz", "Opal", "Opal",
+		"Opal", "Opal", "Opal", "Exped", "Slaught", "Pursuit", "Dodgy", "Bounty",
+		"Clay", "Castle", "Flamta", "Inocul", "Abyss", "Combat", "Combat", "Oak",
+		"Teak", "Mahog", "Ruby.H",
 	};
 
 	/** Where an obj is in the table, or -1 for one RuneLite does not identify. */
