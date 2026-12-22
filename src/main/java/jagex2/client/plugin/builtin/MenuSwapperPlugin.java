@@ -34,7 +34,7 @@ import jagex2.client.plugin.event.SettingsMenuOpening;
  */
 @PluginDescriptor(
 	name = "Left-click swaps",
-	description = "Shift-right-click something to choose what left-clicking it does",
+	description = "Menu entry swapper: Shift-right-click something to choose what left-clicking it does",
 	key = "menu-swapper",
 	enabledByDefault = true,
 	legacySetting = "menu_swapper",

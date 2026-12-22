@@ -43,6 +43,8 @@ import android.content.DialogInterface;
 import org.robolectric.shadows.ShadowAlertDialog;
 
 import jagex2.client.Client;
+import jagex2.client.GameShell;
+import jagex2.client.MenuSwaps;
 import jagex2.client.QolSettings;
 import jagex2.client.SettingsProfiles;
 import jagex2.client.plugin.PluginConfig;
@@ -50,6 +52,7 @@ import jagex2.client.plugin.PluginManager;
 import jagex2.client.worldmap.MapGeometry;
 import jagex2.client.worldmap.MapLabels;
 import jagex2.client.worldmap.MapOrb;
+import jagex2.config.Component;
 
 /**
  * THE APP, PLAYED. The real GameActivity on a pretend 2400x1080 phone, with the unchanged client
@@ -64,6 +67,8 @@ import jagex2.client.worldmap.MapOrb;
  *   - one finger swiped across the game world turns the camera (Old School mobile's control),
  *     and the same swipe over the inventory does not
  *   - two fingers dragged sideways turn the camera; spread apart they zoom in
+ *   - the Shift button: on, holding a finger on something offers its left-click swaps and a tap on
+ *     one sets it, and a tap on an item drops it; off, or after leaving the app, neither happens
  *   - typed chat reaches the chat line and backspace takes it away again
  *   - the resizable layout takes the phone's shape (1118x503 here), and fixed comes back to 765x503
  *   - the plugin panel (the desktop's plugin sidebar): its button opens it with every plugin listed;
@@ -115,25 +120,12 @@ public class PhoneRunTest {
 		this.check("the game is the fixed 765x503 on a phone that is wider", this.game.screen.width() == 765 && c.getWidth() == 765);
 
 		String user = "and" + (System.currentTimeMillis() / 1000 % 1000000);
-		this.typeText(user);
-		this.view.type('\n');
-		this.typeText("phone123");
-		this.pause(800);
+		this.typeLogin(user);
 		this.check("typed name and password reached the login box (" + c.username + ")",
 			user.equals(c.username) && "phone123".equals(c.password));
 		this.shot("login");
 
-		int[][] buttons = { { 765 / 2, 503 / 2 + 95 }, { 765 / 2 - 80, 503 / 2 + 70 } };
-		long giveUp = System.currentTimeMillis() + 120000;
-		for (int i = 0; !(c.ingame && c.sceneState == 2); i++) {
-			assertTrue("never got in: " + c.loginMessage0 + " " + c.loginMessage1, System.currentTimeMillis() < giveUp);
-			this.tap(buttons[i % 2][0], buttons[i % 2][1]);
-			try {
-				this.waitFor("the game", 15000, () -> c.ingame && c.sceneState == 2);
-			} catch (AssertionError e) {
-				System.out.println("   not in yet: " + c.loginMessage0 + " " + c.loginMessage1);
-			}
-		}
+		this.enter(c);
 		this.check("a tap on ENTER logged in", c.ingame);
 		this.pause(4000);
 		this.shot("ingame_fixed");
@@ -154,6 +146,15 @@ public class PhoneRunTest {
 			this.pause(1500);
 			this.shot("designed");
 		}
+
+		// Out of the tutorial, for the inventory shiftButton needs: the tabs come at the next login.
+		// Typed now, before any tap reaches the world. The camera starts at a random angle, so a tap
+		// can land on the door or the guide, and Space then answers the dialogue that opens instead
+		// of going into the command.
+		this.typeText("::setvar tutorial 1000\n");
+		this.waitFor("the server's answer", 5000, () -> c.modalMessage != null && c.modalMessage.contains("tutorial"));
+		this.tap(260, 420);
+		this.waitFor("the message box to go", 3000, () -> c.modalMessage == null);
 
 		// A finger held still on the scene: the menu of options.
 		this.hold(256, 170);
@@ -227,10 +228,142 @@ public class PhoneRunTest {
 		this.pluginPanel(activity, c);
 		this.hubPlugins(activity, c);
 		this.worldMap(activity, c);
+		this.shiftButton(activity, c, user);
 		hubServer.close();
 
 		System.out.println(this.failures == 0 ? "ALL PASS" : this.failures + " FAILED");
 		assertEquals("checks failed; see the lines above", 0, this.failures);
+	}
+
+	private void typeLogin(String user) {
+		this.typeText(user);
+		this.view.type('\n');
+		this.typeText("phone123");
+		this.pause(800);
+	}
+
+	/** Taps ENTER (and the button for a new name) on the login box until the game is up. */
+	private void enter(Client c) {
+		int[][] buttons = { { 765 / 2, 503 / 2 + 95 }, { 765 / 2 - 80, 503 / 2 + 70 } };
+		long giveUp = System.currentTimeMillis() + 120000;
+		for (int i = 0; !(c.ingame && c.sceneState == 2); i++) {
+			assertTrue("never got in: " + c.loginMessage0 + " " + c.loginMessage1, System.currentTimeMillis() < giveUp);
+			this.tap(buttons[i % 2][0], buttons[i % 2][1]);
+			try {
+				this.waitFor("the game", 15000, () -> c.ingame && c.sceneState == 2);
+			} catch (AssertionError e) {
+				System.out.println("   not in yet: " + c.loginMessage0 + " " + c.loginMessage1);
+			}
+		}
+	}
+
+	// ------------------------------------------------------------------ the Shift button
+
+	/** Where the inventory's first slot is, in the fixed layout. */
+	private static final int SLOT_X = 579;
+	private static final int SLOT_Y = 229;
+	private static final int INVENTORY = 3214;
+
+	/** The menu's "Left-click <verb> <target>" row, or -1: only the menu Shift opens has one. */
+	private static int swapRow(Client c) {
+		for (int i = 1; i < c.menuSize; i++) {
+			if (c.menuOption[i].startsWith("Left-click ") && !c.menuOption[i].startsWith("Left-click " + MenuSwaps.WALK)) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	private static boolean hasRow(Client c, String start) {
+		for (int i = 1; i < c.menuSize; i++) {
+			if (c.menuOption[i].startsWith(start)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** What is in an inventory slot, as the client keeps it: 0 is empty. */
+	private static int held(int slot) {
+		return Component.get(INVENTORY).invSlotObjId[slot];
+	}
+
+	/** A finger has no Shift, so a button holds it: everything the game does with Shift, by touch. */
+	private void shiftButton(GameActivity activity, Client c, String user) throws Exception {
+		final View shift = activity.getWindow().getDecorView().findViewWithTag("key:shift");
+		this.check("Shift starts off", !shift.isSelected() && c.actionKey[GameShell.KEY_SHIFT] == 0);
+
+		// Log in again for the side tabs, now that the account is past the tutorial.
+		if (c.modalMessage != null) {
+			this.tap(260, 420);
+		}
+		this.tap(641, 484);
+		this.waitFor("the logout tab", 3000, () -> c.selectedTab == 10);
+		this.pause(500);
+		this.tap(641, 376);
+		this.waitFor("the title screen again", 15000, () -> !c.ingame);
+		this.check("the logout button logged out", !c.ingame);
+		this.pause(1000);
+		this.typeLogin(user);
+		this.enter(c);
+		this.pause(4000);
+
+		// A development engine lets anyone give themselves an item.
+		this.typeText("::give bucket_empty 2\n");
+		this.waitFor("two buckets", 5000, () -> held(0) > 0 && held(1) > 0);
+
+		this.hold(SLOT_X, SLOT_Y);
+		this.waitFor("the item's menu", 3000, () -> c.menuVisible);
+		this.check("with Shift off, holding on an item opens its ordinary menu", c.menuVisible && hasRow(c, "Drop ") && swapRow(c) == -1);
+		this.tap(60, 300);
+		this.waitFor("the menu to close", 3000, () -> !c.menuVisible);
+
+		shift.performClick();
+		this.pause(300);
+		this.check("a tap on the button holds Shift", shift.isSelected() && c.actionKey[GameShell.KEY_SHIFT] == 1);
+		// Phone keyboards press and let go of their own Shift around a capital letter.
+		this.view.dispatchKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_SHIFT_LEFT));
+		this.view.dispatchKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_SHIFT_LEFT));
+		this.check("and the phone keyboard's own Shift does not let it go", c.actionKey[GameShell.KEY_SHIFT] == 1);
+
+		this.hold(SLOT_X, SLOT_Y);
+		this.waitFor("the swap menu", 3000, () -> c.menuVisible);
+		final int row = swapRow(c);
+		this.check("holding on the item now offers its left-click swaps (" + (row < 0 ? "none" : c.menuOption[row]) + ")", row > 0);
+		this.shot("shift_menu");
+		int swaps = MenuSwaps.count();
+		if (row > 0) {
+			// The sidebar's menu area starts at 553,205; rows are drawn from the bottom of the list up.
+			this.tap(553 + c.menuX + c.menuWidth / 2, 205 + c.menuY + 31 + (c.menuSize - 1 - row) * 15 - 4);
+			this.waitFor("the menu to close", 3000, () -> !c.menuVisible);
+		}
+		this.check("and a tap on one set it (" + (MenuSwaps.count() == 0 ? "none" : MenuSwaps.verb(0) + " on " + MenuSwaps.target(0)) + ")",
+			MenuSwaps.count() == swaps + 1);
+		while (MenuSwaps.count() > swaps) {
+			MenuSwaps.remove(MenuSwaps.kindTag(MenuSwaps.count() - 1), MenuSwaps.target(MenuSwaps.count() - 1));
+		}
+		this.check("and dropped nothing", held(0) > 0);
+
+		this.tap(SLOT_X, SLOT_Y);
+		this.waitFor("the drop", 5000, () -> held(0) <= 0);
+		this.check("a tap on the item dropped it", held(0) <= 0 && held(1) > 0);
+
+		shift.performClick();
+		this.pause(300);
+		this.check("a second tap on the button lets Shift go", !shift.isSelected() && c.actionKey[GameShell.KEY_SHIFT] == 0);
+		this.tap(SLOT_X + 42, SLOT_Y);
+		this.pause(1500);
+		this.check("and a tap on an item no longer drops it", held(1) > 0);
+		if (c.objSelected == 1) {
+			this.tap(SLOT_X + 42, SLOT_Y + 200); // put the "Use" the tap began away again
+		}
+
+		// Leaving the app lets go of every key; the button must not say otherwise.
+		shift.performClick();
+		activity.onPause();
+		this.check("leaving the app turns it off", !shift.isSelected() && c.actionKey[GameShell.KEY_SHIFT] == 0);
+		activity.onResume();
+		this.pause(500);
 	}
 
 	// ------------------------------------------------------------------ the world map
@@ -793,6 +926,9 @@ public class PhoneRunTest {
 	private void hold(int x, int y) {
 		long t = SystemClock.uptimeMillis();
 		this.touch(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, this.px(x), this.py(y), 0));
+		// The hold's half second is skipped on the test's clock but not on the game's, and the game
+		// needs a few frames with the finger there before the menu is about what is under it.
+		this.pause(200);
 		shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500));
 		this.pause(300);
 		this.touch(MotionEvent.obtain(t, t + 800, MotionEvent.ACTION_UP, this.px(x), this.py(y), 0));

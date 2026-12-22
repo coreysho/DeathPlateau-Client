@@ -36,6 +36,8 @@ import shim.java.awt.event.MouseWheelEvent;
  * panel, open window or menu over that spot. So dragging an item in the inventory or the bank
  * still moves it, and only a swipe that starts on open ground turns the view.
  *
+ * The Shift button makes taps and holds count as made with Shift down; see {@link #setShift}.
+ *
  * Keys come from the phone's keyboard (the keyboard button) or a real keyboard if one is plugged in.
  */
 final class GameView extends SurfaceView implements SurfaceHolder.Callback {
@@ -60,6 +62,8 @@ final class GameView extends SurfaceView implements SurfaceHolder.Callback {
 	private static final int DONE = 5; // ignore until every finger is up
 	private static final int SWIPE = 6; // one finger turning the camera
 	private int state = IDLE;
+	/** Whether the Shift button is on; see {@link #setShift}. */
+	private boolean shift;
 	private float downX;
 	private float downY;
 	private int lastX;
@@ -303,6 +307,9 @@ final class GameView extends SurfaceView implements SurfaceHolder.Callback {
 		if (c == null) {
 			return;
 		}
+		if (this.shift) {
+			mods |= InputEvent.SHIFT_DOWN_MASK;
+		}
 		int clicks = id == MouseEvent.MOUSE_MOVED || id == MouseEvent.MOUSE_DRAGGED ? 0 : 1;
 		c.shimDispatch(new MouseEvent(c, id, System.currentTimeMillis(), mods, x, y, clicks, button == MouseEvent.BUTTON3, button));
 	}
@@ -313,11 +320,33 @@ final class GameView extends SurfaceView implements SurfaceHolder.Callback {
 			return;
 		}
 		this.wheelNotches += Math.abs(notches);
-		c.shimDispatch(new MouseWheelEvent(c, MouseEvent.MOUSE_WHEEL, System.currentTimeMillis(), 0, this.lastX, this.lastY, 0, false,
+		c.shimDispatch(new MouseWheelEvent(c, MouseEvent.MOUSE_WHEEL, System.currentTimeMillis(), this.shift ? InputEvent.SHIFT_DOWN_MASK : 0, this.lastX, this.lastY, 0, false,
 			MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, notches));
 	}
 
 	// ------------------------------------------------------------------ keys
+
+	/**
+	 * Holds Shift down for the player, or lets it go: a finger has no Shift, and the game's
+	 * settings menu (left-click swaps, markers), shift-drop and the bank's shift-clicks all need
+	 * one. The game is told with the key's own press and release, so nothing in it has to know.
+	 *
+	 * @return whether Shift is held now; it cannot be before the game has started
+	 */
+	boolean setShift(boolean on) {
+		Component c = this.target();
+		if (c == null) {
+			return this.shift;
+		}
+		if (on != this.shift) {
+			// A tap still waiting to be sent was made before the button was.
+			this.flushClick();
+			this.shift = on;
+			c.shimDispatch(new KeyEvent(c, on ? KeyEvent.KEY_PRESSED : KeyEvent.KEY_RELEASED, System.currentTimeMillis(),
+				on ? InputEvent.SHIFT_DOWN_MASK : 0, KeyEvent.VK_SHIFT, KeyEvent.CHAR_UNDEFINED));
+		}
+		return this.shift;
+	}
 
 	/** A key down and up, as a desktop keyboard gives one press. */
 	void key(int code, char ch) {
@@ -476,6 +505,11 @@ final class GameView extends SurfaceView implements SurfaceHolder.Callback {
 			ch = '\b';
 		} else if (code == KeyEvent.VK_UNDEFINED && ch != KeyEvent.CHAR_UNDEFINED) {
 			code = codeFor(ch);
+		}
+		if (code == KeyEvent.VK_SHIFT && this.shift) {
+			// The button holds it. Phone keyboards press and let go of Shift around a capital
+			// letter, which would otherwise let the button's go while it still shows as on.
+			return true;
 		}
 		Component c = this.target();
 		if (c == null) {
