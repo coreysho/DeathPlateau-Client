@@ -100,6 +100,7 @@ jobs:
           - logintoken
           - loot
           - mapwindow
+          - homeorb
           - menutest
           - mousetest
           - notifytest

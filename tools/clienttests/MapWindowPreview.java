@@ -132,6 +132,7 @@ public class MapWindowPreview {
 				}
 			}
 			jagex2.client.worldmap.MapOrb.draw(pass == 1);
+			jagex2.client.HomeOrb.draw(pass == 1);
 			BufferedImage one = new BufferedImage(wide, high, BufferedImage.TYPE_INT_RGB);
 			one.setRGB(0, 0, wide, high, pixels, 0, wide);
 			sg.drawImage(one, pass * wide * 3, 0, wide * 3, high * 3, null);
