@@ -4,8 +4,14 @@
 # The titles and text are the website posts' titles and summaries.
 # Written by tools/news/sync_news.py on dev-logging: change a post on the website, not this file.
 
+2026-12-23 | The Giant Mole, Skippy and the Mogres, and a lot of fixes
+Dig down to the Giant Mole, sober up Skippy, reach three Slayer monsters that were shut away, steal from seven more stalls, and use Shift on your phone.
+
 2026-12-22 | Curse of Zaros, and the ghostly robes
 Six restless ghosts have a story to tell, and each one pays you in ghostly robes for listening.
+
+2026-12-22 | Blackjacking in Pollnivneach
+Blackjacking in Pollnivneach works as in Old School, with lured men who follow you and no dialogue boxes in the way.
 
 2026-12-21 | Eat, drink and equip without closing the bank
 With the bank or a deposit box open you can now eat, drink, wear and wield straight from your pack, and a new worn items screen in the bank lets you take things off without leaving it.
@@ -87,9 +93,3 @@ The launcher shows the newest patch note under the Play button, and opens the no
 
 2026-12-11 | The Android app gets the world map and plugins
 On the phone, the world map opens from the minimap's orb, the plugin sidebar is a panel in the app, and plugins can be installed from the plugin hub.
-
-2026-12-11 | Iban's temple, limestone, superior monsters and the TzHaar city
-A player who has started Regicide can enter Iban's temple, the limestone rocks at both quarries can be mined, superior Slayer monsters stay through a fight, and the TzHaar city lags less with the GPU plugin.
-
-2026-12-11 | Enchanted jewellery
-The enchant spells now work on opal, jade and topaz jewellery and every gold bracelet. Ten new pieces of jewellery, from the dodgy necklace and the bracelet of clay to the combat and regen bracelets.
