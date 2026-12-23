@@ -79,6 +79,10 @@ lands is `MapGeometry`'s, the arithmetic the desktop window uses too. Icons, pla
 clue mark and the plugins' layers (quests, teleports, shortcuts and the rest) are drawn as the
 desktop draws them.
 
+`WorldMap` keeps only its last 64 squares, so `MapScreen` keeps its own: everything in view and a ring
+around it, however many that is (about 150 on a 2400x1080 phone zoomed right out), at no more than the
+size they are drawn.
+
 | On the map | Does |
 |---|---|
 | Drag | Moves the map |
