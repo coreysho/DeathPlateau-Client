@@ -4,6 +4,9 @@
 # The titles and text are the website posts' titles and summaries.
 # Written by tools/news/sync_news.py on dev-logging: change a post on the website, not this file.
 
+2026-12-22 | Curse of Zaros, and the ghostly robes
+Six restless ghosts have a story to tell, and each one pays you in ghostly robes for listening.
+
 2026-12-21 | Eat, drink and equip without closing the bank
 With the bank or a deposit box open you can now eat, drink, wear and wield straight from your pack, and a new worn items screen in the bank lets you take things off without leaving it.
 
@@ -90,6 +93,3 @@ A player who has started Regicide can enter Iban's temple, the limestone rocks a
 
 2026-12-11 | Enchanted jewellery
 The enchant spells now work on opal, jade and topaz jewellery and every gold bracelet. Ten new pieces of jewellery, from the dodgy necklace and the bracelet of clay to the combat and regen bracelets.
-
-2026-12-10 | Trees on a timer
-Oaks, willows, teaks, maples, mahogany, yews, magic trees and hollow trees no longer fall at random. Each one lasts a set time of chopping, so you can settle in at a tree and know how long it will last.
