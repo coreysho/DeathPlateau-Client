@@ -52,6 +52,8 @@ import jagex2.client.plugin.PluginManager;
 import jagex2.client.worldmap.MapGeometry;
 import jagex2.client.worldmap.MapLabels;
 import jagex2.client.worldmap.MapOrb;
+import jagex2.client.worldmap.MapSquare;
+import jagex2.client.worldmap.WorldMap;
 import jagex2.config.Component;
 
 /**
@@ -75,7 +77,7 @@ import jagex2.config.Component;
  *     a plugin's switch, a plugin's own setting, a DP setting, the layout buttons and the profiles
  *     (new, use, delete) all work by touch; the pages tab lists the plugins' pages; Back closes it
  *   - the world map: the minimap's orb opens it on the player with the ground drawn; a finger
- *     drags it, two pinch it, search finds a place, the floor and underground buttons move it,
+ *     drags it, two pinch it, zoomed right out every square in view is drawn and stays, search finds a place, the floor and underground buttons move it,
  *     Me comes back, and Back and the close button shut it
  *   - the plugin hub, from an index served here: a plugin with a phone build installs (the phone
  *     build is what is fetched), loads, turns on and is removed again; one without is listed with
@@ -381,12 +383,7 @@ public class PhoneRunTest {
 			map.centreX == c.playerTileX() && map.centreZ == c.playerTileZ());
 		this.settle(map);
 		Bitmap drawn = this.drawMap(map);
-		int lit = 0;
-		for (int y = PHONE_H / 4; y < PHONE_H * 3 / 4; y += 16) {
-			for (int x = PHONE_W / 4; x < PHONE_W * 3 / 4; x += 16) {
-				lit += (drawn.getPixel(x, y) & 0xFFFFFF) != 0 ? 1 : 0;
-			}
-		}
+		int lit = this.lit(drawn);
 		this.check("the ground round the player is drawn (" + map.mapView().drawnSquares + " squares, " + lit + " of the middle's samples not black)",
 			map.mapView().drawnSquares > 0 && lit > 100);
 		this.mapShot("map_open", map);
@@ -406,6 +403,8 @@ public class PhoneRunTest {
 		zoom = map.zoom;
 		this.pinch(map.mapView(), 1200, 540, 450, 150);
 		this.check("and pinching them together zoomed out again (" + zoom + " -> " + map.zoom + ")", map.zoom < zoom);
+
+		this.wideMap(map, c);
 
 		// Search: a place by its name.
 		EditText search = (EditText) map.findViewWithTag("map:search");
@@ -448,6 +447,72 @@ public class PhoneRunTest {
 		this.check("and the orb opens it again", map.isOpen());
 		map.findViewWithTag("map:close").performClick();
 		this.check("the close button shuts it", !map.isOpen());
+	}
+
+	/**
+	 * Zoomed right out, where a phone shows far more squares than WorldMap keeps: every one of them
+	 * has to come in AND STAY. The map once kept 64 of its own, so the later squares pushed the
+	 * earlier ones off a screen they were still on, and most of it was black (DeathPlateau-Bugs#287).
+	 */
+	private void wideMap(MapScreen map, Client c) throws Exception {
+		// Mid-pinch, before the fingers lift: the map asks for what the zoom is heading to, not for
+		// half the world, which is a queue the squares on the screen would then wait behind.
+		long t = SystemClock.uptimeMillis();
+		int cx = 1200;
+		int cy = 540;
+		this.to(map.mapView(), MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, cx - 700, cy, 0));
+		this.to(map.mapView(), rawTwo(t, t + 10, MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), cx - 700, cy, cx + 700, cy));
+		for (int i = 1; i <= 12; i++) {
+			int half = 700 - 50 * i;
+			this.to(map.mapView(), rawTwo(t, t + 10 + i * 16, MotionEvent.ACTION_MOVE, cx - half, cy, cx + half, cy));
+		}
+		this.drawMap(map);
+		int queued = this.queuedSquares(c.worldMap);
+		int most = (PHONE_W / (MapSquare.SQUARE * MapScreen.ZOOMS[0]) + 2) * (PHONE_H / (MapSquare.SQUARE * MapScreen.ZOOMS[0]) + 2);
+		this.check("a hard pinch out asks for no more squares than the widest zoom shows (" + queued + " queued, " + most + " at most)", queued <= most);
+		this.to(map.mapView(), rawTwo(t, t + 220, MotionEvent.ACTION_POINTER_UP | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), cx - 100, cy, cx + 100, cy));
+		this.to(map.mapView(), MotionEvent.obtain(t, t + 240, MotionEvent.ACTION_UP, cx - 100, cy, 0));
+		this.check("and it zoomed right out (" + map.zoom + " pixels a tile)", map.zoom == MapScreen.ZOOMS[0]);
+
+		this.settle(map);
+		int cell = MapSquare.SQUARE * map.zoom;
+		int originX = MapGeometry.originAcross(PHONE_W, map.centreX, map.zoom);
+		int originZ = MapGeometry.originDown(PHONE_H, map.centreZ, map.zoom);
+		int inView = 0;
+		for (int x = Math.floorDiv(-originX, cell); x <= Math.floorDiv(PHONE_W - originX, cell); x++) {
+			for (int z = Math.floorDiv(originZ - PHONE_H, cell); z <= Math.floorDiv(originZ, cell); z++) {
+				inView += c.worldMap.exists(x, z) ? 1 : 0;
+			}
+		}
+		this.check("the widest zoom shows more squares than WorldMap keeps, or this proves nothing (" + inView + ")", inView > 64);
+		// Several draws, because the fault was a map that kept changing its mind.
+		int fewest = Integer.MAX_VALUE;
+		int darkest = Integer.MAX_VALUE;
+		for (int i = 0; i < 8; i++) {
+			darkest = Math.min(darkest, this.lit(this.drawMap(map)));
+			fewest = Math.min(fewest, map.mapView().drawnSquares);
+			this.pause(150);
+		}
+		this.mapShot("map_widest", map);
+		this.check("zoomed right out, every square in view is drawn and stays drawn (" + fewest + " of " + inView + ")", fewest >= inView);
+		this.check("and there is ground on them, not black (" + darkest + " of the middle's 2550 samples)", darkest > 2300);
+	}
+
+	/** How many samples of the middle of the screen have something drawn on them, of 2550. */
+	private int lit(Bitmap drawn) {
+		int lit = 0;
+		for (int y = PHONE_H / 4; y < PHONE_H * 3 / 4; y += 16) {
+			for (int x = PHONE_W / 4; x < PHONE_W * 3 / 4; x += 16) {
+				lit += (drawn.getPixel(x, y) & 0xFFFFFF) != 0 ? 1 : 0;
+			}
+		}
+		return lit;
+	}
+
+	private int queuedSquares(WorldMap map) throws Exception {
+		java.lang.reflect.Field queued = WorldMap.class.getDeclaredField("queued");
+		queued.setAccessible(true);
+		return ((java.util.Set) queued.get(map)).size();
 	}
 
 	/**

@@ -25,10 +25,13 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import jagex2.client.Client;
 import jagex2.client.plugin.PluginManager;
@@ -59,6 +62,7 @@ final class MapScreen extends FrameLayout {
 	static final int[] ZOOMS = { 2, 3, 4, 6, 8, 12, 16 };
 
 	private static final int REFRESH_MS = 120;
+	private static final int RETRY_MS = 1000;
 
 	/** MapWindow's colours: the you-are-here yellow, the clue mark's green, the content's cream. */
 	private static final int MARKER = 0xFFFFE000;
@@ -271,6 +275,14 @@ final class MapScreen extends FrameLayout {
 				map.opened();
 			}
 		});
+		// Once the game's next tick has dropped the squares that failed to draw: asked any sooner,
+		// WorldMap would only hand the same blanks back.
+		this.main.postDelayed(new Runnable() {
+
+			public void run() {
+				MapScreen.this.view.tryBlanksAgain();
+			}
+		}, RETRY_MS);
 		this.ask(true);
 		this.main.removeCallbacks(this.refresh);
 		this.main.post(this.refresh);
@@ -585,19 +597,32 @@ final class MapScreen extends FrameLayout {
 		private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
 		private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
 		private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
-		private final Rect src = new Rect(0, 0, MapSquare.SIDE, MapSquare.SIDE);
+		private final Rect src = new Rect();
 		private final Rect dst = new Rect();
 
-		/** Squares as bitmaps, the oldest let go first. 64 is 16 MB, WorldMap's own KEEP. */
-		private final Map<Integer, Bitmap> squares = new LinkedHashMap<Integer, Bitmap>(64, 0.75f, true) {
+		/**
+		 * Squares as bitmaps, least recently drawn first.
+		 *
+		 * NEVER FEWER THAN ARE ON THE SCREEN. This was 64, WorldMap's own KEEP, and zoomed right out
+		 * a phone shows a hundred and fifty: each square that came in pushed out one still in view,
+		 * which was then asked for again, so most of the map was black and which part kept changing
+		 * (DeathPlateau-Bugs#287). WorldMap can keep so few because whoever draws keeps its own.
+		 * So how many are kept follows the view (letGo), and a square is kept no bigger than it is
+		 * drawn, or two hundred of them would be fifty megabytes.
+		 */
+		private final Map<Integer, Bitmap> squares = new LinkedHashMap<Integer, Bitmap>(256, 0.75f, true);
 
-			protected boolean removeEldestEntry(Map.Entry<Integer, Bitmap> eldest) {
-				return this.size() > 64;
-			}
-		};
+		/**
+		 * Squares that came back with nothing on them: most of any floor but the ground, and any
+		 * square that failed to draw. No picture to keep, but not to be asked for again either -
+		 * until the map is next opened, when WorldMap tries the failed ones again.
+		 */
+		private final Set<Integer> blank = new HashSet<Integer>();
 
-		/** The squares drawn last time, and the icons' pictures, for the test and the drawing. */
+		/** How many of the squares in view had come in last time, blank ones too. For the test. */
 		int drawnSquares;
+
+		/** The icons' pictures. */
 		private final Map<Integer, Bitmap> art = new LinkedHashMap<Integer, Bitmap>();
 
 		/** One finger: where the drag began. Two: the pinch, shown as a scale until it ends. */
@@ -622,7 +647,10 @@ final class MapScreen extends FrameLayout {
 				}
 
 				public boolean onScale(ScaleGestureDetector d) {
-					MapView.this.pinchScale *= d.getScaleFactor();
+					// No further than the zoom can go: past it, the map would only spring back.
+					float zoom = MapScreen.this.zoom;
+					MapView.this.pinchScale = Math.max(ZOOMS[0] / zoom,
+						Math.min(ZOOMS[ZOOMS.length - 1] / zoom, MapView.this.pinchScale * d.getScaleFactor()));
 					MapView.this.pinchX = d.getFocusX();
 					MapView.this.pinchY = d.getFocusY();
 					MapView.this.invalidate();
@@ -701,23 +729,57 @@ final class MapScreen extends FrameLayout {
 			}
 		}
 
-		private Bitmap square(WorldMap map, int x, int z) {
-			Integer key = Integer.valueOf(WorldMap.key(x, z, MapScreen.this.level));
+		/**
+		 * A square's picture, side pixels across if it can be, or null if it has not come yet.
+		 *
+		 * ONE OF THE WRONG SIZE IS BETTER THAN NONE. A bigger one is shrunk where it is; a smaller
+		 * one is drawn, blurred, until WorldMap has the square again. Not during a pinch, which
+		 * passes through sizes it will not stop at.
+		 */
+		private Bitmap square(WorldMap map, Integer key, int x, int z, int side) {
 			Bitmap have = this.squares.get(key);
-			if (have != null) {
+			if (have != null && (have.getWidth() == side || this.pinching)) {
 				return have;
+			}
+			if (have != null && have.getWidth() > side) {
+				Bitmap small = Bitmap.createScaledBitmap(have, side, side, true);
+				this.squares.put(key, small);
+				return small;
 			}
 			int[] pixels = map.square(x, z, MapScreen.this.level);
 			if (pixels == null) {
-				return null;
+				return have;
 			}
 			int[] opaque = new int[pixels.length];
+			boolean any = false;
 			for (int i = 0; i < pixels.length; i++) {
+				any |= (pixels[i] & 0xFFFFFF) != 0;
 				opaque[i] = pixels[i] | 0xFF000000;
 			}
+			if (!any) {
+				this.blank.add(key);
+				return null;
+			}
 			Bitmap b = Bitmap.createBitmap(opaque, MapSquare.SIDE, MapSquare.SIDE, Bitmap.Config.ARGB_8888);
+			if (side < MapSquare.SIDE) {
+				b = Bitmap.createScaledBitmap(b, side, side, true);
+			}
 			this.squares.put(key, b);
 			return b;
+		}
+
+		/** Lets the least recently drawn squares go, down to this many. */
+		private void letGo(int keep) {
+			Iterator<Integer> oldest = this.squares.keySet().iterator();
+			while (this.squares.size() > keep) {
+				oldest.next();
+				oldest.remove();
+			}
+		}
+
+		/** The map has been opened: the blank squares are worth asking for again. */
+		void tryBlanksAgain() {
+			this.blank.clear();
 		}
 
 		private Bitmap art(int function) {
@@ -749,31 +811,57 @@ final class MapScreen extends FrameLayout {
 			if (this.pinching) {
 				g.scale(this.pinchScale, this.pinchScale, this.pinchX, this.pinchY);
 			}
-			// While pinching out, the edge of the screen shows more than the zoom does: draw wider.
-			int spare = this.pinching && this.pinchScale < 1f ? Math.round(wide / this.pinchScale) : 0;
-			int firstX = Math.floorDiv(-originX - spare, cell);
-			int lastX = Math.floorDiv(wide - originX + spare, cell);
-			int firstZ = Math.floorDiv(originZ - high - spare, cell);
-			int lastZ = Math.floorDiv(originZ + spare, cell);
+			// While pinching out, the screen shows more than the zoom does: what is under each edge
+			// of it once shrunk about the fingers, and no more. Every square looked at here is a
+			// square asked for, one a frame, so asking wider than the screen leaves the screen black
+			// behind squares nobody can see.
+			float scale = this.pinching ? this.pinchScale : 1f;
+			int left = Math.round(this.pinchX - this.pinchX / scale);
+			int right = Math.round(this.pinchX + (wide - this.pinchX) / scale);
+			int top = Math.round(this.pinchY - this.pinchY / scale);
+			int bottom = Math.round(this.pinchY + (high - this.pinchY) / scale);
+			if (scale == 1f) {
+				left = 0;
+				right = wide;
+				top = 0;
+				bottom = high;
+			}
+			int firstX = Math.floorDiv(left - originX, cell);
+			int lastX = Math.floorDiv(right - originX, cell);
+			int firstZ = Math.floorDiv(originZ - bottom, cell);
+			int lastZ = Math.floorDiv(originZ - top, cell);
+			// Pictures no bigger than they are drawn, which matters when there are hundreds.
+			int side = at * scale <= MapSquare.SCALE / 2 ? MapSquare.SIDE / 2 : MapSquare.SIDE;
 			// Shrinking a square is smoothed, as MapWindow's is; growing one keeps its tiles sharp.
 			Paint how = at < MapSquare.SCALE ? this.smooth : this.plain;
 			int drawn = 0;
+			int looked = 0;
 			for (int x = firstX; x <= lastX; x++) {
 				for (int z = firstZ; z <= lastZ; z++) {
-					if (x < 0 || z < 0 || x > 0xFF || z > 0xFF) {
+					// Where the world has no square there is nothing to wait for or to keep.
+					if (!map.exists(x, z)) {
 						continue;
 					}
-					Bitmap one = this.square(map, x, z);
+					looked++;
+					Integer key = Integer.valueOf(WorldMap.key(x, z, MapScreen.this.level));
+					if (this.blank.contains(key)) {
+						drawn++;
+						continue;
+					}
+					Bitmap one = this.square(map, key, x, z, side);
 					if (one != null) {
-						int left = MapGeometry.acrossOf(originX, x, cell);
-						int top = MapGeometry.downOf(originZ, z, cell);
-						this.dst.set(left, top, left + cell, top + cell);
+						int across = MapGeometry.acrossOf(originX, x, cell);
+						int down = MapGeometry.downOf(originZ, z, cell);
+						this.src.set(0, 0, one.getWidth(), one.getHeight());
+						this.dst.set(across, down, across + cell, down + cell);
 						g.drawBitmap(one, this.src, this.dst, how);
 						drawn++;
 					}
 				}
 			}
 			this.drawnSquares = drawn;
+			// Everything in view, and as much again as a ring around it to pan into.
+			this.letGo(looked + 2 * (lastX - firstX + lastZ - firstZ + 4));
 			int x0 = firstX * MapSquare.SQUARE;
 			int z0 = firstZ * MapSquare.SQUARE;
 			int x1 = (lastX + 1) * MapSquare.SQUARE;
