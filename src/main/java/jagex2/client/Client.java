@@ -1154,6 +1154,11 @@ public class Client extends GameShell implements PixMap.Target {
 			jagex2.client.worldmap.MapOrb.contains(super.mouseX - MAP_X, super.mouseY - 4));
 	}
 
+	/** Whether fixed-frame point (x, y) is on the home button, in the minimap panel's top-right corner. */
+	private boolean overHomeOrb(int x, int y) {
+		return HomeOrb.contains(x - MAP_X, y - 4);
+	}
+
 	/**
 	 * Orbs round: Old School's Hitpoints, Prayer, Run energy and Special attack orbs, where Old
 	 * School's fixed screen has them - beside the minimap, hanging off its left onto the frame's
@@ -6939,6 +6944,12 @@ public class Client extends GameShell implements PixMap.Target {
 				this.handleChatMouseInput(super.mouseX - CHAT_X, super.mouseY - CHAT_Y);
 			}
 		}
+		if (this.overHomeOrb(super.mouseX, super.mouseY)) {
+			// For drawTooltip to name: the click itself is handleMinimapInput's.
+			this.menuOption[this.menuSize] = HomeOrb.OPTION;
+			this.menuAction[this.menuSize] = HOME_ORB_ACTION;
+			this.menuSize++;
+		}
 		this.addChatTabOptions(this.chatBarButtonAt(super.mouseX, super.mouseY)); // Chat tabs, and Chat history's "Clear history"
 		if ((this.chatInterfaceId != -1 || this.stickyChatInterfaceId != -1) && this.chatHoveredInterfaceIndex != this.lastHoveredInterfaceId) {
 			this.redrawChatback = true;
@@ -7536,6 +7547,10 @@ public class Client extends GameShell implements PixMap.Target {
 				|| this.menuAction[this.menuSize - 1] == CHAT_TAB_ACTION)) {
 				var2 = 0;
 			}
+			// Nor the home button's: handleMinimapInput acts on the same click.
+			if (var2 == 1 && this.menuSize > 0 && this.menuAction[this.menuSize - 1] == HOME_ORB_ACTION) {
+				var2 = 0;
+			}
 			if (var2 == 1 && this.menuSize > 0) {
 				this.useMenuOption(this.menuSize - 1);
 			}
@@ -7652,6 +7667,15 @@ public class Client extends GameShell implements PixMap.Target {
 					super.mouseClickY - 4)) {
 			super.mouseClickButton = 0;
 			this.toggleWorldMap();
+			return;
+		}
+
+		// THE HOME BUTTON, before the walk-here for the same reason. It sends what typing ::home
+		// sends and decides nothing here: whether you may go is the server's to say.
+		if (super.mouseClickButton == 1 && this.overHomeOrb(super.mouseClickX, super.mouseClickY)) {
+			super.mouseClickButton = 0;
+			DevLog.log("ACTION", "home button");
+			this.sendCommand(HomeOrb.COMMAND);
 			return;
 		}
 
@@ -18017,6 +18041,7 @@ public class Client extends GameShell implements PixMap.Target {
 			this.imageCompass.drawRotatedMasked(0, 33, 25, 33, this.compassMaskLineLengths, 0, this.orbitCameraYaw, 256, this.compassMaskLineOffsets, 25);
 			this.drawStatusOrbs();
 			this.drawWorldMapOrb();
+			HomeOrb.draw(this.overHomeOrb(super.mouseX, super.mouseY));
 			this.areaViewport.bind();
 			Pix3D.lineOffset = this.areaViewportOffset;
 			return;
@@ -18120,6 +18145,7 @@ public class Client extends GameShell implements PixMap.Target {
 		}
 		Pix2D.fillRect(3, 78, 16777215, 3, 97);
 		this.drawWorldMapOrb();
+		HomeOrb.draw(this.overHomeOrb(super.mouseX, super.mouseY));
 		this.areaViewport.bind();
 		Pix3D.lineOffset = this.areaViewportOffset;
 	}
@@ -18597,7 +18623,11 @@ public class Client extends GameShell implements PixMap.Target {
 	 * update while it is open is exactly the one still running when the server is.
 	 */
 	private void sendLootFeedHello() {
-		String line = "lootfeed";
+		this.sendCommand("lootfeed");
+	}
+
+	/** Sends a command as the chatbox sends a typed "::line": CLIENT_CHEAT, without the colons. */
+	private void sendCommand(String line) {
 		this.out.p1isaac(56);
 		this.out.p1(line.length() + 1);
 		this.out.pjstr(line);
@@ -21527,6 +21557,9 @@ public class Client extends GameShell implements PixMap.Target {
 
 	/** The menu action on a chat tab's rows: param A is the tab (0-5), param B the mode, or -1 for "Switch tab". */
 	public static final int CHAT_TAB_ACTION = 1787;
+
+	/** The menu action on the home button's row (HomeOrb), which is only there to be named. */
+	public static final int HOME_ORB_ACTION = 1788;
 
 	/** What each tab's mode menu offers, by chatBarButtonAt's numbers; null where a tab has none. */
 	private static final String[] CHAT_TAB_MENU_NAMES = { null, null, "public", "private", "clan", "trade" };
