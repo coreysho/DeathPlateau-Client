@@ -4,8 +4,14 @@
 # The titles and text are the website posts' titles and summaries.
 # Written by tools/news/sync_news.py on dev-logging: change a post on the website, not this file.
 
+2026-12-23 | Choose who can visit your house
+The Private button under your chat box now decides who can enter your player-owned house, so you can keep it to friends or shut the door.
+
 2026-12-23 | The Giant Mole, Skippy and the Mogres, and a lot of fixes
 Dig down to the Giant Mole, sober up Skippy, reach three Slayer monsters that were shut away, steal from seven more stalls, and use Shift on your phone.
+
+2026-12-23 | A home button, and a new look for the teleport home
+There's now a button beside the minimap that takes you home to Edgeville, and the teleport has an effect of its own.
 
 2026-12-22 | Curse of Zaros, and the ghostly robes
 Six restless ghosts have a story to tell, and each one pays you in ghostly robes for listening.
@@ -87,9 +93,3 @@ Zogre Flesh Eaters moves on for a player already holding the tomb evidence, shoo
 
 2026-12-11 | The Shooting Stars plugin
 A new Shooting Stars plugin shows where the star is, its size, how far through its layer it is, and the quickest ways to get there.
-
-2026-12-11 | The launcher shows the patch notes
-The launcher shows the newest patch note under the Play button, and opens the notes you have not seen once, the first time you start it after an update.
-
-2026-12-11 | The Android app gets the world map and plugins
-On the phone, the world map opens from the minimap's orb, the plugin sidebar is a panel in the app, and plugins can be installed from the plugin hub.
