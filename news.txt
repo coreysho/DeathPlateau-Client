@@ -4,11 +4,20 @@
 # The titles and text are the website posts' titles and summaries.
 # Written by tools/news/sync_news.py on dev-logging: change a post on the website, not this file.
 
+2026-12-24 | Barrows, minigames and the phone map
+Everyone at the Barrows now fights their own brothers, several minigames work properly, and the Android world map fills in when you zoom out.
+
 2026-12-23 | Choose who can visit your house
 The Private button under your chat box now decides who can enter your player-owned house, so you can keep it to friends or shut the door.
 
+2026-12-23 | You keep your untradeable items when you die
+Fire capes, god capes, void and every other untradeable now stay with you when you die, in the Wilderness too. The Undertaker's outfit is the one exception.
+
 2026-12-23 | The Giant Mole, Skippy and the Mogres, and a lot of fixes
 Dig down to the Giant Mole, sober up Skippy, reach three Slayer monsters that were shut away, steal from seven more stalls, and use Shift on your phone.
+
+2026-12-23 | Clue scrolls, Garden of Tranquillity and more
+Four clue scrolls that couldn't be read or finished now work, and King Roald offers Garden of Tranquillity to everyone who has earned it.
 
 2026-12-23 | A home button, and a new look for the teleport home
 There's now a button beside the minimap that takes you home to Edgeville, and the teleport has an effect of its own.
@@ -84,12 +93,3 @@ Albino bats, giant mosquitoes, snakes and monkeys now live on Mos Le'Harmless, C
 
 2026-12-12 | Jungle horrors on Mos Le'Harmless
 Jungle horrors now roam Mos Le'Harmless, and Vannaka and Chaeldar give them as a Slayer task.
-
-2026-12-11 | Play on your phone
-Death Plateau now has an Android app, and the browser version works on an iPhone. The Android download is on the site next to the launcher, with the install steps on the start page.
-
-2026-12-11 | Zogre Flesh Eaters unsticks, the star sites, the vote shop log and a lone witch
-Zogre Flesh Eaters moves on for a player already holding the tomb evidence, shooting star announcements name the star's size and two sites by where they really are, vote shop items are logged at login, and Draynor Manor has one witch.
-
-2026-12-11 | The Shooting Stars plugin
-A new Shooting Stars plugin shows where the star is, its size, how far through its layer it is, and the quickest ways to get there.
