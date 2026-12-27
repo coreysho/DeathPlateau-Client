@@ -456,7 +456,7 @@ final class WorldMapPoints {
 		"3088,3763,0|15|Mining site|Iron 15 x16, Coal 30 x31, Mithril 55 x19, Adamantite 70 x8",
 		"3104,3567,0|15|Mining site|Iron 15 x2, Coal 30 x3",
 		"3138,9873,0|1|Mining site|Copper 1 x2, Tin 1 x2, Iron 15 x3, Silver 20 x3, Coal 30 x6, Mithril 55, Adamantite 70 x2",
-		"3174,2915,0|1|Mining site|Clay 1 x2, Coal 30 x2",
+		"3173,2915,0|1|Mining site|Clay 1 x2, Coal 30 x2, Sandstone 35 x32, Granite 45 x26",
 		"3177,3370,0|1|Mining site|Clay 1 x3, Tin 1 x8, Iron 15 x3, Silver 20 x3",
 		"3239,3165,0|30|Mining site|Coal 30 x7, Mithril 55 x5, Adamantite 70 x2",
 		"3287,3365,0|1|Mining site|Copper 1 x9, Tin 1 x6, Iron 15 x4",
