@@ -81,12 +81,14 @@ final class SkillingData {
 		"You manage to mine some copper.",
 		"You manage to mine some gems.",
 		"You manage to mine some gold.",
+		"You manage to mine some granite.",
 		"You manage to mine some iron.",
 		"You manage to mine some limestone.",
 		"You manage to mine some mithril.",
 		"You manage to mine some rock.",
 		"You manage to mine some rune stones.",
 		"You manage to mine some runite.",
+		"You manage to mine some sandstone.",
 		"You manage to mine some silver.",
 		"You manage to mine some tin.",
 	};
@@ -273,6 +275,8 @@ final class SkillingData {
 		9722, // loc_9722
 		10583, // loc_10583
 		10584, // loc_10584
+		10946, // loc_10946
+		10947, // loc_10947
 		10948, // loc_10948
 		10949, // loc_10949
 		11183, // loc_11183
@@ -376,6 +380,8 @@ final class SkillingData {
 		9725, // loc_9722 -> loc_9725
 		10585, // loc_10583 -> loc_10585
 		10586, // loc_10584 -> loc_10586
+		10944, // loc_10946 -> loc_10944
+		10945, // loc_10947 -> loc_10945
 		10944, // loc_10948 -> loc_10944
 		10945, // loc_10949 -> loc_10945
 		9736, // loc_11183 -> loc_9736
@@ -480,6 +486,8 @@ final class SkillingData {
 		100, // loc_9722
 		80, // loc_10583
 		80, // loc_10584
+		9, // loc_10946
+		9, // loc_10947
 		50, // loc_10948
 		2, // loc_10949
 		100, // loc_11183
