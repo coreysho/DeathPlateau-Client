@@ -4,6 +4,12 @@
 # The titles and text are the website posts' titles and summaries.
 # Written by tools/news/sync_news.py on dev-logging: change a post on the website, not this file.
 
+2026-12-27 | The desert quarry, bushes and fruit trees
+You can mine sandstone and granite in the desert quarry, bushes and fruit trees are full once you check them, and the desert heat stays out of the towns.
+
+2026-12-26 | Koschei, Temple Trekking and ghostly robes
+Everyone now fights their own Koschei, Temple Trekking groups no longer get in each other's way, and ghostly robes give their magic bonuses.
+
 2026-12-24 | Barrows, minigames and the phone map
 Everyone at the Barrows now fights their own brothers, several minigames work properly, and the Android world map fills in when you zoom out.
 
@@ -87,9 +93,3 @@ Mos Le'Harmless is now the whole island, its east half and jungle included, and 
 
 2026-12-12 | Smoother GPU and HD plugins
 Turning on HD no longer freezes the game while its textures load, and the GPU and HD plugins do less work every frame, most of all in busy places like Varrock and TzHaar.
-
-2026-12-12 | The rest of Mos Le'Harmless moves in
-Albino bats, giant mosquitoes, snakes and monkeys now live on Mos Le'Harmless, Cavey Davey keeps watch at the cave, and Patchy sews pirate wear by the bank.
-
-2026-12-12 | Jungle horrors on Mos Le'Harmless
-Jungle horrors now roam Mos Le'Harmless, and Vannaka and Chaeldar give them as a Slayer task.
