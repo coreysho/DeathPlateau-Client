@@ -136,8 +136,15 @@ final class SkillCalculatorData {
 			"Silver ore",
 			"Coal",
 			"Pure essence",
+			"Sandstone (10kg)",
+			"Sandstone (1kg)",
+			"Sandstone (2kg)",
+			"Sandstone (5kg)",
 			"Gem rock",
 			"Gold ore",
+			"Granite (2kg)",
+			"Granite (500g)",
+			"Granite (5kg)",
 			"Mithril ore",
 			"Adamantite ore",
 			"Runite ore",
@@ -1559,8 +1566,15 @@ final class SkillCalculatorData {
 			20, // Silver ore
 			30, // Coal
 			30, // Pure essence
+			35, // Sandstone (10kg)
+			35, // Sandstone (1kg)
+			35, // Sandstone (2kg)
+			35, // Sandstone (5kg)
 			40, // Gem rock
 			40, // Gold ore
+			45, // Granite (2kg)
+			45, // Granite (500g)
+			45, // Granite (5kg)
 			55, // Mithril ore
 			70, // Adamantite ore
 			85, // Runite ore
@@ -2982,8 +2996,15 @@ final class SkillCalculatorData {
 			400, // Silver ore - skill_mining/configs/mine.dbrow silver_rock_table
 			500, // Coal - skill_mining/configs/mine.dbrow coal_rock_table
 			50, // Pure essence - skill_mining/configs/mine.dbrow rune_essence_table (skill_mining/scripts/mining.rs2 get_ore_essence)
+			600, // Sandstone (10kg) - skill_mining/scripts/quarry.rs2 get_sandstone
+			300, // Sandstone (1kg) - skill_mining/scripts/quarry.rs2 get_sandstone
+			400, // Sandstone (2kg) - skill_mining/scripts/quarry.rs2 get_sandstone
+			500, // Sandstone (5kg) - skill_mining/scripts/quarry.rs2 get_sandstone
 			650, // Gem rock - skill_mining/configs/mine.dbrow gem_rock
 			650, // Gold ore - skill_mining/configs/mine.dbrow gold_rock_table
+			600, // Granite (2kg) - skill_mining/scripts/quarry.rs2 get_granite
+			500, // Granite (500g) - skill_mining/scripts/quarry.rs2 get_granite
+			750, // Granite (5kg) - skill_mining/scripts/quarry.rs2 get_granite
 			800, // Mithril ore - skill_mining/configs/mine.dbrow mithril_rock_table
 			950, // Adamantite ore - skill_mining/configs/mine.dbrow adamantite_rock_table
 			1250, // Runite ore - skill_mining/configs/mine.dbrow runite_rock_table
@@ -4405,8 +4426,15 @@ final class SkillCalculatorData {
 			442, // silver_ore
 			453, // coal
 			7936, // blankrune_high
+			6977, // enakh_sandstone_large
+			6971, // enakh_sandstone_tiny
+			6973, // enakh_sandstone_small
+			6975, // enakh_sandstone_medium
 			1625, // uncut_opal
 			444, // gold_ore
+			6981, // enakh_granite_small
+			6979, // enakh_granite_tiny
+			6983, // enakh_granite_medium
 			447, // mithril_ore
 			449, // adamantite_ore
 			451, // runite_ore
@@ -5817,6 +5845,13 @@ final class SkillCalculatorData {
 	/** The options an action does not get, one bit per option. */
 	static final int[][] EXCLUDED = {
 		{ // mining
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
 			0,
 			0,
 			0,
