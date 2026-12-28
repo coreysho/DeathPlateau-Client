@@ -8,7 +8,7 @@ package jagex2.client.plugin.builtin;
  * regenerate instead. ItemStatsTest runs the generator again with --check when the content repo
  * is beside this one, so a food retuned there and not regenerated here is a failing test.
  *
- * 450 consumables (208 eaten, 242 drunk, 68 of them potions) and 2592 wearable objs, 1591 with a
+ * 450 consumables (208 eaten, 242 drunk, 68 of them potions) and 2595 wearable objs, 1600 with a
  * bonus.
  *
  * AN EFFECT is a list of steps, run in order against the player's levels, as
@@ -1783,12 +1783,12 @@ final class ItemStatTable {
 		"6069|10 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // mourning_mourner_boots
 		"6070|1 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // mourning_mourner_cloak
 		"6082|3 5 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // mourning_paint_gun
-		"6106|10 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // secret_ghost_boots
-		"6107|4 6 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // secret_ghost_top
-		"6108|7 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // secret_ghost_bottom
-		"6109|0 8 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // secret_ghost_hat
-		"6110|9 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // secret_ghost_gloves
-		"6111|1 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // secret_ghost_cloak
+		"6106|10 -1 -1 0|0 0 0 2 0 0 0 0 2 0 0 0 0", // secret_ghost_boots
+		"6107|4 6 -1 0|0 0 0 5 0 0 0 0 5 0 0 0 0", // secret_ghost_top
+		"6108|7 -1 -1 0|0 0 0 4 0 0 0 0 4 0 0 0 0", // secret_ghost_bottom
+		"6109|0 8 -1 0|0 0 0 3 0 0 0 0 3 0 0 0 0", // secret_ghost_hat
+		"6110|9 -1 -1 0|0 0 0 2 0 0 0 0 2 0 0 0 0", // secret_ghost_gloves
+		"6111|1 -1 -1 0|0 0 0 5 0 0 0 0 5 0 0 0 0", // secret_ghost_cloak
 		"6122|5 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // forget_cutscene_chair
 		"6123|3 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // forget_cutscene_beer
 		"6125|3 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // magic_strung_lyre_2
@@ -3201,5 +3201,8 @@ final class ItemStatTable {
 		"12728|3 -1 -1 0|-2 72 72 0 0 0 0 0 0 -1 92 0 0", // leaf_bladed_battleaxe
 		"13700|3 -1 -1 0|0 0 0 12 0 2 3 1 12 0 0 0 0", // warped_sceptre_uncharged
 		"13701|3 -1 -1 0|0 0 0 12 0 2 3 1 12 0 0 0 0", // warped_sceptre
+		"14295|10 -1 -1 0|0 0 0 -3 -1 1 2 3 0 0 0 0 0", // fancy_boots
+		"14296|10 -1 -1 0|0 0 0 -3 -1 1 2 3 0 0 0 0 0", // fighting_boots
+		"14303|3 -1 -1 0|0 -1 7 4 0 2 3 1 4 0 3 0 0", // skull_sceptre
 	};
 }

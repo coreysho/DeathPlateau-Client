@@ -19920,11 +19920,11 @@
        "text": "The golden feather."
       },
       {
-       "at": 79,
+       "at": 80,
        "text": "The three feathers go into the stone door."
       },
       {
-       "at": 85,
+       "at": 86,
        "text": "The eagle will not let anybody past who is not dressed as an eagle."
       }
      ],
@@ -20406,6 +20406,21 @@
         2022,
         4982,
         3
+       ]
+      },
+      {
+       "kind": "loc",
+       "text": "Pull Reset Lever.",
+       "why": "Pull the reset lever.",
+       "target": "loc474_19945",
+       "id": 17141,
+       "label": "Reset Lever",
+       "at": [
+        2022,
+        4981
+       ],
+       "picks": [
+        "Yes, pull the reset lever"
        ]
       },
       {

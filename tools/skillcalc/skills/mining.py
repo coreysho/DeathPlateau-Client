@@ -5,6 +5,9 @@ it hands over (get_ore_normal / get_ore_fast / get_ore_essence / get_ore_gem_roc
 column). The essence rock gives pure essence instead from a Mining level the script spells out, for
 the same xp - that is a row of its own, as it is in RuneLite.
 
+The desert quarry's sandstone and granite (quarry.rs2) roll the size of the block with the ore, and
+each size pays its own xp, so each size is a row - again as RuneLite has them.
+
 A row whose rocks are on no map is left out (nothing can reach it), and so is the Tourist Trap's
 punishment rock: it pays a token amount to a prisoner of the quest, it is not a way to train.
 """
@@ -17,6 +20,7 @@ SKILL = 'mining'
 
 COVERS = [
     'skill_mining/scripts/mining.rs2',
+    'skill_mining/scripts/quarry.rs2',
     'skilling_outfits/scripts/outfit_xp.rs2',
     'shooting_stars/scripts/shooting_stars.rs2',
 ]
@@ -37,12 +41,22 @@ NOT_TRAINING = {
 }
 
 MINE = 'skill_mining/scripts/mining.rs2'
+QUARRY = 'skill_mining/scripts/quarry.rs2'
 STAR = 'shooting_stars/scripts/shooting_stars.rs2'
 
 
 def placed_locs(ctx):
     """Every loc id some map places (Ctx.loc_placements)."""
     return set(ctx.loc_placements())
+
+
+def quarry_labels(ctx):
+    """{quarry rock: the label that mines it}, from the first click on each."""
+    found = dict(re.findall(r'^\[oploc1,(\w+)\] @mining_firstswing\((\w+)\);', ctx.text(QUARRY), re.M))
+    if not found:
+        fail('scripts/%s: no rock is mined through mining_firstswing any more' % QUARRY)
+    ctx.require(QUARRY, '~mining_xp($xp);', 'the xp a block pays')
+    return found
 
 
 def extract(ctx):
@@ -56,6 +70,7 @@ def extract(ctx):
 
     locs = ctx.pack('loc')
     placed = placed_locs(ctx)
+    quarry = quarry_labels(ctx)
     out = []
     for row, cols, src in ctx.dbrows('mining_table'):
         if row in NOT_TRAINING:
@@ -64,6 +79,14 @@ def extract(ctx):
         if not any(locs.get(r) in placed for r in rocks):
             continue  # on no map: nothing can mine it
         level = int(ctx.col(cols, 'rock_level', '1'))
+        label = next((quarry[r] for r in rocks if r in quarry), None)
+        if label is not None:
+            blocks = re.findall(r'@quarry_ore\((\w+), (\d+)\);', ctx.section(QUARRY, '[label,%s]' % label))
+            if not blocks:
+                fail('scripts/%s: %s no longer gives a block' % (QUARRY, label))
+            for block, paid in reversed(blocks):  # the script tries the biggest first
+                out.append(Action(ctx.obj_name(block), level, int(paid), block, '%s %s' % (QUARRY, label)))
+            continue
         xp = int(ctx.col(cols, 'rock_exp'))
         product = ctx.col(cols, 'rock_output')
         where = '%s %s' % (src, row)

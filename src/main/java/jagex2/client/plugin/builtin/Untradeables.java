@@ -11,7 +11,7 @@ package jagex2.client.plugin.builtin;
  * 15); the client's cache has no field for it. An obj is in this list when it says
  * tradeable=no, when it is a dummyitem, or when it is a note of one of those.
  *
- * 1519 objs.
+ * 1528 objs.
  */
 public final class Untradeables {
 
@@ -146,7 +146,8 @@ public final class Untradeables {
 		11823, 11824, 11825, 11826, 11827, 11828, 11829, 11830, 11831, 11832, 11833, 11834,
 		11900, 11901, 11902, 11903, 11904, 11905, 11906, 11907, 11908, 12400, 12500, 12505,
 		12600, 12601, 12602, 12603, 12604, 12605, 12705, 12706, 12710, 12711, 12712, 12713,
-		12715, 12716, 12717, 12725, 12726, 12727, 13701,
+		12715, 12716, 12717, 12725, 12726, 12727, 13701, 14295, 14296, 14297, 14298, 14299,
+		14300, 14301, 14302, 14303,
 	};
 
 	/** Whether the server refuses to let this obj be traded. */

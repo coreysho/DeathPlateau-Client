@@ -9,7 +9,7 @@ package jagex2.client.plugin.builtin;
  * test.
  *
  * Each npc config's hitpoints= (the .npc files under scripts), keyed by its id in pack/npc.pack.
- * 1396 npcs;
+ * 1430 npcs;
  * 10 of them have more than 255, and those are the ones the hit mask scales into a byte:
  * superior_insatiable_bloodveld (290).
  * superior_king_kurask (270).
@@ -22,7 +22,7 @@ package jagex2.client.plugin.builtin;
  * zulrah_magma (500).
  * zulrah_tanzanite (500).
  *
- * LEFT OUT: 2917 npc configs that give no hitpoints at all, which leaves them the engine's
+ * LEFT OUT: 2921 npc configs that give no hitpoints at all, which leaves them the engine's
  * default of 1 - the hit mask's own bytes are exact for every one of them.
  */
 final class NpcHitpoints {
@@ -1428,6 +1428,40 @@ final class NpcHitpoints {
 		5808, 3, // giant_mosquito
 		5810, 25, // island_snake
 		5811, 6, // island_monkey
+		5813, 10, // sos_minotaur_12
+		5814, 22, // sos_minotaur_27
+		5815, 25, // sos_flesh_crawler_28
+		5816, 25, // sos_flesh_crawler_35
+		5817, 25, // sos_flesh_crawler_41
+		5818, 40, // sos_catablepon_49
+		5819, 70, // sos_catablepon_64
+		5820, 50, // sos_catablepon_68
+		5825, 5, // sos_goblin_5
+		5826, 7, // sos_goblin_11
+		5827, 16, // sos_goblin_13
+		5828, 22, // sos_goblin_16
+		5829, 26, // sos_goblin_25
+		5830, 2, // sos_rat
+		5831, 10, // sos_wolf_11
+		5832, 15, // sos_wolf_14
+		5833, 25, // sos_giant_rat_26
+		5834, 30, // sos_zombie_30
+		5835, 40, // sos_zombie_44
+		5836, 50, // sos_zombie_53
+		5837, 50, // sos_giant_spider_50
+		5838, 22, // sos_spider_24
+		5839, 37, // sos_scorpion_37
+		5840, 55, // sos_scorpion_59
+		5841, 60, // sos_ankou_75
+		5842, 65, // sos_ankou_82
+		5843, 70, // sos_ankou_86
+		5844, 75, // sos_ghost_76
+		5845, 80, // sos_ghost_77
+		5846, 70, // sos_skeleton_60
+		5847, 70, // sos_skeleton_68
+		5848, 77, // sos_skeleton_85
+		5849, 170, // sos_shade
+		5850, 170, // sos_zombie_159
 	};
 
 	/** The most hitpoints an npc id can have, or -1 for one the content gives none. */
