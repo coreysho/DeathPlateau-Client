@@ -4,6 +4,18 @@
 # The titles and text are the website posts' titles and summaries.
 # Written by tools/news/sync_news.py on dev-logging: change a post on the website, not this file.
 
+2026-12-28 | The Stronghold of Security and Zaff's battlestaves
+The Stronghold of Security is open under Barbarian Village, Zaff sells every member 120 battlestaves a day, and Lava Dragon Isle has a second way across the lava.
+
+2026-12-28 | Rellekka rooftops, the Seers' roof and Mort'ton pyres
+The Rellekka rooftop course ends outside, the roof of the spinning wheel house in Seers' Village can be reached, and abandoned pyres in Mort'ton clear quickly.
+
+2026-12-28 | Making a mith grapple
+Mith grapple tips are now smithed at an anvil, and a grapple has a small chance of breaking when you fire it, as in Old School.
+
+2026-12-28 | Graceful gets a new job
+The Graceful outfit now gives extra Agility XP, and the full set picks up two marks of grace at a time.
+
 2026-12-27 | The desert quarry, bushes and fruit trees
 You can mine sandstone and granite in the desert quarry, bushes and fruit trees are full once you check them, and the desert heat stays out of the towns.
 
@@ -81,15 +93,3 @@ The well in the middle of Iban's temple now takes you into the Well of Voyage fo
 
 2026-12-14 | Duel Arena challenges work
 Right-clicking a player at the Duel Arena and choosing Challenge now starts a duel, and your stake is safe whichever way the duel ends.
-
-2026-12-13 | Farming patches draw what you planted, and farming stops summoning random events
-The spirit tree, calquat, mushroom and belladonna patches now show what is actually planted in them, and farming no longer calls up a random event on nearly every action.
-
-2026-12-13 | Cave horror tasks need Cabin Fever
-Slayer masters now only give cave horror tasks once you've completed Cabin Fever, the same as jungle horrors.
-
-2026-12-12 | The whole of Mos Le'Harmless
-Mos Le'Harmless is now the whole island, its east half and jungle included, and it has its own charter pier.
-
-2026-12-12 | Smoother GPU and HD plugins
-Turning on HD no longer freezes the game while its textures load, and the GPU and HD plugins do less work every frame, most of all in busy places like Varrock and TzHaar.
