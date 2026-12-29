@@ -612,7 +612,9 @@ final class SkillCalculatorData {
 			"Opal",
 			"Opal ring",
 			"Pie dish (fired)",
+			"Plant pot (fired)",
 			"Pot (fired)",
+			"Pot lid (fired)",
 			"String an amulet",
 			"Unfired pot",
 			"Candle lantern",
@@ -642,6 +644,7 @@ final class SkillCalculatorData {
 			"Leather chaps",
 			"Silver sickle",
 			"Magic string",
+			"Unfired plant pot",
 			"Sapphire",
 			"Sapphire ring",
 			"Empty sack",
@@ -653,6 +656,7 @@ final class SkillCalculatorData {
 			"Tiara",
 			"Sapphire amulet",
 			"Jade necklace",
+			"Unfired pot lid",
 			"Emerald",
 			"Emerald ring",
 			"Opal amulet (u)",
@@ -2042,7 +2046,9 @@ final class SkillCalculatorData {
 			1, // Opal
 			1, // Opal ring
 			1, // Pie dish (fired)
+			1, // Plant pot (fired)
 			1, // Pot (fired)
+			1, // Pot lid (fired)
 			1, // String an amulet
 			1, // Unfired pot
 			4, // Candle lantern
@@ -2072,6 +2078,7 @@ final class SkillCalculatorData {
 			18, // Leather chaps
 			18, // Silver sickle
 			19, // Magic string
+			19, // Unfired plant pot
 			20, // Sapphire
 			20, // Sapphire ring
 			21, // Empty sack
@@ -2083,6 +2090,7 @@ final class SkillCalculatorData {
 			23, // Tiara
 			24, // Sapphire amulet
 			25, // Jade necklace
+			25, // Unfired pot lid
 			27, // Emerald
 			27, // Emerald ring
 			27, // Opal amulet (u)
@@ -3472,7 +3480,9 @@ final class SkillCalculatorData {
 			150, // Opal - skill_crafting/configs/gem/gem.dbrow opal_cutting
 			100, // Opal ring - jewellery.struct opal_ring
 			100, // Pie dish (fired) - pottery.struct unfired_piedish productexp
+			175, // Plant pot (fired) - pottery.struct plantpot_unfired productexp
 			63, // Pot (fired) - pottery.struct unfired_pot productexp
+			200, // Pot lid (fired) - pottery.struct potlid_unfired productexp
 			40, // String an amulet - skill_crafting/scripts/jewellery/stringing.rs2 [label,string_amulet]
 			63, // Unfired pot - pottery.struct unfired_pot processexp
 			190, // Candle lantern - glass.struct candle_lantern_empty
@@ -3502,6 +3512,7 @@ final class SkillCalculatorData {
 			270, // Leather chaps - skill_crafting/configs/leather/leather.dbrow craft_leather_chaps
 			500, // Silver sickle - jewellery.struct silver_sickle
 			300, // Magic string - spinning.struct magic_roots
+			200, // Unfired plant pot - pottery.struct plantpot_unfired processexp
 			500, // Sapphire - skill_crafting/configs/gem/gem.dbrow sapphire_cutting
 			400, // Sapphire ring - jewellery.struct sapphire_ring
 			380, // Empty sack - skill_crafting/scripts/weaving/weaving.rs2 ^weave_sack_xp
@@ -3513,6 +3524,7 @@ final class SkillCalculatorData {
 			525, // Tiara - jewellery.struct tiara
 			650, // Sapphire amulet - jewellery.struct unstrung_sapphire_amulet
 			540, // Jade necklace - jewellery.struct jade_necklace
+			200, // Unfired pot lid - pottery.struct potlid_unfired processexp
 			675, // Emerald - skill_crafting/configs/gem/gem.dbrow emerald_cutting
 			550, // Emerald ring - jewellery.struct emerald_ring
 			550, // Opal amulet (u) - jewellery.struct unstrung_opal_amulet
@@ -4902,7 +4914,9 @@ final class SkillCalculatorData {
 			1609, // opal
 			11920, // opal_ring
 			2313, // piedish
+			5350, // plantpot_empty
 			1931, // pot_empty
+			4440, // potlid
 			1759, // ball_of_wool
 			1787, // pot_unfired
 			4527, // candle_lantern_empty
@@ -4932,6 +4946,7 @@ final class SkillCalculatorData {
 			1095, // leather_chaps
 			2961, // silver_sickle
 			6038, // magic_string
+			5352, // plantpot_unfired
 			1607, // sapphire
 			1637, // sapphire_ring
 			5418, // sack_empty
@@ -4943,6 +4958,7 @@ final class SkillCalculatorData {
 			5525, // tiara
 			1675, // unstrung_sapphire_amulet
 			11242, // jade_necklace
+			4438, // potlid_unfired
 			1605, // emerald
 			1639, // emerald_ring
 			11922, // unstrung_opal_amulet
@@ -6323,6 +6339,10 @@ final class SkillCalculatorData {
 			0,
 		},
 		{ // crafting
+			0,
+			0,
+			0,
+			0,
 			0,
 			0,
 			0,
