@@ -10,8 +10,8 @@ THE ANVIL. smithing.rs2 looks the clicked item up in the `smithing` dbtable, che
 bar's smithing_anvil_struct `xpperbar`. A row is only reachable if the window can show it: its
 ifproduct is in one of the invs smithing.rs2 transmits, or the blurite chooser offers it.
 
-THE REST - cannonballs, the dragon square shield, godsword shards, the mithril grapple tip, the
-dragonfire shield and Belle's folly - each pays a literal or a ^constant from its own script,
+THE REST - cannonballs, the dragon square shield, godsword shards, the dragonfire shield and
+Belle's folly - each pays a literal or a ^constant from its own script,
 parsed out of it.
 """
 import re
@@ -25,7 +25,6 @@ CANNON = 'skill_smithing/scripts/smelting/cannonballs.rs2'
 ANVIL = 'skill_smithing/scripts/smithing/smithing.rs2'
 DRAGON_SQ = 'skill_smithing/scripts/smithing/dragon_sq.rs2'
 GODSWORD = 'bosses/godwars/scripts/godsword.rs2'
-GRAPPLE = 'bosses/godwars/scripts/gwd_grapple.rs2'
 DFS = 'dragonfire_shield/scripts/dragonfire_shield.rs2'
 BELLE = 'drop_tables/scripts/belles_folly.rs2'
 
@@ -35,7 +34,6 @@ COVERS = [
     ANVIL,
     DRAGON_SQ,
     GODSWORD,
-    GRAPPLE,
     DFS,
     BELLE,
     # Same bars, same smelting_struct xp as the smelting rows (the gauntlets included).
@@ -209,13 +207,6 @@ def odd_jobs(ctx):
     xp = literal(ctx, GODSWORD, '[label,godsword_join]', r'~smithing_xp\((\d+)\);', 'an xp')
     out.append(Action('Godsword shards (join)', num(ctx, lv.group(1)), int(xp.group(1)), 'godsword_blade',
                       '%s godsword_join' % GODSWORD, (GOLDSMITH,)))
-
-    # The mithril grapple tip, hammered out of a bar.
-    m = literal(ctx, GRAPPLE, '[label,gwd_grapple_tip]',
-                lvl + r'.*inv_add\(inv, (\w+), 1\);\s*~smithing_xp\((\^\w+|\d+)\);',
-                'a level, a tip and an xp')
-    out.append(Action(ctx.obj_name(m.group(2)), num(ctx, m.group(1)), num(ctx, m.group(3)), m.group(2),
-                      '%s gwd_grapple_tip' % GRAPPLE, (GOLDSMITH,)))
 
     # The dragonfire shield: a visage on an anti-dragon shield.
     ctx.require(ANVIL, '@dfs_smith_at_anvil;', 'the visage goes on the anvil')

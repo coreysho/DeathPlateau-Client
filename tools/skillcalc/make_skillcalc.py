@@ -74,6 +74,11 @@ def outfit_bonuses(ctx):
 
     The bonus is in tenths of a percent and comes to the full-set figure, which is what RuneLite's
     tick box offers too: 4 + 8 + 6 + 2 is 20, and a full set is raised to 25 - 2.5%.
+
+    The extra is written one of two ways. Most skills drop the fraction, xp * bonus / 1000. Agility
+    rolls it, (xp * bonus + random(1000)) / 1000, because an obstacle pays so little that dropping
+    it would lose much of the bonus; what that pays on average is still xp * bonus / 1000, so the
+    ratio is the same.
     """
     text = ctx.text(OUTFITS)
     if not re.search(r'if \(\$bonus = 20\) \{\s*\$bonus = 25;', text):
@@ -90,8 +95,9 @@ def outfit_bonuses(ctx):
             skill, var, body = m.group(1), m.group(2), m.group(3)
             if '~outfit_xp_bonus' not in body:
                 continue
-            if 'def_int $extra = calc(($%s * $bonus) / 1000);' % var not in body \
-                    or 'calc($%s + $extra)' % var not in body:
+            extras = ('def_int $extra = calc(($%s * $bonus) / 1000);' % var,
+                      'def_int $extra = calc(($%s * $bonus + random(1000)) / 1000);' % var)
+            if not any(e in body for e in extras) or 'calc($%s + $extra)' % var not in body:
                 fail('%s: ~%s_xp no longer adds xp * bonus / 1000' % (rel, skill))
             if skill in out:
                 fail('two procs pay the %s outfit bonus' % skill)

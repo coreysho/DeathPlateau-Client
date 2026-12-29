@@ -44,7 +44,7 @@ final class SkillCalculatorData {
 	/** Each calculator's options: name, num / den on the xp, and an exclusive group or -1. */
 	static final String[][] BONUS_NAMES = {
 		{ "Prospector outfit" }, // mining
-		{}, // agility
+		{ "Graceful outfit" }, // agility
 		{ "Smiths' outfit", "Goldsmith gauntlets" }, // smithing
 		{}, // herblore
 		{ "Angler outfit" }, // fishing
@@ -64,7 +64,7 @@ final class SkillCalculatorData {
 
 	static final int[][] BONUS_NUM = {
 		{ 1025 },
-		{},
+		{ 1025 },
 		{ 1025, 5 },
 		{},
 		{ 1025 },
@@ -84,7 +84,7 @@ final class SkillCalculatorData {
 
 	static final int[][] BONUS_DEN = {
 		{ 1000 },
-		{},
+		{ 1000 },
 		{ 1000, 2 },
 		{},
 		{ 1000 },
@@ -104,7 +104,7 @@ final class SkillCalculatorData {
 
 	static final int[][] BONUS_GROUP = {
 		{ -1 },
-		{},
+		{ -1 },
 		{ -1, -1 },
 		{},
 		{ -1 },
@@ -3134,7 +3134,7 @@ final class SkillCalculatorData {
 			1000, // Mithril full helm - skill_smithing/configs/smithing/smithing.dbrow mithril_full_helm
 			500, // Mithril knife (x5) - skill_smithing/configs/smithing/smithing.dbrow mithril_knife
 			1000, // Mithril sq shield - skill_smithing/configs/smithing/smithing.dbrow mithril_sq_shield
-			500, // Mith grapple tip - bosses/godwars/scripts/gwd_grapple.rs2 gwd_grapple_tip
+			500, // Mith grapple tip - skill_smithing/configs/smithing/crossbow_parts.dbrow smith_mith_grapple_tip
 			1500, // Mithril warhammer - skill_smithing/configs/smithing/smithing.dbrow mithril_warhammer
 			750, // Dragon sq shield - skill_smithing/scripts/smithing/dragon_sq.rs2 make_dragon_sq
 			1500, // Mithril battleaxe - skill_smithing/configs/smithing/smithing.dbrow mithril_battleaxe

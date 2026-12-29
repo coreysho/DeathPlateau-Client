@@ -182,7 +182,7 @@ final class WorldMapPoints {
 	static final String[] TELEPORTS = {
 		"2113,3915,0|69|Moonclan Teleport|Magic 69",
 		"2207,4940,0|0|Necklace of minigames|Burthorpe",
-		"2328,3495,0|0|Necklace of passage|Eagles' Eyrie",
+		"2327,3496,0|0|Necklace of passage|Eagles' Eyrie",
 		"2431,3346,0|0|Necklace of passage|The Outpost",
 		"2441,3090,0|0|Ring of dueling|Castle Wars",
 		"2468,3246,0|71|Ourania Teleport|Magic 71",
