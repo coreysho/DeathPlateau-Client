@@ -64534,7 +64534,7 @@
       {
        "name": "Logs",
        "id": 1511,
-       "n": 1,
+       "n": 3,
        "bring": true
       },
       {
@@ -64556,11 +64556,11 @@
      "from": 1,
      "headings": [
       {
-       "at": 16,
+       "at": 15,
        "text": "Back to the bone pile, and a fire to boil them over."
       },
       {
-       "at": 32,
+       "at": 36,
        "text": "All five, polished, back to the old man."
       }
      ],
@@ -64707,24 +64707,6 @@
        ]
       },
       {
-       "text": "Go back to the Odd Old Man.",
-       "kind": "walk",
-       "at": [
-        3360,
-        3507,
-        0
-       ]
-      },
-      {
-       "kind": "obj",
-       "text": "Use Tinderbox on Logs.",
-       "why": "Light a fire.",
-       "target": "logs",
-       "id": 1511,
-       "label": "Logs",
-       "item": 590
-      },
-      {
        "kind": "obj",
        "text": "Use Jug of vinegar on Pot.",
        "why": "A pot of vinegar.",
@@ -64741,22 +64723,6 @@
        "id": 7811,
        "label": "Pot of vinegar",
        "item": 7812
-      },
-      {
-       "kind": "loc",
-       "text": "Use Bone in vinegar on Fire.",
-       "why": "Boil it.",
-       "target": "fire",
-       "id": 2732,
-       "label": "Fire",
-       "item": 7813,
-       "at": [
-        3360,
-        3507
-       ],
-       "gives": [
-        7814
-       ]
       },
       {
        "kind": "obj",
@@ -64777,22 +64743,6 @@
        "item": 7815
       },
       {
-       "kind": "loc",
-       "text": "Use Bone in vinegar on Fire.",
-       "why": "Boil it.",
-       "target": "fire",
-       "id": 2732,
-       "label": "Fire",
-       "item": 7816,
-       "at": [
-        3360,
-        3507
-       ],
-       "gives": [
-        7817
-       ]
-      },
-      {
        "kind": "obj",
        "text": "Use Jug of vinegar on Pot.",
        "why": "A pot of vinegar.",
@@ -64809,22 +64759,6 @@
        "id": 7811,
        "label": "Pot of vinegar",
        "item": 7818
-      },
-      {
-       "kind": "loc",
-       "text": "Use Bone in vinegar on Fire.",
-       "why": "Boil it.",
-       "target": "fire",
-       "id": 2732,
-       "label": "Fire",
-       "item": 7819,
-       "at": [
-        3360,
-        3507
-       ],
-       "gives": [
-        7820
-       ]
       },
       {
        "kind": "obj",
@@ -64845,22 +64779,6 @@
        "item": 7821
       },
       {
-       "kind": "loc",
-       "text": "Use Bone in vinegar on Fire.",
-       "why": "Boil it.",
-       "target": "fire",
-       "id": 2732,
-       "label": "Fire",
-       "item": 7822,
-       "at": [
-        3360,
-        3507
-       ],
-       "gives": [
-        7823
-       ]
-      },
-      {
        "kind": "obj",
        "text": "Use Jug of vinegar on Pot.",
        "why": "A pot of vinegar.",
@@ -64877,6 +64795,124 @@
        "id": 7811,
        "label": "Pot of vinegar",
        "item": 7824
+      },
+      {
+       "text": "Go back to the Odd Old Man.",
+       "kind": "walk",
+       "at": [
+        3360,
+        3507,
+        0
+       ]
+      },
+      {
+       "kind": "obj",
+       "text": "Use Tinderbox on Logs.",
+       "why": "Light a fire.",
+       "target": "logs",
+       "id": 1511,
+       "label": "Logs",
+       "item": 590
+      },
+      {
+       "kind": "loc",
+       "text": "Use Bone in vinegar on Fire.",
+       "why": "Boil it.",
+       "target": "fire",
+       "id": 2732,
+       "label": "Fire",
+       "item": 7813,
+       "at": [
+        3360,
+        3507
+       ],
+       "gives": [
+        7814
+       ]
+      },
+      {
+       "kind": "loc",
+       "text": "Use Bone in vinegar on Fire.",
+       "why": "Boil it.",
+       "target": "fire",
+       "id": 2732,
+       "label": "Fire",
+       "item": 7816,
+       "at": [
+        3360,
+        3507
+       ],
+       "gives": [
+        7817
+       ]
+      },
+      {
+       "text": "Go back to the Odd Old Man.",
+       "kind": "walk",
+       "at": [
+        3360,
+        3507,
+        0
+       ]
+      },
+      {
+       "kind": "obj",
+       "text": "Use Tinderbox on Logs.",
+       "why": "Light a fire.",
+       "target": "logs",
+       "id": 1511,
+       "label": "Logs",
+       "item": 590
+      },
+      {
+       "kind": "loc",
+       "text": "Use Bone in vinegar on Fire.",
+       "why": "Boil it.",
+       "target": "fire",
+       "id": 2732,
+       "label": "Fire",
+       "item": 7819,
+       "at": [
+        3360,
+        3507
+       ],
+       "gives": [
+        7820
+       ]
+      },
+      {
+       "kind": "loc",
+       "text": "Use Bone in vinegar on Fire.",
+       "why": "Boil it.",
+       "target": "fire",
+       "id": 2732,
+       "label": "Fire",
+       "item": 7822,
+       "at": [
+        3360,
+        3507
+       ],
+       "gives": [
+        7823
+       ]
+      },
+      {
+       "text": "Go back to the Odd Old Man.",
+       "kind": "walk",
+       "at": [
+        3360,
+        3507,
+        0
+       ]
+      },
+      {
+       "kind": "obj",
+       "text": "Use Tinderbox on Logs.",
+       "why": "Light a fire.",
+       "target": "logs",
+       "id": 1511,
+       "label": "Logs",
+       "item": 590
       },
       {
        "kind": "loc",
@@ -64973,14 +65009,14 @@
        "bring": false
       },
       {
-       "name": "Tinderbox",
-       "id": 590,
+       "name": "Jug of vinegar",
+       "id": 7810,
        "n": 1,
        "bring": true
       },
       {
-       "name": "Jug of vinegar",
-       "id": 7810,
+       "name": "Tinderbox",
+       "id": 590,
        "n": 1,
        "bring": true
       }
