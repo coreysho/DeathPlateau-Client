@@ -207,6 +207,10 @@ public class SkillCalculatorTest {
 		int fm = calc("farming");
 		check(fm >= 0 && BONUS_NAMES[fm].length == 1 && "Farmer's outfit".equals(BONUS_NAMES[fm][0]),
 			"farming's outfit is found in farming_actions.rs2, where its ~farming_xp is");
+		int ag = calc("agility");
+		check(ag >= 0 && BONUS_NAMES[ag].length == 1 && "Graceful outfit".equals(BONUS_NAMES[ag][0])
+			&& num[ag][0] == 1025 && den[ag][0] == 1000,
+			"agility's option is the Graceful outfit's 2.5%, though its ~agility_xp rolls the fraction");
 
 		File content = new File(System.getProperty("dp.content", "../DeathPlateau-Content"));
 		if (!new File(content, "scripts").isDirectory()) {

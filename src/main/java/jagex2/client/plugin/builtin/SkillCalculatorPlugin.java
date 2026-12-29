@@ -252,7 +252,9 @@ public final class SkillCalculatorPlugin extends Plugin {
 	 * IN THE CONTENT'S ORDER AND ROUNDING. A bonus is applied the way its script applies it -
 	 * {@code xp + xp * 25 / 1000} for an outfit, {@code xp * 7 / 2} for the chaos altar - each
 	 * rounding down in tenths, and the rate last, because the engine multiplies what the script
-	 * pays (Player.addXp).
+	 * pays (Player.addXp). Agility's outfit is the exception: the game rolls the fraction on each
+	 * obstacle instead of dropping it, which comes to the same 2.5% on average, so a lap here is
+	 * what a lap pays on average, rounded down.
 	 */
 	long actionXp(int action) {
 		int c = this.calculator;
