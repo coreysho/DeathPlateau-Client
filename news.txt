@@ -4,6 +4,18 @@
 # The titles and text are the website posts' titles and summaries.
 # Written by tools/news/sync_news.py on dev-logging: change a post on the website, not this file.
 
+2026-12-29 | Runesquares, Runeversi and a round of fixes
+Two more Burthorpe Games Room games can be played, house lecterns make teleport tablets, Castle Wars gates break for both sides, and supercompost bins open again.
+
+2026-12-29 | Item packs and shop buttons
+Eighteen more item packs are in the shops, eye of newt among them, and you can now buy and sell 50 at a time with a left click you choose yourself.
+
+2026-12-29 | Desert Treasure, Brimhaven Dungeon and Fight Arena
+Lost Desert Treasure diamonds can be got back, the stepping stones and log in Brimhaven Dungeon work as they should, and Fight Arena no longer goes quiet after a fight.
+
+2026-12-29 | Bodyguard drops count, and fewer announcements
+Rare drops from the God Wars bodyguards now fill their boss's collection log page, and boss heads no longer announce to the whole server.
+
 2026-12-28 | The Stronghold of Security and Zaff's battlestaves
 The Stronghold of Security is open under Barbarian Village, Zaff sells every member 120 battlestaves a day, and Lava Dragon Isle has a second way across the lava.
 
@@ -81,15 +93,3 @@ Santa's Sleigh Crash is in the game now. Fix the Sleigh, bring back his lost pre
 
 2026-12-16 | Leon d'Cour and sharper Champions, the Edgeville lever, and the leaf-bladed battleaxe
 The Champions' Challenge gets its final fight and cape, the champions use their tricks, the Edgeville lever to the Deserted Keep is back, and kurasks drop the leaf-bladed battleaxe.
-
-2026-12-15 | A kinder Isafdar tripwire, and the dense forest squeeze
-The tripwire trap in Isafdar is now much easier to cross, and the dense forest plays a ducking-and-squeezing animation as you push through.
-
-2026-12-14 | Santa's sleigh comes down on Ice Mountain on December 16
-Christmas starts on Wednesday. Santa has crashed on Ice Mountain, his presents are scattered across the slopes, and every ten you bring back is a Santa's gift. More arrives on the 19th.
-
-2026-12-14 | The well in Iban's temple works, and the Drill Sergeant's mats
-The well in the middle of Iban's temple now takes you into the Well of Voyage for Regicide, and in the Drill Sergeant random event you now exercise on the mat instead of beside it.
-
-2026-12-14 | Duel Arena challenges work
-Right-clicking a player at the Duel Arena and choosing Challenge now starts a duel, and your stake is safe whichever way the duel ends.
