@@ -4,6 +4,9 @@
 The client used to close its download connection when that happened, losing everything else on its
 way and leaving models and world map squares missing until it had connected again.
 
+And a file that arrives in pieces: it used to wait for the whole of a part before reading any of it,
+which the other end can be waiting on too.
+
 OnDemandRaceTest runs the real OnDemand against a server of its own that stops part way through a
 file. It needs javac and java and nothing else: no engine, no cache, no display.
 

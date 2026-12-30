@@ -513,6 +513,7 @@ public class OnDemand extends OnDemandProvider implements Runnable {
 						this.in = null;
 						this.out = null;
 						this.partAvailable = 0;
+						this.headerRead = 0;
 					}
 				} else {
 					this.waitCycles = 0;
@@ -720,21 +721,40 @@ public class OnDemand extends OnDemandProvider implements Runnable {
 		}
 	}
 
+	/** The next part's header as far as it has come. Not buf, which send() writes over. */
+	private final byte[] header = new byte[6];
+	private int headerRead;
+
+	/**
+	 * Takes whatever has arrived, however little.
+	 *
+	 * NEVER WAIT FOR THE REST WITH SOME OF IT UNREAD. This used to leave a part alone until all 500
+	 * bytes of it were there. Unread bytes hold on to the whole buffer they came in, and when that
+	 * is a big one the system accepts nothing more until they are read: 200 bytes of a part were in,
+	 * the rest could not come, and nothing did for the 750 cycles it takes to give the connection up.
+	 */
 	@ObfuscatedName("ZPGPWCCV.a(Z)V")
 	public void read() {
 		try {
 			int available = this.in.available();
 
-			if (this.partAvailable == 0 && available >= 6) {
+			if (this.partAvailable == 0 && available > 0) {
 				this.active = true;
 
-				for (int off = 0; off < 6; off += this.in.read(this.buf, off, 6 - off)) {
+				int n = this.in.read(this.header, this.headerRead, Math.min(available, 6 - this.headerRead));
+				if (n > 0) {
+					this.headerRead += n;
+					available -= n;
 				}
+				if (this.headerRead < 6) {
+					return;
+				}
+				this.headerRead = 0;
 
-				int archive = this.buf[0] & 0xFF;
-				int file = ((this.buf[1] & 0xFF) << 8) + (this.buf[2] & 0xFF);
-				int size = ((this.buf[3] & 0xFF) << 8) + (this.buf[4] & 0xFF);
-				int part = this.buf[5] & 0xFF;
+				int archive = this.header[0] & 0xFF;
+				int file = ((this.header[1] & 0xFF) << 8) + (this.header[2] & 0xFF);
+				int size = ((this.header[3] & 0xFF) << 8) + (this.header[4] & 0xFF);
+				int part = this.header[5] & 0xFF;
 
 				this.current = null;
 
@@ -783,7 +803,7 @@ public class OnDemand extends OnDemandProvider implements Runnable {
 				}
 			}
 
-			if (this.partAvailable > 0 && available >= this.partAvailable) {
+			if (this.partAvailable > 0 && available > 0) {
 				this.active = true;
 
 				byte[] dst = this.buf;
@@ -794,10 +814,16 @@ public class OnDemand extends OnDemandProvider implements Runnable {
 					off = this.partOffset;
 				}
 
-				for (int n = 0; n < this.partAvailable; n += this.in.read(dst, off + n, this.partAvailable - n)) {
+				int n = this.in.read(dst, off, Math.min(available, this.partAvailable));
+				if (n > 0) {
+					this.partOffset += n;
+					this.partAvailable -= n;
+				}
+				if (this.partAvailable > 0) {
+					return;
 				}
 
-				if (this.partAvailable + this.partOffset >= dst.length && this.current != null) {
+				if (this.partOffset >= dst.length && this.current != null) {
 					if (this.app.fileStreams[0] != null) {
 						this.app.fileStreams[this.current.archive + 1].write(dst.length, dst, this.current.file);
 					}
@@ -815,8 +841,6 @@ public class OnDemand extends OnDemandProvider implements Runnable {
 						this.current.unlink();
 					}
 				}
-
-				this.partAvailable = 0;
 			}
 		} catch (IOException error) {
 			this.lost(error.getMessage() + ", reading");
@@ -829,6 +853,7 @@ public class OnDemand extends OnDemandProvider implements Runnable {
 			this.in = null;
 			this.out = null;
 			this.partAvailable = 0;
+			this.headerRead = 0;
 		}
 	}
 
@@ -908,6 +933,7 @@ public class OnDemand extends OnDemandProvider implements Runnable {
 			this.in = null;
 			this.out = null;
 			this.partAvailable = 0;
+			this.headerRead = 0;
 			this.tries++;
 		}
 	}
