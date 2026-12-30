@@ -42,9 +42,9 @@ ALLOWED = {
         'the one place that writes: to the file beside the target, which is then moved over it',
     ('src/main/java/jagex2/client/DevLog.java', 'writer = new PrintWriter(new FileWriter("dev-client.log", true), true);'):
         'a log, appended to - nothing is emptied',
-    ('src/main/java/sign/signlink.java', 'cache_dat = new RandomAccessFile(var1 + "main_file_cache.dat", "rw");'):
+    ('src/main/java/sign/signlink.java', 'dat = new RandomAccessFile(dir + "main_file_cache.dat", "rw");'):
         'the game cache, written in place by design and checked on read',
-    ('src/main/java/sign/signlink.java', 'cache_idx[var3] = new RandomAccessFile(var1 + "main_file_cache.idx" + var3, "rw");'):
+    ('src/main/java/sign/signlink.java', 'idx[i] = new RandomAccessFile(dir + "main_file_cache.idx" + i, "rw");'):
         'the game cache index, as above',
     ('src/main/java/sign/signlink.java', 'FileOutputStream var7 = new FileOutputStream(var1 + savereq);'):
         'a cache file the server sent, fetched again if it is damaged',

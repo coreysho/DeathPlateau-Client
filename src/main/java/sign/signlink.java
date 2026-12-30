@@ -18,7 +18,14 @@ public class signlink implements Runnable {
 
 	public static int storeid = 32;
 
-	public static RandomAccessFile cache_dat = null;
+	// Set only once cache_idx is full, so whoever sees it has all six files.
+	public static volatile RandomAccessFile cache_dat = null;
+
+	/** Why there is no cache_dat, for the client's log, or null when nothing has failed. */
+	public static volatile String cacheerror = null;
+
+	/** The longest startpriv waits for the cache files, in milliseconds. */
+	public static long cachewait = 10000L;
 
 	// The largest main_file_cache.dat kept at startup; a bigger one is deleted and downloaded again.
 	// jagex2.io.FileStream.MAX_SEEK is worked out from this, so the two cannot drift apart again: a
@@ -73,7 +80,8 @@ public class signlink implements Runnable {
 
 	public static InetAddress socketip;
 
-	public static boolean active;
+	/** The signlink thread is running, and its cache files are open or have failed to open. */
+	public static volatile boolean active;
 
 	public static boolean midiplay;
 
@@ -97,54 +105,36 @@ public class signlink implements Runnable {
 		Thread var1 = new Thread(new signlink());
 		var1.setDaemon(true);
 		var1.start();
-		while (!active) {
+		// UNTIL THE CACHE FILES ARE OPEN, not only until the thread is running. Client.load looks at
+		// cache_dat once, and a client that got there first ran the whole session with no file store:
+		// nothing saved, nothing fetched in the background, all of it downloaded again next time. It
+		// usually did get there first, because the synthesizer was opened before the files were.
+		//
+		// Files that fail to open end the wait at once. The limit is for a disk that never answers.
+		long giveup = System.nanoTime() + cachewait * 1000000L;
+		while (!active && System.nanoTime() - giveup < 0L) {
 			try {
-				Thread.sleep(50L);
+				Thread.sleep(10L);
 			} catch (Exception var2) {
 			}
 		}
 	}
 
 	public void run() {
-		active = true;
-		String var1 = findcachedir();
+		int var5 = threadliveid;
+		String var1;
+		try {
+			var1 = findcachedir();
+			opencache(var1);
+		} finally {
+			active = true;
+		}
+		// Nothing waits for these two, and either can take the best part of a second.
 		uid = getuid(var1);
 		try {
 			midiPlayer = new MidiPlayer();
 		} catch (Exception ex) {
 		}
-		try {
-			// THE CACHE IS NOT ALLOWED TO BE BIGGER THAN THE GAME.
-			//
-			// This deleted the whole file store at startup once it passed FIFTY MEGABYTES, which is
-			// the number the original client shipped with when the game it cached was smaller than
-			// that. This build's data/pack is 86.9 MB. So every player whose cache had filled up was
-			// having it wiped on EVERY LAUNCH, and then re-downloading the entire game as they walked
-			// around in it: models arriving while you look at them, animation frames arriving while
-			// they play.
-			//
-			// That is the Zulrah flicker. The boss brought 477 newly imported animation frames and
-			// three new models with it, so a fight is where a re-streaming cache shows worst - the
-			// npc is not drawn at all while a model is in flight (NpcType.method475 returns null) and
-			// draws in its base pose while a frame is (Model.applyTransform gives up), and the owner
-			// saw both as blinking. It is also why the Kalphite Queen looked fine: whatever had
-			// already arrived this session stayed arrived.
-			//
-			// 512MB keeps the guard - a cache that runs away is still caught - while leaving room for
-			// a build several times this one. The size is the only thing that changes; a cache under
-			// the cap is kept exactly as before.
-			File var2 = new File(var1 + "main_file_cache.dat");
-			if (var2.exists() && var2.length() > CACHE_LIMIT) {
-				var2.delete();
-			}
-			cache_dat = new RandomAccessFile(var1 + "main_file_cache.dat", "rw");
-			for (int var3 = 0; var3 < 5; var3++) {
-				cache_idx[var3] = new RandomAccessFile(var1 + "main_file_cache.idx" + var3, "rw");
-			}
-		} catch (Exception var13) {
-			var13.printStackTrace();
-		}
-		int var5 = threadliveid;
 		while (threadliveid == var5) {
 			if (socketreq != 0) {
 				try {
@@ -193,6 +183,60 @@ public class signlink implements Runnable {
 				Thread.sleep(50L);
 			} catch (Exception var9) {
 			}
+		}
+	}
+
+	/** Opens all six cache files, or none of them: the client cannot use a store with a file missing. */
+	private static void opencache(String dir) {
+		RandomAccessFile dat = null;
+		RandomAccessFile[] idx = new RandomAccessFile[5];
+		try {
+			// THE CACHE IS NOT ALLOWED TO BE BIGGER THAN THE GAME.
+			//
+			// This deleted the whole file store at startup once it passed FIFTY MEGABYTES, which is
+			// the number the original client shipped with when the game it cached was smaller than
+			// that. This build's data/pack is 86.9 MB. So every player whose cache had filled up was
+			// having it wiped on EVERY LAUNCH, and then re-downloading the entire game as they walked
+			// around in it: models arriving while you look at them, animation frames arriving while
+			// they play.
+			//
+			// That is the Zulrah flicker. The boss brought 477 newly imported animation frames and
+			// three new models with it, so a fight is where a re-streaming cache shows worst - the
+			// npc is not drawn at all while a model is in flight (NpcType.method475 returns null) and
+			// draws in its base pose while a frame is (Model.applyTransform gives up), and the owner
+			// saw both as blinking. It is also why the Kalphite Queen looked fine: whatever had
+			// already arrived this session stayed arrived.
+			//
+			// 512MB keeps the guard - a cache that runs away is still caught - while leaving room for
+			// a build several times this one. The size is the only thing that changes; a cache under
+			// the cap is kept exactly as before.
+			File var2 = new File(dir + "main_file_cache.dat");
+			if (var2.exists() && var2.length() > CACHE_LIMIT) {
+				var2.delete();
+			}
+			dat = new RandomAccessFile(dir + "main_file_cache.dat", "rw");
+			for (int i = 0; i < 5; i++) {
+				idx[i] = new RandomAccessFile(dir + "main_file_cache.idx" + i, "rw");
+			}
+			cacheerror = null;
+			cache_idx = idx;
+			cache_dat = dat;
+		} catch (Exception ex) {
+			cacheerror = ex.toString();
+			cache_dat = null;
+			close(dat);
+			for (int i = 0; i < 5; i++) {
+				close(idx[i]);
+			}
+		}
+	}
+
+	private static void close(RandomAccessFile file) {
+		try {
+			if (file != null) {
+				file.close();
+			}
+		} catch (IOException ignore) {
 		}
 	}
 
