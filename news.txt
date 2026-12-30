@@ -4,6 +4,12 @@
 # The titles and text are the website posts' titles and summaries.
 # Written by tools/news/sync_news.py on dev-logging: change a post on the website, not this file.
 
+2026-12-30 | Pest Control restores you after a game
+Hitpoints, prayer, special attack and run energy come back at the end of every Pest Control game.
+
+2026-12-30 | Aberrant specters and the Skill Calculator
+Aberrant specters in the Slayer Tower attack one at a time, and the Skill Calculator knows about the Graceful outfit.
+
 2026-12-29 | Runesquares, Runeversi and a round of fixes
 Two more Burthorpe Games Room games can be played, house lecterns make teleport tablets, Castle Wars gates break for both sides, and supercompost bins open again.
 
@@ -87,9 +93,3 @@ Tele Block can be cast in the Wilderness, terrorbirds and battle tortoises drop 
 
 2026-12-16 | Giants' Foundry ore packs, lower stars, Slayer fixes, and a fire cape that holds together in HD
 The star ore pack now holds Old School's Giants' Foundry ores, new stars land at the lower sizes more often, Slayer masters and the rewards window behave, a cannon lost to a restart tells you at login, and the fire cape looks right with the HD plugin.
-
-2026-12-16 | Christmas is live, Santa has crashed on Ice Mountain
-Santa's Sleigh Crash is in the game now. Fix the Sleigh, bring back his lost presents, and every ten you hand in is a Santa's gift.
-
-2026-12-16 | Leon d'Cour and sharper Champions, the Edgeville lever, and the leaf-bladed battleaxe
-The Champions' Challenge gets its final fight and cape, the champions use their tricks, the Edgeville lever to the Deserted Keep is back, and kurasks drop the leaf-bladed battleaxe.
