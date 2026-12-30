@@ -2,6 +2,7 @@ package jagex2.io;
 
 import deob.ObfuscatedName;
 import jagex2.client.Client;
+import jagex2.client.DevLog;
 import jagex2.datastruct.DoublyLinkList;
 import jagex2.datastruct.LinkList;
 import java.io.ByteArrayInputStream;
@@ -502,6 +503,7 @@ public class OnDemand extends OnDemandProvider implements Runnable {
 				if (loading) {
 					this.waitCycles++;
 					if (this.waitCycles > 750) {
+						this.lost(this.waitCycles > 5000 ? "a heartbeat could not be sent" : "nothing arrived in " + this.waitCycles + " cycles");
 						try {
 							this.socket.close();
 						} catch (Exception ignore) {
@@ -598,11 +600,51 @@ public class OnDemand extends OnDemandProvider implements Runnable {
 			}
 
 			this.priorities[req.archive][req.file] = 0;
+			this.takeOver(req);
 			this.pending.push(req);
 			this.urgentCount++;
 
 			this.send(req);
 			this.active = true;
+		}
+	}
+
+	/**
+	 * An urgent request takes over the background one for the same file, with what has arrived of it.
+	 *
+	 * ONE ENTRY A FILE, because read() matches a part to its file and not to a request. With both in
+	 * pending the newer one got every part from there on, and if the file was already part way in it
+	 * had never been given the first: "missing start of file", and the whole connection was closed,
+	 * with everything else that was on its way down it. The server does not start the file again
+	 * either - it is already sending it.
+	 */
+	private void takeOver(OnDemandRequest urgent) {
+		for (OnDemandRequest req = (OnDemandRequest) this.pending.head(); req != null; req = (OnDemandRequest) this.pending.next()) {
+			if (req.archive == urgent.archive && req.file == urgent.file) {
+				urgent.data = req.data;
+				if (this.current == req) {
+					// Between a part's header and its bytes.
+					this.current = urgent;
+				}
+				req.unlink();
+				return;
+			}
+		}
+	}
+
+	/** When the connection was lost, or 0 while there is one. */
+	private long lostAt;
+
+	/**
+	 * Says once that the connection has gone and why, however many tries it takes to get it back.
+	 *
+	 * Counted from the last wave rather than by walking pending: send() is called from inside such a
+	 * walk, and the list has only the one place to keep.
+	 */
+	private void lost(String why) {
+		if (this.lostAt == 0L) {
+			this.lostAt = System.currentTimeMillis();
+			DevLog.log("DOWNLOAD", "connection lost: " + why + " | " + this.urgentCount + " files wanted now, " + this.requestCount + " in the background");
 		}
 	}
 
@@ -776,7 +818,8 @@ public class OnDemand extends OnDemandProvider implements Runnable {
 
 				this.partAvailable = 0;
 			}
-		} catch (IOException ignore) {
+		} catch (IOException error) {
+			this.lost(error.getMessage() + ", reading");
 			try {
 				this.socket.close();
 			} catch (Exception ignore2) {
@@ -832,6 +875,10 @@ public class OnDemand extends OnDemandProvider implements Runnable {
 				}
 
 				this.waitCycles = 0;
+				if (this.lostAt != 0L) {
+					DevLog.log("DOWNLOAD", "connected again after " + (System.currentTimeMillis() - this.lostAt) + "ms");
+					this.lostAt = 0L;
+				}
 			}
 
 			this.buf[0] = (byte) req.archive;
@@ -850,7 +897,8 @@ public class OnDemand extends OnDemandProvider implements Runnable {
 			this.out.write(this.buf, 0, 4);
 			this.heartbeatCycle = 0;
 			this.tries = -10000;
-		} catch (IOException ignore) {
+		} catch (IOException error) {
+			this.lost(error.getMessage() + ", sending");
 			try {
 				this.socket.close();
 			} catch (Exception ignore2) {
