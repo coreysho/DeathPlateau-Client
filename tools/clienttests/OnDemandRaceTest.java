@@ -11,6 +11,10 @@
  * server in here that sends a file a part at a time and stops where it is told, so the clash
  * happens every time rather than when the timing is unlucky. Like the engine's, the server does not
  * start a file again when it is asked for one it is in the middle of (OnDemandThread.enqueue).
+ *
+ * AND A PART THAT COMES IN PIECES (6). The client used to leave a part unread until all of it was
+ * there, and Linux used to hold the rest back until what was there had been read, so each waited for
+ * the other until the connection was given up. HeldBack is that, every time.
  */
 package jagex2.client;
 
@@ -18,6 +22,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.PrintStream;
 import java.io.RandomAccessFile;
@@ -57,7 +62,47 @@ public class OnDemandRaceTest {
 		static ServerSocket listening;
 
 		public Socket openSocket(int port) throws IOException {
-			return new Socket(InetAddress.getLoopbackAddress(), listening.getLocalPort());
+			return new Socket(InetAddress.getLoopbackAddress(), listening.getLocalPort()) {
+				public InputStream getInputStream() throws IOException {
+					return new HeldBack(super.getInputStream());
+				}
+			};
+		}
+	}
+
+	/** What has arrived, a piece at a time: no more of it until the last piece has been read. */
+	static class HeldBack extends InputStream {
+
+		/** How big a piece is, or 0 to hold nothing back. */
+		static volatile int piece;
+
+		final InputStream real;
+		int left;
+
+		HeldBack(InputStream real) {
+			this.real = real;
+		}
+
+		public int available() throws IOException {
+			if (piece == 0) {
+				return this.real.available();
+			}
+			if (this.left == 0) {
+				this.left = Math.min(piece, this.real.available());
+			}
+			return this.left;
+		}
+
+		public int read() throws IOException {
+			int b = this.real.read();
+			this.left = Math.max(0, this.left - 1);
+			return b;
+		}
+
+		public int read(byte[] dst, int off, int len) throws IOException {
+			int n = this.real.read(dst, off, len);
+			this.left = Math.max(0, this.left - Math.max(0, n));
+			return n;
 		}
 	}
 
@@ -319,5 +364,37 @@ public class OnDemandRaceTest {
 		check(log.indexOf("[DOWNLOAD] connection lost: missing start of file, reading | 1 files wanted now") >= 0, "the log says it was lost, why, and what was waiting");
 		check(log.indexOf("[DOWNLOAD] connection lost") == log.lastIndexOf("[DOWNLOAD] connection lost"), "once");
 		check(log.indexOf("[DOWNLOAD] connected again after ") >= 0, "and that it came back");
+
+		System.out.println();
+		System.out.println("6. no more comes until what is here has been read");
+		int before = server.connections;
+		HeldBack.piece = 706;
+		onDemand.request(3, 6);
+		check(askedFor("6:2"), "a file is wanted, and arrives cut 200 bytes into a part");
+		server.parts(6, 0, partsOf(6));
+		isWhole(arrived(), 6, "cut inside a part");
+		HeldBack.piece = 509;
+		onDemand.request(3, 7);
+		check(askedFor("7:2"), "another, cut three bytes into a header");
+		server.parts(7, 0, partsOf(7));
+		isWhole(arrived(), 7, "cut inside a header");
+		HeldBack.piece = 0;
+		check(background(0), "and one in the background");
+		server.parts(0, 0, 1);
+		server.header(0, 1);
+		server.out.write(packed[0], 500, 200);
+		server.out.flush();
+		check(waitFor(new Until() {
+			public boolean yes() {
+				return onDemand.current != null && onDemand.current.file == 0 && onDemand.partAvailable == 300;
+			}
+		}), "200 bytes of a part are taken without the other 300");
+		onDemand.request(3, 0);
+		check(askedFor("0:2"), "then the game wants it at once");
+		server.out.write(packed[0], 700, 300);
+		server.out.flush();
+		server.parts(0, 2, partsOf(0));
+		isWhole(arrived(), 0, "taken over inside a part");
+		check(server.connections == before, "all of it on the connection there was (" + (server.connections - before) + " more opened)");
 	}
 }
