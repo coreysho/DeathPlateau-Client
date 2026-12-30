@@ -3458,6 +3458,9 @@ public class Client extends GameShell implements PixMap.Target {
 			for (int i = 0; i < 5; i++) {
 				this.fileStreams[i] = new FileStream(i + 1, 600000, signlink.cache_dat, signlink.cache_idx[i]);
 			}
+		} else {
+			// The game plays without one, only slower, so without this line nothing says so.
+			DevLog.log("CACHE", "no file store this session, everything is downloaded again");
 		}
 
 		try {
