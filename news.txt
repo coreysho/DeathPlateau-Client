@@ -7,6 +7,9 @@
 2026-12-30 | Pest Control restores you after a game
 Hitpoints, prayer, special attack and run energy come back at the end of every Pest Control game.
 
+2026-12-30 | Another place to vote
+RSC Server List is the eighth voting site. It pays 1 ticket a day, and you need an account there to vote.
+
 2026-12-30 | Aberrant specters and the Skill Calculator
 Aberrant specters in the Slayer Tower attack one at a time, and the Skill Calculator knows about the Graceful outfit.
 
@@ -90,6 +93,3 @@ On Windows the client now snaps, maximises and minimises like any other program,
 
 2026-12-16 | Tele Block, the warped sceptre, and the Wilderness Slayer Cave stairs
 Tele Block can be cast in the Wilderness, terrorbirds and battle tortoises drop the warped sceptre, the Wilderness Slayer Cave stairs show as stone steps again, and the rooftop courses wear Old School's colours.
-
-2026-12-16 | Giants' Foundry ore packs, lower stars, Slayer fixes, and a fire cape that holds together in HD
-The star ore pack now holds Old School's Giants' Foundry ores, new stars land at the lower sizes more often, Slayer masters and the rewards window behave, a cannon lost to a restart tells you at login, and the fire cape looks right with the HD plugin.
