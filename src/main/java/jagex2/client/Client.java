@@ -3460,7 +3460,8 @@ public class Client extends GameShell implements PixMap.Target {
 			}
 		} else {
 			// The game plays without one, only slower, so without this line nothing says so.
-			DevLog.log("CACHE", "no file store this session, everything is downloaded again");
+			DevLog.log("CACHE", "no file store this session, everything is downloaded again: "
+				+ (signlink.cacheerror != null ? signlink.cacheerror : "the cache files had not opened in time"));
 		}
 
 		try {
