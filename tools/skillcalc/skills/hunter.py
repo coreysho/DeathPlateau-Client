@@ -19,13 +19,17 @@ impling is two rows: Gielinor's, and "(Puro-Puro)".
 """
 import re
 
-from common import Action, fail
+from common import Action, birdhouses, fail, shoals
 
 SKILL = 'hunter'
 
 DIR = 'skill_hunter/scripts'
 GUIDE = DIR + '/hunter_guide.rs2'
 IMPLINGS = DIR + '/hunter_implings.rs2'
+# Fossil Island: each has rows of its own, below.
+BIRDS = 'areas/area_fossil_island/scripts/birdhouse.rs2'
+HERBI = 'areas/area_fossil_island/scripts/herbiboar.rs2'
+NETS = 'areas/area_fossil_island/scripts/drift_nets.rs2'
 
 COVERS = [
     DIR + '/hunter_butterflies.rs2',
@@ -38,6 +42,9 @@ COVERS = [
     DIR + '/hunter_tracking.rs2',
     DIR + '/hunter_traps.rs2',
     'skilling_outfits/scripts/outfit_xp.rs2',
+    BIRDS,
+    HERBI,
+    NETS,
 ]
 
 SKIPS = {
@@ -145,5 +152,22 @@ def implings(ctx):
     return out
 
 
+def herbiboar(ctx):
+    """What stunning one pays goes up with the level, so it has a row at three of them."""
+    ctx.require(HERBI, '~hunter_xp(~herbiboar_catch_xp(stat_base(hunter)));', 'a herbiboar pays by the level')
+    body = ctx.section(HERBI, '[proc,herbiboar_catch_xp]')
+    m = re.findall(r'multiply\(add\((\d+), multiply\(sub\(\$level, (\d+)\), (\d+)\)\), 10\)', body)
+    if len(m) != 2:
+        fail('scripts/%s: herbiboar_catch_xp is not two straight lines any more' % HERBI)
+    high, low = [tuple(map(int, x)) for x in m]
+    out = []
+    for level in (low[1], 90, 99):
+        base, start, step = high if level >= high[1] else low
+        out.append(Action('Herbiboar (level %d)' % level, level, (base + (level - start) * step) * 10,
+                          'skillpet_herbi_item', '%s herbiboar_catch_xp' % HERBI))
+    return out
+
+
 def extract(ctx):
-    return creatures(ctx) + implings(ctx)
+    ctx.require(BIRDS, '$level, $xp = db_getfield($data, birdhouses:hunter, 0);', 'what emptying a bird house pays')
+    return creatures(ctx) + implings(ctx) + birdhouses(ctx, 'hunter') + herbiboar(ctx) + shoals(ctx, NETS, 'hunter')

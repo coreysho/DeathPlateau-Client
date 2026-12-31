@@ -27,6 +27,7 @@ MENUS = 'skill_construction/scripts/poh_menus.rs2'
 COVERS = [FURN, 'skilling_outfits/scripts/outfit_xp.rs2']
 
 SKIPS = {
+    'areas/area_fossil_island/scripts/fossil_build.rs2': "each of the museum camp's six is built once and stays built",
     'quests/*': 'a quest reward is paid once, not trained',
 }
 

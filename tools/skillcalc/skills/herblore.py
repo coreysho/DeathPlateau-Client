@@ -37,6 +37,7 @@ COVERS = [
 ]
 
 SKIPS = {
+    'areas/area_fossil_island/scripts/herbiboar.rs2': "a herbiboar's herbs, paid by how many it carried; catching it is a Hunter row",
     'quests/*': 'a quest reward or a quest-only potion is paid once, not trained',
 }
 

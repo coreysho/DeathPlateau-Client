@@ -37,11 +37,14 @@ COURSES = 'skill_agility/scripts'
 HELPERS = 'skill_agility/scripts/agility.rs2'
 ARENA = 'minigames/game_agilityarena/scripts/agilityarena_tickettrader.rs2'
 
+SEA = 'areas/area_fossil_island/scripts/mermaids_domain.rs2'
+
 COVERS = [
     HELPERS,
     'skill_agility/scripts/*_course.rs2',
     ARENA,
     'skilling_outfits/scripts/outfit_xp.rs2',
+    SEA,
 ]
 
 SKIPS = {
@@ -292,4 +295,10 @@ def extract(ctx):
     out += pyramid(ctx)
     out.append(werewolf(ctx))
     out += tickets(ctx)
+    ctx.require(SEA, '~agility_xp(^fossil_chest_xp);', 'a clam or chest under the sea pays')
+    ctx.require(SEA, '~agility_xp(^fossil_sea_obstacle_xp);', 'and a crack, tunnel or hole')
+    if ctx.int_constant('fossil_chest_xp') != ctx.int_constant('fossil_sea_obstacle_xp'):
+        fail('scripts/%s: a chest and an obstacle pay differently now - give each a row' % SEA)
+    out.append(Action('Clam, chest or obstacle (under the sea)', 1, ctx.int_constant('fossil_chest_xp'), 'mermaids_tear',
+                      SEA + ' ^fossil_chest_xp'))
     return out

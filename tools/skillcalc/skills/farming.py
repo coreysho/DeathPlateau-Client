@@ -39,6 +39,8 @@ STATE = 'skill_farming/scripts/farming_state.rs2'
 COVERS = [ACTIONS, USEITEM, BIN]
 
 SKIPS = {
+    'areas/area_fossil_island/scripts/fossil_camp.rs2': 'the small vines are raked to clear the way, a few xp at a time',
+    'areas/area_fossil_island/scripts/fossil_forest.rs2': 'stirring ash into supercompost, about one xp a bucket',
     'quests/*': 'a quest reward is paid once, not trained',
     'levelup/scripts/levelup.rs2': 'a debug command',
     'skill_construction/scripts/poh_furniture.rs2':
@@ -62,7 +64,7 @@ def families(ctx):
     """{family number: family name} from farming.constant's ^farming_family_*."""
     out = {}
     for name in ('allotment', 'hops', 'flower', 'herb', 'bush', 'tree', 'fruit_tree', 'cactus',
-                 'calquat', 'mushroom', 'belladonna', 'spirit_tree'):
+                 'calquat', 'mushroom', 'belladonna', 'spirit_tree', 'seaweed', 'hardwood'):
         out[const(ctx, 'farming_family_' + name)] = name
     return out
 
@@ -96,7 +98,9 @@ def patched(ctx):
 def label(ctx, seed, fam, produce):
     name = ctx.obj_name(seed)
     base = re.sub(r' (seeds?|sapling|spores?)$', '', name)
-    if fam in ('tree', 'fruit_tree', 'calquat', 'spirit_tree'):
+    if fam == 'seaweed':
+        return ctx.obj_name(produce)
+    if fam in ('tree', 'fruit_tree', 'calquat', 'spirit_tree', 'hardwood'):
         return base + ' tree'
     if fam == 'bush':
         return base + ' bush'

@@ -24,11 +24,14 @@ ECTO = 'skill_prayer/scripts/ectofuntus.rs2'
 CHAOS = 'skill_prayer/scripts/chaos_altar.rs2'
 POH = 'skill_construction/scripts/poh_furn_ops.rs2'
 
+MACHINE = 'areas/area_fossil_island/scripts/fossil_hill.rs2'
+
 COVERS = [
     BURY,
     ECTO,
     CHAOS,
     POH,
+    MACHINE,
     'skilling_outfits/scripts/outfit_xp.rs2',
 ]
 
@@ -87,6 +90,13 @@ def extract(ctx):
         debug, xp = min(objs, key=lambda o: (len(o[0]), o[0]))
         excluded = () if any(d in ecto for d, _x in objs) else ('ecto',)
         out.append(Action(name, 1, xp, debug, 'obj %s bone_exp' % debug, excluded))
+    # Fossil Island's enriched bones: only the machine at the House on the Hill takes them, and no altar.
+    ctx.require(MACHINE, '~prayer_xp(oc_param($bone, enriched_xp));', 'the machine pays the enriched_xp')
+    altars = tuple(b.key for b in bonuses(ctx))
+    for debug, entries in ctx.configs('.obj').items():
+        xp = ctx.param(entries, 'enriched_xp')
+        if xp is not None:
+            out.append(Action(ctx.obj_name(debug), 1, int(xp), debug, 'obj %s enriched_xp' % debug, altars))
     return out
 
 

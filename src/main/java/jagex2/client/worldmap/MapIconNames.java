@@ -87,6 +87,7 @@ public final class MapIconNames {
 		NAME[60] = "Brewing";
 		NAME[61] = "Dairy churn";
 		NAME[62] = "Stagnant water";
+		NAME[65] = "Star shop";
 		NAME[70] = "Trading post";
 		NAME[71] = "Hunter emporium";
 	}

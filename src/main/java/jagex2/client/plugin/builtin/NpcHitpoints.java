@@ -9,8 +9,8 @@ package jagex2.client.plugin.builtin;
  * test.
  *
  * Each npc config's hitpoints= (the .npc files under scripts), keyed by its id in pack/npc.pack.
- * 1430 npcs;
- * 10 of them have more than 255, and those are the ones the hit mask scales into a byte:
+ * 1445 npcs;
+ * 11 of them have more than 255, and those are the ones the hit mask scales into a byte:
  * superior_insatiable_bloodveld (290).
  * superior_king_kurask (270).
  * superior_marble_gargoyle (270).
@@ -21,8 +21,9 @@ package jagex2.client.plugin.builtin;
  * zulrah (500).
  * zulrah_magma (500).
  * zulrah_tanzanite (500).
+ * ancient_wyvern (300).
  *
- * LEFT OUT: 2921 npc configs that give no hitpoints at all, which leaves them the engine's
+ * LEFT OUT: 2980 npc configs that give no hitpoints at all, which leaves them the engine's
  * default of 1 - the hit mask's own bytes are exact for every one of them.
  */
 final class NpcHitpoints {
@@ -1462,6 +1463,21 @@ final class NpcHitpoints {
 		5848, 77, // sos_skeleton_85
 		5849, 170, // sos_shade
 		5850, 170, // sos_zombie_159
+		5855, 100, // ammonite_crab
+		6020, 200, // longtailed_wyvern
+		6021, 200, // taloned_wyvern
+		6022, 200, // spitting_wyvern
+		6023, 300, // ancient_wyvern
+		6025, 150, // ancient_zygomite
+		6026, 150, // ancient_zygomite_fungi
+		6027, 200, // tar_bubbles
+		6028, 200, // tar_monster
+		6029, 200, // tar_monster_passive
+		6030, 25, // hoop_snake
+		6031, 25, // hoop_snake_stunned
+		6032, 200, // deranged_archaeologist
+		6076, 50, // lobstrosity
+		6121, 60, // lava_beast
 	};
 
 	/** The most hitpoints an npc id can have, or -1 for one the content gives none. */

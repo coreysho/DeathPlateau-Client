@@ -23,7 +23,7 @@ struct's xp up), so it is two rows.
 import os
 import re
 
-from common import Action, fail
+from common import Action, fail, shoals
 
 SKILL = 'fishing'
 
@@ -35,12 +35,15 @@ CAVES = SPOTS + '/cavefish.rs2'
 TBWT = 'quests/quest_tbwt/scripts/quest_tbwt.rs2'
 SWAN = 'quests/quest_swansong/scripts/quest_swansong.rs2'
 
+NETS = 'areas/area_fossil_island/scripts/drift_nets.rs2'
+
 COVERS = [
     FISHING,
     SPOTS + '/*',
     TBWT,
     SWAN,
     'skilling_outfits/scripts/outfit_xp.rs2',
+    NETS,
 ]
 
 SKIPS = {
@@ -227,4 +230,4 @@ def quest_spots(ctx):
         fail('scripts/%s: swan_fish_attempt is gated on the quest now - is it still trainable?' % SWAN)
     out.append(Action(ctx.obj_name(xp.group(1)), int(lvl.group(1)), int(xp.group(2)), xp.group(1),
                       '%s swan_fish_attempt' % SWAN))
-    return out
+    return out + shoals(ctx, NETS, 'fishing')
