@@ -19,11 +19,13 @@ SKILL = 'firemaking'
 FIRE = 'skill_firemaking/scripts/firemaking.rs2'
 CAMPFIRE = 'skill_firemaking/scripts/bonfire.rs2'
 MORTTON = 'quests/quest_mortton/scripts/quest_mortton.rs2'
+PYRE = 'areas/area_ancient_cavern/scripts/pyre_ships.rs2'
 
 COVERS = [
     FIRE,
     CAMPFIRE,
     MORTTON,
+    PYRE,
     'skilling_outfits/scripts/outfit_xp.rs2',
 ]
 
@@ -52,7 +54,21 @@ def extract(ctx):
     if not out:
         fail('no category_22 logs')
     out += mortton(ctx)
+    out += pyre_ships(ctx, 2)
     return out
+
+
+def pyre_ships(ctx, which):
+    """A barbarian's pyre ship, one row per log: which is 1 for its Crafting, 2 for its Firemaking."""
+    ctx.require(PYRE, 'if (stat(crafting) < $level | stat(firemaking) < $level) {', 'the level a ship needs')
+    ctx.require(PYRE, 'stat_advance(crafting, $craft);', 'the Crafting a ship pays')
+    ctx.require(PYRE, '~firemaking_xp($fire);', 'the Firemaking a ship pays')
+    ctx.require(PYRE, '$level, $craft, $fire, $burials = ~pyre_logs($log);', 'where the numbers come from')
+    rows = re.findall(r'case (?!default)(\w+)[^:]*: return\((\d+), (\d+), (\d+), \d+\);', ctx.section(PYRE, '[proc,pyre_logs]'))
+    if not rows:
+        fail('scripts/%s: ~pyre_logs no longer lists the logs a ship is made of' % PYRE)
+    return [Action('Pyre ship (%s)' % ctx.obj_name(row[0]).lower(), int(row[1]), int(row[1 + which]), row[0],
+                   '%s ~pyre_logs (%s)' % (PYRE, row[0])) for row in rows]
 
 
 def mortton(ctx):

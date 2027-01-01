@@ -14,7 +14,7 @@ package jagex2.client.plugin.builtin;
  * (maxrange, or wanderrange + 2, wanderrange being 5 where the config does not say). Size is
  * the npc's own, so a big one's timer covers the tiles it will stand on.
  *
- * 2892 npcs, 13745 spawns.
+ * 2903 npcs, 13785 spawns.
  *
  * LEFT OUT:
  * - mmsnailround_red+black (1228): placed on the map, but no npc config or pack name
@@ -2925,6 +2925,17 @@ final class NpcRespawns {
 		"6076 25 10 3 3812,10251,1 3817,10254,1 3821,10250,1 3824,10254,1 3825,10248,1 3826,10261,1 3829,10256,1 3830,10260,1 3832,10245,1", // lobstrosity
 		"6120 100 2 1 3817,3809,0", // petrified_pete, default respawn
 		"6133 100 2 1 3730,10271,1", // farming_tools_leprechaun_sea, default respawn
+		"6300 30 12 4 1755,5326,1 1762,5338,1 1766,5331,1 1767,5343,1 1780,5339,1 1781,5356,1 1783,5328,1", // mithril_dragon
+		"6301 30 12 4 1756,5334,0 1763,5326,0 1765,5332,0 1771,5340,0 1773,5358,0 1774,5350,0 1778,5332,0", // brutal_green_dragon
+		"6302 30 10 1 1738,5343,0 1738,5348,0 1738,5352,0 1741,5356,0 1742,5342,0 1742,5361,0 1746,5340,0 1747,5363,0 1751,5342,0 1752,5351,0 1755,5355,0 1755,5360,0 1757,5361,0 1763,5361,0 1766,5363,0 1767,5359,0", // waterfiend
+		"6303 50 8 1 1767,5345,0", // confused_barbarian
+		"6304 50 8 1 1761,5322,0", // lost_barbarian
+		"6306 50 8 1 1748,5323,0", // cavern_skeleton_brute
+		"6307 50 8 1 1763,5355,0 1789,5333,1", // cavern_skeleton_warlord
+		"6309 50 8 1 1787,5340,0", // cavern_skeleton_thug
+		"6310 50 8 1 1746,5326,0", // angry_barbarian_spirit
+		"6311 50 8 1 1751,5331,0 1775,5324,0", // enraged_barbarian_spirit
+		"6312 50 8 1 1779,5325,0", // berserk_barbarian_spirit
 	};
 
 	/**

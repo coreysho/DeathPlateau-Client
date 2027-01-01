@@ -646,6 +646,7 @@ final class SkillCalculatorData {
 			"Bow string",
 			"Crossbow string",
 			"Leather vambraces",
+			"Pyre ship (logs)",
 			"Oil lamp",
 			"Jade",
 			"Jade ring",
@@ -673,6 +674,7 @@ final class SkillCalculatorData {
 			"Tiara",
 			"Sapphire amulet",
 			"Jade necklace",
+			"Pyre ship (oak logs)",
 			"Unfired pot lid",
 			"Willow bird house",
 			"Drift net",
@@ -693,6 +695,7 @@ final class SkillCalculatorData {
 			"Basket",
 			"Coif",
 			"Topaz bracelet",
+			"Pyre ship (willow logs)",
 			"Ruby necklace",
 			"Studded body",
 			"Fishbowl",
@@ -701,6 +704,7 @@ final class SkillCalculatorData {
 			"Diamond ring",
 			"Studded chaps",
 			"Maple bird house",
+			"Pyre ship (teak logs)",
 			"Snakeskin boots",
 			"Topaz amulet (u)",
 			"Unpowered orb",
@@ -714,11 +718,13 @@ final class SkillCalculatorData {
 			"Water battlestaff",
 			"Dragonstone",
 			"Dragonstone ring",
+			"Pyre ship (maple logs)",
 			"Diamond necklace",
 			"Green d'hide vamb",
 			"Diamond bracelet",
 			"Earth battlestaff",
 			"Green d'hide chaps",
+			"Pyre ship (mahogany logs)",
 			"Yew bird house",
 			"Fire battlestaff",
 			"Green d'hide body",
@@ -728,6 +734,7 @@ final class SkillCalculatorData {
 			"Onyx ring",
 			"Blue d'hide chaps",
 			"Diamond amulet",
+			"Pyre ship (yew logs)",
 			"Blue d'hide body",
 			"Dragon necklace",
 			"Red d'hide vamb",
@@ -742,6 +749,7 @@ final class SkillCalculatorData {
 			"Onyx necklace",
 			"Black d'hide body",
 			"Onyx bracelet",
+			"Pyre ship (magic logs)",
 			"Onyx amulet",
 		},
 		{ // firemaking
@@ -749,18 +757,26 @@ final class SkillCalculatorData {
 			"Logs",
 			"Pyre logs",
 			"Shade pyre",
+			"Pyre ship (logs)",
 			"Oak logs",
 			"Oak pyre logs",
+			"Pyre ship (oak logs)",
 			"Willow logs",
 			"Teak logs",
 			"Willow pyre logs",
+			"Pyre ship (willow logs)",
 			"Maple logs",
+			"Pyre ship (teak logs)",
 			"Mahogany logs",
 			"Maple pyre logs",
+			"Pyre ship (maple logs)",
+			"Pyre ship (mahogany logs)",
 			"Yew logs",
 			"Yew pyre logs",
+			"Pyre ship (yew logs)",
 			"Magic logs",
 			"Magic pyre logs",
+			"Pyre ship (magic logs)",
 		},
 		{ // magic
 			"Wind Strike",
@@ -2128,6 +2144,7 @@ final class SkillCalculatorData {
 			10, // Bow string
 			10, // Crossbow string
 			11, // Leather vambraces
+			11, // Pyre ship (logs)
 			12, // Oil lamp
 			13, // Jade
 			13, // Jade ring
@@ -2155,6 +2172,7 @@ final class SkillCalculatorData {
 			23, // Tiara
 			24, // Sapphire amulet
 			25, // Jade necklace
+			25, // Pyre ship (oak logs)
 			25, // Unfired pot lid
 			25, // Willow bird house
 			26, // Drift net
@@ -2175,6 +2193,7 @@ final class SkillCalculatorData {
 			36, // Basket
 			38, // Coif
 			38, // Topaz bracelet
+			40, // Pyre ship (willow logs)
 			40, // Ruby necklace
 			41, // Studded body
 			42, // Fishbowl
@@ -2183,6 +2202,7 @@ final class SkillCalculatorData {
 			43, // Diamond ring
 			44, // Studded chaps
 			45, // Maple bird house
+			45, // Pyre ship (teak logs)
 			45, // Snakeskin boots
 			45, // Topaz amulet (u)
 			46, // Unpowered orb
@@ -2196,11 +2216,13 @@ final class SkillCalculatorData {
 			54, // Water battlestaff
 			55, // Dragonstone
 			55, // Dragonstone ring
+			55, // Pyre ship (maple logs)
 			56, // Diamond necklace
 			57, // Green d'hide vamb
 			58, // Diamond bracelet
 			58, // Earth battlestaff
 			60, // Green d'hide chaps
+			60, // Pyre ship (mahogany logs)
 			60, // Yew bird house
 			62, // Fire battlestaff
 			63, // Green d'hide body
@@ -2210,6 +2232,7 @@ final class SkillCalculatorData {
 			67, // Onyx ring
 			68, // Blue d'hide chaps
 			70, // Diamond amulet
+			70, // Pyre ship (yew logs)
 			71, // Blue d'hide body
 			72, // Dragon necklace
 			73, // Red d'hide vamb
@@ -2224,6 +2247,7 @@ final class SkillCalculatorData {
 			82, // Onyx necklace
 			84, // Black d'hide body
 			84, // Onyx bracelet
+			85, // Pyre ship (magic logs)
 			90, // Onyx amulet
 		},
 		{ // firemaking
@@ -2231,18 +2255,26 @@ final class SkillCalculatorData {
 			1, // Logs
 			5, // Pyre logs
 			5, // Shade pyre
+			11, // Pyre ship (logs)
 			15, // Oak logs
 			20, // Oak pyre logs
+			25, // Pyre ship (oak logs)
 			30, // Willow logs
 			35, // Teak logs
 			35, // Willow pyre logs
+			40, // Pyre ship (willow logs)
 			45, // Maple logs
+			45, // Pyre ship (teak logs)
 			50, // Mahogany logs
 			50, // Maple pyre logs
+			55, // Pyre ship (maple logs)
+			60, // Pyre ship (mahogany logs)
 			60, // Yew logs
 			65, // Yew pyre logs
+			70, // Pyre ship (yew logs)
 			75, // Magic logs
 			80, // Magic pyre logs
+			85, // Pyre ship (magic logs)
 		},
 		{ // magic
 			1, // Wind Strike
@@ -3610,6 +3642,7 @@ final class SkillCalculatorData {
 			150, // Bow string - spinning.struct flax
 			150, // Crossbow string - spinning.struct sinew
 			220, // Leather vambraces - skill_crafting/configs/leather/leather.dbrow craft_leather_vambraces
+			100, // Pyre ship (logs) - areas/area_ancient_cavern/scripts/pyre_ships.rs2 ~pyre_logs (logs)
 			250, // Oil lamp - glass.struct oil_lamp_empty
 			200, // Jade - skill_crafting/configs/gem/gem.dbrow jade_cutting
 			320, // Jade ring - jewellery.struct jade_ring
@@ -3637,6 +3670,7 @@ final class SkillCalculatorData {
 			525, // Tiara - jewellery.struct tiara
 			650, // Sapphire amulet - jewellery.struct unstrung_sapphire_amulet
 			540, // Jade necklace - jewellery.struct jade_necklace
+			150, // Pyre ship (oak logs) - areas/area_ancient_cavern/scripts/pyre_ships.rs2 ~pyre_logs (oak_logs)
 			200, // Unfired pot lid - pottery.struct potlid_unfired processexp
 			250, // Willow bird house - areas/area_fossil_island/configs/birdhouses.dbrow birdhouse_willow_bird_house
 			550, // Drift net - skill_crafting/scripts/weaving/weaving.rs2 ^weave_drift_net_xp
@@ -3657,6 +3691,7 @@ final class SkillCalculatorData {
 			560, // Basket - skill_crafting/scripts/weaving/weaving.rs2 ^weave_basket_xp
 			370, // Coif - skill_crafting/configs/leather/leather.dbrow craft_coif
 			750, // Topaz bracelet - jewellery.struct topaz_bracelet
+			225, // Pyre ship (willow logs) - areas/area_ancient_cavern/scripts/pyre_ships.rs2 ~pyre_logs (willow_logs)
 			750, // Ruby necklace - jewellery.struct ruby_necklace
 			400, // Studded body - crafting_studded_struct studded_body
 			425, // Fishbowl - glass.struct fishbowl_empty
@@ -3665,6 +3700,7 @@ final class SkillCalculatorData {
 			850, // Diamond ring - jewellery.struct diamond_ring
 			420, // Studded chaps - crafting_studded_struct studded_chaps
 			350, // Maple bird house - areas/area_fossil_island/configs/birdhouses.dbrow birdhouse_maple_bird_house
+			262, // Pyre ship (teak logs) - areas/area_ancient_cavern/scripts/pyre_ships.rs2 ~pyre_logs (teak_logs)
 			300, // Snakeskin boots - skill_crafting/scripts/snakeskin.rs2 ^snakeskin_boots_xp
 			800, // Topaz amulet (u) - jewellery.struct unstrung_topaz_amulet
 			525, // Unpowered orb - glass.struct stafforb
@@ -3678,11 +3714,13 @@ final class SkillCalculatorData {
 			1000, // Water battlestaff - crafting_staff_struct water_orb
 			1375, // Dragonstone - skill_crafting/configs/gem/gem.dbrow dragonstone_cutting
 			1000, // Dragonstone ring - jewellery.struct dragonstone_ring
+			337, // Pyre ship (maple logs) - areas/area_ancient_cavern/scripts/pyre_ships.rs2 ~pyre_logs (maple_logs)
 			900, // Diamond necklace - jewellery.struct diamond_necklace
 			620, // Green d'hide vamb - skill_crafting/configs/leather/leather.dbrow craft_dragonhide_vamb
 			950, // Diamond bracelet - jewellery.struct diamond_bracelet
 			1125, // Earth battlestaff - crafting_staff_struct earth_orb
 			1240, // Green d'hide chaps - skill_crafting/configs/leather/leather.dbrow craft_dragonhide_chaps
+			393, // Pyre ship (mahogany logs) - areas/area_ancient_cavern/scripts/pyre_ships.rs2 ~pyre_logs (mahogany_logs)
 			450, // Yew bird house - areas/area_fossil_island/configs/birdhouses.dbrow birdhouse_yew_bird_house
 			1250, // Fire battlestaff - crafting_staff_struct fire_orb
 			1860, // Green d'hide body - skill_crafting/configs/leather/leather.dbrow craft_dragonhide_body
@@ -3692,6 +3730,7 @@ final class SkillCalculatorData {
 			1150, // Onyx ring - jewellery.struct onyx_ring
 			1400, // Blue d'hide chaps - skill_crafting/configs/leather/leather.dbrow craft_dragonhide_chaps_blue
 			1000, // Diamond amulet - jewellery.struct unstrung_diamond_amulet
+			506, // Pyre ship (yew logs) - areas/area_ancient_cavern/scripts/pyre_ships.rs2 ~pyre_logs (yew_logs)
 			2100, // Blue d'hide body - skill_crafting/configs/leather/leather.dbrow craft_dragonhide_body_blue
 			1050, // Dragon necklace - jewellery.struct dragonstone_necklace
 			780, // Red d'hide vamb - skill_crafting/configs/leather/leather.dbrow craft_dragonhide_vamb_red
@@ -3706,6 +3745,7 @@ final class SkillCalculatorData {
 			1200, // Onyx necklace - jewellery.struct onyx_necklace
 			2580, // Black d'hide body - skill_crafting/configs/leather/leather.dbrow craft_dragonhide_body_black
 			1250, // Onyx bracelet - jewellery.struct onyx_bracelet
+			759, // Pyre ship (magic logs) - areas/area_ancient_cavern/scripts/pyre_ships.rs2 ~pyre_logs (magic_logs)
 			1650, // Onyx amulet - jewellery.struct unstrung_onyx_amulet
 		},
 		{ // firemaking
@@ -3713,18 +3753,26 @@ final class SkillCalculatorData {
 			400, // Logs - obj logs
 			200, // Pyre logs - quests/quest_mortton/scripts/quest_mortton.rs2 mortton_oil_logs (logs)
 			2000, // Shade pyre - quests/quest_mortton/scripts/quest_mortton.rs2 mortton_light_pyre
+			400, // Pyre ship (logs) - areas/area_ancient_cavern/scripts/pyre_ships.rs2 ~pyre_logs (logs)
 			600, // Oak logs - obj oak_logs
 			200, // Oak pyre logs - quests/quest_mortton/scripts/quest_mortton.rs2 mortton_oil_logs (oak_logs)
+			600, // Pyre ship (oak logs) - areas/area_ancient_cavern/scripts/pyre_ships.rs2 ~pyre_logs (oak_logs)
 			900, // Willow logs - obj willow_logs
 			1050, // Teak logs - obj teak_logs
 			200, // Willow pyre logs - quests/quest_mortton/scripts/quest_mortton.rs2 mortton_oil_logs (willow_logs)
+			900, // Pyre ship (willow logs) - areas/area_ancient_cavern/scripts/pyre_ships.rs2 ~pyre_logs (willow_logs)
 			1350, // Maple logs - obj maple_logs
+			1050, // Pyre ship (teak logs) - areas/area_ancient_cavern/scripts/pyre_ships.rs2 ~pyre_logs (teak_logs)
 			1575, // Mahogany logs - obj mahogany_logs
 			200, // Maple pyre logs - quests/quest_mortton/scripts/quest_mortton.rs2 mortton_oil_logs (maple_logs)
+			1350, // Pyre ship (maple logs) - areas/area_ancient_cavern/scripts/pyre_ships.rs2 ~pyre_logs (maple_logs)
+			1575, // Pyre ship (mahogany logs) - areas/area_ancient_cavern/scripts/pyre_ships.rs2 ~pyre_logs (mahogany_logs)
 			2025, // Yew logs - obj yew_logs
 			200, // Yew pyre logs - quests/quest_mortton/scripts/quest_mortton.rs2 mortton_oil_logs (yew_logs)
+			2025, // Pyre ship (yew logs) - areas/area_ancient_cavern/scripts/pyre_ships.rs2 ~pyre_logs (yew_logs)
 			3038, // Magic logs - obj magic_logs
 			200, // Magic pyre logs - quests/quest_mortton/scripts/quest_mortton.rs2 mortton_oil_logs (magic_logs)
+			3038, // Pyre ship (magic logs) - areas/area_ancient_cavern/scripts/pyre_ships.rs2 ~pyre_logs (magic_logs)
 		},
 		{ // magic
 			55, // Wind Strike - skill_combat/configs/magic/magic_combat_spells.dbrow magic_combat_wind_strike
@@ -5092,6 +5140,7 @@ final class SkillCalculatorData {
 			1777, // bow_string
 			8538, // crossbow_string
 			1063, // leather_vambraces
+			1511, // logs
 			4525, // oil_lamp_empty
 			1611, // jade
 			11241, // jade_ring
@@ -5119,6 +5168,7 @@ final class SkillCalculatorData {
 			5525, // tiara
 			1675, // unstrung_sapphire_amulet
 			11242, // jade_necklace
+			1521, // oak_logs
 			4438, // potlid_unfired
 			14364, // willow_bird_house
 			14761, // drift_net
@@ -5139,6 +5189,7 @@ final class SkillCalculatorData {
 			5376, // basket_empty
 			1169, // coif
 			11918, // topaz_bracelet
+			1519, // willow_logs
 			1660, // ruby_necklace
 			1133, // studded_body
 			6667, // fishbowl_empty
@@ -5147,6 +5198,7 @@ final class SkillCalculatorData {
 			1643, // diamond_ring
 			1097, // studded_chaps
 			14366, // maple_bird_house
+			6333, // teak_logs
 			6328, // snakeskin_boots
 			11247, // unstrung_topaz_amulet
 			567, // stafforb
@@ -5160,11 +5212,13 @@ final class SkillCalculatorData {
 			1395, // water_battlestaff
 			1615, // dragonstone
 			1645, // dragonstone_ring
+			1517, // maple_logs
 			1662, // diamond_necklace
 			1065, // dragon_vambraces
 			11914, // diamond_bracelet
 			1399, // earth_battlestaff
 			1099, // dragonhide_chaps
+			6332, // mahogany_logs
 			14368, // yew_bird_house
 			1393, // fire_battlestaff
 			1135, // dragonhide_body
@@ -5174,6 +5228,7 @@ final class SkillCalculatorData {
 			6575, // onyx_ring
 			2493, // blue_dragonhide_chaps
 			1681, // unstrung_diamond_amulet
+			1515, // yew_logs
 			2499, // blue_dragonhide_body
 			1664, // dragonstone_necklace
 			2489, // red_dragon_vambraces
@@ -5188,6 +5243,7 @@ final class SkillCalculatorData {
 			6577, // onyx_necklace
 			2503, // black_dragonhide_body
 			11916, // onyx_bracelet
+			1513, // magic_logs
 			6579, // unstrung_onyx_amulet
 		},
 		{ // firemaking
@@ -5195,18 +5251,26 @@ final class SkillCalculatorData {
 			1511, // logs
 			3438, // logs_pyre
 			3396, // shade_bones1
+			1511, // logs
 			1521, // oak_logs
 			3440, // oak_logs_pyre
+			1521, // oak_logs
 			1519, // willow_logs
 			6333, // teak_logs
 			3442, // willow_logs_pyre
+			1519, // willow_logs
 			1517, // maple_logs
+			6333, // teak_logs
 			6332, // mahogany_logs
 			3444, // maple_logs_pyre
+			1517, // maple_logs
+			6332, // mahogany_logs
 			1515, // yew_logs
 			3446, // yew_logs_pyre
+			1515, // yew_logs
 			1513, // magic_logs
 			3448, // magic_logs_pyre
+			1513, // magic_logs
 		},
 		{ // magic
 			558, // mindrune
@@ -6671,8 +6735,24 @@ final class SkillCalculatorData {
 			0,
 			0,
 			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
 		},
 		{ // firemaking
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
 			0,
 			0,
 			0,

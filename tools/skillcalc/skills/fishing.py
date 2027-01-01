@@ -129,7 +129,10 @@ def extract(ctx):
             continue
         base = gate(header, kind, name, body)
         seconds = {f2: value(ctx, lvl) for lvl, _f1, f2 in SECOND.findall(body) if f2 != 'null'}
-        bonus = re.search(r'if \(inv_total\(inv, (\w+)\) > \$before\) \{\s*~fishing_xp\((\^\w+)\);', body)
+        # the pack alone, or the pack and the open fish barrel together
+        bonus = re.search(r'if \((?:add\()?inv_total\(inv, (\w+)\)[^{]*> \$before\) \{\s*~fishing_xp\((\^\w+)\);', body)
+        if not bonus and re.search(r'~fishing_xp\(\^\w*bonus\w*\);', body):
+            fail('%s %s pays a bonus this does not read' % (rel, header))
         for f1, f2 in calls:
             for fish, level in ((f1, base), (f2, None)):
                 if fish == 'null':
@@ -163,8 +166,9 @@ def big_net(ctx, gate):
     base = gate('[proc,fish_roll_big_net]', 'proc', 'fish_roll_big_net', body)
     seen = {}
     pos = 0
-    for m in re.finditer(r'inv_add\(inv, (\w+), 1\);\s*mes\("[^"]*"\);\s*~fishing_xp\((\d+)\);', body):
-        fish, xp = m.group(1), int(m.group(2))
+    for m in re.finditer(r'(?:inv_add\(inv, (\w+), 1\)|~gather_add\((\w+)\));\s*mes\("[^"]*"\);\s*'
+                         r'~fishing_xp\((\d+)\);', body):
+        fish, xp = m.group(1) or m.group(2), int(m.group(3))
         levels = [int(x) for x in re.findall(r'\$level >= (\d+)', body[:m.start()])]
         level = max([base] + levels)
         pos += 1
@@ -175,7 +179,7 @@ def big_net(ctx, gate):
         if fish not in seen or level < seen[fish][0]:
             seen[fish] = (level, xp)
     if pos < 3 or not seen:
-        fail('scripts/%s: ~fish_roll_big_net no longer reads as inv_add, mes, ~fishing_xp' % BIGNET)
+        fail('scripts/%s: ~fish_roll_big_net no longer reads as inv_add or ~gather_add, mes, ~fishing_xp' % BIGNET)
     return [Action(ctx.obj_name(f), lvl, xp, f, '%s ~fish_roll_big_net' % BIGNET)
             for f, (lvl, xp) in seen.items()]
 

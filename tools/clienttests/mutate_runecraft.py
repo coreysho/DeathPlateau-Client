@@ -83,6 +83,20 @@ MUTS = [
      '\t\tif (!this.degradingNotification) {\n\t\t\treturn;\n\t\t}\n',
      ''),
 
+    # ---- THE COLOSSAL POUCH.
+    (DATA, 'the colossal pouch\'s kind of essence read as its count',
+     'COLOSSAL_COUNT_VARBIT = 3950;',
+     'COLOSSAL_COUNT_VARBIT = 3951;'),
+    (POUCHES, 'the colossal pouch\'s smaller sizes rounded down as it wears',
+     'RunecraftData.COLOSSAL_TO[i] + 39) / 40;',
+     'RunecraftData.COLOSSAL_TO[i]) / 40;'),
+    (PLUGIN, 'a worn colossal pouch leaving the Dark mage unmarked',
+     'if (this.ctx.hasObj(RunecraftData.COLOSSAL_DEGRADED)) {',
+     'if (false) {'),
+    (PLUGIN, 'a colossal pouch in the bag with nothing written on it',
+     'if (pouch < 0 && !colossal) {',
+     'if (pouch < 0) {'),
+
     # ---- THE COUNT KEPT HERE.
     (POUCHES, '"There is one" not read as one',
      'return "one".equals(word) || "many".equals(word) ? 1 : -1;',

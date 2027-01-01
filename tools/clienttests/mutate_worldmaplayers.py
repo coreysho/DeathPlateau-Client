@@ -83,8 +83,8 @@ MUTS = [
 
     # ---- THE TABLE.
     (TABLE, 'Varrock Teleport moved by hand and not regenerated',
-     '\t\t"3213,3424,0|25|Varrock Teleport|Magic 25",',
-     '\t\t"3213,3425,0|25|Varrock Teleport|Magic 25",'),
+     '\t\t"3213,3424,0|25|Varrock Teleport|Magic 25',
+     '\t\t"3213,3425,0|25|Varrock Teleport|Magic 25'),
 
     # ---- THE GENERATOR.
     (GENERATOR, 'the agility courses counted as shortcuts',
@@ -100,8 +100,11 @@ MUTS = [
      "                           SITE_TILES['SHORTCUTS'], same_name=True),",
      "                           0, same_name=True),"),
     (GENERATOR, 'a jewellery destination left unnamed when its menu names it',
-     "                    called[int(number)] = text.rstrip('.')",
+     "                    called.setdefault(int(number), text.rstrip('.'))",
      '                    pass'),
+    (GENERATOR, "a jewellery destination named by a later menu that asks about something else",
+     "                    called.setdefault(int(number), text.rstrip('.'))",
+     "                    called[int(number)] = text.rstrip('.')"),
     (GENERATOR, 'willows called rare',
      'RARE_TREE_LEVEL = 35',
      'RARE_TREE_LEVEL = 30'),

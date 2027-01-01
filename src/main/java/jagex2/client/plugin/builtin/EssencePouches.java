@@ -75,6 +75,34 @@ final class EssencePouches {
 		return (essence + limit - 1) / limit;
 	}
 
+	/** What the colossal pouch holds at this Runecraft level and wear: ~rcu_pouch_capacity_colossal. */
+	static int colossalCapacity(int level, int wear) {
+		int size = 0;
+		for (int i = 0; i < RunecraftData.COLOSSAL_LEVEL.length && size == 0; i++) {
+			if (level >= RunecraftData.COLOSSAL_LEVEL[i]) {
+				size = RunecraftData.COLOSSAL_SIZE[i];
+			}
+		}
+		for (int i = 0; i < RunecraftData.COLOSSAL_AT.length; i++) {
+			if (wear >= RunecraftData.COLOSSAL_AT[i]) {
+				return (size * RunecraftData.COLOSSAL_TO[i] + 39) / 40;
+			}
+		}
+		return size;
+	}
+
+	/** Full fills before the colossal pouch next holds less: one wear an essence, so no guess in it. */
+	static int colossalFills(int level, int wear) {
+		int next = -1;
+		for (int i = 0; i < RunecraftData.COLOSSAL_AT.length; i++) {
+			if (RunecraftData.COLOSSAL_AT[i] > wear) {
+				next = RunecraftData.COLOSSAL_AT[i];
+			}
+		}
+		int limit = colossalCapacity(level, wear);
+		return next < 0 || limit <= 0 ? -1 : (next - wear + limit - 1) / limit;
+	}
+
 	// ------------------------------------------------------------------ the count kept here
 
 	/** Essence in each pouch as counted here, -1 for not known. */

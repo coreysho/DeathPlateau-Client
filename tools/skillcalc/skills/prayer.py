@@ -73,7 +73,8 @@ def _ecto_bones(ctx):
 
 def extract(ctx):
     ctx.require(BURY, '[opheld1,_bones] @bury_bones(last_slot);', 'Bury is every obj in category bones')
-    ctx.require(BURY, '~prayer_xp(oc_param($last_item, bone_exp));', 'burying pays the bone_exp')
+    # ~pyre_burial_xp is the xp unchanged but for the boosted burials a pyre ship earns.
+    ctx.require(BURY, '~prayer_xp(~pyre_burial_xp(oc_param($last_item, bone_exp)));', 'burying pays the bone_exp')
     bones = [(n, e) for n, e in _bones(ctx) if ctx.field(e, 'category') == 'bones']
     reachable = _mentioned(ctx, [n for n, _e in bones])
     ecto = _ecto_bones(ctx)

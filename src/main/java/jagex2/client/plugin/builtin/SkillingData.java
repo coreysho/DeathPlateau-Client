@@ -336,6 +336,9 @@ final class SkillingData {
 		14907, // loc_14907
 		14913, // loc_14913
 		14914, // loc_14914
+		30073, // cavern_mithrilrock1
+		30074, // cavern_mithrilrock2
+		30075, // cavern_mithrilrock3
 	};
 
 	static final int[] ROCK_DEPLETED = {
@@ -441,6 +444,9 @@ final class SkillingData {
 		14893, // loc_14907 -> loc_14893
 		14892, // loc_14913 -> loc_14892
 		14893, // loc_14914 -> loc_14893
+		450, // cavern_mithrilrock1 -> rocks1
+		452, // cavern_mithrilrock2 -> rocks2
+		452, // cavern_mithrilrock3 -> rocks2
 	};
 
 	/** Game ticks, before the server scales it by how many are online (see the plugin). */
@@ -547,6 +553,9 @@ final class SkillingData {
 		4, // loc_14907
 		9, // loc_14913
 		9, // loc_14914
+		200, // cavern_mithrilrock1
+		200, // cavern_mithrilrock2
+		200, // cavern_mithrilrock3
 	};
 
 	/** What each kind of fishing spot is called, RuneLite's way: the fish it is known for. */

@@ -121,6 +121,7 @@ public final class SlayerTasks {
 		NAME[94] = "TzTok-Jad";
 		NAME[95] = "Jungle Horrors";
 		NAME[96] = "Fossil Island Wyverns";
+		NAME[98] = "Waterfiends";
 		NAME[100] = "Barrows Brothers";
 		NAME[101] = "Chaos Elemental";
 		NAME[102] = "Dagannoth Kings";
