@@ -23,7 +23,7 @@ package jagex2.client.plugin.builtin;
  * zulrah_tanzanite (500).
  * ancient_wyvern (300).
  *
- * LEFT OUT: 2980 npc configs that give no hitpoints at all, which leaves them the engine's
+ * LEFT OUT: 2981 npc configs that give no hitpoints at all, which leaves them the engine's
  * default of 1 - the hit mask's own bytes are exact for every one of them.
  */
 final class NpcHitpoints {
