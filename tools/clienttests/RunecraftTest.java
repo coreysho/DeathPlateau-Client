@@ -153,7 +153,8 @@ public class RunecraftTest {
 		}
 		check(words, "the ten pouch lines are rcu_essence_pouches.constant's, word for word");
 		check(rs2.contains("mes(\"There is no essence in this pouch.\");") && rs2.contains("case 1 : $text = append($text, \"one \");")
-			&& rs2.contains("case default : $text = append($text, \"many \");"), "Check's line is built from words, and a count of one says \"one\"");
+			&& rs2.contains("case 12 : $text = append($text, \"twelve \");"), "Check's line is built from words, and a count of one says \"one\"");
+		colossalContent(objs, varbits, varps);
 		check(rs2.contains("mes(\"You need level 25 Runecraft to fill a medium pouch.\");") && EssencePouches.isLevelLine("You need level 25 Runecraft to fill a medium pouch."),
 			"the level lines are the content's");
 		boolean caps = true;
@@ -181,6 +182,34 @@ public class RunecraftTest {
 			|| opheld(client, RunecraftData.ACTION_FILL, "OPHELD1"), "action " + RunecraftData.ACTION_FILL + " is the client's OPHELD1");
 		check(opheld(client, RunecraftData.ACTION_EMPTY, "OPHELD2"), "action " + RunecraftData.ACTION_EMPTY + " is OPHELD2");
 		check(opheld(client, RunecraftData.ACTION_CHECK, "OPHELD3"), "action " + RunecraftData.ACTION_CHECK + " is OPHELD3");
+	}
+
+	static void colossalContent(Map<String, Integer> objs, Map<String, Integer> varbits, Map<String, Integer> varps) throws Exception {
+		check(Integer.valueOf(RunecraftData.COLOSSAL).equals(objs.get("rcu_pouch_colossal"))
+			&& Integer.valueOf(RunecraftData.COLOSSAL_DEGRADED).equals(objs.get("rcu_pouch_colossal_degrade")), "the colossal pouch and its worn form are obj.pack's");
+		check(Integer.valueOf(RunecraftData.COLOSSAL_VARP).equals(varps.get("rcu_colossal_pouch"))
+			&& Integer.valueOf(RunecraftData.COLOSSAL_COUNT_VARBIT).equals(varbits.get("colossal_essence_pouch"))
+			&& Integer.valueOf(RunecraftData.COLOSSAL_WEAR_VARBIT).equals(varbits.get("rcu_pouch_degradation_colossal"))
+			&& ItemSlotTesting.read("scripts/skill_runecraft/configs/colossal_pouch.varp").contains("[rcu_colossal_pouch]\nscope=perm\ntransmit=yes"),
+			"what is in it and its wear are bits of rcu_colossal_pouch, which is sent");
+		String rs2 = ItemSlotTesting.read("scripts/skill_runecraft/scripts/colossal_pouch.rs2");
+		String constant = ItemSlotTesting.read("scripts/skill_runecraft/configs/colossal_pouch.constant");
+		boolean sizes = rs2.contains("return (" + RunecraftData.COLOSSAL_SIZE[3] + ");") && rs2.contains("def_int $level = stat_base(runecraft);");
+		for (int i = 0; i < 3; i++) {
+			sizes &= rs2.contains("if ($level >= " + RunecraftData.COLOSSAL_LEVEL[i] + ") return (" + RunecraftData.COLOSSAL_SIZE[i] + ");");
+		}
+		check(sizes, "it holds 40, 27, 16 or 8 by the unboosted Runecraft level, as ~rcu_pouch_max_colossal");
+		int last = RunecraftData.COLOSSAL_AT.length - 1;
+		boolean steps = constant.contains("^colossal_pouch_destroyed = " + RunecraftData.COLOSSAL_AT[0] + "\n") && RunecraftData.COLOSSAL_TO[0] == 0
+			&& constant.contains("^colossal_pouch_degraded = " + RunecraftData.COLOSSAL_AT[last])
+			&& rs2.contains("if ($wear >= ^colossal_pouch_degraded) $of_forty = " + RunecraftData.COLOSSAL_TO[last] + ";")
+			&& rs2.contains("calc((~rcu_pouch_max_colossal * $of_forty + 39) / 40)")
+			&& rs2.contains("calc(%rcu_pouch_degradation_colossal + $fill)");
+		for (int i = 1; i < last; i++) {
+			steps &= rs2.contains("if ($wear >= " + RunecraftData.COLOSSAL_AT[i] + ") $of_forty = " + RunecraftData.COLOSSAL_TO[i] + ";");
+		}
+		check(steps, "every step of its wear is a line of ~rcu_pouch_capacity_colossal, and an essence is one wear");
+		check(ItemSlotTesting.read("scripts/areas/area_abyss/scripts/rcu_zammy_mage2.rs2").contains("rcu_pouch_repair_colossal"), "and the Dark mage mends it");
 	}
 
 	/** Whether the client's `if (var5 == action) {` is followed, within a few lines, by the packet's comment. */
@@ -217,6 +246,14 @@ public class RunecraftTest {
 		check(EssencePouches.fillsLeft(RunecraftData.MEDIUM, 400) == 89, "a medium pouch AT a step counts to the next one, at what it holds now (" + EssencePouches.fillsLeft(RunecraftData.MEDIUM, 400) + ")");
 		check(EssencePouches.fillsLeft(RunecraftData.SMALL, 0) == -1, "a small pouch never wears, so it has no fills to show");
 		check(EssencePouches.fillsLeft(RunecraftData.MEDIUM, 800) == -1, "nor does a pouch with nothing left to hold");
+		check("runecraft".equals(jagex2.client.Stats.field1504[RunecraftData.SKILL]), "the level read is Runecraft's");
+		check(EssencePouches.colossalCapacity(99, 0) == 40 && EssencePouches.colossalCapacity(85, 319) == 40 && EssencePouches.colossalCapacity(84, 0) == 27
+			&& EssencePouches.colossalCapacity(74, 0) == 16 && EssencePouches.colossalCapacity(49, 0) == 8, "a colossal pouch holds 40, 27, 16 or 8 by level");
+		check(EssencePouches.colossalCapacity(85, 320) == 35 && EssencePouches.colossalCapacity(75, 320) == 24 && EssencePouches.colossalCapacity(85, 1019) == 5
+			&& EssencePouches.colossalCapacity(85, 1020) == 0, "and less as it wears: 35 from 320, the smaller sizes in proportion and rounded up, nothing at 1020");
+		// Old School gives 40, 20, 11 and 8 for a new one; the last part of a fill counts as one here, so 12.
+		check(EssencePouches.colossalFills(25, 0) == 40 && EssencePouches.colossalFills(50, 0) == 20 && EssencePouches.colossalFills(75, 0) == 12
+			&& EssencePouches.colossalFills(85, 0) == 8 && EssencePouches.colossalFills(85, 1020) == -1, "a new one: 40, 20, 12 and 8 fills before it first wears");
 	}
 
 	// ------------------------------------------------------------------ 3
@@ -412,6 +449,33 @@ public class RunecraftTest {
 
 	// ------------------------------------------------------------------ 6
 
+	/** The bag's second slot holds the colossal pouch for a moment, and then the medium one again. */
+	static void colossalOnScreen(RunecraftPlugin p) throws Exception {
+		int was = ItemSlotTesting.client.skillBaseLevel[RunecraftData.SKILL];
+		int small = RunecraftData.POUCH[0], medium = RunecraftData.POUCH[1], giant = RunecraftData.POUCH[3], wornLarge = RunecraftData.POUCH_DEGRADED[2];
+		int[] bag = { small, medium, giant, wornLarge, RunecraftData.PURE_ESSENCE };
+		int[] with = { small, RunecraftData.COLOSSAL, giant, RunecraftData.COLOSSAL_DEGRADED, RunecraftData.PURE_ESSENCE };
+		ItemSlotTesting.objTable(new int[] { small, medium, giant, wornLarge, RunecraftData.PURE_ESSENCE, RunecraftData.COLOSSAL, RunecraftData.COLOSSAL_DEGRADED });
+		ItemSlotTesting.client.skillBaseLevel[RunecraftData.SKILL] = 85;
+		SceneTesting.varbit(RunecraftData.COLOSSAL_COUNT_VARBIT, RunecraftData.COLOSSAL_VARP, 0, 5);
+		SceneTesting.varbit(RunecraftData.COLOSSAL_WEAR_VARBIT, RunecraftData.COLOSSAL_VARP, 8, 18);
+		ItemSlotTesting.fill(ItemSlotTesting.BAG, with, null);
+		check(p.colossalEssence() == -1 && p.colossalFills() == -1, "a colossal pouch the server has said nothing of: \"?\" and no fills");
+		ItemSlotTesting.sendVarp(RunecraftData.COLOSSAL_VARP, 27 | 1 << 6 | 300 << 8);
+		check(p.colossalEssence() == 27 && p.colossalLimit() == 40 && p.colossalFills() == 1, "sent: 27 in it of 40, and one fill before it wears");
+		int[] px = ItemSlotTesting.sidebar(ItemSlotTesting.INV_TAB);
+		check(ItemSlotTesting.count(px, 190, ItemSlotTesting.bagX(1), ItemSlotTesting.bagY(1), 20, 18, RunecraftPlugin.YELLOW) > 2,
+			"27 of 40 on the colossal pouch in yellow");
+		check(ItemSlotTesting.count(px, 190, ItemSlotTesting.bagX(3), ItemSlotTesting.bagY(3) + 18, 20, 16, RunecraftPlugin.RED) > 2,
+			"and its worn form's fills in red");
+		ItemSlotTesting.fill(ItemSlotTesting.BAG, new int[] { RunecraftData.COLOSSAL }, null);
+		boolean fresh = p.carryingWornPouch();
+		ItemSlotTesting.fill(ItemSlotTesting.BAG, new int[] { RunecraftData.COLOSSAL_DEGRADED }, null);
+		check(!fresh && p.carryingWornPouch(), "a worn colossal pouch has the Dark mage marked, and a new one does not");
+		ItemSlotTesting.client.skillBaseLevel[RunecraftData.SKILL] = was;
+		ItemSlotTesting.fill(ItemSlotTesting.BAG, bag, null);
+	}
+
 	static void inAClient() throws Exception {
 		if (!ItemSlotTesting.setUp("runecraft")) {
 			return;
@@ -452,6 +516,7 @@ public class RunecraftTest {
 		check(ItemSlotTesting.count(px, 190, ItemSlotTesting.bagX(4), ItemSlotTesting.bagY(4), 34, 34, RunecraftPlugin.YELLOW) == 0
 			&& ItemSlotTesting.count(px, 190, ItemSlotTesting.bagX(4), ItemSlotTesting.bagY(4), 34, 34, RunecraftPlugin.CYAN) == 0,
 			"nothing on the essence itself");
+		colossalOnScreen(p);
 		p.showPouch = false;
 		px = ItemSlotTesting.sidebar(ItemSlotTesting.INV_TAB);
 		check(ItemSlotTesting.count(px, 190, ItemSlotTesting.bagX(0), ItemSlotTesting.bagY(0), 20, 18, RunecraftPlugin.CYAN) == 0,

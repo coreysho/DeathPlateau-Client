@@ -41,7 +41,8 @@ import jagex2.client.plugin.event.MenuOptionClicked;
  * (Mine, Chop, Squeeze-through, Burn-down, Distract, Go-through) - RuneLite does not, and it is
  * a switch of its own that can be turned off.
  *
- * WHAT IS LEFT OUT: the colossal pouch, which this game does not have.
+ * THE COLOSSAL POUCH's contents and wear are always sent, so they are only read. Its size goes by the
+ * Runecraft level.
  *
  * THE POUCHES' VARPS. The counts (abyssal_pouches1) and the wear (rcu_pouch_degradation_*) are
  * not transmit=yes today. While they are not sent, EssencePouches counts from the clicks, the bag
@@ -357,6 +358,25 @@ public final class RunecraftPlugin extends Plugin {
 		return EssencePouches.fillsLeft(pouch, this.ctx.getVarp(RunecraftData.DEGRADE_VARP[pouch]));
 	}
 
+	/** Essence in the colossal pouch, -1 until the server has sent it. */
+	int colossalEssence() {
+		return this.ctx.isVarpSent(RunecraftData.COLOSSAL_VARP) ? this.ctx.getVarbit(RunecraftData.COLOSSAL_COUNT_VARBIT) : -1;
+	}
+
+	int colossalLimit() {
+		return EssencePouches.colossalCapacity(this.runecraftLevel(), this.ctx.getVarbit(RunecraftData.COLOSSAL_WEAR_VARBIT));
+	}
+
+	int colossalFills() {
+		return this.ctx.isVarpSent(RunecraftData.COLOSSAL_VARP)
+			? EssencePouches.colossalFills(this.runecraftLevel(), this.ctx.getVarbit(RunecraftData.COLOSSAL_WEAR_VARBIT)) : -1;
+	}
+
+	/** The unboosted level, as the content's stat_base: a boost does not make the pouch bigger. */
+	private int runecraftLevel() {
+		return this.ctx.getBaseLevel(RunecraftData.SKILL);
+	}
+
 	/** RuneLite's count colour: yellow part full, cyan empty or full. "?" is yellow, as unsure. */
 	static int countColour(int amount, int limit) {
 		return amount < 0 || (amount != 0 && amount != limit) ? YELLOW : CYAN;
@@ -381,18 +401,19 @@ public final class RunecraftPlugin extends Plugin {
 		@Override
 		public void render(OverlayGraphics g, ItemSlot item) {
 			int pouch = RunecraftData.pouch(item.itemId());
-			if (pouch < 0) {
+			boolean colossal = RunecraftData.colossal(item.itemId());
+			if (pouch < 0 && !colossal) {
 				return;
 			}
-			boolean worn = RunecraftData.degraded(item.itemId());
+			boolean worn = colossal ? item.itemId() == RunecraftData.COLOSSAL_DEGRADED : RunecraftData.degraded(item.itemId());
 			g.setFont(OverlayGraphics.FONT_SMALL);
 			if (RunecraftPlugin.this.showPouch) {
-				int amount = RunecraftPlugin.this.essenceIn(pouch);
-				int limit = RunecraftPlugin.this.limitOf(pouch, worn);
+				int amount = colossal ? RunecraftPlugin.this.colossalEssence() : RunecraftPlugin.this.essenceIn(pouch);
+				int limit = colossal ? RunecraftPlugin.this.colossalLimit() : RunecraftPlugin.this.limitOf(pouch, worn);
 				g.text(item.x(), item.y() + 15, amount < 0 ? "?" : String.valueOf(amount), countColour(amount, limit));
 			}
 			if (RunecraftPlugin.this.pouchDegrade) {
-				int fills = RunecraftPlugin.this.fillsOf(pouch);
+				int fills = colossal ? RunecraftPlugin.this.colossalFills() : RunecraftPlugin.this.fillsOf(pouch);
 				if (fills >= 0) {
 					g.text(item.x(), item.y() + 30, String.valueOf(fills), fillsColour(fills, worn));
 				}
@@ -402,6 +423,9 @@ public final class RunecraftPlugin extends Plugin {
 
 	/** Whether a worn pouch is in the bag, which is when RuneLite marks the Dark mage. */
 	boolean carryingWornPouch() {
+		if (this.ctx.hasObj(RunecraftData.COLOSSAL_DEGRADED)) {
+			return true;
+		}
 		for (int i = 0; i < RunecraftData.POUCH_DEGRADED.length; i++) {
 			int obj = RunecraftData.POUCH_DEGRADED[i];
 			if (obj >= 0 && this.ctx.hasObj(obj)) {

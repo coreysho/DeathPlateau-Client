@@ -164,6 +164,33 @@ final class RunecraftData {
 	/** rcu_pouch_degradation_med, _large, _giant (pack/varp.pack:489-491); the small pouch has none. */
 	static final int[] DEGRADE_VARP = { -1, 488, 489, 490 };
 
+	// The colossal pouch: what is in it and how worn it is are in one varp of its own that is always
+	// sent, so nothing about it is counted here (skill_runecraft/scripts/colossal_pouch.rs2).
+
+	/** rcu_pouch_colossal and its worn form (pack/obj.pack). */
+	static final int COLOSSAL = 15032;
+	static final int COLOSSAL_DEGRADED = 15033;
+
+	/** rcu_colossal_pouch (pack/varp.pack), and its colossal_essence_pouch and rcu_pouch_degradation_colossal bits. */
+	static final int COLOSSAL_VARP = 3701;
+	static final int COLOSSAL_COUNT_VARBIT = 3950;
+	static final int COLOSSAL_WEAR_VARBIT = 3952;
+
+	/** Runecraft in the client's list of skills (Stats). */
+	static final int SKILL = 20;
+
+	/** The Runecraft level for each size, highest first, and the size (~rcu_pouch_max_colossal). */
+	static final int[] COLOSSAL_LEVEL = { 85, 75, 50, 0 };
+	static final int[] COLOSSAL_SIZE = { 40, 27, 16, 8 };
+
+	/** The wear it holds less from, highest first, and what the 40 comes down to (~rcu_pouch_capacity_colossal). */
+	static final int[] COLOSSAL_AT = { 1020, 1015, 995, 950, 870, 745, 565, 320 };
+	static final int[] COLOSSAL_TO = { 0, 5, 10, 15, 20, 25, 30, 35 };
+
+	static boolean colossal(int objId) {
+		return objId == COLOSSAL || objId == COLOSSAL_DEGRADED;
+	}
+
 	/** pure (blankrune_high, obj.pack:7932) and normal (blankrune, obj.pack:1437) essence. */
 	static final int PURE_ESSENCE = 7936;
 	static final int RUNE_ESSENCE = 1436;
