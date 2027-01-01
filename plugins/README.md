@@ -304,6 +304,7 @@ public class MyToolPlugin extends Plugin {
 | 28 | Npc aggression timer, Special attack counter, Smelting and Quest list: `ctx.getTeleportCount` / `isLastTeleportJump` (how often the server has placed your player, and whether the last was a jump), `ctx.getHitsplats` and `getClientCycle` (the splats over any npc or player by FACE_ENTITY number), `ctx.getSidebarChildren`, `getSidebarComponentPlace` and `getSidebarComponentColour` (a side panel layer's rows, where the interface puts each, and the colour the server drew one in), `Plugin.moveComponent` and `setScrollHeight` (a side panel component drawn and clicked somewhere else, as if_setposition would, and a scroll layer's height - both put back when the plugin stops; nothing is sent), `SidebarMenuOpening` / `SidebarMenuOptionClicked` (rows of your own at a point of the side panel, below the tab's own, so the left click only over empty panel), and `Plugin.getOpenTextInput` (what is typed so far into a box from `openTextInput`). |
 | 29 | The Mage Training Arena's maze solver: `ctx.canStep` (whether one step north, south, east or west from a scene tile is walkable on your level - the client's own route finder's test against its collision map, so walls, solid locs and blocked floors say no; RuneLite's `WorldArea.canTravelInDirection` for a one-tile area). A plugin needing 28 or less runs here too. |
 | 30 | The Skill calculator: `ConfigList.fields` with `fieldText`, `fieldTip` and `onField` (labelled boxes under a page's tabs, two to a line, each handed to the plugin on Enter or when it loses focus and given the plugin's answer back unless the player is still typing in it), and `Sprite.copy` (an image the plugin keeps, which the cache cannot draw over - for a page with more item icons than the cache's hundred). |
+| 31 | The Fossil Island plugins: `ctx.getHintArrowTile` (the world tile the yellow hint arrow points at, or null while there is none or it is over somebody; RuneLite's `getHintArrowPoint`) and `ctx.findNpcs` (the npcs of the types you name in view, as the FACE_ENTITY numbers `getActor` and an npc `Target` take). |
 
 Note what did **not** move the level: Alt-drag arrived between 1 and 2 and a plugin calls nothing
 for it - overlays became movable underneath them. A level only goes up when there is something new
@@ -546,7 +547,7 @@ drawn highlight to configure and no colour to expose: on or off, and nothing mor
 
 ### Boosts and the Idle notifier, in detail
 
-Boosts has nine settings, the Idle notifier five, and they share one piece of code: **"only these
+Boosts has nine settings, the Idle notifier seven, and they share one piece of code: **"only these
 skills"**, a comma-separated list where part of a name is enough.
 
 | Boosts | |
@@ -563,6 +564,7 @@ skills"**, a comma-separated list where part of a name is enough.
 | Again | Repeat every so many seconds, or say it once |
 | Anyway | Warn before you have trained at all |
 | Sound | An alert sound id, with a Test row to find one |
+| Oxygen | RuneLite's: whether to say when your oxygen underwater falls to a percentage, and which |
 
 **Matching is by prefix, and an empty list means every skill.** Prefix because `wood` for
 Woodcutting and `att` for Attack are what people type — a substring rule would make `tack` match
@@ -1295,6 +1297,47 @@ and a second click takes it out, with a Clear button. RuneLite's green, orange a
 words on the row: "unlocks on the way" and "not before the target". Members' actions are listed on
 every world. Sailing and the experience-goal target are not here, because this game has neither.
 
+### The Fossil Island plugins, in detail
+
+Six plugins, and rows on two that were here already, for what there is to do on Fossil Island. Each
+follows the RuneLite or Plugin Hub plugin of its name - its settings, their defaults, its words and
+its colours - and `resources/deathplateau/plugins/NOTICE.txt` says whose each one is. None of them
+does anything on a world without the island.
+
+**Herbiboar.** RuneLite's settings. It reads this game's own trail: which prints you have found are
+varbits, as in Old School, and the thing to search next and the place the trail has led to are two
+varps the server sends. The tunnel is marked only where the trail ends, since the other eight holes
+in the forest are empty.
+
+**Drift Net.** RuneLite's settings but one. There is no "Tagged timeout": a shoal you chase here
+becomes another npc until it calms down, so the game says which are frightened and nothing has to be
+timed.
+
+**Sulliuscep run.** The Hub plugin's settings and its own list of vines.
+
+**Volcanic Mine.** The same warnings at the same times, read off the clock on the mine's own overlay,
+so joining a game half way through is right as well.
+
+**Seaweed Spore Notifier.** Its two settings, and its words. Spores nobody has picked up are not
+announced twice.
+
+**Underwater Agility.** Everything off until it is chosen, as in the original. The chest is found by
+the hint arrow over it. Left out: replacing the swim animation, hiding the water and hiding scenery,
+which plugins here cannot do; one colour per thing rather than a line and a fill; and the panel
+counts from when you went into the water and not from a right-click reset.
+
+**Farm patches** has RuneLite's Time Tracking rows for the island: hardwood, seaweed and bird houses,
+a tab each. Patches count down by the server's own minutes. A bird house is **Done** when the server
+says it is; the minutes before that are counted from when this client saw the seed go in, so a house
+seeded on another computer says the longest it could be. "Notify when bird houses are done" is off
+until chosen.
+
+**The Idle notifier's oxygen notification** is RuneLite's, off, at 1%. It reads the percentage the
+game puts on the screen underwater, says so once, and again only after you have breathed.
+
+Notices from these wait their turn: the client lets one through every second and a half, and two
+things happening on one tick are both said, a moment apart.
+
 ## Restyling the right-click menu
 
 Level 6. From a `MenuBuilt` handler, a plugin can draw one row in another colour and move one row
@@ -1533,7 +1576,7 @@ are small enough that a jar of their own would be more ceremony than code:
 | Barrows | yes | RuneLite's Barrows Brothers: brothers slain and the reward potential, which brother is in the tunnel, each grave named over its mound and sarcophagus, the prayer drain's countdown, the door puzzle's answer outlined and the chest's worth in chat. Took over Barrows doors, whose green on the opening door is a setting here. |
 | Boosts | no | Which stats are boosted or drained, by how much, in your colours, with a notice when one wears off. |
 | Skills | no | Levels, true levels past 99, combat level, experience to the next level, in the order you choose. |
-| Idle notifier | no | Says when you stop gaining experience, optionally in one skill only, once or repeating. |
+| Idle notifier | no | Says when you stop gaining experience, optionally in one skill only, once or repeating, and, if you ask it to, when your oxygen underwater is low. |
 | Mouse highlight | no | What a left click would do, next to the cursor - its colour, size, outline and box, and it stands aside for a menu. |
 | Tile indicators | no | Outlines and optionally fills the cursor's tile, your own, and the one the server has you on, at a thickness you choose. |
 | Npc indicators | no | Marks the npcs you name - tiles, name tags, a colour per name, their menu options. Shift-right-click an npc: **Tag** marks just that one until it leaves, **Tag-All** marks every npc with its name. A countdown on the tile a killed npc respawns on, for marked npcs or every npc. |
@@ -1593,6 +1636,12 @@ are small enough that a jar of their own would be more ceremony than code:
 | Mage Training Arena | no | RuneLite's, on this game's own arena: each cupboard's item and its value now in the Alchemists' Playground, the best one outlined there and in the pack, and the time until the values swap; the casts that get the Telekinetic Theatre's statue to its exit, where to stand for each and the exit itself; the bonus shape in the Enchantment Chamber; and how much fruit your bones will make in the Creature Graveyard. |
 | Shooting Stars | no | Where the shooting star is, its size and the Mining level it needs, how far through its layer it is, and the quickest ways there from every landing site - on the info box row, a page of its own and the world map, with Dusuri's estimate of the next landing when none is down and an optional notice when one you can mine lands. |
 | Skill Calculator | yes | RuneLite's: a side panel that says how many of each action it takes to reach a level - pick a skill, set the current and target level or experience (the current filled from yours), tick an outfit or an altar, and every action shows its level, its experience and how many to go. The actions and their numbers are this game's own, generated from the content. |
+| Herbiboar | no | RuneLite's: the starting rocks, the prints you have found, the next thing to search and the tunnel at the end, in a colour each, with dots on the minimap. |
+| Drift Net | no | RuneLite's: each net in yellow, green or red for not set, catching or full with its count out of ten, the shoals nobody has chased, and Annette while you have no nets on you. |
+| Sulliuscep run | no | The Hub's: the sulliuscep that is up, the vines on the way, and the mud pit with a warning while it is empty. |
+| Volcanic Mine | no | The Hub's: a notice before the vents shift, before the eruption, when the platform under you is about to go, and when a boulder stage is complete. |
+| Seaweed Spore Notifier | no | The Hub's: a notice when seaweed spores appear on the sea bed off Fossil Island. |
+| Underwater Agility | no | The Hub's: bubbles, holes, currents, obstacles, puffer fish and the open chest or clam marked on the sea bed, lines to them, your oxygen by your feet, the chest's timer and a panel - every one off until chosen. |
 
 The first five were client features and are on because turning them off would change what
 existing players see. The other six are additions and start off: an addition that turns itself
@@ -1640,6 +1689,7 @@ python3 tools/clienttests/run_plugintest.py        # the system
 python3 tools/clienttests/run_hubtest.py           # the hub, against a real HTTP server
 python3 tools/clienttests/run_mousetest.py         # the cursor, Mouse highlight, Tile indicators
 python3 tools/clienttests/run_notifytest.py        # notifications, sound and Idle notifier
+python3 tools/clienttests/run_fossilislandtest.py  # the Fossil Island plugins
 python3 tools/clienttests/run_dragtest.py          # Alt-drag
 python3 tools/clienttests/run_skilltest.py         # Boosts and Skills
 python3 tools/clienttests/run_groundtest.py        # Ground items

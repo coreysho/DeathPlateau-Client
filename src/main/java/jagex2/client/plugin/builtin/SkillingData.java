@@ -97,6 +97,7 @@ final class SkillingData {
 	static final String[] COOKED_MESSAGES = {
 		"Eventually the chompy is cooked.",
 		"It thickens into a sticky goo.",
+		"The giant seaweed burns to ashes.",
 		"The meat is now nicely cooked.",
 		"The seaweed burns to ashes.",
 		"The shrimps are now nicely cooked.",
@@ -134,6 +135,7 @@ final class SkillingData {
 		"You roast the rabbit over the fire.",
 		"You roast the stuffed snake. It smells like nothing you have ever eaten.",
 		"You successfully bake a delicious redberry pie.",
+		"You successfully bake a mushroom pie.",
 		"You successfully bake a pizza.",
 		"You successfully bake a tasty meat pie.",
 		"You successfully bake a traditional apple pie.",
@@ -156,6 +158,7 @@ final class SkillingData {
 		"You accidentally burn the rabbit.",
 		"You accidentally burn the rat meat.",
 		"You accidentally burn the slimy eel.",
+		"You burn the giant seaweed. Only a little of the ash is any use.",
 		"You leave the fishcake on too long and it goes hard as a barnacle.",
 		"You leave the jubbly on too long and it chars right through.",
 		"You leave the snake on too long and it goes black all over.",

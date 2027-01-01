@@ -26,7 +26,7 @@ a cape, the Slayer ring, and the Crafting half of chiselling wolf bone arrowtips
 """
 import re
 
-from common import Action, fail
+from common import Action, birdhouses, fail
 from firemaking import PYRE, pyre_ships
 
 SKILL = 'crafting'
@@ -48,11 +48,14 @@ DYE = 'skill_crafting/scripts/dye_cape/dye_cape.rs2'
 SLAYER = 'skill_slayer/scripts/slayer_rewards.rs2'
 OGRE = 'skill_fletching/scripts/ogre_arrows.rs2'
 
+BIRDS = 'areas/area_fossil_island/scripts/birdhouse.rs2'
+
 COVERS = [GEM, GLASS, POTTERY, SPINNING, JEWELLERY, STRINGING, LEATHER, STUDDED, STAVES, XERICIAN,
-          SNAKESKIN, WEAVING, DYE, SLAYER, OGRE, PYRE]
+          SNAKESKIN, WEAVING, DYE, SLAYER, OGRE, BIRDS, PYRE]
 
 SKIPS = {
     'quests/*': 'a quest reward or quest step is paid once, not trained',
+    'skill_construction/scripts/poh_games.rs2': 'clockwork, wound at a bench in the house for the toys and bird houses',
     'areas/area_zulrah/scripts/serpentine_helm.rs2': 'one helm per serpentine visage, a rare Zulrah drop',
     'minigames/game_trawler/scripts/trawler_net.rs2': 'mending the net is part of the Fishing Trawler minigame',
     'skill_farming/scripts/amulet_of_nature.rs2': 'stringing one special amulet, the same flat xp as any amulet',
@@ -309,5 +312,6 @@ def extract(ctx):
     out += _recipes(ctx, SNAKESKIN, 'sew_snakeskin', 'snakeskin_recipe')
     out += _recipes(ctx, WEAVING, 'weave_one', 'weave_recipe')
     out += _dye(ctx) + _slayer_ring(ctx) + _wolf_bone_tips(ctx)
+    out += birdhouses(ctx, 'craft')
     out += pyre_ships(ctx, 1)
     return out

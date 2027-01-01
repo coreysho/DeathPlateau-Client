@@ -19,7 +19,7 @@ public final class SlayerTasks {
 	}
 
 	/** Indexed by slayer_target; "" for a number no task uses. */
-	static final String[] NAME = new String[112];
+	static final String[] NAME = new String[113];
 
 	static {
 		for (int i = 0; i < NAME.length; i++) {
@@ -120,6 +120,7 @@ public final class SlayerTasks {
 		NAME[93] = "Bosses";
 		NAME[94] = "TzTok-Jad";
 		NAME[95] = "Jungle Horrors";
+		NAME[96] = "Fossil Island Wyverns";
 		NAME[98] = "Waterfiends";
 		NAME[100] = "Barrows Brothers";
 		NAME[101] = "Chaos Elemental";
@@ -133,6 +134,7 @@ public final class SlayerTasks {
 		NAME[109] = "King Black Dragon";
 		NAME[110] = "Kraken";
 		NAME[111] = "Zulrah";
+		NAME[112] = "Deranged Archaeologist";
 	}
 
 	/** How many tasks the content defines. */

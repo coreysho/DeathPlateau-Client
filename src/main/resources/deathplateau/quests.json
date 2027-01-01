@@ -6992,6 +6992,445 @@
    ]
   },
   {
+   "stageVarId": 3660,
+   "stageIsVarbit": true,
+   "stageBits": {
+    "varp": 3450,
+    "lsb": 0,
+    "msb": 5
+   },
+   "id": "bonevoyage",
+   "name": "BONE VOYAGE",
+   "source": "oldschool.runescape.wiki/w/Bone_Voyage/Quick_guide",
+   "stageVar": "bonevoyage_stage",
+   "done": 50,
+   "start": [
+    3255,
+    3448,
+    0
+   ],
+   "stages": [
+    {
+     "from": 0,
+     "headings": [],
+     "marks": [],
+     "steps": [
+      {
+       "kind": "talk",
+       "text": "Talk to Curator.",
+       "why": "The museum is short of one pair of hands.",
+       "target": "curator",
+       "id": 646,
+       "label": "Curator",
+       "picks": [
+        "any interesting news",
+        "Yes."
+       ]
+      }
+     ],
+     "items": [
+      {
+       "name": "Vodka",
+       "id": 2015,
+       "n": 2,
+       "bring": true
+      },
+      {
+       "name": "Unfinished potion",
+       "id": 93,
+       "n": 1,
+       "bring": true
+      }
+     ],
+     "worn": []
+    },
+    {
+     "from": 5,
+     "headings": [],
+     "marks": [],
+     "steps": [
+      {
+       "text": "Go east to the Digsite.",
+       "kind": "walk",
+       "at": [
+        3360,
+        3444,
+        0
+       ]
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Barge foreman.",
+       "why": "He wants stronger timber.",
+       "target": "barge_foreman",
+       "id": 5940,
+       "label": "Barge foreman"
+      }
+     ],
+     "items": [],
+     "worn": []
+    },
+    {
+     "from": 10,
+     "headings": [],
+     "marks": [],
+     "steps": [
+      {
+       "text": "Go west along the road to the sawmill.",
+       "kind": "walk",
+       "at": [
+        3305,
+        3496,
+        0
+       ]
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Sawmill operator.",
+       "why": "He writes the proposal.",
+       "target": "sawmill_operator",
+       "id": 3921,
+       "label": "Sawmill operator",
+       "picks": [
+        "I'm here for the museum's expedition."
+       ],
+       "gives": [
+        14540
+       ]
+      }
+     ],
+     "items": [
+      {
+       "name": "Sawmill proposal",
+       "id": 14540,
+       "n": 1,
+       "bring": false
+      }
+     ],
+     "worn": []
+    },
+    {
+     "from": 15,
+     "headings": [],
+     "marks": [],
+     "steps": [
+      {
+       "text": "Go over to Karamja.",
+       "kind": "walk",
+       "at": [
+        2816,
+        3085,
+        0
+       ]
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Murcaily.",
+       "why": "He signs it.",
+       "target": "tbwcu_murcaily_multinpc",
+       "id": 2528,
+       "label": "Murcaily",
+       "picks": [
+        "Talk about the sawmill's proposal."
+       ],
+       "gives": [
+        14541
+       ]
+      }
+     ],
+     "items": [
+      {
+       "name": "Sawmill agreement",
+       "id": 14541,
+       "n": 1,
+       "bring": false
+      }
+     ],
+     "worn": []
+    },
+    {
+     "from": 20,
+     "headings": [],
+     "marks": [],
+     "steps": [
+      {
+       "text": "Go back to the sawmill.",
+       "kind": "walk",
+       "at": [
+        3305,
+        3496,
+        0
+       ]
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Sawmill operator.",
+       "why": "Hand over the agreement.",
+       "target": "sawmill_operator",
+       "id": 3921,
+       "label": "Sawmill operator",
+       "picks": [
+        "I'm here for the museum's expedition."
+       ]
+      }
+     ],
+     "items": [],
+     "worn": []
+    },
+    {
+     "from": 25,
+     "headings": [],
+     "marks": [],
+     "steps": [
+      {
+       "text": "Go back to the canal.",
+       "kind": "walk",
+       "at": [
+        3360,
+        3444,
+        0
+       ]
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Barge foreman.",
+       "why": "His part is done.",
+       "target": "barge_foreman",
+       "id": 5940,
+       "label": "Barge foreman"
+      }
+     ],
+     "items": [],
+     "worn": []
+    },
+    {
+     "from": 30,
+     "headings": [],
+     "marks": [],
+     "steps": [
+      {
+       "kind": "talk",
+       "text": "Embark Barge guard.",
+       "target": "barge_guard",
+       "id": 5852,
+       "label": "Barge guard",
+       "op": 3
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Lead Navigator.",
+       "why": "The crew are cursed.",
+       "target": "barge_lead_navigator",
+       "id": 5956,
+       "label": "Lead Navigator",
+       "picks": [
+        "That's me.",
+        "what happened to them"
+       ]
+      }
+     ],
+     "items": [],
+     "worn": []
+    },
+    {
+     "from": 35,
+     "headings": [],
+     "marks": [],
+     "steps": [
+      {
+       "text": "Go down to Port Sarim.",
+       "kind": "walk",
+       "at": [
+        3049,
+        3257,
+        0
+       ]
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Jack Seagull.",
+       "why": "Jack Seagull and his friends.",
+       "target": "sarim_pub_drinker_1",
+       "id": 2690,
+       "label": "Jack Seagull",
+       "picks": [
+        "cursed voyages"
+       ]
+      }
+     ],
+     "items": [],
+     "worn": []
+    },
+    {
+     "from": 40,
+     "headings": [],
+     "marks": [],
+     "steps": [
+      {
+       "text": "Go back to the canal.",
+       "kind": "walk",
+       "at": [
+        3360,
+        3444,
+        0
+       ]
+      },
+      {
+       "kind": "talk",
+       "text": "Embark Barge guard.",
+       "target": "barge_guard",
+       "id": 5852,
+       "label": "Barge guard",
+       "op": 3
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Lead Navigator.",
+       "why": "One of each, then.",
+       "target": "barge_lead_navigator",
+       "id": 5956,
+       "label": "Lead Navigator"
+      }
+     ],
+     "items": [],
+     "worn": []
+    },
+    {
+     "from": 45,
+     "headings": [],
+     "marks": [],
+     "steps": [
+      {
+       "text": "Go to the Apothecary.",
+       "kind": "walk",
+       "at": [
+        3195,
+        3406,
+        0
+       ]
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Apothecary.",
+       "why": "Mostly vodka.",
+       "target": "apothecary",
+       "id": 638,
+       "label": "Apothecary",
+       "picks": [
+        "Talk about Bone Voyage."
+       ],
+       "gives": [
+        14543
+       ]
+      },
+      {
+       "text": "Go to his camp.",
+       "kind": "walk",
+       "at": [
+        3361,
+        3502,
+        0
+       ]
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Odd Old Man.",
+       "why": "He has one to spare.",
+       "target": "rag_odd_old_man",
+       "id": 3670,
+       "label": "Odd Old Man",
+       "picks": [
+        "Talk about lucky charms.",
+        "I'm going on a cursed voyage."
+       ],
+       "gives": [
+        14542
+       ]
+      },
+      {
+       "text": "Go back to the canal.",
+       "kind": "walk",
+       "at": [
+        3360,
+        3444,
+        0
+       ]
+      },
+      {
+       "kind": "talk",
+       "text": "Embark Barge guard.",
+       "target": "barge_guard",
+       "id": 5852,
+       "label": "Barge guard",
+       "op": 3
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Junior Navigator.",
+       "why": "His lucky charm.",
+       "target": "barge_junior_navigator",
+       "id": 5958,
+       "label": "Junior Navigator"
+      },
+      {
+       "kind": "talk",
+       "text": "Talk to Lead Navigator.",
+       "why": "His potion, and everybody drinks it.",
+       "target": "barge_lead_navigator",
+       "id": 5956,
+       "label": "Lead Navigator",
+       "picks": [
+        "I'm ready. Let's go."
+       ]
+      }
+     ],
+     "items": [
+      {
+       "name": "Potion of Sealegs",
+       "id": 14543,
+       "n": 1,
+       "bring": false
+      },
+      {
+       "name": "Bone charm",
+       "id": 14542,
+       "n": 1,
+       "bring": false
+      }
+     ],
+     "worn": []
+    },
+    {
+     "from": 47,
+     "headings": [],
+     "marks": [],
+     "steps": [
+      {
+       "kind": "talk",
+       "text": "Talk to Lead Navigator.",
+       "why": "When you are ready to sail, or to try again.",
+       "target": "barge_lead_navigator",
+       "id": 5956,
+       "label": "Lead Navigator",
+       "picks": [
+        "I'm ready. Let's go."
+       ]
+      },
+      {
+       "kind": "note",
+       "text": "The wind pushes her east, so bring her left."
+      },
+      {
+       "kind": "note",
+       "text": "Full sail."
+      }
+     ],
+     "items": [],
+     "worn": []
+    }
+   ]
+  },
+  {
    "stageVarId": 293,
    "stageIsVarbit": false,
    "id": "chompy",

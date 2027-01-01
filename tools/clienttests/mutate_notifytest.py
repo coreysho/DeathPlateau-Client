@@ -26,6 +26,7 @@ from mutate_guard import read_source, workspace  # noqa: E402  (after the sys.pa
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 CONTEXT = os.path.join(ROOT, 'src/main/java/jagex2/client/plugin/PluginContext.java')
+MARKS = os.path.join(ROOT, 'src/main/java/jagex2/client/plugin/builtin/FossilMarks.java')
 IDLE = os.path.join(ROOT,
                     'src/main/java/jagex2/client/plugin/builtin/IdleNotifierPlugin.java')
 NOTIFIER = os.path.join(ROOT, 'src/main/java/jagex2/client/Notifier.java')
@@ -163,14 +164,28 @@ MUTS = [
     (IDLE, '''the repeat interval ignored, so it repeats at the idle threshold instead''',
      '''		int back = threshold - ticksFor(repeatSeconds);''',
      '''		int back = 0;'''),
-
+    (IDLE, 'low oxygen said on every tick of the way down',
+     '\t\tthis.oxygenSaid = true;\n',
+     ''),
+    (IDLE, 'low oxygen said once and never again',
+     '\t\t\tthis.oxygenSaid = false;\n\t\t\treturn false;',
+     '\t\t\treturn false;'),
+    (IDLE, 'low oxygen said before the threshold is reached',
+     'left > Math.max(1, this.oxygenThreshold)',
+     'left > Math.max(1, this.oxygenThreshold) + 1'),
+    (IDLE, 'the oxygen notification on for everybody',
+     'public boolean oxygen = false;',
+     'public boolean oxygen = true;'),
+    (MARKS, 'the last reading taken for one on the screen',
+     '\t\tif (open == OXYGEN) {',
+     '\t\tif (open != OXYGEN_RED) {'),
 ]
 
 
 def main():
     only = sys.argv[1] if len(sys.argv) > 1 else None
     orig = {}
-    for path in (CONTEXT, IDLE, NOTIFIER, FILTER):
+    for path in (CONTEXT, IDLE, NOTIFIER, FILTER, MARKS):
         orig[path] = read_source(path)
     # Written into a copy, never into the working tree - see mutate_guard.workspace.
     _work, inside = workspace('notifytest')

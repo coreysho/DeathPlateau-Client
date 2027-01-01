@@ -43,6 +43,7 @@ COVERS = [
 ]
 
 SKIPS = {
+    'areas/area_fossil_island/scripts/ancient_wyvern_shield.rs2': 'one ancient wyvern shield per wyvern visage, a drop from a wyvern once in thousands',
     'quests/*': 'a quest reward or a quest-only item, paid once, not trained',
 }
 

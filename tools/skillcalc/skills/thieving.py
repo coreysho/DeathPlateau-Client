@@ -33,12 +33,15 @@ SAFE = 'skill_thieving/scripts/safes/wall_safe.rs2'
 ROCKCAKE = 'areas/area_yanille/scripts/ogre_trader.rs2'
 PLUNDER = 'minigames/game_plunder/scripts/plunder.rs2'
 
+SEA = 'areas/area_fossil_island/scripts/mermaids_domain.rs2'
+
 COVERS = [
     THIEVING,
     CHEST,
     SAFE,
     ROCKCAKE,
     PLUNDER,
+    SEA,
     'skilling_outfits/scripts/outfit_xp.rs2',
 ]
 
@@ -206,4 +209,6 @@ def _plunder(ctx):
 
 
 def extract(ctx):
-    return _pockets(ctx) + _stalls(ctx) + _chests(ctx) + _safe(ctx) + _rockcake(ctx) + _plunder(ctx)
+    ctx.require(SEA, '~thieving_xp(^fossil_chest_xp);', 'a clam or chest under the sea pays')
+    sea = Action('Clam or chest (under the sea)', 1, ctx.int_constant('fossil_chest_xp'), 'mermaids_tear', SEA + ' ^fossil_chest_xp')
+    return _pockets(ctx) + _stalls(ctx) + _chests(ctx) + _safe(ctx) + _rockcake(ctx) + _plunder(ctx) + [sea]

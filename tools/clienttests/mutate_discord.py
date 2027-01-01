@@ -105,8 +105,8 @@ MUTS = [
      ''),
 
     (MANAGER, 'the plugin left out of the built-in list, so nobody has it',
-     '\t\t"jagex2.client.plugin.builtin.DiscordPlugin"\n',
-     '\t\t"jagex2.client.plugin.builtin.ShootingStarsPlugin"\n'),
+     '\t\t"jagex2.client.plugin.builtin.DiscordPlugin",\n',
+     '\t\t"jagex2.client.plugin.builtin.ShootingStarsPlugin",\n'),
 ]
 
 

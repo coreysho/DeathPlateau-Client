@@ -74,6 +74,9 @@ public class NotifyTest {
 		System.out.println();
 		System.out.println("3. the Idle notifier plugin");
 		idleTests();
+		System.out.println();
+		System.out.println("3b. its oxygen notification");
+		oxygenTests();
 
 		System.out.println();
 		System.out.println(fails == 0 ? "ALL PASS" : fails + " FAILED");
@@ -495,6 +498,67 @@ public class NotifyTest {
 	 * way to test a fresh session, and driving its handlers directly is what the checks above
 	 * already do to the real one.
 	 */
+	/**
+	 * RuneLite's oxygen notification. The rule on its own, then a client with the oxygen on its screen:
+	 * the number is the game's own, in whichever of its two panels is up.
+	 */
+	static void oxygenTests() {
+		IdleNotifierPlugin p = freshIdle();
+		check(!p.oxygen && p.oxygenThreshold == 1, "the oxygen notification is off until asked for, and waits for the last of it");
+		check(!p.oxygenLow(0), "...so nothing is said");
+		p.oxygen = true;
+		p.oxygenThreshold = 20;
+		check(!p.oxygenLow(21), "21% with the threshold at 20: nothing yet");
+		check(p.oxygenLow(20), "20%: low");
+		check(!p.oxygenLow(19) && !p.oxygenLow(18), "...said once, not on every tick of the way down");
+		check(!p.oxygenLow(100) && p.oxygenLow(20), "and again after a bubble has filled you up");
+		check(!p.oxygenLow(-1) && p.oxygenLow(5), "or after coming up for air");
+		p.oxygenThreshold = 0;
+		p.oxygenLow(100);
+		check(p.oxygenLow(1), "a threshold under 1 is 1");
+
+		jagex2.config.Component[] had = jagex2.config.Component.types;
+		byte[][] hadData = jagex2.config.Component.data;
+		jagex2.config.Component[] table = new jagex2.config.Component[32000];
+		for (int id : new int[] { FossilMarks.OXYGEN_AMOUNT, FossilMarks.OXYGEN_RED_AMOUNT }) {
+			table[id] = new jagex2.config.Component();
+			table[id].id = id;
+			table[id].text = "";
+		}
+		int was = client.viewportOverlayInterfaceId;
+		boolean in = client.ingame;
+		try {
+			jagex2.config.Component.types = table;
+			jagex2.config.Component.data = new byte[table.length][];
+			client.ingame = true;
+			IdleNotifierPlugin live = freshIdle();
+			live.oxygen = true;
+			live.oxygenThreshold = 10;
+			live.soundId = -1;
+			table[FossilMarks.OXYGEN_AMOUNT].text = "9%";
+			client.viewportOverlayInterfaceId = -1;
+			pause();
+			int before = messages();
+			live.onGameTick(new jagex2.client.plugin.event.GameTick(1));
+			check(messages() == before, "no oxygen on the screen: whatever the panel last said is not now");
+			client.viewportOverlayInterfaceId = FossilMarks.OXYGEN;
+			live.onGameTick(new jagex2.client.plugin.event.GameTick(2));
+			check(messages() == before + 1 && IdleNotifierPlugin.OXYGEN_MESSAGE.equals(client.messageText[0]), "9% on it: \"You have low oxygen!\"");
+			client.viewportOverlayInterfaceId = FossilMarks.OXYGEN_RED;
+			table[FossilMarks.OXYGEN_RED_AMOUNT].text = "80%";
+			live.onGameTick(new jagex2.client.plugin.event.GameTick(3));
+			table[FossilMarks.OXYGEN_RED_AMOUNT].text = "3%";
+			pause();
+			live.onGameTick(new jagex2.client.plugin.event.GameTick(4));
+			check(messages() == before + 2, "and the red panel is read as well");
+		} finally {
+			jagex2.config.Component.types = had;
+			jagex2.config.Component.data = hadData;
+			client.viewportOverlayInterfaceId = was;
+			client.ingame = in;
+		}
+	}
+
 	static IdleNotifierPlugin freshIdle() {
 		IdleNotifierPlugin made = new IdleNotifierPlugin();
 		try {

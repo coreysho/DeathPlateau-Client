@@ -9,7 +9,7 @@ package jagex2.client.plugin.builtin;
  * ItemIdentificationTest runs the generator again with --check when the content repo is beside
  * this one. Notes carry the label of the item they are a note of, as RuneLite's do.
  *
- * 909 objs.
+ * 920 objs.
  */
 final class ItemIdentifications {
 
@@ -127,8 +127,9 @@ final class ItemIdentifications {
 		12711, 12712, 12713, 12714, 12715, 12716, 12717, 12718, 13702, 13703, 13704, 13706,
 		13707, 13708, 13709, 13710, 13711, 13712, 13713, 13714, 13715, 13716, 13718, 13719,
 		13728, 13729, 13730, 13731, 13732, 13733, 13734, 13737, 13738, 13739, 13740, 13741,
-		13742, 13743, 13744, 13745, 13746, 13747, 13748, 13753, 13754, 13755, 13819, 15015,
-		15016, 15017, 15018, 15019, 15020, 15021, 15022, 15023, 15024,
+		13742, 13743, 13744, 13745, 13746, 13747, 13748, 13753, 13754, 13755, 13819, 14350,
+		14600, 14605, 14610, 14611, 14612, 14613, 14614, 14615, 14616, 14617, 15015, 15016,
+		15017, 15018, 15019, 15020, 15021, 15022, 15023, 15024,
 	};
 
 	/** Each obj's category, as an index into TYPES. */
@@ -170,7 +171,8 @@ final class ItemIdentifications {
 		29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 28, 28, 28, 28, 28, 28, 28, 29, 29,
 		29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 28,
 		28, 28, 28, 28, 28, 28, 28, 29, 29, 29, 29, 29, 28, 28, 28, 28, 28, 28, 28, 29, 29, 29, 29, 29,
-		29, 29, 29, 29, 29, 29, 29, 14, 14, 14, 24, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29,
+		29, 29, 29, 29, 29, 29, 29, 14, 14, 14, 24, 2, 4, 4, 18, 18, 18, 18, 18, 18, 19, 19, 29, 29,
+		29, 29, 29, 29, 29, 29, 29, 29,
 	};
 
 	/** RuneLite's short names ("Identification type: Short"), one per obj, with the obj named. */
@@ -1074,6 +1076,17 @@ final class ItemIdentifications {
 		"TEAK", // 13754 teak_plank (note)
 		"MAH", // 13755 mahogany_plank (note)
 		"RH", // 13819 hunter_jar_ruby (note)
+		"SNA", // 14350 snape_grass_seed
+		"TEAK", // 14600 teak_seed
+		"MAH", // 14605 mahogany_seed
+		"TEAK", // 14610 plantpot_teak_seed
+		"MAH", // 14611 plantpot_mahogany_seed
+		"TEAK", // 14612 plantpot_teak_seed_watered
+		"MAH", // 14613 plantpot_mahogany_seed_watered
+		"TEAK", // 14614 plantpot_teak_sapling
+		"MAH", // 14615 plantpot_mahogany_sapling
+		"UCOM", // 14616 bucket_ultracompost
+		"UCOM", // 14617 bucket_ultracompost (note)
 		"WE", // 15015 ring_of_wealth_5
 		"WE", // 15016 ring_of_wealth_5 (note)
 		"WE", // 15017 ring_of_wealth_4
@@ -1200,8 +1213,9 @@ final class ItemIdentifications {
 		"Passage", "Chem", "Faith", "Burning", "Jade", "Topaz", "Opal", "Opal",
 		"Opal", "Opal", "Opal", "Exped", "Slaught", "Pursuit", "Dodgy", "Bounty",
 		"Clay", "Castle", "Flamta", "Inocul", "Abyss", "Combat", "Combat", "Oak",
-		"Teak", "Mahog", "Ruby.H", "Wealth", "Wealth", "Wealth", "Wealth", "Wealth",
-		"Wealth", "Wealth", "Wealth", "Wealth", "Wealth",
+		"Teak", "Mahog", "Ruby.H", "Snape", "Teak", "Mahog", "Teak", "Mahog",
+		"Teak", "Mahog", "Teak", "Mahog", "Ult Com", "Ult Com", "Wealth", "Wealth",
+		"Wealth", "Wealth", "Wealth", "Wealth", "Wealth", "Wealth", "Wealth", "Wealth",
 	};
 
 	/** Where an obj is in the table, or -1 for one RuneLite does not identify. */

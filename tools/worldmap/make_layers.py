@@ -434,7 +434,9 @@ def rare_trees(content, locs, loc_ids, loc_tiles):
         for debug in data.get('tree', []):
             for t in loc_tiles.get(loc_ids.get(debug), []):
                 tiles.append(t + (debug,))
-                name = (locs.get(debug) or {}).get('name')
+                loc = locs.get(debug) or {}
+                # a tree that changes with a varbit has no name of its own: the plainest of its states'
+                name = loc.get('name') or min(filter(None, ((locs.get(c) or {}).get('name') for c in loc.get('multiloc') or ())), key=len, default=None)
                 if name:
                     names[name] = names.get(name, 0) + 1
         if not tiles:

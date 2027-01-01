@@ -8,7 +8,7 @@ package jagex2.client.plugin.builtin;
  * regenerate instead. ItemStatsTest runs the generator again with --check when the content repo
  * is beside this one, so a food retuned there and not regenerated here is a failing test.
  *
- * 450 consumables (208 eaten, 242 drunk, 68 of them potions) and 2624 wearable objs, 1613 with a
+ * 452 consumables (210 eaten, 242 drunk, 68 of them potions) and 2633 wearable objs, 1619 with a
  * bonus.
  *
  * AN EFFECT is a list of steps, run in order against the player's levels, as
@@ -600,6 +600,8 @@ final class ItemStatTable {
 		"8596|H3,6,0", // roast_bird_meat, heal_6
 		"8769|H3,3,0", // roe, heal_roe
 		"8770|H3,5,0", // caviar, heal_caviar
+		"14622|B12,4,0;H3,8,0", // mushroom_pie, gen_eat_heal8_up_crafting_4_0
+		"14624|B12,4,0;H3,8,0", // half_mushroom_pie, gen_eat_heal8_up_crafting_4_0
 	};
 
 	/**
@@ -3208,6 +3210,12 @@ final class ItemStatTable {
 		"14344|2 -1 -1 0|10 10 10 10 10 3 3 3 3 3 6 3 0", // amulet_of_glory_t2
 		"14346|2 -1 -1 0|10 10 10 10 10 3 3 3 3 3 6 3 0", // amulet_of_glory_t1
 		"14348|2 -1 -1 0|10 10 10 10 10 3 3 3 3 3 6 3 0", // amulet_of_glory_t
+		"14681|5 -1 -1 0|-10 -10 -10 15 -10 22 30 25 15 -55 -2 0 0", // ancient_wyvern_shield_uncharged
+		"14682|5 -1 -1 0|-10 -10 -10 15 -10 22 30 25 15 -55 -2 0 0", // ancient_wyvern_shield
+		"14683|10 -1 -1 0|0 0 0 -3 -1 15 16 17 0 8 3 0 0", // granite_boots
+		"14685|12 -1 -1 0|0 0 0 0 0 24 24 24 0 0 0 0 0", // steel_ring
+		"14760|3 5 -1 0|8 8 8 0 0 1 1 0 0 0 4 0 0", // merfolk_trident
+		"14847|3 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // heatproof_vessel
 		"15005|1 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // log_basket
 		"15006|1 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // log_basket_open
 		"15009|1 -1 -1 0|0 0 0 0 0 0 1 1 0 2 0 0 0", // fish_sack
@@ -3233,5 +3241,8 @@ final class ItemStatTable {
 		"15068|0 8 11 0|0 0 0 -6 -2 45 48 41 -1 46 0 0 0", // dragon_full_helm_g
 		"15069|4 6 -1 0|0 0 0 -30 -10 109 107 97 -6 106 0 0 0", // dragon_platebody_g
 		"15070|5 -1 -1 0|0 0 0 -8 -2 56 60 58 -1 58 0 0 0", // dragon_kiteshield_g
+		"15080|5 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // dragon_limbs
+		"15081|3 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // magic_stock
+		"15083|3 -1 -1 0|0 0 0 0 94 0 0 0 0 0 0 0 0", // dragon_crossbow
 	};
 }

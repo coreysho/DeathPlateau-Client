@@ -28,6 +28,7 @@ COVERS = [
 ]
 
 SKIPS = {
+    'areas/area_fossil_island/scripts/ancient_wyvern_shield.rs2': 'one ancient wyvern shield per wyvern visage, a drop from a wyvern once in thousands',
     'quests/*': 'a quest reward is paid once, not trained',
     'skill_combat/scripts/combat.rs2': 'damage experience, on top of a combat spell\'s cast xp, varies with the hit',
     'skill_combat/scripts/pvp/pvp_combat.rs2': 'damage experience against players, on top of the cast xp',

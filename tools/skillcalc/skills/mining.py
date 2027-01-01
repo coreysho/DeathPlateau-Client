@@ -23,10 +23,14 @@ COVERS = [
     'skill_mining/scripts/quarry.rs2',
     'skilling_outfits/scripts/outfit_xp.rs2',
     'shooting_stars/scripts/shooting_stars.rs2',
+    'skill_mining/scripts/ash_pile.rs2',
+    'areas/area_fossil_island/scripts/fossil_cleaning.rs2',
 ]
 
 SKIPS = {
     'quests/*': 'a quest reward is paid once, not trained',
+    'areas/area_fossil_island/scripts/volcanic_mine*.rs2':
+        'the Volcanic Mine is a minigame: what a go pays depends on how it went and how many are in it',
     'areas/area_abyss/scripts/abyss_outer.rs2': 'the Abyss rocks are a way in, not a way to train',
     'minigames/game_tbw_cleanup/*': 'Tai Bwo Wannai repairs are a minigame with its own favour',
     'general/scripts/diary_rewards/diary_passives.rs2':
@@ -43,6 +47,8 @@ NOT_TRAINING = {
 MINE = 'skill_mining/scripts/mining.rs2'
 QUARRY = 'skill_mining/scripts/quarry.rs2'
 STAR = 'shooting_stars/scripts/shooting_stars.rs2'
+ASH = 'skill_mining/scripts/ash_pile.rs2'
+SOIL = 'areas/area_fossil_island/scripts/fossil_cleaning.rs2'
 
 
 def placed_locs(ctx):
@@ -87,6 +93,11 @@ def extract(ctx):
             for block, paid in reversed(blocks):  # the script tries the biggest first
                 out.append(Action(ctx.obj_name(block), level, int(paid), block, '%s %s' % (QUARRY, label)))
             continue
+        if 'fossil_ash_pile' in rocks:  # its own script: what a go pays is a constant
+            ctx.require(ASH, '~mining_xp(^ash_pile_xp);', 'the xp an ash pile pays')
+            out.append(Action('Volcanic ash', level, ctx.int_constant('ash_pile_xp'), 'volcanic_ash',
+                              '%s ^ash_pile_xp' % ASH))
+            continue
         xp = int(ctx.col(cols, 'rock_exp'))
         product = ctx.col(cols, 'rock_output')
         where = '%s %s' % (src, row)
@@ -116,4 +127,6 @@ def extract(ctx):
     ctx.require(STAR, '~mining_xp(^star_xp);', 'the xp a stardust pays')
     out.append(Action('Stardust (shooting star)', 10, ctx.int_constant('star_xp'), 'stardust',
                       'shooting_stars.constant ^star_xp'))
+    ctx.require(SOIL, '~mining_xp(^fossil_dig_xp);', "the xp a dig in the camp's soil pays")
+    out.append(Action('Fossil Island soil', 1, ctx.int_constant('fossil_dig_xp'), 'trowel', SOIL + ' ^fossil_dig_xp'))
     return out

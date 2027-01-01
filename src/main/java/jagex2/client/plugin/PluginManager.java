@@ -183,7 +183,14 @@ public final class PluginManager {
 		// Shooting Stars: the content's star feed (varp 3000) on the info box row, the map and a page.
 		"jagex2.client.plugin.builtin.ShootingStarsPlugin",
 		// Discord: RuneLite's Discord plugin - what you are doing, on your Discord profile.
-		"jagex2.client.plugin.builtin.DiscordPlugin"
+		"jagex2.client.plugin.builtin.DiscordPlugin",
+		// Fossil Island round: RuneLite's Herbiboar and Drift Net, and four of the Plugin Hub's.
+		"jagex2.client.plugin.builtin.HerbiboarPlugin",
+		"jagex2.client.plugin.builtin.DriftNetPlugin",
+		"jagex2.client.plugin.builtin.SulliuscepPlugin",
+		"jagex2.client.plugin.builtin.VolcanicMinePlugin",
+		"jagex2.client.plugin.builtin.SeaweedSporePlugin",
+		"jagex2.client.plugin.builtin.UnderwaterAgilityPlugin"
 	};
 
 	/** The panel's action rows, matched by label when one is clicked. */

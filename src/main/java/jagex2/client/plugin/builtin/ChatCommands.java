@@ -176,7 +176,8 @@ final class ChatCommands {
 	static final String[] BOSSES = {
 		"TzTok-Jad", "K'ril Tsutsaroth", "General Graardor", "Commander Zilyana", "Kree'arra",
 		"Kalphite Queen", "Chaos Elemental", "Dagannoth Rex", "Dagannoth Supreme", "Dagannoth Prime",
-		"King black dragon", "Giant Mole", "Kraken", "Zulrah"
+		"King black dragon", "Giant Mole", "Kraken", "Zulrah",
+		"Deranged archaeologist"
 	};
 
 	/** RuneLite's short names for those bosses, each pointing at one of BOSSES. */
@@ -194,7 +195,8 @@ final class ChatCommands {
 		{ "King black dragon", "kbd", "kingblackdragon", "kingblack" },
 		{ "Giant Mole", "mole", "giantmole" },
 		{ "Kraken", "kraken", "cavekraken" },
-		{ "Zulrah", "zulrah", "zul", "snek", "snake" }
+		{ "Zulrah", "zulrah", "zul", "snek", "snake" },
+		{ "Deranged archaeologist", "derangedarch", "derangedarchaeologist" }
 	};
 
 	/** A boss by a short name or its own, as BOSSES names it, or null for none of them. */

@@ -9,12 +9,16 @@ from common import Action
 
 SKILL = 'woodcutting'
 
+SULLIUSCEP = 'areas/area_fossil_island/scripts/fossil_swamp.rs2'
+
 COVERS = [
+    SULLIUSCEP,
     'skill_woodcutting/scripts/woodcut.rs2',
     'skilling_outfits/scripts/outfit_xp.rs2',
 ]
 
 SKIPS = {
+    'areas/area_fossil_island/scripts/fossil_camp.rs2': 'the vines are cut to clear the way, a few xp at a time',
     'quests/*': 'a quest reward is paid once, not trained',
     'areas/area_abyss/scripts/abyss_outer.rs2': 'the Abyss tendrils are a way in, not a way to train',
     'areas/area_desert/scripts/kharidian_cactus.rs2': 'a cactus is cut for water, a few xp at a time',
@@ -34,6 +38,11 @@ def extract(ctx):
         if not cols.get('successchance'):
             continue  # cut by its own script, not woodcut.rs2
         product = ctx.col(cols, 'product')
+        if 'fossil_sulliuscep_1' in cols.get('tree', []):  # its own script, the same figures; three things grow on it
+            ctx.require(SULLIUSCEP, '~woodcutting_xp(db_getfield($data, woodcutting_trees:productexp, 0));', 'a cut pays')
+            out.append(Action('Sulliuscep', int(ctx.col(cols, 'levelrequired', '1')), int(ctx.col(cols, 'productexp')),
+                              'sulliuscep_cap', '%s %s' % (src, row)))
+            continue
         out.append(Action(ctx.obj_name(product), int(ctx.col(cols, 'levelrequired', '1')),
                           int(ctx.col(cols, 'productexp')), product, '%s %s' % (src, row)))
     return out

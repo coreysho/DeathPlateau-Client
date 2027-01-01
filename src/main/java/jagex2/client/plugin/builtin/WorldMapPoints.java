@@ -11,13 +11,13 @@ package jagex2.client.plugin.builtin;
  * Agility shortcut's, a spell's Magic, a tree's Woodcutting, a site's easiest ore; 0 for
  * none), and the lines of its tooltip, the first being what it is.
  *
- * quests       106
+ * quests       107
  * shortcuts    40
  * teleports    50
  * fairy rings  30
- * farming      30
- * rare trees   70
- * mining       113
+ * farming      32
+ * rare trees   76
+ * mining       122
  *
  * LEFT OUT:
  * - shortcuts castlecrumbly: gated at Agility 5 in scripts/skill_agility/scripts/shortcuts.rs2, but no loc it binds is placed
@@ -105,6 +105,7 @@ final class WorldMapPoints {
 		"3222,3476,0|0|Garden of Tranquillity|Priest in Peril|Talk to King Roald",
 		"3225,9539,0|0|Tears of Guthix|Tunnel",
 		"3244,3206,0|0|The Restless Ghost|Talk to Father Aereck",
+		"3255,3445,0|0|Bone Voyage|Talk to Curator",
 		"3271,3158,0|0|Shadow of the Storm|Talk to Father Reen",
 		"3279,3404,0|0|Family Crest|Talk to Dimintheis",
 		"3302,3163,0|0|Prince Ali Rescue|Talk to Hassan",
@@ -295,7 +296,9 @@ final class WorldMapPoints {
 		"3315,3202,0|0|Farming patches|Cactus patch",
 		"3451,3472,0|0|Farming patches|Mushroom patch",
 		"3601,3525,0|0|Farming patches|Allotment x2, Flower patch, Herb patch",
+		"3707,3832,0|0|Farming patches|Tree patch x3",
 		"3789,2837,0|0|Farming patches|Allotment, Herb patch",
+		"3733,10267,1|0|Farming patches|Seaweed patch x2",
 	};
 
 	static final String[] RARE_TREES = {
@@ -365,6 +368,12 @@ final class WorldMapPoints {
 		"3549,3499,0|45|Hollow tree x8|Woodcutting 45",
 		"3585,3483,0|45|Hollow tree x25|Woodcutting 45",
 		"3620,3491,0|45|Hollow tree x37|Woodcutting 45",
+		"3663,3781,0|65|Sulliuscep|Woodcutting 65",
+		"3663,3802,0|65|Sulliuscep|Woodcutting 65",
+		"3678,3733,0|65|Sulliuscep|Woodcutting 65",
+		"3678,3806,0|65|Sulliuscep|Woodcutting 65",
+		"3683,3758,0|65|Sulliuscep|Woodcutting 65",
+		"3683,3775,0|65|Sulliuscep|Woodcutting 65",
 		"3810,3058,0|35|Teak|Woodcutting 35",
 		"3811,3063,0|50|Mahogany|Woodcutting 50",
 		"3825,3055,0|50|Mahogany|Woodcutting 50",
@@ -479,6 +488,15 @@ final class WorldMapPoints {
 		"3385,9814,0|20|Mining site|Silver 20 x2",
 		"3400,3155,0|1|Mining site|Clay 1 x3",
 		"3419,3167,0|1|Mining site|Clay 1 x7",
+		"3768,3757,0|15|Mining site|Iron 15 x3",
+		"3776,3820,0|15|Mining site|Iron 15 x7, Ash 22 x6, Coal 30 x29, Mithril 55 x3, Adamantite 70 x5, Runite 85 x2",
+		"3789,3757,0|22|Mining site|Ash 22",
+		"3789,3769,0|22|Mining site|Ash 22 x4",
+		"3800,3785,0|22|Mining site|Ash 22",
+		"3810,3772,0|22|Mining site|Ash 22",
+		"3818,3791,0|22|Mining site|Ash 22",
+		"3820,3804,0|22|Mining site|Ash 22",
+		"3821,3779,0|22|Mining site|Ash 22",
 		"1751,5323,1|55|Mining site|Mithril 55 x2",
 		"1770,5344,1|55|Mining site|Mithril 55 x2",
 		"1772,5333,1|55|Mining site|Mithril 55 x3",

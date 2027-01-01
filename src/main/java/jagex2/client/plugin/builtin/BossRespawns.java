@@ -36,6 +36,7 @@ final class BossRespawns {
 		50, // king_dragon
 		3340, // mole_giant
 		3981, // kraken
+		6032, // deranged_archaeologist
 	};
 
 	/** The npc the map puts back: the same one, unless the fight starts as another. */
@@ -52,6 +53,7 @@ final class BossRespawns {
 		50, // king_dragon
 		3340, // mole_giant
 		3982, // kraken_whirlpool
+		6032, // deranged_archaeologist
 	};
 
 	/** What it is called, off its own npc config. */
@@ -68,6 +70,7 @@ final class BossRespawns {
 		"King black dragon",
 		"Giant Mole",
 		"Kraken",
+		"Deranged archaeologist",
 	};
 
 	/** Ticks from despawn to respawn. */
@@ -84,6 +87,7 @@ final class BossRespawns {
 		150, // scripts/npc/configs/dragons.npc:65
 		50, // scripts/_unpack/377/all.npc:76436
 		14, // scripts/areas/area_kraken_cove/configs/kraken.npc:82
+		50, // scripts/areas/area_fossil_island/configs/fossil_combat.npc:412
 	};
 
 	/** The pet item its death rolls, for the picture; -1 for none. */
@@ -100,6 +104,7 @@ final class BossRespawns {
 		7956, // bosspet_kbd_item, scripts/drop_tables/scripts/king_black_dragon.rs2:1
 		7958, // bosspet_giant_mole_item, scripts/drop_tables/scripts/giant_mole.rs2:3
 		8474, // bosspet_kraken_item, scripts/areas/area_kraken_cove/scripts/kraken_drops.rs2:11
+		-1, // no pet
 	};
 
 	/** Where an npc id is in the table, or -1 for one that is not a boss. */

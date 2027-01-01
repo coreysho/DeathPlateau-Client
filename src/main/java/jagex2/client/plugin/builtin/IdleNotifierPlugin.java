@@ -19,6 +19,11 @@ import jagex2.client.plugin.event.StatChanged;
  * objection. Experience going quiet is about what you are doing, not about how close to death
  * you are, which is why this half stayed.
  *
+ * OXYGEN IS THE EXCEPTION, AND THE OWNER'S CHOICE. RuneLite's Idle Notifier has an oxygen
+ * notification and it was asked for by name with Fossil Island's sea bed. It does not go against the
+ * paragraph above: the game itself puts the oxygen on the screen down there, as a number, and that
+ * number is what is read. Off until it is switched on, as in RuneLite.
+ *
  * It also cannot do what RuneLite's idle notifier does with animations - noticing the moment a
  * woodcutting swing stops rather than waiting for the experience that would have followed.
  * Animation state is not something the plugin context exposes, and a notifier that guessed at it
@@ -83,6 +88,20 @@ public final class IdleNotifierPlugin extends Plugin {
 	@ConfigItem(keyName = "warnWithoutGaining", name = "Warn without having trained first")
 	public boolean warnWithoutGaining = false;
 
+	@ConfigItem(keyName = "oxygen", name = "Oxygen notification",
+		description = "Notify when your oxygen underwater falls to the threshold")
+	public boolean oxygen = false;
+
+	@ConfigItem(keyName = "oxygenThreshold", name = "Oxygen threshold",
+		description = "The percentage of oxygen to send a notification at, 1 or more")
+	public int oxygenThreshold = 1;
+
+	/** RuneLite's own words. */
+	static final String OXYGEN_MESSAGE = "You have low oxygen!";
+
+	/** Said already for this breath: once at or under the threshold, and again only after a refill. */
+	private boolean oxygenSaid;
+
 	/**
 	 * False until experience has been gained at least once.
 	 *
@@ -118,6 +137,12 @@ public final class IdleNotifierPlugin extends Plugin {
 
 	@Subscribe
 	public void onGameTick(GameTick event) {
+		if (this.ctx.isLoggedIn() && this.oxygenLow(FossilMarks.oxygen(this.ctx))) {
+			this.ctx.notify("Death Plateau", OXYGEN_MESSAGE);
+			if (this.soundId >= 0) {
+				this.ctx.playSound(this.soundId);
+			}
+		}
 		if (!this.ctx.isLoggedIn() || this.idleSeconds <= 0) {
 			return;
 		}
@@ -142,6 +167,19 @@ public final class IdleNotifierPlugin extends Plugin {
 		// threshold, so disarming is what stops it rather than the arithmetic.
 		this.sinceGain = repeatFrom(this.idleSeconds, this.repeatSeconds);
 		this.armed = false;
+	}
+
+	/** Whether to say so now, for the oxygen on the screen; -1 is none to read, which is out of the water. */
+	boolean oxygenLow(int left) {
+		if (!this.oxygen || left < 0 || left > Math.max(1, this.oxygenThreshold)) {
+			this.oxygenSaid = false;
+			return false;
+		}
+		if (this.oxygenSaid) {
+			return false;
+		}
+		this.oxygenSaid = true;
+		return true;
 	}
 
 	/**

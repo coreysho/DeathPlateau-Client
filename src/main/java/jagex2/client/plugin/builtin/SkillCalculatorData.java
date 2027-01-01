@@ -127,6 +127,7 @@ final class SkillCalculatorData {
 		{ // mining
 			"Clay",
 			"Copper ore",
+			"Fossil Island soil",
 			"Rune essence",
 			"Tin ore",
 			"Blurite ore",
@@ -134,6 +135,7 @@ final class SkillCalculatorData {
 			"Stardust (shooting star)",
 			"Iron ore",
 			"Silver ore",
+			"Volcanic ash",
 			"Coal",
 			"Pure essence",
 			"Sandstone (10kg)",
@@ -155,6 +157,7 @@ final class SkillCalculatorData {
 			"Arena ticket (100 at once)",
 			"Arena ticket (1000 at once)",
 			"Arena ticket (25 at once)",
+			"Clam, chest or obstacle (under the sea)",
 			"Draynor rooftop",
 			"Gnome Stronghold",
 			"Al Kharid rooftop",
@@ -412,18 +415,25 @@ final class SkillCalculatorData {
 			"Raw cave eel",
 			"Raw lobster",
 			"Raw bass",
+			"Drift net shoal (level 47)",
 			"Leaping trout",
+			"Drift net shoal (level 50)",
 			"Raw swordfish",
 			"Raw lava eel",
+			"Drift net shoal (level 55)",
 			"Leaping salmon",
+			"Drift net shoal (level 60)",
 			"Fresh monkfish",
+			"Drift net shoal (level 65)",
 			"Raw karambwan",
+			"Drift net shoal (level 70)",
 			"Leaping sturgeon",
 			"Raw shark",
 			"Raw sea turtle",
 			"Raw manta ray",
 		},
 		{ // thieving
+			"Clam or chest (under the sea)",
 			"Man",
 			"Woman",
 			"Veg stall",
@@ -581,6 +591,7 @@ final class SkillCalculatorData {
 			"Pitta bread",
 			"Slayer's respite (vat)",
 			"Curry",
+			"Mushroom pie",
 			"Pineapple pizza",
 			"Stuffed snake",
 			"Shark",
@@ -595,9 +606,13 @@ final class SkillCalculatorData {
 			"Dagannoth bones",
 			"Dragon bones",
 			"Jogre bones",
+			"Large enriched bone",
 			"Lava dragon bones",
+			"Medium enriched bone",
 			"Monkey bones",
+			"Rare enriched bone",
 			"Shaikahan bones",
+			"Small enriched bone",
 			"Wolf bones",
 			"Wyvern bones",
 			"Zogre bones",
@@ -618,6 +633,7 @@ final class SkillCalculatorData {
 			"String an amulet",
 			"Unfired pot",
 			"Candle lantern",
+			"Bird house",
 			"Gold ring",
 			"Wolfbone arrowtips",
 			"Gold necklace",
@@ -636,6 +652,7 @@ final class SkillCalculatorData {
 			"Jade ring",
 			"Leather body",
 			"Xerician hat",
+			"Oak bird house",
 			"Opal necklace",
 			"Red topaz",
 			"Topaz ring",
@@ -659,6 +676,8 @@ final class SkillCalculatorData {
 			"Jade necklace",
 			"Pyre ship (oak logs)",
 			"Unfired pot lid",
+			"Willow bird house",
+			"Drift net",
 			"Emerald",
 			"Emerald ring",
 			"Opal amulet (u)",
@@ -672,6 +691,7 @@ final class SkillCalculatorData {
 			"Jade amulet (u)",
 			"Ruby",
 			"Ruby ring",
+			"Teak bird house",
 			"Basket",
 			"Coif",
 			"Topaz bracelet",
@@ -683,6 +703,7 @@ final class SkillCalculatorData {
 			"Diamond",
 			"Diamond ring",
 			"Studded chaps",
+			"Maple bird house",
 			"Pyre ship (teak logs)",
 			"Snakeskin boots",
 			"Topaz amulet (u)",
@@ -690,6 +711,7 @@ final class SkillCalculatorData {
 			"Snakeskin v'brace",
 			"Snakeskin bandana",
 			"Lantern lens",
+			"Mahogany bird house",
 			"Ruby amulet",
 			"Snakeskin chaps",
 			"Snakeskin body",
@@ -703,6 +725,7 @@ final class SkillCalculatorData {
 			"Earth battlestaff",
 			"Green d'hide chaps",
 			"Pyre ship (mahogany logs)",
+			"Yew bird house",
 			"Fire battlestaff",
 			"Green d'hide body",
 			"Air battlestaff",
@@ -716,6 +739,7 @@ final class SkillCalculatorData {
 			"Dragon necklace",
 			"Red d'hide vamb",
 			"Dragonstone bracelet",
+			"Magic bird house",
 			"Red d'hide chaps",
 			"Slayer ring (8)",
 			"Red d'hide body",
@@ -995,6 +1019,9 @@ final class SkillCalculatorData {
 			"Arrow shafts (Magic)",
 			"Rune arrow",
 			"Rune brutal",
+			"Dragon crossbow",
+			"Dragon crossbow (u)",
+			"Magic stock",
 			"Magic shortbow",
 			"Magic shortbow (u)",
 			"Rune dart",
@@ -1012,6 +1039,7 @@ final class SkillCalculatorData {
 			"Maple logs",
 			"Mahogany logs",
 			"Yew logs",
+			"Sulliuscep",
 			"Magic logs",
 		},
 		{ // runecraft
@@ -1090,6 +1118,8 @@ final class SkillCalculatorData {
 			"Krandorian hops (plant)",
 			"Cadavaberry bush",
 			"Cadavaberry bush (pick)",
+			"Giant seaweed (harvest)",
+			"Giant seaweed (plant)",
 			"Nasturtium",
 			"Woad",
 			"Harralander (harvest)",
@@ -1107,6 +1137,7 @@ final class SkillCalculatorData {
 			"Ranarr (plant)",
 			"Banana tree",
 			"Banana tree (pick)",
+			"Teak tree",
 			"Dwellberry bush",
 			"Dwellberry bush (pick)",
 			"Toadflax (harvest)",
@@ -1130,6 +1161,7 @@ final class SkillCalculatorData {
 			"Mushroom (plant)",
 			"Cactus",
 			"Cactus (pick)",
+			"Mahogany tree",
 			"Kwuarm (harvest)",
 			"Kwuarm (plant)",
 			"Papaya tree",
@@ -1137,6 +1169,8 @@ final class SkillCalculatorData {
 			"Whiteberry bush",
 			"Whiteberry bush (pick)",
 			"Yew tree",
+			"Snape grass (harvest)",
+			"Snape grass (plant)",
 			"Snapdragon (harvest)",
 			"Snapdragon (plant)",
 			"Belladonna",
@@ -1515,11 +1549,13 @@ final class SkillCalculatorData {
 			"Crimson swift",
 			"Polar kebbit",
 			"Common kebbit",
+			"Bird house",
 			"Golden warbler",
 			"Feldip weasel",
 			"Copper longtail",
 			"Cerulean twitch",
 			"Desert devil",
+			"Oak bird house",
 			"Ruby harvest",
 			"Viceroy",
 			"Baby impling",
@@ -1528,6 +1564,7 @@ final class SkillCalculatorData {
 			"Young impling",
 			"Young impling (Puro-Puro)",
 			"Wild kebbit",
+			"Willow bird house",
 			"Blue Morpho",
 			"Sapphire glacialis",
 			"Ferret",
@@ -1536,6 +1573,7 @@ final class SkillCalculatorData {
 			"Swamp lizard",
 			"Spined larupia",
 			"Barb-tailed kebbit",
+			"Teak bird house",
 			"Snowy knight",
 			"Tiger Swallowtail",
 			"Earth impling",
@@ -1545,30 +1583,43 @@ final class SkillCalculatorData {
 			"Essence impling",
 			"Essence impling (Puro-Puro)",
 			"Spotted kebbit",
+			"Drift net shoal (level 44)",
+			"Maple bird house",
 			"Black warlock",
 			"Orange salamander",
+			"Mahogany bird house",
 			"Razor-backed kebbit",
+			"Drift net shoal (level 50)",
 			"Eclectic impling",
 			"Eclectic impling (Puro-Puro)",
 			"Sabre-toothed kebbit",
 			"Chinchompa",
+			"Drift net shoal (level 55)",
 			"Sabre-toothed kyatt",
 			"Dark kebbit",
 			"Nature impling",
 			"Nature impling (Puro-Puro)",
 			"Red salamander",
+			"Yew bird house",
+			"Drift net shoal (level 60)",
 			"Carnivorous chinchompa",
+			"Drift net shoal (level 65)",
 			"Magpie impling",
 			"Magpie impling (Puro-Puro)",
 			"Black salamander",
 			"Dashing kebbit",
+			"Drift net shoal (level 70)",
 			"Imp",
+			"Magic bird house",
 			"Ninja impling",
 			"Ninja impling (Puro-Puro)",
+			"Herbiboar (level 80)",
 			"Dragon impling",
 			"Dragon impling (Puro-Puro)",
 			"Lucky impling",
 			"Lucky impling (Puro-Puro)",
+			"Herbiboar (level 90)",
+			"Herbiboar (level 99)",
 		},
 	};
 
@@ -1577,6 +1628,7 @@ final class SkillCalculatorData {
 		{ // mining
 			1, // Clay
 			1, // Copper ore
+			1, // Fossil Island soil
 			1, // Rune essence
 			1, // Tin ore
 			10, // Blurite ore
@@ -1584,6 +1636,7 @@ final class SkillCalculatorData {
 			10, // Stardust (shooting star)
 			15, // Iron ore
 			20, // Silver ore
+			22, // Volcanic ash
 			30, // Coal
 			30, // Pure essence
 			35, // Sandstone (10kg)
@@ -1605,6 +1658,7 @@ final class SkillCalculatorData {
 			1, // Arena ticket (100 at once)
 			1, // Arena ticket (1000 at once)
 			1, // Arena ticket (25 at once)
+			1, // Clam, chest or obstacle (under the sea)
 			1, // Draynor rooftop
 			1, // Gnome Stronghold
 			20, // Al Kharid rooftop
@@ -1862,18 +1916,25 @@ final class SkillCalculatorData {
 			38, // Raw cave eel
 			40, // Raw lobster
 			46, // Raw bass
+			47, // Drift net shoal (level 47)
 			48, // Leaping trout
+			50, // Drift net shoal (level 50)
 			50, // Raw swordfish
 			53, // Raw lava eel
+			55, // Drift net shoal (level 55)
 			58, // Leaping salmon
+			60, // Drift net shoal (level 60)
 			62, // Fresh monkfish
+			65, // Drift net shoal (level 65)
 			65, // Raw karambwan
+			70, // Drift net shoal (level 70)
 			70, // Leaping sturgeon
 			76, // Raw shark
 			79, // Raw sea turtle
 			81, // Raw manta ray
 		},
 		{ // thieving
+			1, // Clam or chest (under the sea)
 			1, // Man
 			1, // Woman
 			2, // Veg stall
@@ -2031,6 +2092,7 @@ final class SkillCalculatorData {
 			58, // Pitta bread
 			59, // Slayer's respite (vat)
 			60, // Curry
+			60, // Mushroom pie
 			65, // Pineapple pizza
 			70, // Stuffed snake
 			80, // Shark
@@ -2045,9 +2107,13 @@ final class SkillCalculatorData {
 			1, // Dagannoth bones
 			1, // Dragon bones
 			1, // Jogre bones
+			1, // Large enriched bone
 			1, // Lava dragon bones
+			1, // Medium enriched bone
 			1, // Monkey bones
+			1, // Rare enriched bone
 			1, // Shaikahan bones
+			1, // Small enriched bone
 			1, // Wolf bones
 			1, // Wyvern bones
 			1, // Zogre bones
@@ -2068,6 +2134,7 @@ final class SkillCalculatorData {
 			1, // String an amulet
 			1, // Unfired pot
 			4, // Candle lantern
+			5, // Bird house
 			5, // Gold ring
 			5, // Wolfbone arrowtips
 			6, // Gold necklace
@@ -2086,6 +2153,7 @@ final class SkillCalculatorData {
 			13, // Jade ring
 			14, // Leather body
 			14, // Xerician hat
+			15, // Oak bird house
 			16, // Opal necklace
 			16, // Red topaz
 			16, // Topaz ring
@@ -2109,6 +2177,8 @@ final class SkillCalculatorData {
 			25, // Jade necklace
 			25, // Pyre ship (oak logs)
 			25, // Unfired pot lid
+			25, // Willow bird house
+			26, // Drift net
 			27, // Emerald
 			27, // Emerald ring
 			27, // Opal amulet (u)
@@ -2122,6 +2192,7 @@ final class SkillCalculatorData {
 			34, // Jade amulet (u)
 			34, // Ruby
 			34, // Ruby ring
+			35, // Teak bird house
 			36, // Basket
 			38, // Coif
 			38, // Topaz bracelet
@@ -2133,6 +2204,7 @@ final class SkillCalculatorData {
 			43, // Diamond
 			43, // Diamond ring
 			44, // Studded chaps
+			45, // Maple bird house
 			45, // Pyre ship (teak logs)
 			45, // Snakeskin boots
 			45, // Topaz amulet (u)
@@ -2140,6 +2212,7 @@ final class SkillCalculatorData {
 			47, // Snakeskin v'brace
 			48, // Snakeskin bandana
 			49, // Lantern lens
+			50, // Mahogany bird house
 			50, // Ruby amulet
 			51, // Snakeskin chaps
 			53, // Snakeskin body
@@ -2153,6 +2226,7 @@ final class SkillCalculatorData {
 			58, // Earth battlestaff
 			60, // Green d'hide chaps
 			60, // Pyre ship (mahogany logs)
+			60, // Yew bird house
 			62, // Fire battlestaff
 			63, // Green d'hide body
 			66, // Air battlestaff
@@ -2166,6 +2240,7 @@ final class SkillCalculatorData {
 			72, // Dragon necklace
 			73, // Red d'hide vamb
 			74, // Dragonstone bracelet
+			75, // Magic bird house
 			75, // Red d'hide chaps
 			75, // Slayer ring (8)
 			77, // Red d'hide body
@@ -2445,6 +2520,9 @@ final class SkillCalculatorData {
 			75, // Arrow shafts (Magic)
 			75, // Rune arrow
 			77, // Rune brutal
+			78, // Dragon crossbow
+			78, // Dragon crossbow (u)
+			78, // Magic stock
 			80, // Magic shortbow
 			80, // Magic shortbow (u)
 			81, // Rune dart
@@ -2462,6 +2540,7 @@ final class SkillCalculatorData {
 			45, // Maple logs
 			50, // Mahogany logs
 			60, // Yew logs
+			65, // Sulliuscep
 			75, // Magic logs
 		},
 		{ // runecraft
@@ -2540,6 +2619,8 @@ final class SkillCalculatorData {
 			21, // Krandorian hops (plant)
 			22, // Cadavaberry bush
 			22, // Cadavaberry bush (pick)
+			23, // Giant seaweed (harvest)
+			23, // Giant seaweed (plant)
 			24, // Nasturtium
 			25, // Woad
 			26, // Harralander (harvest)
@@ -2557,6 +2638,7 @@ final class SkillCalculatorData {
 			32, // Ranarr (plant)
 			33, // Banana tree
 			33, // Banana tree (pick)
+			35, // Teak tree
 			36, // Dwellberry bush
 			36, // Dwellberry bush (pick)
 			38, // Toadflax (harvest)
@@ -2580,6 +2662,7 @@ final class SkillCalculatorData {
 			53, // Mushroom (plant)
 			55, // Cactus
 			55, // Cactus (pick)
+			55, // Mahogany tree
 			56, // Kwuarm (harvest)
 			56, // Kwuarm (plant)
 			57, // Papaya tree
@@ -2587,6 +2670,8 @@ final class SkillCalculatorData {
 			59, // Whiteberry bush
 			59, // Whiteberry bush (pick)
 			60, // Yew tree
+			61, // Snape grass (harvest)
+			61, // Snape grass (plant)
 			62, // Snapdragon (harvest)
 			62, // Snapdragon (plant)
 			63, // Belladonna
@@ -2965,11 +3050,13 @@ final class SkillCalculatorData {
 			1, // Crimson swift
 			1, // Polar kebbit
 			3, // Common kebbit
+			5, // Bird house
 			5, // Golden warbler
 			7, // Feldip weasel
 			9, // Copper longtail
 			11, // Cerulean twitch
 			13, // Desert devil
+			14, // Oak bird house
 			15, // Ruby harvest
 			15, // Viceroy
 			17, // Baby impling
@@ -2978,6 +3065,7 @@ final class SkillCalculatorData {
 			22, // Young impling
 			22, // Young impling (Puro-Puro)
 			23, // Wild kebbit
+			24, // Willow bird house
 			25, // Blue Morpho
 			25, // Sapphire glacialis
 			27, // Ferret
@@ -2986,6 +3074,7 @@ final class SkillCalculatorData {
 			29, // Swamp lizard
 			31, // Spined larupia
 			33, // Barb-tailed kebbit
+			34, // Teak bird house
 			35, // Snowy knight
 			35, // Tiger Swallowtail
 			36, // Earth impling
@@ -2995,30 +3084,43 @@ final class SkillCalculatorData {
 			42, // Essence impling
 			42, // Essence impling (Puro-Puro)
 			43, // Spotted kebbit
+			44, // Drift net shoal (level 44)
+			44, // Maple bird house
 			45, // Black warlock
 			47, // Orange salamander
+			49, // Mahogany bird house
 			49, // Razor-backed kebbit
+			50, // Drift net shoal (level 50)
 			50, // Eclectic impling
 			50, // Eclectic impling (Puro-Puro)
 			51, // Sabre-toothed kebbit
 			53, // Chinchompa
+			55, // Drift net shoal (level 55)
 			55, // Sabre-toothed kyatt
 			57, // Dark kebbit
 			58, // Nature impling
 			58, // Nature impling (Puro-Puro)
 			59, // Red salamander
+			59, // Yew bird house
+			60, // Drift net shoal (level 60)
 			63, // Carnivorous chinchompa
+			65, // Drift net shoal (level 65)
 			65, // Magpie impling
 			65, // Magpie impling (Puro-Puro)
 			67, // Black salamander
 			69, // Dashing kebbit
+			70, // Drift net shoal (level 70)
 			71, // Imp
+			74, // Magic bird house
 			74, // Ninja impling
 			74, // Ninja impling (Puro-Puro)
+			80, // Herbiboar (level 80)
 			83, // Dragon impling
 			83, // Dragon impling (Puro-Puro)
 			89, // Lucky impling
 			89, // Lucky impling (Puro-Puro)
+			90, // Herbiboar (level 90)
+			99, // Herbiboar (level 99)
 		},
 	};
 
@@ -3027,6 +3129,7 @@ final class SkillCalculatorData {
 		{ // mining
 			50, // Clay - skill_mining/configs/mine.dbrow clay_rock_table
 			175, // Copper ore - skill_mining/configs/mine.dbrow copper_rock_table
+			50, // Fossil Island soil - areas/area_fossil_island/scripts/fossil_cleaning.rs2 ^fossil_dig_xp
 			50, // Rune essence - skill_mining/configs/mine.dbrow rune_essence_table
 			175, // Tin ore - skill_mining/configs/mine.dbrow tin_rock_table
 			175, // Blurite ore - skill_mining/configs/mine.dbrow blurite_rock
@@ -3034,6 +3137,7 @@ final class SkillCalculatorData {
 			320, // Stardust (shooting star) - shooting_stars.constant ^star_xp
 			350, // Iron ore - skill_mining/configs/mine.dbrow iron_rock_table
 			400, // Silver ore - skill_mining/configs/mine.dbrow silver_rock_table
+			100, // Volcanic ash - skill_mining/scripts/ash_pile.rs2 ^ash_pile_xp
 			500, // Coal - skill_mining/configs/mine.dbrow coal_rock_table
 			50, // Pure essence - skill_mining/configs/mine.dbrow rune_essence_table (skill_mining/scripts/mining.rs2 get_ore_essence)
 			600, // Sandstone (10kg) - skill_mining/scripts/quarry.rs2 get_sandstone
@@ -3055,6 +3159,7 @@ final class SkillCalculatorData {
 			2800, // Arena ticket (100 at once) - minigames/game_agilityarena/scripts/agilityarena_tickettrader.rs2: 100 tickets for 280000
 			3200, // Arena ticket (1000 at once) - minigames/game_agilityarena/scripts/agilityarena_tickettrader.rs2: 1000 tickets for 3200000
 			2600, // Arena ticket (25 at once) - minigames/game_agilityarena/scripts/agilityarena_tickettrader.rs2: 25 tickets for 65000
+			45, // Clam, chest or obstacle (under the sea) - areas/area_fossil_island/scripts/mermaids_domain.rs2 ^fossil_chest_xp
 			1200, // Draynor rooftop - skill_agility/scripts/draynor_course.rs2, 7 obstacles + lap bonus
 			865, // Gnome Stronghold - skill_agility/scripts/gnome_course.rs2, 7 obstacles + lap bonus
 			2160, // Al Kharid rooftop - skill_agility/scripts/alkharid_course.rs2, 8 obstacles + lap bonus
@@ -3312,18 +3417,25 @@ final class SkillCalculatorData {
 			800, // Raw cave eel - skill_fishing/scripts/fishing_spots/cavefish.rs2 [proc,cave_eel_roll] (fishing_struct_raw_cave_eel)
 			900, // Raw lobster - skill_fishing/scripts/fishing_spots/rarefish.rs2 [label,attempt_fish_lobster] (fishing_struct_lobster)
 			1000, // Raw bass - skill_fishing/scripts/fishing_spots/memberfish.rs2 ~fish_roll_big_net
+			462, // Drift net shoal (level 47) - areas/area_fossil_island/scripts/drift_nets.rs2 drift_net_fishing_xp
 			500, // Leaping trout - skill_fishing/scripts/fishing_spots/barbarian.rs2 ~barbfish_roll (fishing_struct_leaping_trout)
+			500, // Drift net shoal (level 50) - areas/area_fossil_island/scripts/drift_nets.rs2 drift_net_fishing_xp
 			1000, // Raw swordfish - skill_fishing/scripts/fishing_spots/rarefish.rs2 [label,attempt_fish_swordfish] (fishing_struct_swordfish)
 			600, // Raw lava eel - skill_fishing/scripts/fishing_spots/lavafish.rs2 [label,attempt_fish_lava_eel] (fishing_struct_lava_eel)
+			563, // Drift net shoal (level 55) - areas/area_fossil_island/scripts/drift_nets.rs2 drift_net_fishing_xp
 			700, // Leaping salmon - skill_fishing/scripts/fishing_spots/barbarian.rs2 ~barbfish_roll (fishing_struct_leaping_salmon)
+			630, // Drift net shoal (level 60) - areas/area_fossil_island/scripts/drift_nets.rs2 drift_net_fishing_xp
 			1200, // Fresh monkfish - quests/quest_swansong/scripts/quest_swansong.rs2 swan_fish_attempt
+			698, // Drift net shoal (level 65) - areas/area_fossil_island/scripts/drift_nets.rs2 drift_net_fishing_xp
 			500, // Raw karambwan - quests/quest_tbwt/scripts/quest_tbwt.rs2 tbwt_karambwan_drop (fishing_struct_tbwt_raw_karambwan)
+			770, // Drift net shoal (level 70) - areas/area_fossil_island/scripts/drift_nets.rs2 drift_net_fishing_xp
 			800, // Leaping sturgeon - skill_fishing/scripts/fishing_spots/barbarian.rs2 ~barbfish_roll (fishing_struct_leaping_sturgeon)
 			1100, // Raw shark - skill_fishing/scripts/fishing_spots/memberfish.rs2 [label,attempt_fish_shark] (fishing_struct_shark)
 			570, // Raw sea turtle - skill_fishing/scripts/fishing_spots/wildyfish.rs2 [proc,wildyfish_roll] (fishing_struct_seaturtle)
 			690, // Raw manta ray - skill_fishing/scripts/fishing_spots/wildyfish.rs2 [proc,wildyfish_roll] (fishing_struct_mantaray)
 		},
 		{ // thieving
+			45, // Clam or chest (under the sea) - areas/area_fossil_island/scripts/mermaids_domain.rs2 ^fossil_chest_xp
 			80, // Man - skill_thieving/configs/pickpocking/pickpocket.dbrow pickpocket_man
 			80, // Woman - skill_thieving/configs/pickpocking/pickpocket.dbrow pickpocket_woman
 			100, // Veg stall - quests/quest_misc/configs/misc_stalls.dbrow stealing_misc_veg_stall
@@ -3481,6 +3593,7 @@ final class SkillCalculatorData {
 			400, // Pitta bread - skill_cooking/configs/cooking_source/cooking_generic.dbrow cooking_generic_pitta_bread
 			4790, // Slayer's respite (vat) - skill_cooking/configs/brewing/brewing.dbrow brewing_slayers_respite
 			2800, // Curry - skill_cooking/configs/cooking_source/cooking_generic.dbrow cooking_generic_curry
+			2000, // Mushroom pie - skill_cooking/configs/cooking_source/cooking_generic.dbrow cooking_generic_mushroom_pie
 			450, // Pineapple pizza - pizza.struct pineapple_topping
 			1800, // Stuffed snake - skill_cooking/configs/cooking_source/cooking_generic.dbrow cooking_generic_stuffed_snake
 			2100, // Shark - skill_cooking/configs/cooking_source/cooking_generic.dbrow cooking_generic_shark
@@ -3495,9 +3608,13 @@ final class SkillCalculatorData {
 			1250, // Dagannoth bones - obj dagannoth_king_bones bone_exp
 			720, // Dragon bones - obj dragon_bones bone_exp
 			150, // Jogre bones - obj tbwt_jogre_bones bone_exp
+			15000, // Large enriched bone - obj large_enriched_bone enriched_xp
 			850, // Lava dragon bones - obj lava_dragon_bones bone_exp
+			10000, // Medium enriched bone - obj medium_enriched_bone enriched_xp
 			50, // Monkey bones - obj mm_normal_monkey_bones bone_exp
+			25000, // Rare enriched bone - obj rare_enriched_bone enriched_xp
 			250, // Shaikahan bones - obj tbwt_beast_bones bone_exp
+			5000, // Small enriched bone - obj small_enriched_bone enriched_xp
 			45, // Wolf bones - obj wolf_bones bone_exp
 			720, // Wyvern bones - obj wyvern_bones bone_exp
 			225, // Zogre bones - obj zogre_bones bone_exp
@@ -3518,6 +3635,7 @@ final class SkillCalculatorData {
 			40, // String an amulet - skill_crafting/scripts/jewellery/stringing.rs2 [label,string_amulet]
 			63, // Unfired pot - pottery.struct unfired_pot processexp
 			190, // Candle lantern - glass.struct candle_lantern_empty
+			150, // Bird house - areas/area_fossil_island/configs/birdhouses.dbrow birdhouse_bird_house
 			150, // Gold ring - jewellery.struct gold_ring
 			25, // Wolfbone arrowtips - skill_fletching/scripts/ogre_arrows.rs2 [label,make_wolf_bone_tips], per tip
 			200, // Gold necklace - jewellery.struct gold_necklace
@@ -3536,6 +3654,7 @@ final class SkillCalculatorData {
 			320, // Jade ring - jewellery.struct jade_ring
 			250, // Leather body - skill_crafting/configs/leather/leather.dbrow craft_leather_body
 			660, // Xerician hat - skill_crafting/scripts/xerician.rs2 ^xerician_hat_xp
+			200, // Oak bird house - areas/area_fossil_island/configs/birdhouses.dbrow birdhouse_oak_bird_house
 			350, // Opal necklace - jewellery.struct opal_necklace
 			250, // Red topaz - skill_crafting/configs/gem/gem.dbrow red_topaz_cutting
 			350, // Topaz ring - jewellery.struct topaz_ring
@@ -3559,6 +3678,8 @@ final class SkillCalculatorData {
 			540, // Jade necklace - jewellery.struct jade_necklace
 			150, // Pyre ship (oak logs) - areas/area_ancient_cavern/scripts/pyre_ships.rs2 ~pyre_logs (oak_logs)
 			200, // Unfired pot lid - pottery.struct potlid_unfired processexp
+			250, // Willow bird house - areas/area_fossil_island/configs/birdhouses.dbrow birdhouse_willow_bird_house
+			550, // Drift net - skill_crafting/scripts/weaving/weaving.rs2 ^weave_drift_net_xp
 			675, // Emerald - skill_crafting/configs/gem/gem.dbrow emerald_cutting
 			550, // Emerald ring - jewellery.struct emerald_ring
 			550, // Opal amulet (u) - jewellery.struct unstrung_opal_amulet
@@ -3572,6 +3693,7 @@ final class SkillCalculatorData {
 			700, // Jade amulet (u) - jewellery.struct unstrung_jade_amulet
 			850, // Ruby - skill_crafting/configs/gem/gem.dbrow ruby_cutting
 			700, // Ruby ring - jewellery.struct ruby_ring
+			300, // Teak bird house - areas/area_fossil_island/configs/birdhouses.dbrow birdhouse_teak_bird_house
 			560, // Basket - skill_crafting/scripts/weaving/weaving.rs2 ^weave_basket_xp
 			370, // Coif - skill_crafting/configs/leather/leather.dbrow craft_coif
 			750, // Topaz bracelet - jewellery.struct topaz_bracelet
@@ -3583,6 +3705,7 @@ final class SkillCalculatorData {
 			1075, // Diamond - skill_crafting/configs/gem/gem.dbrow diamond_cutting
 			850, // Diamond ring - jewellery.struct diamond_ring
 			420, // Studded chaps - crafting_studded_struct studded_chaps
+			350, // Maple bird house - areas/area_fossil_island/configs/birdhouses.dbrow birdhouse_maple_bird_house
 			262, // Pyre ship (teak logs) - areas/area_ancient_cavern/scripts/pyre_ships.rs2 ~pyre_logs (teak_logs)
 			300, // Snakeskin boots - skill_crafting/scripts/snakeskin.rs2 ^snakeskin_boots_xp
 			800, // Topaz amulet (u) - jewellery.struct unstrung_topaz_amulet
@@ -3590,6 +3713,7 @@ final class SkillCalculatorData {
 			350, // Snakeskin v'brace - skill_crafting/scripts/snakeskin.rs2 ^snakeskin_vambraces_xp
 			450, // Snakeskin bandana - skill_crafting/scripts/snakeskin.rs2 ^snakeskin_bandana_xp
 			550, // Lantern lens - glass.struct bullseye_lantern_lens
+			400, // Mahogany bird house - areas/area_fossil_island/configs/birdhouses.dbrow birdhouse_mahogany_bird_house
 			850, // Ruby amulet - jewellery.struct unstrung_ruby_amulet
 			500, // Snakeskin chaps - skill_crafting/scripts/snakeskin.rs2 ^snakeskin_chaps_xp
 			550, // Snakeskin body - skill_crafting/scripts/snakeskin.rs2 ^snakeskin_body_xp
@@ -3603,6 +3727,7 @@ final class SkillCalculatorData {
 			1125, // Earth battlestaff - crafting_staff_struct earth_orb
 			1240, // Green d'hide chaps - skill_crafting/configs/leather/leather.dbrow craft_dragonhide_chaps
 			393, // Pyre ship (mahogany logs) - areas/area_ancient_cavern/scripts/pyre_ships.rs2 ~pyre_logs (mahogany_logs)
+			450, // Yew bird house - areas/area_fossil_island/configs/birdhouses.dbrow birdhouse_yew_bird_house
 			1250, // Fire battlestaff - crafting_staff_struct fire_orb
 			1860, // Green d'hide body - skill_crafting/configs/leather/leather.dbrow craft_dragonhide_body
 			1375, // Air battlestaff - crafting_staff_struct air_orb
@@ -3616,6 +3741,7 @@ final class SkillCalculatorData {
 			1050, // Dragon necklace - jewellery.struct dragonstone_necklace
 			780, // Red d'hide vamb - skill_crafting/configs/leather/leather.dbrow craft_dragonhide_vamb_red
 			1100, // Dragonstone bracelet - jewellery.struct dragonstone_bracelet
+			500, // Magic bird house - areas/area_fossil_island/configs/birdhouses.dbrow birdhouse_magic_bird_house
 			1560, // Red d'hide chaps - skill_crafting/configs/leather/leather.dbrow craft_dragonhide_chaps_red
 			150, // Slayer ring (8) - skill_slayer/scripts/slayer_rewards.rs2 [label,slayer_craft_ring]
 			2340, // Red d'hide body - skill_crafting/configs/leather/leather.dbrow craft_dragonhide_body_red
@@ -3895,6 +4021,9 @@ final class SkillCalculatorData {
 			300, // Arrow shafts (Magic) - skill_fletching/configs/cut_logs/cut_logs.dbrow fletching_magic shaftxp
 			125, // Rune arrow - skill_fletching/configs/arrows/arrows.dbrow fletching_rune_arrow, per arrow
 			125, // Rune brutal - skill_fletching/scripts/ogre_arrows.rs2 brutal, per arrow
+			700, // Dragon crossbow - skill_fletching/configs/crossbows/crossbows.dbrow fletching_dragon_crossbow string_experience
+			1350, // Dragon crossbow (u) - skill_fletching/configs/crossbows/crossbows.dbrow fletching_dragon_crossbow limbs_experience
+			700, // Magic stock - skill_fletching/configs/cut_logs/cut_logs.dbrow fletching_magic stock
 			832, // Magic shortbow - skill_fletching/configs/stringing/bows.dbrow stringing_magic_shortbow
 			833, // Magic shortbow (u) - skill_fletching/configs/cut_logs/cut_logs.dbrow fletching_magic shortbow
 			188, // Rune dart - skill_fletching/configs/darts/darts.dbrow fletching_rune_dart, per dart
@@ -3912,6 +4041,7 @@ final class SkillCalculatorData {
 			1000, // Maple logs - skill_woodcutting/configs/trees.dbrow maple_tree_table
 			1250, // Mahogany logs - skill_woodcutting/configs/trees.dbrow mahogany_tree_table
 			1750, // Yew logs - skill_woodcutting/configs/trees.dbrow yew_tree_table
+			1270, // Sulliuscep - areas/area_fossil_island/configs/fossil_swamp.dbrow sulliuscep_table
 			2500, // Magic logs - skill_woodcutting/configs/trees.dbrow magic_tree_table
 		},
 		{ // runecraft
@@ -3990,6 +4120,8 @@ final class SkillCalculatorData {
 			175, // Krandorian hops (plant) - obj krandorian_hop_seed plant
 			1205, // Cadavaberry bush - obj cadavaberry_bush_seed plant + check
 			70, // Cadavaberry bush (pick) - obj cadavaberry_bush_seed farming_harvest_xp, each
+			210, // Giant seaweed (harvest) - obj seaweed_spore farming_harvest_xp, each
+			190, // Giant seaweed (plant) - obj seaweed_spore plant
 			1305, // Nasturtium - obj nasturtium_seed plant + harvest
 			1360, // Woad - obj woad_seed plant + harvest
 			240, // Harralander (harvest) - obj harralander_seed farming_harvest_xp, each
@@ -4007,6 +4139,7 @@ final class SkillCalculatorData {
 			270, // Ranarr (plant) - obj ranarr_seed plant
 			17785, // Banana tree - obj plantpot_banana_sapling plant + check
 			105, // Banana tree (pick) - obj plantpot_banana_sapling farming_harvest_xp, each
+			73250, // Teak tree - obj plantpot_teak_sapling plant + check
 			2090, // Dwellberry bush - obj dwellberry_bush_seed plant + check
 			120, // Dwellberry bush (pick) - obj dwellberry_bush_seed farming_harvest_xp, each
 			385, // Toadflax (harvest) - obj toadflax_seed farming_harvest_xp, each
@@ -4030,6 +4163,7 @@ final class SkillCalculatorData {
 			615, // Mushroom (plant) - obj mushroom_seed plant
 			4405, // Cactus - obj cactus_seed plant + check
 			250, // Cactus (pick) - obj cactus_seed farming_harvest_xp, each
+			157830, // Mahogany tree - obj plantpot_mahogany_sapling plant + check
 			780, // Kwuarm (harvest) - obj kwuarm_seed farming_harvest_xp, each
 			690, // Kwuarm (plant) - obj kwuarm_seed plant
 			62184, // Papaya tree - obj plantpot_papaya_sapling plant + check
@@ -4037,6 +4171,8 @@ final class SkillCalculatorData {
 			5155, // Whiteberry bush - obj whiteberry_bush_seed plant + check
 			290, // Whiteberry bush (pick) - obj whiteberry_bush_seed farming_harvest_xp, each
 			71509, // Yew tree - obj plantpot_yew_sapling plant + check
+			820, // Snape grass (harvest) - obj snape_grass_seed farming_harvest_xp, each
+			820, // Snape grass (plant) - obj snape_grass_seed plant
 			985, // Snapdragon (harvest) - obj snapdragon_seed farming_harvest_xp, each
 			875, // Snapdragon (plant) - obj snapdragon_seed plant
 			6030, // Belladonna - obj belladonna_seed plant + harvest
@@ -4415,11 +4551,13 @@ final class SkillCalculatorData {
 			340, // Crimson swift - skill_hunter/scripts/hunter_traps.rs2 ^hunter_swift_xp
 			300, // Polar kebbit - skill_hunter/scripts/hunter_rellekka.rs2 ^hunter_polar_kebbit_xp
 			360, // Common kebbit - skill_hunter/scripts/hunter_piscatoris.rs2 ^hunter_common_kebbit_xp
+			1120, // Bird house - areas/area_fossil_island/configs/birdhouses.dbrow birdhouse_bird_house
 			470, // Golden warbler - skill_hunter/scripts/hunter_traps.rs2 ^hunter_warbler_xp
 			480, // Feldip weasel - skill_hunter/scripts/hunter_tracking.rs2 ^hunter_weasel_xp
 			612, // Copper longtail - skill_hunter/scripts/hunter_traps.rs2 ^hunter_longtail_xp
 			647, // Cerulean twitch - skill_hunter/scripts/hunter_traps.rs2 ^hunter_twitch_xp
 			660, // Desert devil - skill_hunter/scripts/hunter_desert.rs2 ^hunter_devil_xp
+			1680, // Oak bird house - areas/area_fossil_island/configs/birdhouses.dbrow birdhouse_oak_bird_house
 			240, // Ruby harvest - skill_hunter/scripts/hunter_butterflies.rs2 ^hunter_ruby_xp
 			240, // Viceroy - skill_hunter/scripts/hunter_butterflies.rs2 ^hunter_viceroy_xp
 			200, // Baby impling - npc impling_baby impling_xp
@@ -4428,6 +4566,7 @@ final class SkillCalculatorData {
 			220, // Young impling - npc impling_young impling_xp
 			200, // Young impling (Puro-Puro) - npc impling_young_puro impling_xp
 			1280, // Wild kebbit - skill_hunter/scripts/hunter_traps.rs2 ^hunter_wild_kebbit_xp
+			2240, // Willow bird house - areas/area_fossil_island/configs/birdhouses.dbrow birdhouse_willow_bird_house
 			340, // Blue Morpho - skill_hunter/scripts/hunter_butterflies.rs2 ^hunter_bluemorpo_xp
 			340, // Sapphire glacialis - skill_hunter/scripts/hunter_butterflies.rs2 ^hunter_glacialis_xp
 			1150, // Ferret - skill_hunter/scripts/hunter_traps.rs2 ^hunter_ferret_xp
@@ -4436,6 +4575,7 @@ final class SkillCalculatorData {
 			1520, // Swamp lizard - skill_hunter/scripts/hunter_traps.rs2 ^hunter_swamp_lizard_xp
 			1800, // Spined larupia - skill_hunter/scripts/hunter_traps.rs2 ^hunter_larupia_xp
 			1680, // Barb-tailed kebbit - skill_hunter/scripts/hunter_traps.rs2 ^hunter_barbtailed_kebbit_xp
+			2800, // Teak bird house - areas/area_fossil_island/configs/birdhouses.dbrow birdhouse_teak_bird_house
 			440, // Snowy knight - skill_hunter/scripts/hunter_butterflies.rs2 ^hunter_snowyknight_xp
 			440, // Tiger Swallowtail - skill_hunter/scripts/hunter_butterflies.rs2 ^hunter_swallowtail_xp
 			270, // Earth impling - npc impling_earth impling_xp
@@ -4445,30 +4585,43 @@ final class SkillCalculatorData {
 			290, // Essence impling - npc impling_essence impling_xp
 			270, // Essence impling (Puro-Puro) - npc impling_essence_puro impling_xp
 			1040, // Spotted kebbit - skill_hunter/scripts/hunter_falconry.rs2 ^hunter_spotted_kebbit_xp
+			523, // Drift net shoal (level 44) - areas/area_fossil_island/scripts/drift_nets.rs2 drift_net_hunter_xp
+			3690, // Maple bird house - areas/area_fossil_island/configs/birdhouses.dbrow birdhouse_maple_bird_house
 			540, // Black warlock - skill_hunter/scripts/hunter_butterflies.rs2 ^hunter_warlock_xp
 			2240, // Orange salamander - skill_hunter/scripts/hunter_traps.rs2 ^hunter_orange_salamander_xp
+			4800, // Mahogany bird house - areas/area_fossil_island/configs/birdhouses.dbrow birdhouse_mahogany_bird_house
 			3485, // Razor-backed kebbit - skill_hunter/scripts/hunter_piscatoris.rs2 ^hunter_razorback_kebbit_xp
+			625, // Drift net shoal (level 50) - areas/area_fossil_island/scripts/drift_nets.rs2 drift_net_hunter_xp
 			320, // Eclectic impling - npc impling_eclectic impling_xp
 			300, // Eclectic impling (Puro-Puro) - npc impling_eclectic_puro impling_xp
 			2000, // Sabre-toothed kebbit - skill_hunter/scripts/hunter_traps.rs2 ^hunter_sabretooth_kebbit_xp
 			1983, // Chinchompa - skill_hunter/scripts/hunter_traps.rs2 ^hunter_chinchompa_xp
+			715, // Drift net shoal (level 55) - areas/area_fossil_island/scripts/drift_nets.rs2 drift_net_hunter_xp
 			3000, // Sabre-toothed kyatt - skill_hunter/scripts/hunter_traps.rs2 ^hunter_kyatt_xp
 			1320, // Dark kebbit - skill_hunter/scripts/hunter_falconry.rs2 ^hunter_dark_kebbit_xp
 			360, // Nature impling - npc impling_nature impling_xp
 			340, // Nature impling (Puro-Puro) - npc impling_nature_puro impling_xp
 			2720, // Red salamander - skill_hunter/scripts/hunter_traps.rs2 ^hunter_red_salamander_xp
+			6120, // Yew bird house - areas/area_fossil_island/configs/birdhouses.dbrow birdhouse_yew_bird_house
+			810, // Drift net shoal (level 60) - areas/area_fossil_island/scripts/drift_nets.rs2 drift_net_hunter_xp
 			2650, // Carnivorous chinchompa - skill_hunter/scripts/hunter_traps.rs2 ^hunter_chinchompa_red_xp
+			910, // Drift net shoal (level 65) - areas/area_fossil_island/scripts/drift_nets.rs2 drift_net_hunter_xp
 			2160, // Magpie impling - npc impling_magpie impling_xp
 			440, // Magpie impling (Puro-Puro) - npc impling_magpie_puro impling_xp
 			3192, // Black salamander - skill_hunter/scripts/hunter_traps.rs2 ^hunter_black_salamander_xp
 			1560, // Dashing kebbit - skill_hunter/scripts/hunter_falconry.rs2 ^hunter_dashing_kebbit_xp
+			1015, // Drift net shoal (level 70) - areas/area_fossil_island/scripts/drift_nets.rs2 drift_net_hunter_xp
 			4500, // Imp - skill_hunter/scripts/hunter_imps.rs2 ^hunter_imp_xp
+			9690, // Magic bird house - areas/area_fossil_island/configs/birdhouses.dbrow birdhouse_magic_bird_house
 			2400, // Ninja impling - npc impling_ninja impling_xp
 			500, // Ninja impling (Puro-Puro) - npc impling_ninja_puro impling_xp
+			19500, // Herbiboar (level 80) - areas/area_fossil_island/scripts/herbiboar.rs2 herbiboar_catch_xp
 			3000, // Dragon impling - npc impling_dragon impling_xp
 			650, // Dragon impling (Puro-Puro) - npc impling_dragon_puro impling_xp
 			3800, // Lucky impling - npc impling_lucky impling_xp
 			800, // Lucky impling (Puro-Puro) - npc impling_lucky_puro impling_xp
+			22500, // Herbiboar (level 90) - areas/area_fossil_island/scripts/herbiboar.rs2 herbiboar_catch_xp
+			24610, // Herbiboar (level 99) - areas/area_fossil_island/scripts/herbiboar.rs2 herbiboar_catch_xp
 		},
 	};
 
@@ -4477,6 +4630,7 @@ final class SkillCalculatorData {
 		{ // mining
 			434, // clay
 			436, // copper_ore
+			676, // trowel
 			1436, // blankrune
 			438, // tin_ore
 			668, // blurite_ore
@@ -4484,6 +4638,7 @@ final class SkillCalculatorData {
 			12600, // stardust
 			440, // iron_ore
 			442, // silver_ore
+			14393, // volcanic_ash
 			453, // coal
 			7936, // blankrune_high
 			6977, // enakh_sandstone_large
@@ -4505,6 +4660,7 @@ final class SkillCalculatorData {
 			2996, // agilityarena_ticket
 			2996, // agilityarena_ticket
 			2996, // agilityarena_ticket
+			14763, // mermaids_tear
 			10743, // mark_of_grace
 			1511, // logs
 			10743, // mark_of_grace
@@ -4762,18 +4918,25 @@ final class SkillCalculatorData {
 			5001, // raw_cave_eel
 			377, // raw_lobster
 			363, // raw_bass
+			14761, // drift_net
 			8771, // leaping_trout
+			14761, // drift_net
 			371, // raw_swordfish
 			2148, // raw_lava_eel
+			14761, // drift_net
 			8772, // leaping_salmon
+			14761, // drift_net
 			7942, // swan_raw_monkfish
+			14761, // drift_net
 			3142, // tbwt_raw_karambwan
+			14761, // drift_net
 			8773, // leaping_sturgeon
 			383, // raw_shark
 			395, // raw_seaturtle
 			389, // raw_mantaray
 		},
 		{ // thieving
+			14763, // mermaids_tear
 			-1, // -
 			-1, // -
 			1942, // potato
@@ -4931,6 +5094,7 @@ final class SkillCalculatorData {
 			1865, // pitta_bread
 			5759, // slayers_respite
 			2011, // curry
+			14622, // mushroom_pie
 			2301, // pineapple_pizza
 			7579, // hundred_ilm_cooked_stuffed_snake
 			385, // shark
@@ -4945,9 +5109,13 @@ final class SkillCalculatorData {
 			6729, // dagannoth_king_bones
 			536, // dragon_bones
 			3125, // tbwt_jogre_bones
+			14428, // large_enriched_bone
 			11217, // lava_dragon_bones
+			14427, // medium_enriched_bone
 			3183, // mm_normal_monkey_bones
+			14429, // rare_enriched_bone
 			3123, // tbwt_beast_bones
+			14426, // small_enriched_bone
 			2859, // wolf_bones
 			6812, // wyvern_bones
 			4812, // zogre_bones
@@ -4968,6 +5136,7 @@ final class SkillCalculatorData {
 			1759, // ball_of_wool
 			1787, // pot_unfired
 			4527, // candle_lantern_empty
+			14362, // bird_house
 			1635, // gold_ring
 			2861, // wolfbone_arrowheads
 			1654, // gold_necklace
@@ -4986,6 +5155,7 @@ final class SkillCalculatorData {
 			11241, // jade_ring
 			1129, // leather_armour
 			8418, // xerician_hat
+			14363, // oak_bird_house
 			11921, // opal_necklace
 			1613, // red_topaz
 			11245, // topaz_ring
@@ -5009,6 +5179,8 @@ final class SkillCalculatorData {
 			11242, // jade_necklace
 			1521, // oak_logs
 			4438, // potlid_unfired
+			14364, // willow_bird_house
+			14761, // drift_net
 			1605, // emerald
 			1639, // emerald_ring
 			11922, // unstrung_opal_amulet
@@ -5022,6 +5194,7 @@ final class SkillCalculatorData {
 			11243, // unstrung_jade_amulet
 			1603, // ruby
 			1641, // ruby_ring
+			14365, // teak_bird_house
 			5376, // basket_empty
 			1169, // coif
 			11918, // topaz_bracelet
@@ -5033,6 +5206,7 @@ final class SkillCalculatorData {
 			1601, // diamond
 			1643, // diamond_ring
 			1097, // studded_chaps
+			14366, // maple_bird_house
 			6333, // teak_logs
 			6328, // snakeskin_boots
 			11247, // unstrung_topaz_amulet
@@ -5040,6 +5214,7 @@ final class SkillCalculatorData {
 			6330, // snakeskin_vambraces
 			6326, // snakeskin_bandana
 			4542, // bullseye_lantern_lens
+			14367, // mahogany_bird_house
 			1679, // unstrung_ruby_amulet
 			6324, // snakeskin_chaps
 			6322, // snakeskin_body
@@ -5053,6 +5228,7 @@ final class SkillCalculatorData {
 			1399, // earth_battlestaff
 			1099, // dragonhide_chaps
 			6332, // mahogany_logs
+			14368, // yew_bird_house
 			1393, // fire_battlestaff
 			1135, // dragonhide_body
 			1397, // air_battlestaff
@@ -5066,6 +5242,7 @@ final class SkillCalculatorData {
 			1664, // dragonstone_necklace
 			2489, // red_dragon_vambraces
 			11915, // dragonstone_bracelet
+			14369, // magic_bird_house
 			2495, // red_dragonhide_chaps
 			8179, // slayer_ring_8
 			2501, // red_dragonhide_body
@@ -5345,6 +5522,9 @@ final class SkillCalculatorData {
 			52, // arrow_shaft
 			892, // rune_arrow
 			4803, // zogre_brutal_rune
+			15083, // dragon_crossbow
+			15082, // dragon_crossbow_u
+			15081, // magic_stock
 			861, // magic_shortbow
 			72, // unstrung_magic_shortbow
 			811, // rune_dart
@@ -5362,6 +5542,7 @@ final class SkillCalculatorData {
 			1517, // maple_logs
 			6332, // mahogany_logs
 			1515, // yew_logs
+			14618, // sulliuscep_cap
 			1513, // magic_logs
 		},
 		{ // runecraft
@@ -5440,6 +5621,8 @@ final class SkillCalculatorData {
 			5310, // krandorian_hop_seed
 			5102, // cadavaberry_bush_seed
 			753, // cadavaberries
+			14360, // giant_seaweed
+			14355, // seaweed_spore
 			5098, // nasturtium_seed
 			5099, // woad_seed
 			205, // unidentified_harralander
@@ -5457,6 +5640,7 @@ final class SkillCalculatorData {
 			5295, // ranarr_seed
 			5497, // plantpot_banana_sapling
 			1963, // banana
+			14614, // plantpot_teak_sapling
 			5103, // dwellberry_bush_seed
 			2126, // dwellberries
 			3049, // unidentified_toadflax
@@ -5480,6 +5664,7 @@ final class SkillCalculatorData {
 			5282, // mushroom_seed
 			5280, // cactus_seed
 			6016, // cactus_spine
+			14615, // plantpot_mahogany_sapling
 			213, // unidentified_kwuarm
 			5299, // kwuarm_seed
 			5501, // plantpot_papaya_sapling
@@ -5487,6 +5672,8 @@ final class SkillCalculatorData {
 			5105, // whiteberry_bush_seed
 			239, // white_berries
 			5373, // plantpot_yew_sapling
+			231, // snape_grass
+			14350, // snape_grass_seed
 			3051, // unidentified_snapdragon
 			5300, // snapdragon_seed
 			5281, // belladonna_seed
@@ -5865,11 +6052,13 @@ final class SkillCalculatorData {
 			8598, // red_feather
 			9001, // polar_kebbit_fur
 			8905, // common_kebbit_fur
+			14362, // bird_house
 			9200, // yellow_feather
 			8605, // feldip_weasel_fur
 			8908, // orange_feather
 			9000, // blue_feather
 			9201, // desert_devil_fur
+			14363, // oak_bird_house
 			8909, // hunter_jar_ruby
 			8484, // hunter_jar_viceroy
 			9701, // baby_impling_jar
@@ -5878,6 +6067,7 @@ final class SkillCalculatorData {
 			9702, // young_impling_jar
 			9702, // young_impling_jar
 			8600, // kebbit_claws
+			14364, // willow_bird_house
 			8485, // hunter_jar_bluemorpo
 			9005, // sapphire_glacialis
 			8522, // ferret
@@ -5886,6 +6076,7 @@ final class SkillCalculatorData {
 			8780, // swamp_lizard
 			8603, // larupia_fur
 			8601, // barbtail_harpoon
+			14365, // teak_bird_house
 			9004, // snowy_knight
 			8486, // hunter_jar_swallowtail
 			9704, // earth_impling_jar
@@ -5895,30 +6086,43 @@ final class SkillCalculatorData {
 			9705, // essence_impling_jar
 			9705, // essence_impling_jar
 			8902, // spotted_kebbit_fur
+			14761, // drift_net
+			14366, // maple_bird_house
 			9504, // black_warlock
 			8781, // orange_salamander
+			14367, // mahogany_bird_house
 			8907, // long_kebbit_spike
+			14761, // drift_net
 			9706, // eclectic_impling_jar
 			9706, // eclectic_impling_jar
 			9003, // kebbit_teeth
 			8520, // chinchompa
+			14761, // drift_net
 			9002, // kyatt_fur
 			8903, // dark_kebbit_fur
 			9707, // nature_impling_jar
 			9707, // nature_impling_jar
 			8782, // red_salamander
+			14368, // yew_bird_house
+			14761, // drift_net
 			8521, // red_chinchompa
+			14761, // drift_net
 			9708, // magpie_impling_jar
 			9708, // magpie_impling_jar
 			8783, // black_salamander
 			8904, // dashing_kebbit_fur
+			14761, // drift_net
 			9305, // imp_box_2
+			14369, // magic_bird_house
 			9709, // ninja_impling_jar
 			9709, // ninja_impling_jar
+			14361, // skillpet_herbi_item
 			9710, // dragon_impling_jar
 			9710, // dragon_impling_jar
 			9716, // lucky_impling_jar
 			9716, // lucky_impling_jar
+			14361, // skillpet_herbi_item
+			14361, // skillpet_herbi_item
 		},
 	};
 
@@ -5948,8 +6152,11 @@ final class SkillCalculatorData {
 			0,
 			0,
 			0,
+			0,
+			0,
 		},
 		{ // agility
+			0,
 			0,
 			0,
 			0,
@@ -6222,8 +6429,15 @@ final class SkillCalculatorData {
 			0,
 			0,
 			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
 		},
 		{ // thieving
+			0,
 			0,
 			0,
 			0,
@@ -6386,6 +6600,7 @@ final class SkillCalculatorData {
 			0,
 			0,
 			0,
+			0,
 		},
 		{ // prayer
 			0,
@@ -6395,14 +6610,27 @@ final class SkillCalculatorData {
 			0,
 			0,
 			0,
+			15,
 			1,
+			15,
 			0,
+			15,
 			0,
+			15,
 			0,
 			0,
 			0,
 		},
 		{ // crafting
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
 			0,
 			0,
 			0,
@@ -6800,8 +7028,12 @@ final class SkillCalculatorData {
 			0,
 			0,
 			0,
+			0,
+			0,
+			0,
 		},
 		{ // woodcutting
+			0,
 			0,
 			0,
 			0,
@@ -6852,6 +7084,12 @@ final class SkillCalculatorData {
 			0,
 		},
 		{ // farming
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
 			0,
 			0,
 			0,
@@ -7311,6 +7549,23 @@ final class SkillCalculatorData {
 			0,
 		},
 		{ // hunter
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
 			0,
 			0,
 			0,

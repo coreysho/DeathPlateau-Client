@@ -334,6 +334,30 @@ class Ctx(object):
         return [rel for rel, code in self._rs2 if pat.search(code)]
 
 
+def birdhouses(ctx, skill):
+    """Fossil Island's bird houses: birdhouses.dbrow has what making one ('craft') and emptying one ('hunter') asks and pays."""
+    out = []
+    for row, cols, src in ctx.dbrows('birdhouses'):
+        level, xp = ctx.col(cols, skill).split(',')
+        house = ctx.col(cols, 'house')
+        out.append(Action(ctx.obj_name(house), int(level), int(xp), house, '%s %s' % (src, row)))
+    if not out:
+        fail('no row of birdhouses')
+    return out
+
+
+def shoals(ctx, rel, skill):
+    """Drift net fishing pays each skill by its level, in straight lines between the levels the script names: a row at each."""
+    body = ctx.section(rel, '[proc,drift_net_%s_xp]' % skill)
+    at = dict((int(l), int(x)) for l, x in re.findall(r'drift_net_between\([^,]+(?:, \d+\))?, (\d+), (\d+), \d+, \d+\)', body))
+    m = re.search(r'if \(\$level >= (\d+)\) return\((\d+)\);', body)
+    if m:
+        at[int(m.group(1))] = int(m.group(2))
+    if len(at) != 6 or ctx.int_constant('drift_net_%s' % skill) != min(at):
+        fail('scripts/%s: drift_net_%s_xp reads as %r' % (rel, skill, at))
+    return [Action('Drift net shoal (level %d)' % l, l, x, 'drift_net', '%s drift_net_%s_xp' % (rel, skill)) for l, x in sorted(at.items())]
+
+
 def covered(rel, globs):
     return any(fnmatch.fnmatch(rel, g) for g in globs)
 

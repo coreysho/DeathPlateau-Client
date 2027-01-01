@@ -3224,6 +3224,43 @@ public final class PluginContext {
 	 * whether its health bar is up, are both on screen for every player nearby.
 	 */
 
+	/**
+	 * The world tile the yellow hint arrow points at, as {x, z}, or null while there is no arrow or it
+	 * is over an npc or a player. RuneLite's getHintArrowPoint. Added in API level 31, for Underwater
+	 * Agility, whose chests are found by it.
+	 *
+	 * A READ OF WHAT IS DRAWN: the arrow is over the tile and on the minimap for the player already.
+	 */
+	public int[] getHintArrowTile() {
+		// A tile arrow arrives as 2 to 6, which part of the tile it stands over, and is kept as 2.
+		if (!this.isLoggedIn() || this.client.hintType != 2) {
+			return null;
+		}
+		return new int[] { this.client.hintTileX, this.client.hintTileZ };
+	}
+
+	/**
+	 * The npcs of these types in view, as FACE_ENTITY numbers - what {@link #getActor} takes, and what
+	 * a {@link jagex2.client.plugin.event.MenuOptionClicked.Target} of an npc keeps as its index for
+	 * {@link #drawOutline}. {@link #getNpcs()} says the same of every npc but not which one it is.
+	 * Added in API level 31.
+	 */
+	public int[] findNpcs(int[] ids) {
+		int[] out = new int[this.client.npcCount];
+		int n = 0;
+		for (int i = 0; ids != null && Client.localPlayer != null && i < this.client.npcCount; i++) {
+			int index = this.client.npcIds[i];
+			Actor npc = this.getActor(index);
+			for (int j = 0; npc != null && j < ids.length; j++) {
+				if (ids[j] == npc.npcId) {
+					out[n++] = index;
+					break;
+				}
+			}
+		}
+		return java.util.Arrays.copyOf(out, n);
+	}
+
 	/** The FACE_ENTITY number that names you - your slot plus 32768 - or -1 when not logged in. */
 	public int getLocalEntity() {
 		if (Client.localPlayer == null || this.client.localPid < 0) {
