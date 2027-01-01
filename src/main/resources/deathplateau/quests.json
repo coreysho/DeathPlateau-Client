@@ -7406,6 +7406,17 @@
      "marks": [],
      "steps": [
       {
+       "kind": "talk",
+       "text": "Talk to Lead Navigator.",
+       "why": "When you are ready to sail, or to try again.",
+       "target": "barge_lead_navigator",
+       "id": 5956,
+       "label": "Lead Navigator",
+       "picks": [
+        "I'm ready. Let's go."
+       ]
+      },
+      {
        "kind": "note",
        "text": "The wind pushes her east, so bring her left."
       },

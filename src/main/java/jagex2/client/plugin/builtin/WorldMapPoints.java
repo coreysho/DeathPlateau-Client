@@ -11,7 +11,7 @@ package jagex2.client.plugin.builtin;
  * Agility shortcut's, a spell's Magic, a tree's Woodcutting, a site's easiest ore; 0 for
  * none), and the lines of its tooltip, the first being what it is.
  *
- * quests       106
+ * quests       107
  * shortcuts    40
  * teleports    47
  * fairy rings  30
@@ -105,6 +105,7 @@ final class WorldMapPoints {
 		"3222,3476,0|0|Garden of Tranquillity|Priest in Peril|Talk to King Roald",
 		"3225,9539,0|0|Tears of Guthix|Tunnel",
 		"3244,3206,0|0|The Restless Ghost|Talk to Father Aereck",
+		"3255,3445,0|0|Bone Voyage|Talk to Curator",
 		"3271,3158,0|0|Shadow of the Storm|Talk to Father Reen",
 		"3279,3404,0|0|Family Crest|Talk to Dimintheis",
 		"3302,3163,0|0|Prince Ali Rescue|Talk to Hassan",
