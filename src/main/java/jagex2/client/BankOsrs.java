@@ -85,7 +85,7 @@ public final class BankOsrs {
 
 	/** The bank settings' Item options, OFF when 1 (content banktab.varp bank_inv_ops_off). Never renumber. */
 	public static final int VARP_ITEM_OPS_OFF = 3351;
-	/** A rune pouch's Empty, on the clicked slot of the pack: every rune it reaches into the bank. */
+	/** A rune pouch's or a bag's Empty, on the clicked slot of the pack: everything in it into the bank. */
 	public static final int MODE_POUCH_EMPTY = 251;
 
 	/** rune_pouch and divine_rune_pouch (storage_items/configs/rune_pouch.obj). */
@@ -95,6 +95,23 @@ public final class BankOsrs {
 	/** Whether an obj is a rune pouch, which offers Configure and Empty in the bank's pack. */
 	public static boolean isRunePouch(int obj) {
 		return obj == RUNE_POUCH_OBJ || obj == DIVINE_RUNE_POUCH_OBJ;
+	}
+
+	/** herb_sack, seed_box and their open selves (storage_items/configs). */
+	private static final int[] BAG_OBJS = { 8106, 8107, 8160, 8161 };
+	/** coal_bag to fish_barrel_open, then fish_sack_barrel and its open self (gather_bags.obj). The fish sack between them holds nothing. */
+	public static final int GATHER_BAG_FIRST = 15000;
+	public static final int FISH_SACK_OBJ = 15009;
+	public static final int GATHER_BAG_LAST = 15011;
+
+	/** Whether an obj is a bag the bank can empty: Old School's herb sack, seed box, coal bag and the rest offer Empty alone. */
+	public static boolean isBag(int obj) {
+		for (int bag : BAG_OBJS) {
+			if (obj == bag) {
+				return true;
+			}
+		}
+		return obj >= GATHER_BAG_FIRST && obj <= GATHER_BAG_LAST && obj != FISH_SACK_OBJ;
 	}
 
 	/** bank_filler. Old School calls its one option Clear. */

@@ -6747,11 +6747,11 @@ public class Client extends GameShell implements PixMap.Target {
 	// The OSRS bank: whether an inv component's right-click menu is the full Old School one, from
 	// if_setinvop ops 6..14, rather than the 377 five. Only while the switch is on, and only once
 	// the server has sent at least one of those ops.
-	// Whether an item is a rune pouch in the pack the bank shows beside its grid: the component is in
+	// Whether an item is a rune pouch, or a bag, in the pack the bank shows beside its grid: the component is in
 	// the side panel, and the main one is the panel the bank grid lives in. Not the grid itself, and
 	// not a deposit box, whose Deposit menu is the same but which has no grid.
 	public boolean bankPackPouch(Component com, int obj) {
-		return BankOsrs.isRunePouch(obj) && com.clientCode != BankOsrs.GRID_CODE && this.bankOpen() && com.layer == this.sidebarInterfaceId;
+		return (BankOsrs.isRunePouch(obj) || BankOsrs.isBag(obj)) && com.clientCode != BankOsrs.GRID_CODE && this.bankOpen() && com.layer == this.sidebarInterfaceId;
 	}
 
 	// THE PACK WHILE BANKING (Old School's "Eating in the Bank", January 2020). The pack beside the
@@ -16986,12 +16986,15 @@ public class Client extends GameShell implements PixMap.Target {
 												this.menuParamB[this.menuSize] = realSlot;
 												this.menuParamC[this.menuSize] = var13.id;
 												this.menuSize++;
-												this.menuOption[this.menuSize] = "Configure @lre@" + var23.field811;
-												this.menuAction[this.menuSize] = BANK_POUCH_CONFIGURE_ACTION;
-												this.menuParamA[this.menuSize] = var23.field845;
-												this.menuParamB[this.menuSize] = realSlot;
-												this.menuParamC[this.menuSize] = var13.id;
-												this.menuSize++;
+												// a bag has nothing to configure
+												if (BankOsrs.isRunePouch(var23.field845)) {
+													this.menuOption[this.menuSize] = "Configure @lre@" + var23.field811;
+													this.menuAction[this.menuSize] = BANK_POUCH_CONFIGURE_ACTION;
+													this.menuParamA[this.menuSize] = var23.field845;
+													this.menuParamB[this.menuSize] = realSlot;
+													this.menuParamC[this.menuSize] = var13.id;
+													this.menuSize++;
+												}
 											}
 											for (int op = BankOsrs.FULLOP_LAST; op >= BankOsrs.FULLOP_FIRST; op--) {
 												if (var13.iop[op - 1] != null) {
