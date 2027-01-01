@@ -42,7 +42,7 @@ import jagex2.client.plugin.event.GameTick;
 	name = "Farm patches",
 	description = "Every patch, what is growing and whether it is ready - from anywhere",
 	key = "farm-patches",
-	apiLevel = 11
+	apiLevel = 17
 )
 public final class FarmPatchesPlugin extends Plugin {
 
@@ -65,7 +65,11 @@ public final class FarmPatchesPlugin extends Plugin {
 		728, 729, 730, 731,                       // flowers 1-4
 		732, 733, 734, 735,                       // bushes 1-4
 		700, 701, 702, 703,                       // trees 1-4
-		704, 705, 706, 707                        // fruit trees 1-4
+		704, 705, 706, 707,                       // fruit trees 1-4
+		// Fossil Island's, from RuneLite's Time Tracking: a content varbit each rather than the
+		// cache's, and only where the server has them (see hasFossilIsland).
+		3722, 3720, 3721,                         // hardwood: east, middle, west
+		3513, 3514                                // seaweed: north, south
 	};
 
 	static final String[] PATCH_NAME = {
@@ -76,7 +80,9 @@ public final class FarmPatchesPlugin extends Plugin {
 		"Flower patch 1", "Flower patch 2", "Flower patch 3", "Flower patch 4",
 		"Bush patch 1", "Bush patch 2", "Bush patch 3", "Bush patch 4",
 		"Tree patch 1", "Tree patch 2", "Tree patch 3", "Tree patch 4",
-		"Fruit tree 1", "Fruit tree 2", "Fruit tree 3", "Fruit tree 4"
+		"Fruit tree 1", "Fruit tree 2", "Fruit tree 3", "Fruit tree 4",
+		"Hardwood (East)", "Hardwood (Middle)", "Hardwood (West)",
+		"Seaweed (North)", "Seaweed (South)"
 	};
 
 	/**
@@ -110,6 +116,13 @@ public final class FarmPatchesPlugin extends Plugin {
 	 * is kept rather than deleted.
 	 */
 	static final int DUE_VARP_FIRST = 1957;
+
+	/**
+	 * The due varps of the rows past PATCH_INDEX, by id: farming_due_51, _49 and _50 for the hardwood
+	 * patches in this page's order, then _47 and _48 for the seaweed. They were added to the pack long
+	 * after the first thirty-nine, so they are not in the run that starts at farming_due_0.
+	 */
+	static final int[] DUE_VARP_LATER = { 3509, 3503, 3506, 3380, 3383 };
 	static final int WORLD_MINUTE_VARP = 1996;
 
 	/** Locs, and objs, looked at per tick while the indexes are built. Small enough not to be felt. */
@@ -189,8 +202,13 @@ public final class FarmPatchesPlugin extends Plugin {
 	 * The first tab is everything, so the page a player opens is the page they had before.
 	 */
 	static final String[] FAMILY_NAME = {
-		"All", "Allotment", "Herb", "Hops", "Flower", "Bush", "Tree", "Fruit tree"
+		"All", "Allotment", "Herb", "Hops", "Flower", "Bush", "Tree", "Fruit tree",
+		"Hardwood", "Seaweed", "Bird house"
 	};
+
+	static final int HARDWOOD = 8;
+	static final int SEAWEED = 9;
+	static final int BIRD_HOUSE = 10;
 
 	static final String[][] FAMILY_ITEM = {
 		{ "Watering can", "Rake", "Spade" },
@@ -200,7 +218,10 @@ public final class FarmPatchesPlugin extends Plugin {
 		{ "Marigold", "Marigold seed", "Limpwurt root" },
 		{ "Redberries", "Redberry", "Cadava berries" },
 		{ "Oak logs", "Acorn", "Logs" },
-		{ "Apple", "Cooking apple", "Apple tree seed" }
+		{ "Apple", "Cooking apple", "Apple tree seed" },
+		{ "Mahogany logs", "Teak logs" },
+		{ "Giant seaweed", "Seaweed" },
+		{ "Bird house", "Oak bird house" }
 	};
 
 	/** Which family a row belongs to, by its position in PATCH_VARBIT. */
@@ -211,7 +232,24 @@ public final class FarmPatchesPlugin extends Plugin {
 		if (patch < 8) {
 			return 1;
 		}
-		return patch < 32 ? 2 + (patch - 8) / 4 : -1;
+		if (patch < 32) {
+			return 2 + (patch - 8) / 4;
+		}
+		if (patch < PATCH_VARBIT.length) {
+			return patch < 35 ? HARDWOOD : SEAWEED;
+		}
+		return patch < ROWS ? BIRD_HOUSE : -1;
+	}
+
+	/** The bird houses follow the patches: row PATCH_VARBIT.length is BirdHouses' space 0. */
+	static final int ROWS = PATCH_VARBIT.length + BirdHouses.SPACES;
+
+	/**
+	 * Whether this server has the island. Its patches and bird houses are varbits the content added, so
+	 * a world without it has no such varbit in the cache it sends, and the three tabs are left off.
+	 */
+	boolean hasFossilIsland() {
+		return this.ctx != null && this.ctx.hasVarbit(BirdHouses.VARBIT[0]) && this.ctx.hasVarbit(PATCH_VARBIT[32]);
 	}
 
 	/** Whether a patch belongs on the page with this tab showing. Tab 0 is everything. */
@@ -229,7 +267,16 @@ public final class FarmPatchesPlugin extends Plugin {
 		description = "Rather than keeping them in patch order.")
 	public boolean readyFirst = true;
 
+	@ConfigItem(keyName = "birdHouseNotification", name = "Notify when bird houses are done",
+		description = "RuneLite's Time Tracking: says when every bird house you seeded is ready to be dismantled.")
+	public boolean birdHouseNotification = false;
+
 	private final FarmPatches patches = new FarmPatches(PATCH_VARBIT.length);
+
+	private final BirdHouses birdHouses = new BirdHouses();
+
+	/** Whose bird houses those are: the file they are kept in, or empty before a login. */
+	private String account = "";
 
 	/** varbit index -> the loc whose multiloc table that varbit drives, or -1 if not found yet. */
 	private final int[] patchLoc = new int[PATCH_VARBIT.length];
@@ -317,6 +364,46 @@ public final class FarmPatchesPlugin extends Plugin {
 		for (int i = 0; i < PATCH_VARBIT.length; i++) {
 			this.patches.observe(i, this.ctx.getVarbit(PATCH_VARBIT[i]), minute);
 		}
+		if (this.hasFossilIsland() && this.ctx.isVarpSent(BirdHouses.VARP)) {
+			this.watchBirdHouses(minute);
+		}
+	}
+
+	@Subscribe
+	public void onGameStateChanged(jagex2.client.plugin.event.GameStateChanged event) {
+		if (event.state == jagex2.client.plugin.event.GameStateChanged.LOGIN_SCREEN) {
+			this.account = "";
+		}
+	}
+
+	/**
+	 * One look at the four spaces. WHEN a house was seeded is the one thing the server does not send,
+	 * so it is the client's to remember, for each character and past a restart, as RuneLite does.
+	 */
+	private void watchBirdHouses(long minute) {
+		if (this.account.length() == 0) {
+			String who = this.ctx.getPlayerName();
+			if (who == null || who.length() == 0) {
+				return;
+			}
+			this.account = who;
+			this.birdHouses.load(this.readData(birdHouseFile(who)));
+		}
+		boolean waiting = this.birdHouses.isWaiting();
+		boolean changed = false;
+		for (int i = 0; i < BirdHouses.SPACES; i++) {
+			changed |= this.birdHouses.observe(i, this.ctx.getVarbit(BirdHouses.VARBIT[i]), minute);
+		}
+		if (changed) {
+			this.writeData(birdHouseFile(this.account), this.birdHouses.save());
+		}
+		if (this.birdHouses.becameReady(waiting) && this.birdHouseNotification) {
+			this.ctx.notify("Death Plateau", BirdHouses.READY);
+		}
+	}
+
+	static String birdHouseFile(String account) {
+		return "birdhouses-" + LootTrackerPlugin.fileFor(account).substring("loot-".length());
 	}
 
 	/** Wall clock in minutes. The patch clock is the server's and does not reach here. */
@@ -429,6 +516,16 @@ public final class FarmPatchesPlugin extends Plugin {
 			|| "Pick".equalsIgnoreCase(op3);
 	}
 
+	/**
+	 * Whether a patch in this form is done: harvestable, or for a hardwood tree - which is a long grow
+	 * and one look - grown up enough to have its health checked or be felled.
+	 */
+	boolean isReadyForm(int patch, int form) {
+		String op = this.ctx.getLocOp(form, 0);
+		return isReady(op, this.ctx.getLocOp(form, 1), this.ctx.getLocOp(form, 2))
+			|| familyOf(patch) == HARDWOOD && ("Check-health".equalsIgnoreCase(op) || "Chop down".equalsIgnoreCase(op));
+	}
+
 	/** Whether a patch's current form is a diseased or dead one, which its name says. */
 	static boolean isSick(String name) {
 		if (name == null) {
@@ -467,7 +564,7 @@ public final class FarmPatchesPlugin extends Plugin {
 
 	/** The patches to show, in the order they are shown. */
 	int[] rows() {
-		int[] all = new int[PATCH_VARBIT.length];
+		int[] all = new int[ROWS];
 		int count = 0;
 		for (int i = 0; i < PATCH_VARBIT.length; i++) {
 			int form = this.formOf(i);
@@ -481,6 +578,13 @@ public final class FarmPatchesPlugin extends Plugin {
 				continue;
 			}
 			all[count++] = i;
+		}
+		for (int i = PATCH_VARBIT.length; i < ROWS && this.hasFossilIsland(); i++) {
+			// All four on their own tab, as RuneLite's page has them, empty ones and all.
+			if (inTab(i, this.tab) && (this.tab == BIRD_HOUSE || !this.onlyPlanted
+					|| this.birdHouses.valueOf(i - PATCH_VARBIT.length) > 0)) {
+				all[count++] = i;
+			}
 		}
 		int[] rows = new int[count];
 		System.arraycopy(all, 0, rows, 0, count);
@@ -510,13 +614,16 @@ public final class FarmPatchesPlugin extends Plugin {
 	}
 
 	int rankOf(int patch) {
+		if (patch >= PATCH_VARBIT.length) {
+			int space = patch - PATCH_VARBIT.length;
+			return rank(this.birdHouses.isDone(space), false, !this.birdHouses.isSeeded(space));
+		}
 		int form = this.formOf(patch);
 		if (form == -1) {
 			return 3;
 		}
 		String name = this.ctx.getLocName(form);
-		return rank(isReady(this.ctx.getLocOp(form, 0), this.ctx.getLocOp(form, 1),
-			this.ctx.getLocOp(form, 2)), isSick(name), isEmpty(name));
+		return rank(this.isReadyForm(patch, form), isSick(name), isEmpty(name));
 	}
 
 	private int patchAt(int index) {
@@ -526,7 +633,8 @@ public final class FarmPatchesPlugin extends Plugin {
 
 	String label(int index) {
 		int patch = this.patchAt(index);
-		return patch < 0 ? "" : PATCH_NAME[patch];
+		return patch < 0 ? "" : patch >= PATCH_VARBIT.length
+			? BirdHouses.SPACE_NAME[patch - PATCH_VARBIT.length] : PATCH_NAME[patch];
 	}
 
 	/** The crop and its condition: what the cache calls the form the patch is in. */
@@ -534,6 +642,9 @@ public final class FarmPatchesPlugin extends Plugin {
 		int patch = this.patchAt(index);
 		if (patch < 0) {
 			return "";
+		}
+		if (patch >= PATCH_VARBIT.length) {
+			return this.birdHouses.status(patch - PATCH_VARBIT.length, now());
 		}
 		int form = this.formOf(patch);
 		if (form == -1) {
@@ -543,7 +654,7 @@ public final class FarmPatchesPlugin extends Plugin {
 		if (isSick(name)) {
 			return "DISEASED";
 		}
-		if (isReady(this.ctx.getLocOp(form, 0), this.ctx.getLocOp(form, 1), this.ctx.getLocOp(form, 2))) {
+		if (this.isReadyForm(patch, form)) {
 			return "READY";
 		}
 		return name;
@@ -560,11 +671,16 @@ public final class FarmPatchesPlugin extends Plugin {
 	 * seconds between a patch falling due and the once-a-minute tick picking it up.
 	 */
 	long serverMinutesLeft(int patch) {
-		if (patch < 0 || patch >= PATCH_INDEX.length) {
+		if (patch < 0 || patch >= PATCH_VARBIT.length) {
 			return -1;
 		}
-		return minutesLeft(this.ctx.getVarp(WORLD_MINUTE_VARP),
-			this.ctx.getVarp(DUE_VARP_FIRST + PATCH_INDEX[patch]));
+		return minutesLeft(this.ctx.getVarp(WORLD_MINUTE_VARP), this.ctx.getVarp(dueVarp(patch)));
+	}
+
+	/** The varp that says when a row's patch next advances. */
+	static int dueVarp(int patch) {
+		return patch < PATCH_INDEX.length ? DUE_VARP_FIRST + PATCH_INDEX[patch]
+			: DUE_VARP_LATER[patch - PATCH_INDEX.length];
 	}
 
 	/**
@@ -598,6 +714,9 @@ public final class FarmPatchesPlugin extends Plugin {
 		if (patch < 0) {
 			return "";
 		}
+		if (patch >= PATCH_VARBIT.length) {
+			return this.birdHouses.houseName(patch - PATCH_VARBIT.length);
+		}
 		int form = this.formOf(patch);
 		String what = form == -1 ? "" : this.ctx.getLocName(form);
 		long fromServer = this.serverMinutesLeft(patch);
@@ -624,11 +743,20 @@ public final class FarmPatchesPlugin extends Plugin {
 		if (patch < 0 || this.ctx == null) {
 			return null;
 		}
+		if (patch >= PATCH_VARBIT.length) {
+			int house = this.birdHouses.houseObj(patch - PATCH_VARBIT.length);
+			return house < 0 ? null : this.ctx.getObjIcon(house, 1);
+		}
 		int form = this.formOf(patch);
 		if (form == -1) {
 			return null;
 		}
-		int obj = this.cropObj(this.ctx.getLocName(form));
+		String name = this.ctx.getLocName(form);
+		int obj = this.cropObj(name);
+		if (obj < 0 && familyOf(patch) == HARDWOOD && !isEmpty(name)) {
+			// "Teak tree" is no item's name, and neither is the "Teak" left without the tree.
+			obj = this.cropObj(name.toLowerCase().contains("teak") ? "Teak logs" : "Mahogany logs");
+		}
 		return obj < 0 ? null : this.ctx.getObjIcon(obj, 1);
 	}
 
@@ -644,13 +772,16 @@ public final class FarmPatchesPlugin extends Plugin {
 		if (patch < 0 || this.ctx == null) {
 			return -1;
 		}
+		if (patch >= PATCH_VARBIT.length) {
+			return this.birdHouses.progress(patch - PATCH_VARBIT.length, now());
+		}
 		int form = this.formOf(patch);
 		if (form != -1) {
 			String name = this.ctx.getLocName(form);
 			if (isSick(name)) {
 				return -1;
 			}
-			if (isReady(this.ctx.getLocOp(form, 0), this.ctx.getLocOp(form, 1), this.ctx.getLocOp(form, 2))) {
+			if (this.isReadyForm(patch, form)) {
 				return 100;
 			}
 		}
@@ -667,7 +798,8 @@ public final class FarmPatchesPlugin extends Plugin {
 		if (this.ctx == null) {
 			return null;
 		}
-		jagex2.client.plugin.Sprite[] out = new jagex2.client.plugin.Sprite[FAMILY_NAME.length];
+		jagex2.client.plugin.Sprite[] out =
+			new jagex2.client.plugin.Sprite[this.hasFossilIsland() ? FAMILY_NAME.length : HARDWOOD];
 		for (int i = 0; i < out.length; i++) {
 			for (int j = 0; j < FAMILY_ITEM[i].length && out[i] == null; j++) {
 				int obj = this.cropObj(FAMILY_ITEM[i][j]);

@@ -28,6 +28,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 BUILTIN = os.path.join(ROOT, 'src/main/java/jagex2/client/plugin/builtin')
 MODEL = os.path.join(BUILTIN, 'FarmPatches.java')
 PLUGIN = os.path.join(BUILTIN, 'FarmPatchesPlugin.java')
+HOUSES = os.path.join(BUILTIN, 'BirdHouses.java')
 RUNNER = os.path.join(HERE, 'run_farmtest.py')
 
 MUTS = [
@@ -146,8 +147,8 @@ MUTS = [
      '\t\tif (patch < 8) {\n\t\t\treturn 1;\n\t\t}',
      '\t\tif (patch < 4) {\n\t\t\treturn 1;\n\t\t}'),
     (PLUGIN, 'the family worked out in fours from zero, so herbs land under allotments',
-     '\t\treturn patch < 32 ? 2 + (patch - 8) / 4 : -1;',
-     '\t\treturn patch < 32 ? 2 + patch / 4 : -1;'),
+     '\t\t\treturn 2 + (patch - 8) / 4;',
+     '\t\t\treturn 2 + patch / 4;'),
     (PLUGIN, 'the All tab filtering like any other, so the page opens empty',
      '\t\treturn tab <= 0 || familyOf(patch) == tab;',
      '\t\treturn familyOf(patch) == tab;'),
@@ -162,13 +163,34 @@ MUTS = [
     (PLUGIN, 'the herb patches reading the compost bins',
      '\t\t780, 781, 782, 783,                       // herbs 1-4',
      '\t\t740, 741, 742, 743,                       // herbs 1-4'),
+    (PLUGIN, 'the hardwood patches filed with the seaweed',
+     'return patch < 35 ? HARDWOOD : SEAWEED;',
+     'return patch < 34 ? HARDWOOD : SEAWEED;'),
+    (PLUGIN, "the island's patches timed off the old run of due varps",
+     ': DUE_VARP_LATER[patch - PATCH_INDEX.length];',
+     ': DUE_VARP_FIRST + patch;'),
+    (HOUSES, "a bird house called done on this clock's word",
+     'return stateOf(this.value[space]) == FULL;',
+     'return stateOf(this.value[space]) >= SEEDED;'),
+    (HOUSES, 'a seeded house counted again from every look at it',
+     '\t\tif (this.value[space] == value) {\n\t\t\treturn false;\n\t\t}\n',
+     ''),
+    (HOUSES, 'a clock put back making the wait longer than it can be',
+     'left > MINUTES ? MINUTES : left',
+     'left'),
+    (HOUSES, 'four emptied spaces called ready',
+     '\t\t\tif (this.isSeeded(i)) {\n\t\t\t\treturn true;\n\t\t\t}\n\t\t}\n\t\treturn false;\n\t}\n\n\t/** RuneLite',
+     '\t\t}\n\t\treturn true;\n\t}\n\n\t/** RuneLite'),
+    (HOUSES, 'when a house was seeded lost at a restart',
+     'this.seededAt[i] = Long.parseLong(lines[i].substring(colon + 1));',
+     'Long.parseLong(lines[i].substring(colon + 1));'),
 ]
 
 
 def main():
     only = sys.argv[1] if len(sys.argv) > 1 else None
     orig = {}
-    for path in (MODEL, PLUGIN):
+    for path in (MODEL, PLUGIN, HOUSES):
         orig[path] = read_source(path)
     _work, inside = workspace('loot')
     muts = [m for m in MUTS if not only or only in m[1]]

@@ -456,6 +456,12 @@ package jagex2.client.plugin;
  *     <li>{@link Sprite#copy()}: an image the plugin keeps, which the cache can never draw over -
  *         for a page of more item icons than the cache's hundred.</li>
  *     </ul></dd>
+ * <dt>31</dt><dd>Underwater Agility, which follows the game's own arrow:
+ *     <ul>
+ *     <li>{@link PluginContext#getHintArrowTile}: the world tile the yellow arrow points at.</li>
+ *     <li>{@link PluginContext#findNpcs}: the npcs of a type in view, by the numbers
+ *         {@link PluginContext#getActor} and {@link PluginContext#drawOutline} take.</li>
+ *     </ul></dd>
  * </dl>
  */
 public final class PluginApi {
@@ -464,7 +470,7 @@ public final class PluginApi {
 	 * The highest API level this client provides. Compared against
 	 * {@link PluginDescriptor#apiLevel()} before a plugin is constructed.
 	 */
-	public static final int LEVEL = 30;
+	public static final int LEVEL = 31;
 
 	private PluginApi() {
 	}

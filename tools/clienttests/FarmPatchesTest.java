@@ -57,6 +57,9 @@ public class FarmPatchesTest {
 		System.out.println("6d. the strip of tabs, and what each one shows");
 		tabTests();
 		System.out.println();
+		System.out.println("6e. Fossil Island's rows, and its bird houses");
+		fossilTests();
+		System.out.println();
 		System.out.println("7. the line the page is drawn on");
 		sourceTests();
 
@@ -197,7 +200,7 @@ public class FarmPatchesTest {
 		String[] names = FarmPatchesPlugin.PATCH_NAME;
 		check(varbits.length == names.length,
 			"every patch has a name (" + varbits.length + " varbits, " + names.length + " names)");
-		check(varbits.length == 32, "and there are 32 of them");
+		check(varbits.length == 37, "and there are 37 of them: 32, and Fossil Island's five");
 
 		// A DUPLICATE WOULD BE INVISIBLE: two rows reading the same patch, both plausible.
 		int dupes = 0;
@@ -231,6 +234,8 @@ public class FarmPatchesTest {
 		check(varbits[24] == 700 && varbits[27] == 703, "trees 1-4 are 700-703");
 		check(varbits[28] == 704 && varbits[31] == 707, "fruit trees 1-4 are 704-707");
 		check(names[8].indexOf("Herb") == 0, "and the names line up with them");
+		check(varbits[32] == 3722 && varbits[33] == 3720 && varbits[34] == 3721, "hardwood east, middle and west are 3722, 3720 and 3721");
+		check(varbits[35] == 3513 && varbits[36] == 3514, "seaweed north and south are 3513 and 3514");
 	}
 
 	// ------------------------------------------------------------------ 6b. the real countdown
@@ -263,8 +268,8 @@ public class FarmPatchesTest {
 		// so the mapping is the thing that can be silently wrong: a row reading another patch's
 		// countdown is a plausible number against the wrong name.
 		int[] index = FarmPatchesPlugin.PATCH_INDEX;
-		check(index.length == FarmPatchesPlugin.PATCH_VARBIT.length,
-			"every row has a content patch index");
+		check(index.length == 32 && index.length + FarmPatchesPlugin.DUE_VARP_LATER.length == FarmPatchesPlugin.PATCH_VARBIT.length,
+			"every row has a content patch index, or a due varp of its own");
 		int dupes = 0;
 		int outOfRange = 0;
 		for (int i = 0; i < index.length; i++) {
@@ -385,6 +390,61 @@ public class FarmPatchesTest {
 
 		// The fallback for a family whose picture the cache has not got is PanelPage's, and is
 		// checked in IconsTest, which lives in that package.
+	}
+
+	// ------------------------------------------------------------------ 6e. Fossil Island
+
+	static void fossilTests() {
+		String[] names = FarmPatchesPlugin.FAMILY_NAME;
+		int[] family = { 8, 8, 8, 9, 9, 10, 10, 10, 10 };
+		boolean right = true;
+		for (int i = 0; i < family.length; i++) {
+			right &= FarmPatchesPlugin.familyOf(32 + i) == family[i];
+		}
+		check(right && "Hardwood".equals(names[8]) && "Seaweed".equals(names[9]) && "Bird house".equals(names[10]),
+			"three hardwoods, two seaweeds and four bird houses, each on its own tab");
+		check(FarmPatchesPlugin.ROWS == 41 && FarmPatchesPlugin.familyOf(41) == -1, "and there is no row past them");
+
+		// Their due varps are not in the run the first thirty-two are in.
+		check(FarmPatchesPlugin.dueVarp(0) == 1957 && FarmPatchesPlugin.dueVarp(8) == 1957 + 16, "the old rows' due minutes are where they were");
+		int[] due = { 3509, 3503, 3506, 3380, 3383 };
+		for (int i = 0; i < due.length; i++) {
+			check(FarmPatchesPlugin.dueVarp(32 + i) == due[i], FarmPatchesPlugin.PATCH_NAME[32 + i] + "'s due minute is varp " + due[i]);
+		}
+
+		BirdHouses b = new BirdHouses();
+		check("Empty".equals(b.status(0, 100)) && "No bird house".equals(b.houseName(0)) && b.houseObj(0) == -1 && b.progress(0, 100) == -1,
+			"bare stones: empty, no picture and no bar");
+		b.observe(0, 1, 100);
+		check("Built".equals(b.status(0, 100)) && "Bird House".equals(b.houseName(0)) && b.progress(0, 100) == -1 && !b.isWaiting(),
+			"a house with no seed in it: built, and nothing to wait for");
+		check(b.observe(0, 2, 200), "seed going in is news");
+		check(!b.observe(0, 2, 230), "...and the same again a while later is not");
+		check(b.minutesLeft(0, 200) == 50 && b.minutesLeft(0, 230) == 20 && b.progress(0, 230) == 60 && b.isWaiting(), "fifty minutes from the seed: 20 left after 30, 60% of the way");
+		check("Done in 20m".equals(b.status(0, 230)), "said as RuneLite says it (" + b.status(0, 230) + ")");
+		check(b.minutesLeft(0, 900) == 1 && !b.isDone(0), "past fifty minutes and the server has not said full: one more, never done on this clock's word");
+		check(b.minutesLeft(0, 100) == 50, "a clock put back never makes it longer than fifty");
+		b.observe(1, 8, 200);
+		check("Willow Bird House".equals(b.houseName(1)) && b.houseObj(1) == 14364, "state 8 is a seeded willow house");
+		b.observe(0, 3, 250);
+		check("Done".equals(b.status(0, 250)) && b.progress(0, 250) == 100 && !b.becameReady(true), "one full and one still filling: not ready yet");
+		b.observe(1, 9, 260);
+		check(b.becameReady(true) && !b.becameReady(false), "both full: ready, and only the once");
+		BirdHouses emptied = new BirdHouses();
+		check(!emptied.becameReady(true), "four spaces emptied while filling is nothing to dismantle");
+		b.observe(2, 24, 300);
+		check("Magic Bird House".equals(b.houseName(2)) && b.isDone(2) && BirdHouses.stateOf(25) == -1, "24 is a full magic house, the last there is");
+
+		BirdHouses saved = new BirdHouses();
+		saved.observe(3, 5, 1234);
+		BirdHouses back = new BirdHouses();
+		back.load(saved.save());
+		check(back.valueOf(3) == 5 && back.minutesLeft(3, 1244) == 40 && !back.observe(3, 5, 1300), "what was seeded is remembered past a restart, and counted from then");
+		back.load("5:12\n5:x\nrubbish");
+		check(back.valueOf(0) == 5 && back.valueOf(1) == 0 && back.valueOf(2) == 0 && back.valueOf(3) == 0, "a damaged file loses its own lines and no more");
+		check(!FarmPatchesPlugin.birdHouseFile("Some One").equals(FarmPatchesPlugin.birdHouseFile("Another"))
+			&& FarmPatchesPlugin.birdHouseFile("Some One").startsWith("birdhouses-"), "and each character has their own");
+		check(!new FarmPatchesPlugin().birdHouseNotification, "the notice about them is off until asked for, as in RuneLite");
 	}
 
 	// ------------------------------------------------------------------ 7. the line
