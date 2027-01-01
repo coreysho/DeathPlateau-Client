@@ -9,7 +9,7 @@ package jagex2.client.plugin.builtin;
  * ItemIdentificationTest runs the generator again with --check when the content repo is beside
  * this one. Notes carry the label of the item they are a note of, as RuneLite's do.
  *
- * 899 objs.
+ * 909 objs.
  */
 final class ItemIdentifications {
 
@@ -127,7 +127,8 @@ final class ItemIdentifications {
 		12711, 12712, 12713, 12714, 12715, 12716, 12717, 12718, 13702, 13703, 13704, 13706,
 		13707, 13708, 13709, 13710, 13711, 13712, 13713, 13714, 13715, 13716, 13718, 13719,
 		13728, 13729, 13730, 13731, 13732, 13733, 13734, 13737, 13738, 13739, 13740, 13741,
-		13742, 13743, 13744, 13745, 13746, 13747, 13748, 13753, 13754, 13755, 13819,
+		13742, 13743, 13744, 13745, 13746, 13747, 13748, 13753, 13754, 13755, 13819, 15015,
+		15016, 15017, 15018, 15019, 15020, 15021, 15022, 15023, 15024,
 	};
 
 	/** Each obj's category, as an index into TYPES. */
@@ -169,7 +170,7 @@ final class ItemIdentifications {
 		29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 28, 28, 28, 28, 28, 28, 28, 29, 29,
 		29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 28,
 		28, 28, 28, 28, 28, 28, 28, 29, 29, 29, 29, 29, 28, 28, 28, 28, 28, 28, 28, 29, 29, 29, 29, 29,
-		29, 29, 29, 29, 29, 29, 29, 14, 14, 14, 24,
+		29, 29, 29, 29, 29, 29, 29, 14, 14, 14, 24, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29,
 	};
 
 	/** RuneLite's short names ("Identification type: Short"), one per obj, with the obj named. */
@@ -1073,6 +1074,16 @@ final class ItemIdentifications {
 		"TEAK", // 13754 teak_plank (note)
 		"MAH", // 13755 mahogany_plank (note)
 		"RH", // 13819 hunter_jar_ruby (note)
+		"WE", // 15015 ring_of_wealth_5
+		"WE", // 15016 ring_of_wealth_5 (note)
+		"WE", // 15017 ring_of_wealth_4
+		"WE", // 15018 ring_of_wealth_4 (note)
+		"WE", // 15019 ring_of_wealth_3
+		"WE", // 15020 ring_of_wealth_3 (note)
+		"WE", // 15021 ring_of_wealth_2
+		"WE", // 15022 ring_of_wealth_2 (note)
+		"WE", // 15023 ring_of_wealth_1
+		"WE", // 15024 ring_of_wealth_1 (note)
 	};
 
 	/** RuneLite's medium names ("Identification type: Medium"). */
@@ -1189,7 +1200,8 @@ final class ItemIdentifications {
 		"Passage", "Chem", "Faith", "Burning", "Jade", "Topaz", "Opal", "Opal",
 		"Opal", "Opal", "Opal", "Exped", "Slaught", "Pursuit", "Dodgy", "Bounty",
 		"Clay", "Castle", "Flamta", "Inocul", "Abyss", "Combat", "Combat", "Oak",
-		"Teak", "Mahog", "Ruby.H",
+		"Teak", "Mahog", "Ruby.H", "Wealth", "Wealth", "Wealth", "Wealth", "Wealth",
+		"Wealth", "Wealth", "Wealth", "Wealth", "Wealth",
 	};
 
 	/** Where an obj is in the table, or -1 for one RuneLite does not identify. */

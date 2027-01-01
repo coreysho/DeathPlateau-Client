@@ -335,7 +335,9 @@ def teleports(content, left_out):
         for line in lines:
             if '~p_choice' in line:
                 for text, number in re.findall(r'"([^"]+)",\s*(\d+)', line):
-                    called[int(number)] = text.rstrip('.')
+                    # The first menu: a later one asks about something else (the ring of wealth's
+                    # Features, and its "Yes, for 50,000 coins").
+                    called.setdefault(int(number), text.rstrip('.'))
             m = re.search(r'//\s*\$choice:\s*(.+)$', line)
             if m:
                 for number, text in re.findall(r'(\d+)\s+([^,.]+)', m.group(1)):
