@@ -27,6 +27,7 @@ a cape, the Slayer ring, and the Crafting half of chiselling wolf bone arrowtips
 import re
 
 from common import Action, fail
+from firemaking import PYRE, pyre_ships
 
 SKILL = 'crafting'
 
@@ -48,13 +49,14 @@ SLAYER = 'skill_slayer/scripts/slayer_rewards.rs2'
 OGRE = 'skill_fletching/scripts/ogre_arrows.rs2'
 
 COVERS = [GEM, GLASS, POTTERY, SPINNING, JEWELLERY, STRINGING, LEATHER, STUDDED, STAVES, XERICIAN,
-          SNAKESKIN, WEAVING, DYE, SLAYER, OGRE]
+          SNAKESKIN, WEAVING, DYE, SLAYER, OGRE, PYRE]
 
 SKIPS = {
     'quests/*': 'a quest reward or quest step is paid once, not trained',
     'areas/area_zulrah/scripts/serpentine_helm.rs2': 'one helm per serpentine visage, a rare Zulrah drop',
     'minigames/game_trawler/scripts/trawler_net.rs2': 'mending the net is part of the Fishing Trawler minigame',
     'skill_farming/scripts/amulet_of_nature.rs2': 'stringing one special amulet, the same flat xp as any amulet',
+    'skill_runecraft/scripts/colossal_pouch.rs2': 'one colossal pouch per abyssal needle, a rare Runecraft find',
     'skill_magic/scripts/lunar/lunar_skilling.rs2': 'Superglass Make and String Jewellery are Magic spells',
 }
 
@@ -307,4 +309,5 @@ def extract(ctx):
     out += _recipes(ctx, SNAKESKIN, 'sew_snakeskin', 'snakeskin_recipe')
     out += _recipes(ctx, WEAVING, 'weave_one', 'weave_recipe')
     out += _dye(ctx) + _slayer_ring(ctx) + _wolf_bone_tips(ctx)
+    out += pyre_ships(ctx, 1)
     return out

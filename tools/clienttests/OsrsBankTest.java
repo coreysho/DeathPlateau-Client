@@ -209,6 +209,14 @@ public class OsrsBankTest {
 			"Check, Play-With, Rub, Empty, Drop and no option are not");
 		check(BankOsrs.isRunePouch(8370) && BankOsrs.isRunePouch(8371) && !BankOsrs.isRunePouch(8369) && !BankOsrs.isRunePouch(8372),
 			"the rune pouches are objs 8370 and 8371, and nothing either side");
+		String bags = "";
+		for (int obj = 0; obj < 20000; obj++) {
+			if (BankOsrs.isBag(obj)) {
+				bags += " " + obj;
+			}
+		}
+		check(bags.equals(" 8106 8107 8160 8161 15000 15001 15002 15003 15004 15005 15006 15007 15008 15010 15011"),
+			"the bags the bank can empty:" + bags);
 		check(BankOsrs.countVarp(1) == 1155 && BankOsrs.countVarp(8) == 1162 && BankOsrs.countVarp(9) == 2560,
 			"tab counts: 1155..1162 for tabs 1..8, 2560 for tab 9");
 		check(BankOsrs.lastTabCode(false) == 215 && BankOsrs.lastTabCode(true) == 216, "tab buttons 207..215 off, 207..216 on");
@@ -301,6 +309,18 @@ public class OsrsBankTest {
 		check(Integer.valueOf(BankOsrs.RUNE_POUCH_OBJ).equals(objs.get("rune_pouch")) && Integer.valueOf(BankOsrs.DIVINE_RUNE_POUCH_OBJ).equals(objs.get("divine_rune_pouch")),
 			"the rune pouches are rune_pouch " + BankOsrs.RUNE_POUCH_OBJ + " and divine_rune_pouch " + BankOsrs.DIVINE_RUNE_POUCH_OBJ
 			+ " (" + objs.get("rune_pouch") + ", " + objs.get("divine_rune_pouch") + ")");
+		// The gathering bags arrive with their own content change: until it is there, the two that were here first.
+		String[] bagNames = objs.containsKey("coal_bag")
+			? new String[] { "herb_sack", "herb_sack_open", "seed_box", "seed_box_open", "coal_bag", "coal_bag_open", "gem_bag", "gem_bag_open", "plank_sack", "log_basket", "log_basket_open", "fish_barrel", "fish_barrel_open", "fish_sack_barrel", "fish_sack_barrel_open" }
+			: new String[] { "herb_sack", "herb_sack_open", "seed_box", "seed_box_open" };
+		String notBags = "";
+		for (String bag : bagNames) {
+			if (objs.get(bag) == null || !BankOsrs.isBag(objs.get(bag))) {
+				notBags += " " + bag;
+			}
+		}
+		check(notBags.isEmpty() && (objs.get("fish_sack") == null || !BankOsrs.isBag(objs.get("fish_sack"))),
+			bagNames.length + " bags are where the client looks for them, and the fish sack is not one:" + notBags);
 		String[] gen = new String[1];
 		int genCode = runCmd(new String[] { System.getProperty("dp.python", "python3"), "tools/bank/make_bank_charges.py", "--check",
 			"--content", new File(dir).getAbsolutePath() }, System.getProperty("dp.root", "."), gen);
@@ -664,6 +684,7 @@ public class OsrsBankTest {
 
 	/** An obj BankCharges lists: the warped sceptre, which the content offers Configure-Charges on. */
 	static final int SCEPTRE = 13701;
+	static final int HERB_SACK = 8106;
 
 	static final String[] BANK_OPS = { "Withdraw 1", "Withdraw 5", "Withdraw 10", "Withdraw All", "Withdraw X" };
 	static final String[] FULL_OPS = { "Withdraw 10", "Withdraw 1", "Withdraw 5", "Withdraw 250", "Withdraw X",
@@ -771,6 +792,7 @@ public class OsrsBankTest {
 		offsets[SCEPTRE] = name(data, "Warped sceptre");
 		offsets[BankOsrs.RUNE_POUCH_OBJ] = name(data, "Rune pouch");
 		offsets[BankOsrs.DIVINE_RUNE_POUCH_OBJ] = name(data, "Divine rune pouch");
+		offsets[HERB_SACK] = name(data, "Herb sack");
 		// Wear beside the bank: items with their own options
 		offsets[WEAR_SWORD] = named(data, "Rune scimitar", null, "Wield", null, "Rub", null);
 		offsets[WEAR_FOOD] = named(data, "Lobster", "Eat", null, null, null, null);
@@ -1251,6 +1273,17 @@ public class OsrsBankTest {
 		hoverSide(6);
 		check(texts().indexOf("Configure @") < 0 && texts().indexOf("Empty @") < 0,
 			"on: an item that is not a rune pouch has neither (" + texts() + ")");
+		// a bag: Empty and no Configure
+		int wasObj = side.invSlotObjId[8];
+		side.invSlotObjId[8] = HERB_SACK + 1;
+		hoverSide(8);
+		check(texts().endsWith("Deposit All @lre@Herb sack / Empty @lre@Herb sack / Examine @lre@Herb sack") && texts().indexOf("Configure") < 0,
+			"on: a bag in the pack beside the bank has Empty and no Configure (" + texts() + ")");
+		hoverSide(8);
+		s = click(5);
+		check(s.size() == 1 && Arrays.equals(s.get(0).buttond(), new int[] { SIDE, 8, 8, 251 }),
+			"on: Empty on a bag sends INV_BUTTOND mode 251 (" + s + ")");
+		side.invSlotObjId[8] = wasObj;
 		client.sidebarInterfaceId = -1;
 		hoverSide(7);
 		check(texts().indexOf("Configure @") < 0 && texts().indexOf("Empty @") < 0,

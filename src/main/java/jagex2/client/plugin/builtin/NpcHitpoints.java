@@ -9,7 +9,7 @@ package jagex2.client.plugin.builtin;
  * test.
  *
  * Each npc config's hitpoints= (the .npc files under scripts), keyed by its id in pack/npc.pack.
- * 1430 npcs;
+ * 1444 npcs;
  * 10 of them have more than 255, and those are the ones the hit mask scales into a byte:
  * superior_insatiable_bloodveld (290).
  * superior_king_kurask (270).
@@ -22,7 +22,7 @@ package jagex2.client.plugin.builtin;
  * zulrah_magma (500).
  * zulrah_tanzanite (500).
  *
- * LEFT OUT: 2921 npc configs that give no hitpoints at all, which leaves them the engine's
+ * LEFT OUT: 2922 npc configs that give no hitpoints at all, which leaves them the engine's
  * default of 1 - the hit mask's own bytes are exact for every one of them.
  */
 final class NpcHitpoints {
@@ -1462,6 +1462,20 @@ final class NpcHitpoints {
 		5848, 77, // sos_skeleton_85
 		5849, 170, // sos_shade
 		5850, 170, // sos_zombie_159
+		6300, 254, // mithril_dragon
+		6301, 175, // brutal_green_dragon
+		6302, 128, // waterfiend
+		6303, 124, // confused_barbarian
+		6304, 124, // lost_barbarian
+		6305, 114, // cavern_skeleton_hero
+		6306, 124, // cavern_skeleton_brute
+		6307, 124, // cavern_skeleton_warlord
+		6308, 114, // cavern_skeleton_heavy
+		6309, 114, // cavern_skeleton_thug
+		6310, 190, // angry_barbarian_spirit
+		6311, 190, // enraged_barbarian_spirit
+		6312, 190, // berserk_barbarian_spirit
+		6313, 190, // ferocious_barbarian_spirit
 	};
 
 	/** The most hitpoints an npc id can have, or -1 for one the content gives none. */

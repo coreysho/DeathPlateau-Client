@@ -13,11 +13,11 @@ package jagex2.client.plugin.builtin;
  *
  * quests       106
  * shortcuts    40
- * teleports    47
+ * teleports    50
  * fairy rings  30
  * farming      30
  * rare trees   70
- * mining       107
+ * mining       113
  *
  * LEFT OUT:
  * - shortcuts castlecrumbly: gated at Agility 5 in scripts/skill_agility/scripts/shortcuts.rs2, but no loc it binds is placed
@@ -187,6 +187,7 @@ final class WorldMapPoints {
 		"2441,3090,0|0|Ring of dueling|Castle Wars",
 		"2468,3246,0|71|Ourania Teleport|Magic 71",
 		"2519,3571,0|0|Necklace of minigames|Barbarian Outpost",
+		"2534,3862,0|0|Ring of wealth|Miscellania",
 		"2543,3568,0|75|Barbarian Teleport|Magic 75",
 		"2546,3755,0|72|Waterbirth Teleport|Magic 72",
 		"2611,3393,0|85|Fishing Guild Teleport|Magic 85|Skills necklace|Fishing Guild",
@@ -196,6 +197,7 @@ final class WorldMapPoints {
 		"2757,3478,0|45|Camelot Teleport|Magic 45",
 		"2802,2705,0|64|Ape Atoll Teleport|Magic 64",
 		"2804,3433,0|87|Catherby Teleport|Magic 87",
+		"2824,10168,0|0|Ring of wealth|Dondakan",
 		"2865,3546,0|0|Combat bracelet|Warriors' Guild",
 		"2891,3671,0|61|Trollheim Teleport|Magic 61",
 		"2918,3176,0|0|Amulet of glory|Karamja",
@@ -205,6 +207,7 @@ final class WorldMapPoints {
 		"2965,3378,0|37|Falador Teleport|Magic 37",
 		"2969,3696,0|78|Dareeyak Teleport|Magic 78",
 		"2972,3873,0|89|Ice Plateau Teleport|Magic 89",
+		"2995,3375,0|0|Ring of wealth|Falador",
 		"3006,3471,0|72|Lassar Teleport|Magic 72",
 		"3038,3698,0|0|Burning amulet|Bandit Camp",
 		"3046,9756,0|0|Skills necklace|Mining Guild",
@@ -217,7 +220,7 @@ final class WorldMapPoints {
 		"3143,3443,0|0|Skills necklace|Cooking Guild",
 		"3157,3666,0|84|Carrallanger Teleport|Magic 84",
 		"3191,3367,0|0|Combat bracelet|Champions' Guild",
-		"3213,3424,0|25|Varrock Teleport|Magic 25",
+		"3213,3424,0|25|Varrock Teleport|Magic 25|Ring of wealth|Varrock",
 		"3221,3218,0|31|Lumbridge Teleport|Magic 31|Ring of life",
 		"3284,3881,0|90|Annakarl Teleport|Magic 90",
 		"3293,3163,0|0|Amulet of glory|Al Kharid",
@@ -476,5 +479,11 @@ final class WorldMapPoints {
 		"3385,9814,0|20|Mining site|Silver 20 x2",
 		"3400,3155,0|1|Mining site|Clay 1 x3",
 		"3419,3167,0|1|Mining site|Clay 1 x7",
+		"1751,5323,1|55|Mining site|Mithril 55 x2",
+		"1770,5344,1|55|Mining site|Mithril 55 x2",
+		"1772,5333,1|55|Mining site|Mithril 55 x3",
+		"1783,5344,1|55|Mining site|Mithril 55 x2",
+		"1785,5360,1|55|Mining site|Mithril 55 x3",
+		"1787,5328,1|55|Mining site|Mithril 55 x3",
 	};
 }
