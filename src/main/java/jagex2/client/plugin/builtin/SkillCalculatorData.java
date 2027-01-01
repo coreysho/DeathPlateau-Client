@@ -1019,6 +1019,9 @@ final class SkillCalculatorData {
 			"Arrow shafts (Magic)",
 			"Rune arrow",
 			"Rune brutal",
+			"Dragon crossbow",
+			"Dragon crossbow (u)",
+			"Magic stock",
 			"Magic shortbow",
 			"Magic shortbow (u)",
 			"Rune dart",
@@ -2517,6 +2520,9 @@ final class SkillCalculatorData {
 			75, // Arrow shafts (Magic)
 			75, // Rune arrow
 			77, // Rune brutal
+			78, // Dragon crossbow
+			78, // Dragon crossbow (u)
+			78, // Magic stock
 			80, // Magic shortbow
 			80, // Magic shortbow (u)
 			81, // Rune dart
@@ -4015,6 +4021,9 @@ final class SkillCalculatorData {
 			300, // Arrow shafts (Magic) - skill_fletching/configs/cut_logs/cut_logs.dbrow fletching_magic shaftxp
 			125, // Rune arrow - skill_fletching/configs/arrows/arrows.dbrow fletching_rune_arrow, per arrow
 			125, // Rune brutal - skill_fletching/scripts/ogre_arrows.rs2 brutal, per arrow
+			700, // Dragon crossbow - skill_fletching/configs/crossbows/crossbows.dbrow fletching_dragon_crossbow string_experience
+			1350, // Dragon crossbow (u) - skill_fletching/configs/crossbows/crossbows.dbrow fletching_dragon_crossbow limbs_experience
+			700, // Magic stock - skill_fletching/configs/cut_logs/cut_logs.dbrow fletching_magic stock
 			832, // Magic shortbow - skill_fletching/configs/stringing/bows.dbrow stringing_magic_shortbow
 			833, // Magic shortbow (u) - skill_fletching/configs/cut_logs/cut_logs.dbrow fletching_magic shortbow
 			188, // Rune dart - skill_fletching/configs/darts/darts.dbrow fletching_rune_dart, per dart
@@ -5513,6 +5522,9 @@ final class SkillCalculatorData {
 			52, // arrow_shaft
 			892, // rune_arrow
 			4803, // zogre_brutal_rune
+			15083, // dragon_crossbow
+			15082, // dragon_crossbow_u
+			15081, // magic_stock
 			861, // magic_shortbow
 			72, // unstrung_magic_shortbow
 			811, // rune_dart
@@ -6907,6 +6919,9 @@ final class SkillCalculatorData {
 			0,
 		},
 		{ // fletching
+			0,
+			0,
+			0,
 			0,
 			0,
 			0,
