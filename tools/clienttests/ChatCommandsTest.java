@@ -111,7 +111,7 @@ public class ChatCommandsTest {
 			{ "sara", "Commander Zilyana" }, { "arma", "Kree'arra" }, { "kq", "Kalphite Queen" },
 			{ "chaos ele", "Chaos Elemental" }, { "rex", "Dagannoth Rex" }, { "supreme", "Dagannoth Supreme" },
 			{ "prime", "Dagannoth Prime" }, { "kbd", "King black dragon" }, { "mole", "Giant Mole" },
-			{ "kraken", "Kraken" }, { "snek", "Zulrah" }
+			{ "kraken", "Kraken" }, { "snek", "Zulrah" }, { "deranged arch", "Deranged archaeologist" }
 		};
 		wrong.clear();
 		for (String[] b : bosses) {
