@@ -63,7 +63,7 @@ final class GodWarsData {
 
 	/** Every obj carrying param=gwd_prot_<god>, by god (pack/obj.pack), sorted. */
 	static final int[][] DEVOTED = {
-		{ // armadyl, 24 items
+		{ // armadyl, 26 items
 			87, // ikov_pendantofarmardyl
 			8118, // armadyl_helmet
 			8119, // armadyl_chestplate
@@ -88,8 +88,10 @@ final class GodWarsData {
 			11005, // armadyl_dhide_boots
 			11006, // armadyl_dhide_shield
 			11184, // armadyl_godsword_or
+			15113, // unfinished_armadylbook
+			15114, // armadylbook_complete
 		},
-		{ // bandos, 22 items
+		{ // bandos, 24 items
 			8114, // bandos_chestplate
 			8115, // bandos_tassets
 			8116, // bandos_boots
@@ -112,8 +114,10 @@ final class GodWarsData {
 			10999, // bandos_dhide_boots
 			11000, // bandos_dhide_shield
 			11185, // bandos_godsword_or
+			15111, // unfinished_bandosbook
+			15112, // bandosbook_complete
 		},
-		{ // saradomin, 43 items
+		{ // saradomin, 44 items
 			2412, // saradomin_cape
 			2415, // saradomin_staff
 			2661, // rune_platebody_saradomin
@@ -157,8 +161,9 @@ final class GodWarsData {
 			11370, // staff_of_light
 			11371, // imbued_ancient_saradomin_max_cape
 			11372, // imbued_ancient_saradomin_max_hood
+			15088, // saradomin_halo
 		},
-		{ // zamorak, 44 items
+		{ // zamorak, 45 items
 			2414, // zamorak_cape
 			2417, // zamorak_staff
 			2653, // rune_platebody_zamorak
@@ -203,6 +208,7 @@ final class GodWarsData {
 			11376, // imbued_ancient_zamorak_max_hood
 			11513, // toxic_staff_uncharged
 			11514, // toxic_staff_of_the_dead
+			15089, // zamorak_halo
 		},
 	};
 }

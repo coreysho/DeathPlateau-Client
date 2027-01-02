@@ -97,8 +97,8 @@ public final class BankOsrs {
 		return obj == RUNE_POUCH_OBJ || obj == DIVINE_RUNE_POUCH_OBJ;
 	}
 
-	/** herb_sack, seed_box and their open selves (storage_items/configs). */
-	private static final int[] BAG_OBJS = { 8106, 8107, 8160, 8161 };
+	/** herb_sack, seed_box, looting_bag and their open selves (storage_items/configs), then the small to giant essence pouches and the colossal one (rcu_pouch_*). */
+	private static final int[] BAG_OBJS = { 8106, 8107, 8108, 8160, 8161, 8162, 5509, 5510, 5511, 5512, 5513, 5514, 5515, 15032, 15033 };
 	/** coal_bag to fish_barrel_open, then fish_sack_barrel and its open self (gather_bags.obj). The fish sack between them holds nothing. */
 	public static final int GATHER_BAG_FIRST = 15000;
 	public static final int FISH_SACK_OBJ = 15009;
