@@ -8,7 +8,7 @@ package jagex2.client.plugin.builtin;
  * regenerate instead. ItemStatsTest runs the generator again with --check when the content repo
  * is beside this one, so a food retuned there and not regenerated here is a failing test.
  *
- * 452 consumables (210 eaten, 242 drunk, 68 of them potions) and 2633 wearable objs, 1619 with a
+ * 452 consumables (210 eaten, 242 drunk, 68 of them potions) and 2647 wearable objs, 1631 with a
  * bonus.
  *
  * AN EFFECT is a list of steps, run in order against the player's levels, as
@@ -3244,5 +3244,19 @@ final class ItemStatTable {
 		"15080|5 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // dragon_limbs
 		"15081|3 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // magic_stock
 		"15083|3 -1 -1 0|0 0 0 0 94 0 0 0 0 0 0 0 0", // dragon_crossbow
+		"15088|0 -1 -1 0|0 0 0 0 0 11 12 10 11 -1 0 3 0", // saradomin_halo
+		"15089|0 -1 -1 0|0 0 0 0 0 11 12 10 11 -1 0 3 0", // zamorak_halo
+		"15090|0 -1 -1 0|0 0 0 0 0 11 12 10 11 -1 0 3 0", // guthix_halo
+		"15091|3 -1 -1 0|2 5 -2 0 0 0 2 1 0 0 5 0 0", // amys_saw
+		"15092|5 -1 -1 0|2 5 -2 0 0 0 2 1 0 0 5 0 0", // amys_saw_offhand
+		"15093|5 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // fletching_knife
+		"15094|5 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 0 0", // chronicle
+		"15096|3 5 -1 0|11 0 72 0 0 0 0 0 0 0 64 2 0", // glacial_temotli
+		"15111|5 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 5 0", // unfinished_bandosbook
+		"15112|5 -1 -1 0|0 0 0 0 0 0 0 0 0 0 2 5 0", // bandosbook_complete
+		"15113|5 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 5 0", // unfinished_armadylbook
+		"15114|5 -1 -1 0|0 0 0 0 10 0 0 0 0 0 0 5 0", // armadylbook_complete
+		"15115|5 -1 -1 0|0 0 0 0 0 0 0 0 0 0 0 5 0", // unfinished_ancientbook
+		"15116|5 -1 -1 0|0 0 0 10 0 0 0 0 0 0 0 5 0", // ancientbook_complete
 	};
 }

@@ -84,6 +84,7 @@ MUTS = [
      '(BankOsrs.isRunePouch(obj) || BankOsrs.isBag(obj))', 'BankOsrs.isRunePouch(obj)'),
     (CLIENT, 'a bag gets Configure as well',
      'if (BankOsrs.isRunePouch(var23.field845)) {', 'if (true) {'),
+    (OSRS, 'the colossal pouch is not a bag', ', 15032, 15033 };', ' };'),
     (OSRS, 'the fish sack is a bag', ' && obj != FISH_SACK_OBJ;', ';'),
     (CLIENT, 'the pouch rows without the bank open',
      '&& this.bankOpen() && com.layer == this.sidebarInterfaceId;', '&& com.layer == this.sidebarInterfaceId;'),

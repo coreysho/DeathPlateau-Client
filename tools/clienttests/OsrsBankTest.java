@@ -215,7 +215,7 @@ public class OsrsBankTest {
 				bags += " " + obj;
 			}
 		}
-		check(bags.equals(" 8106 8107 8160 8161 15000 15001 15002 15003 15004 15005 15006 15007 15008 15010 15011"),
+		check(bags.equals(" 5509 5510 5511 5512 5513 5514 5515 8106 8107 8108 8160 8161 8162 15000 15001 15002 15003 15004 15005 15006 15007 15008 15010 15011 15032 15033"),
 			"the bags the bank can empty:" + bags);
 		check(BankOsrs.countVarp(1) == 1155 && BankOsrs.countVarp(8) == 1162 && BankOsrs.countVarp(9) == 2560,
 			"tab counts: 1155..1162 for tabs 1..8, 2560 for tab 9");
@@ -311,7 +311,8 @@ public class OsrsBankTest {
 			+ " (" + objs.get("rune_pouch") + ", " + objs.get("divine_rune_pouch") + ")");
 		// The gathering bags arrive with their own content change: until it is there, the two that were here first.
 		String[] bagNames = objs.containsKey("coal_bag")
-			? new String[] { "herb_sack", "herb_sack_open", "seed_box", "seed_box_open", "coal_bag", "coal_bag_open", "gem_bag", "gem_bag_open", "plank_sack", "log_basket", "log_basket_open", "fish_barrel", "fish_barrel_open", "fish_sack_barrel", "fish_sack_barrel_open" }
+			? new String[] { "herb_sack", "herb_sack_open", "seed_box", "seed_box_open", "coal_bag", "coal_bag_open", "gem_bag", "gem_bag_open", "plank_sack", "log_basket", "log_basket_open", "fish_barrel", "fish_barrel_open", "fish_sack_barrel", "fish_sack_barrel_open",
+				"looting_bag", "looting_bag_open", "rcu_pouch_small", "rcu_pouch_medium", "rcu_pouch_medium_degrade", "rcu_pouch_large", "rcu_pouch_large_degrade", "rcu_pouch_giant", "rcu_pouch_giant_degrade", "rcu_pouch_colossal", "rcu_pouch_colossal_degrade" }
 			: new String[] { "herb_sack", "herb_sack_open", "seed_box", "seed_box_open" };
 		String notBags = "";
 		for (String bag : bagNames) {
