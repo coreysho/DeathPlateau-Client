@@ -4,8 +4,41 @@
 # The titles and text are the website posts' titles and summaries.
 # Written by tools/news/sync_news.py on dev-logging: change a post on the website, not this file.
 
+2027-01-01 | The dragon crossbow
+The Deranged Archaeologist on Fossil Island now drops dragon limbs. Turn them into a dragon crossbow, with a special attack that hits up to nine monsters at once.
+
+2027-01-01 | The Ancient Cavern, dragon armour and new rewards
+Dive into the whirlpool to fight mithril dragons for the dragon full helm, platebody and kiteshield. Plus gathering bags, the ring of wealth (i) and the colossal pouch.
+
+2027-01-01 | Hunter tracks you can follow
+An arrow now shows the next spot when you track kebbits, Feldip weasels and desert devils with a noose wand.
+
+2027-01-01 | Fossil Island's music, shade Slayer tasks, and a few small fixes
+Fossil Island gets five tracks, Slayer masters give shade tasks again, the Wilderness Slayer Cave and Dusuri's star shop show on the minimap, and the desert quarry has its sandstone grinder.
+
+2027-01-01 | Fossil Island
+Fossil Island is open, with the Bone Voyage quest to reach it, a camp to build, fossils to clean and display, the sea bed, the wyvern caves and the Volcanic Mine.
+
+2027-01-01 | Better drops from metal dragons and wyverns
+Bronze, iron and steel dragons and skeletal wyverns now drop what they do in Old School, including better bolts. Some monsters no longer drop their bones twice.
+
+2026-12-31 | Waterbirth boulders wake, and steadier downloads
+The disguised rock crabs and lobsters under Waterbirth wake from every side, and models and maps no longer arrive late after a quiet spell.
+
+2026-12-31 | Monsters no longer stop noticing you
+A monster could stop noticing players altogether, and a rock crab could stay a rock until the server restarted. They now keep looking.
+
+2026-12-30 | Stronger spells and missing weaknesses
+Strike, bolt, blast and wave spells hit as hard as the best of their kind you have unlocked, and 29 monsters have their elemental weakness.
+
 2026-12-30 | Pest Control restores you after a game
 Hitpoints, prayer, special attack and run energy come back at the end of every Pest Control game.
+
+2026-12-30 | Cross the gangplank to start Pest Control
+Crossing the lander's gangplank now starts a game of Pest Control, and the ship to the Void Knights' Outpost has working gangplanks too.
+
+2026-12-30 | Equipment asks for its proper levels
+About 190 items that anyone could wear, blessed dragonhide among them, now need their Old School levels.
 
 2026-12-30 | Another place to vote
 RSC Server List is the eighth voting site. It pays 1 ticket a day, and you need an account there to vote.
@@ -60,36 +93,3 @@ Four clue scrolls that couldn't be read or finished now work, and King Roald off
 
 2026-12-23 | A home button, and a new look for the teleport home
 There's now a button beside the minimap that takes you home to Edgeville, and the teleport has an effect of its own.
-
-2026-12-22 | Curse of Zaros, and the ghostly robes
-Six restless ghosts have a story to tell, and each one pays you in ghostly robes for listening.
-
-2026-12-22 | Blackjacking in Pollnivneach
-Blackjacking in Pollnivneach works as in Old School, with lured men who follow you and no dialogue boxes in the way.
-
-2026-12-21 | Eat, drink and equip without closing the bank
-With the bank or a deposit box open you can now eat, drink, wear and wield straight from your pack, and a new worn items screen in the bank lets you take things off without leaving it.
-
-2026-12-20 | Carpets, The Feud, the cockatrice and more
-Magic carpet rides follow their route, Ali the Operator talks to you in The Feud, the cockatrice has the right hitpoints, and Elder Eblis takes noted items.
-
-2026-12-19 | Your Discord profile shows you're playing Death Plateau
-With the Discord app open, your profile now says Playing Death Plateau, with what you're training, where you are and how long you've played. Every line can be switched off in the plugin panel.
-
-2026-12-19 | Christmas part two, Jack Frost wakes on Ice Mountain
-Santa's candy cane, snow creatures to hunt with it, Jack Frost for everyone to fight together, and snowballs to throw at your friends.
-
-2026-12-17 | The ectophial's Wilderness limit, and the Mage of Zamorak
-The ectophial no longer works above level 20 Wilderness, and the Mage of Zamorak can still send a Tele Blocked player to the Abyss, as in Old School.
-
-2026-12-17 | Charges and the rune pouch in the bank, quicklime in any furnace, and a raw rabbit you can just cook
-Tridents, the toxic staff, the blowpipe and the serpentine helms can be recharged from your bank, the rune pouch gets a bank panel with ten loadouts, limestone makes quicklime in any furnace, and a raw rabbit cooks on a fire.
-
-2026-12-16 | The bank can recharge your warped sceptre
-Right-click a warped sceptre in your bank and choose Configure-Charges, and it comes out topped up from the runes in your bank every time you withdraw it.
-
-2026-12-16 | The game window snaps like any other, and chat tabs work like Old School
-On Windows the client now snaps, maximises and minimises like any other program, with a title bar sized for your screen. Left-click a chat tab to see only its messages, and right-click it for its settings.
-
-2026-12-16 | Tele Block, the warped sceptre, and the Wilderness Slayer Cave stairs
-Tele Block can be cast in the Wilderness, terrorbirds and battle tortoises drop the warped sceptre, the Wilderness Slayer Cave stairs show as stone steps again, and the rooftop courses wear Old School's colours.
