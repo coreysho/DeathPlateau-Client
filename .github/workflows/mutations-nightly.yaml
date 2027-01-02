@@ -177,6 +177,7 @@ jobs:
           - bankpinkeys
           - osrsbank
           - bankresize
+          - nestedlayer
           - banktags
           - batcha
           - pluginsb

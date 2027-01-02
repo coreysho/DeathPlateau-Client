@@ -15690,6 +15690,12 @@ public class Client extends GameShell implements PixMap.Target {
 		}
 	}
 
+	// How many scrolling layers the layer being drawn is inside. 377 clips a layer to its own box alone,
+	// so a list whose rows are layers (the Collection Log's pages, the clan's ranks) drew every row past
+	// the end of the list. Inside a scrolling layer, a layer is clipped to what shows of that one too.
+	// Nowhere else: some combat tabs hold layers that reach past their parent on purpose.
+	private int scrollingLayers;
+
 	private void drawInterfaceLayer(int arg0, int arg1, Component arg2, int arg3) {
 		if (arg2.type != 0 || arg2.children == null || arg2.hide && this.viewportHoveredInterfaceIndex != arg2.id && this.sidebarHoveredInterfaceIndex != arg2.id && this.chatHoveredInterfaceIndex != arg2.id) {
 			return;
@@ -15698,7 +15704,18 @@ public class Client extends GameShell implements PixMap.Target {
 		int var7 = Pix2D.top;
 		int var8 = Pix2D.right;
 		int var9 = Pix2D.bottom;
-		Pix2D.setClipping(arg0, arg1, arg2.height + arg0, arg2.width + arg1);
+		if (this.scrollingLayers == 0) {
+			Pix2D.setClipping(arg0, arg1, arg2.height + arg0, arg2.width + arg1);
+		} else {
+			int top = Math.max(arg0, var7);
+			int left = Math.max(arg1, var6);
+			int bottom = Math.min(arg2.height + arg0, var9);
+			int right = Math.min(arg2.width + arg1, var8);
+			if (top >= bottom || left >= right) {
+				return; // scrolled right out of the list
+			}
+			Pix2D.setClipping(top, left, bottom, right);
+		}
 		int var10 = arg2.children.length;
 		for (int var11 = 0; var11 < var10; var11++) {
 			int var12 = arg2.childX[var11] + arg1;
@@ -15719,7 +15736,17 @@ public class Client extends GameShell implements PixMap.Target {
 				if (var14.field713 < 0) {
 					var14.field713 = 0;
 				}
-				this.drawInterface(var16, var15, var14, var14.field713);
+				boolean scrolls = arg2.scroll > arg2.height;
+				if (scrolls) {
+					this.scrollingLayers++;
+				}
+				try {
+					this.drawInterface(var16, var15, var14, var14.field713);
+				} finally {
+					if (scrolls) {
+						this.scrollingLayers--;
+					}
+				}
 				// A HIDDEN scroll layer draws no scrollbar. 377 drew one for every layer with a scroll
 				// height whether or not the layer itself was showing, and a window that swaps between
 				// hidden lists (the drop table's five lengths, npc_drops.if) stacked all five bars on
